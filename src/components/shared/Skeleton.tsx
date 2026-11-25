@@ -13,10 +13,10 @@ interface SkeletonBlockProps {
 }
 
 /**
- * Neo-Brutalist skeleton placeholder block.
- * Sharp 0px corners everywhere except circular avatar placeholders (64px).
- * Uses palette colors (#E6E6E6 on light, #808080 on dark) with a gentle pulse
- * defined in globals.css that respects prefers-reduced-motion.
+ * Minimal Neo-Brutalist skeleton placeholder block.
+ * Flat, borderless #E6E6E6 (light) / #808080 (dark) shapes with 0px corners
+ * (or 64px round for avatars) so loading states suggest page rhythm cleanly
+ * without jarring border-to-border layout snaps when real content arrives.
  */
 export function SkeletonBlock({
   width,
@@ -47,19 +47,13 @@ export function SkeletonBlock({
   );
 }
 
-interface NavBarSkeletonProps {
-  showCreate?: boolean;
-  showClubDropdown?: boolean;
-}
-
 /**
- * Anchored black top-bar shell matching NavBar's exact padding and logo lockup
- * so navigating between authenticated pages never jumps the header.
+ * Anchored black top-bar shell matching NavBar's exact 80px height
+ * (16px top/bottom padding + 48px inner row from NotificationBell's 40px icon
+ * + 4px padding) so navigating between pages never shifts the header by even 1px.
+ * Only renders guaranteed elements (logo + wordmark left; bell + avatar right).
  */
-export function NavBarSkeleton({
-  showCreate = false,
-  showClubDropdown = true,
-}: NavBarSkeletonProps) {
+export function NavBarSkeleton() {
   return (
     <nav
       aria-hidden="true"
@@ -76,6 +70,7 @@ export function NavBarSkeleton({
       <div
         style={{
           width: "100%",
+          minHeight: "48px",
           padding: "0 24px",
           display: "flex",
           alignItems: "center",
@@ -83,27 +78,29 @@ export function NavBarSkeleton({
           gap: "16px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <Image
-              src="/images/landing/riff_logo.svg"
-              alt="Riff"
-              width={55}
-              height={36}
-              priority
-            />
-            <span className="riff-sk-nav-wordmark">Riff</span>
-          </div>
-          {showCreate && (
-            <SkeletonBlock surface="dark" className="riff-sk-nav-pill" />
-          )}
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <Image
+            src="/images/landing/riff_logo.svg"
+            alt="Riff"
+            width={55}
+            height={36}
+            priority
+          />
+          <span className="riff-sk-nav-wordmark">Riff</span>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          {showClubDropdown && (
-            <SkeletonBlock surface="dark" className="riff-sk-nav-club" />
-          )}
-          <SkeletonBlock surface="dark" width={32} height={32} />
+          <div
+            style={{
+              width: "48px",
+              height: "48px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <SkeletonBlock surface="dark" width={28} height={28} />
+          </div>
           <SkeletonBlock surface="dark" width={40} height={40} round />
         </div>
       </div>

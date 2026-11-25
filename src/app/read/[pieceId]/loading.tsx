@@ -16,17 +16,7 @@ const PARAGRAPHS = [
       { id: "p2-1", width: "100%" },
       { id: "p2-2", width: "94%" },
       { id: "p2-3", width: "100%" },
-      { id: "p2-4", width: "88%" },
-      { id: "p2-5", width: "60%" },
-    ],
-  },
-  {
-    id: "p3",
-    lines: [
-      { id: "p3-1", width: "100%" },
-      { id: "p3-2", width: "92%" },
-      { id: "p3-3", width: "97%" },
-      { id: "p3-4", width: "80%" },
+      { id: "p2-4", width: "64%" },
     ],
   },
 ];
@@ -38,7 +28,7 @@ export default function ReadLoading() {
       aria-label="Loading piece"
       style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}
     >
-      {/* Top bar matching ReadPageLayout (padding 16px 0 8px inside 0 24px, ReadToggle 156x36) */}
+      {/* Guaranteed 60px white top bar matching ReadPageLayout */}
       <div
         style={{
           maxWidth: "720px",
@@ -51,21 +41,17 @@ export default function ReadLoading() {
         <div
           style={{
             display: "flex",
-            justifyContent: "space-between",
             alignItems: "center",
+            height: "60px",
             padding: "16px 0 8px",
+            boxSizing: "border-box",
           }}
         >
           <SkeletonBlock width={32} height={32} />
-          <SkeletonBlock
-            width={156}
-            height={36}
-            style={{ border: "2px solid #000000" }}
-          />
         </div>
       </div>
 
-      {/* Centered reading column matching ReadPageLayout exact vertical rhythm */}
+      {/* Centered reading column — title + clean paragraph lines only (no guessed subtitle) */}
       <div
         style={{
           maxWidth: "720px",
@@ -78,32 +64,12 @@ export default function ReadLoading() {
           boxSizing: "border-box",
         }}
       >
-        {/* Title (32px * 1.2 = 38px) */}
-        <SkeletonBlock width="68%" height={38} />
-        {/* Subtitle (marginTop 8px, 22px tall) */}
-        <SkeletonBlock width="48%" height={22} style={{ marginTop: "8px" }} />
-        {/* Reading metadata (marginTop 12px, 20px tall) */}
-        <SkeletonBlock width={160} height={20} style={{ marginTop: "12px" }} />
+        <SkeletonBlock
+          width="60%"
+          height={38}
+          style={{ marginBottom: "48px" }}
+        />
 
-        {/* Author row (margin 16px 0 24px, 32px avatar + 10px gap) */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            margin: "16px 0 24px",
-          }}
-        >
-          <SkeletonBlock
-            width={32}
-            height={32}
-            round
-            style={{ border: "2px solid #000000" }}
-          />
-          <SkeletonBlock width={96} height={20} />
-        </div>
-
-        {/* Body paragraphs */}
         <div
           style={{
             width: "100%",
