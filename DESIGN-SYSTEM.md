@@ -220,6 +220,7 @@ All interactive elements: border/outline changes to green `#00FF66`.
 | **HeroCardOverlay** | `shared/HeroCardOverlay.tsx` | **Go-to for multi-step creation flows.** A FullScreenOverlay with a brush-art hero and a white card overlapping it. The hero renders once, so only `children` change per step. Props: `isOpen`, `onClose`, `ariaLabel`, `word` ("riff" \| "writeclub"), `cardOverlap` (`{ desktop, mobile }` px) |
 | **OverlayStepHeader** | `shared/OverlayStepHeader.tsx` | Top row of a creation-flow card: a `heading` on step 1, a back arrow (`onBack`) on later steps. Same height either way, so fields don't jump |
 | **BrushWordHero** | `shared/BrushWordHero.tsx` | The landing page's brush-reveal word ("Riff" or "write club"). Used by HeroCardOverlay and the riff join page (`JoinRiffClient`). Props: `word`, `className` |
+| **SkeletonBlock / NavBarSkeleton** | `shared/Skeleton.tsx` | Neo-Brutalist loading skeleton primitives used by route `loading.tsx` screens. Sharp `0px` corners (or `round` for `64px` avatars), `#E6E6E6` on white surfaces (`surface="light"`), `#808080` low-opacity pulse on black surfaces (`surface="dark"`). Respects `prefers-reduced-motion` |
 
 ### Decorative (`src/components/`)
 | Component | File | Use for |
@@ -300,6 +301,5 @@ All interactive elements: border/outline changes to green `#00FF66`.
 
 ## Still To Decide
 - Toast notification styles
-- Loading states / spinner component
 - Dark mode strategy
 - Additional card variants (comment card)
