@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Avatar from "@/components/shared/Avatar";
 import Badge from "@/components/shared/Badge";
+import { useTapFeedback } from "@/hooks/useTapFeedback";
 
 interface PieceCardProps {
   piece: {
@@ -46,6 +47,9 @@ export default function PieceCard({
   onClick,
 }: PieceCardProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const { isPressed, isPending, triggerPending, pointerHandlers } =
+    useTapFeedback();
+  const showPressed = isPressed || isPending;
 
   const imageUrl = piece.coverImage;
   const placeholderColor =
@@ -53,17 +57,28 @@ export default function PieceCard({
 
   return (
     <div
-      onClick={onClick}
+      onClick={() => {
+        triggerPending();
+        onClick();
+      }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      {...pointerHandlers}
       style={{
         position: "relative",
         border: "1px solid #000000",
         cursor: "pointer",
         overflow: "hidden",
         aspectRatio: "4 / 5",
-        boxShadow: isHovered ? "8px 8px 0px 0px #000000" : "none",
-        transition: "box-shadow 0.1s ease",
+        boxShadow: showPressed
+          ? "4px 4px 0px 0px #000000"
+          : isHovered
+            ? "8px 8px 0px 0px #000000"
+            : "none",
+        transform: showPressed ? "translate(4px, 4px)" : "translate(0, 0)",
+        opacity: isPending ? 0.7 : 1,
+        transition:
+          "box-shadow 0.08s ease, transform 0.08s ease, opacity 0.12s ease",
         backgroundColor: imageUrl ? undefined : placeholderColor,
       }}
     >

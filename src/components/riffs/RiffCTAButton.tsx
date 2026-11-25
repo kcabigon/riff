@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import CTAButton from "@/components/CTAButton";
+import { useTapFeedback } from "@/hooks/useTapFeedback";
 import DraftChoiceTrigger from "./DraftChoiceTrigger";
 
 interface RiffCTAButtonProps {
@@ -22,6 +23,7 @@ export default function RiffCTAButton({
   stopPropagation = false,
 }: RiffCTAButtonProps) {
   const router = useRouter();
+  const { isPending, triggerPending } = useTapFeedback();
 
   // One label for "you have no piece in this riff", whether or not a
   // RiffParticipant row exists yet. It used to split — "Let's riff" unjoined,
@@ -60,6 +62,7 @@ export default function RiffCTAButton({
   const handleClick = (e: React.MouseEvent) => {
     if (stopPropagation) e.stopPropagation();
     if (existingPieceId) {
+      triggerPending();
       router.push(`/write/${existingPieceId}`);
     }
   };
@@ -68,9 +71,10 @@ export default function RiffCTAButton({
     <CTAButton
       onClick={handleClick}
       disabled={hasSubmitted}
+      loading={isPending}
       style={hasSubmitted ? { opacity: 0.5 } : undefined}
     >
-      {label}
+      {isPending ? "Opening..." : label}
     </CTAButton>
   );
 }
