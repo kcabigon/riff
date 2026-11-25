@@ -108,9 +108,25 @@
 .riff-sk-club-banner {
   background-color: #000000;
   min-height: 320px;
-  padding: 40px 24px;
+  padding: 40px 0;
   display: flex;
   align-items: center;
+  justify-content: center;
+}
+
+.riff-sk-club-banner-inner {
+  width: 100%;
+  max-width: 396px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.riff-sk-club-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
 }
 
 .riff-sk-profile-hero {
@@ -123,14 +139,46 @@
   gap: 24px;
 }
 
+.riff-sk-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
 .riff-sk-profile-avatar {
   width: 120px;
   height: 120px;
   flex-shrink: 0;
 }
 
+.riff-sk-profile-mobile-name {
+  display: none;
+}
+
+.riff-sk-profile-desktop-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.riff-sk-profile-mobile-info {
+  display: none;
+}
+
 .riff-sk-write-mobile-toolbar {
   display: none;
+}
+
+.riff-sk-nav-pill {
+  width: 96px;
+  height: 38px;
+}
+
+.riff-sk-nav-club {
+  width: 88px;
+  height: 38px;
 }
 
 @media (max-width: 1023px) {
@@ -143,19 +191,52 @@
   .riff-sk-nav-wordmark {
     display: none;
   }
+  .riff-sk-nav-pill {
+    width: 40px;
+    height: 40px;
+  }
+  .riff-sk-nav-club {
+    width: 40px;
+    height: 40px;
+  }
   .riff-sk-club-banner {
     min-height: 200px;
     padding: 24px 24px 32px;
+    justify-content: flex-start;
+  }
+  .riff-sk-club-banner-inner {
+    max-width: 100%;
+    gap: 12px;
+  }
+  .riff-sk-club-avatar {
+    width: 40px;
+    height: 40px;
   }
   .riff-sk-profile-hero {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     padding: 12px 24px 20px;
     gap: 12px;
+  }
+  .riff-sk-profile-row {
+    gap: 16px;
   }
   .riff-sk-profile-avatar {
     width: 64px;
     height: 64px;
+  }
+  .riff-sk-profile-mobile-name {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+  .riff-sk-profile-desktop-info {
+    display: none;
+  }
+  .riff-sk-profile-mobile-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
   .riff-sk-write-mobile-toolbar {
     display: flex;

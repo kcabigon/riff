@@ -34,7 +34,7 @@ export default function WriteLoading() {
           boxSizing: "border-box",
         }}
       >
-        {/* Top bar */}
+        {/* Top bar matching WritePage (padding 16px 0 8px, PieceActionCTA ~152x38) */}
         <div
           style={{
             display: "flex",
@@ -45,12 +45,15 @@ export default function WriteLoading() {
         >
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <SkeletonBlock width={32} height={32} />
-            <SkeletonBlock width={56} height={12} />
+            <SkeletonBlock width={56} height={16} />
           </div>
           <SkeletonBlock
-            width={136}
-            height={36}
-            style={{ border: "2px solid #000000" }}
+            width={152}
+            height={38}
+            style={{
+              border: "2px solid #000000",
+              boxShadow: "4px 4px 0px 0px #000000",
+            }}
           />
         </div>
 
@@ -70,21 +73,20 @@ export default function WriteLoading() {
           <SkeletonBlock width={64} height={24} />
         </div>
 
-        {/* Centered title + subtitle + editor lines */}
+        {/* Spacer matching WritePage (24px below top bar) + centered Title/Subtitle/Body */}
         <div
           style={{
-            paddingTop: "32px",
+            paddingTop: "24px",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: "12px",
           }}
         >
-          <SkeletonBlock width="56%" height={36} />
+          <SkeletonBlock width="56%" height={38} />
           <SkeletonBlock
             width="38%"
-            height={20}
-            style={{ marginBottom: "24px" }}
+            height={24}
+            style={{ marginTop: "8px", marginBottom: "24px" }}
           />
           <div
             style={{
@@ -94,10 +96,10 @@ export default function WriteLoading() {
               gap: "12px",
             }}
           >
-            <SkeletonBlock width="100%" height={16} />
-            <SkeletonBlock width="94%" height={16} />
-            <SkeletonBlock width="98%" height={16} />
-            <SkeletonBlock width="68%" height={16} />
+            <SkeletonBlock width="100%" height={18} />
+            <SkeletonBlock width="94%" height={18} />
+            <SkeletonBlock width="98%" height={18} />
+            <SkeletonBlock width="68%" height={18} />
           </div>
         </div>
       </div>

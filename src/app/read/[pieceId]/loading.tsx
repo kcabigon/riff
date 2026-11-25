@@ -38,28 +38,34 @@ export default function ReadLoading() {
       aria-label="Loading piece"
       style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}
     >
-      {/* Top bar matching ReadPageLayout */}
+      {/* Top bar matching ReadPageLayout (padding 16px 0 8px inside 0 24px, ReadToggle 156x36) */}
       <div
         style={{
           maxWidth: "720px",
           width: "100%",
           margin: "0 auto",
-          padding: "16px 24px 8px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
+          padding: "0 24px",
           boxSizing: "border-box",
         }}
       >
-        <SkeletonBlock width={32} height={32} />
-        <SkeletonBlock
-          width={116}
-          height={32}
-          style={{ border: "2px solid #000000" }}
-        />
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "16px 0 8px",
+          }}
+        >
+          <SkeletonBlock width={32} height={32} />
+          <SkeletonBlock
+            width={156}
+            height={36}
+            style={{ border: "2px solid #000000" }}
+          />
+        </div>
       </div>
 
-      {/* Centered reading column */}
+      {/* Centered reading column matching ReadPageLayout exact vertical rhythm */}
       <div
         style={{
           maxWidth: "720px",
@@ -72,28 +78,20 @@ export default function ReadLoading() {
           boxSizing: "border-box",
         }}
       >
-        <SkeletonBlock
-          width="68%"
-          height={36}
-          style={{ marginBottom: "12px" }}
-        />
-        <SkeletonBlock
-          width="48%"
-          height={16}
-          style={{ marginBottom: "12px" }}
-        />
-        <SkeletonBlock
-          width={160}
-          height={12}
-          style={{ marginBottom: "20px" }}
-        />
+        {/* Title (32px * 1.2 = 38px) */}
+        <SkeletonBlock width="68%" height={38} />
+        {/* Subtitle (marginTop 8px, 22px tall) */}
+        <SkeletonBlock width="48%" height={22} style={{ marginTop: "8px" }} />
+        {/* Reading metadata (marginTop 12px, 20px tall) */}
+        <SkeletonBlock width={160} height={20} style={{ marginTop: "12px" }} />
 
+        {/* Author row (margin 16px 0 24px, 32px avatar + 10px gap) */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "12px",
-            marginBottom: "40px",
+            gap: "10px",
+            margin: "16px 0 24px",
           }}
         >
           <SkeletonBlock
@@ -102,9 +100,10 @@ export default function ReadLoading() {
             round
             style={{ border: "2px solid #000000" }}
           />
-          <SkeletonBlock width={96} height={16} />
+          <SkeletonBlock width={96} height={20} />
         </div>
 
+        {/* Body paragraphs */}
         <div
           style={{
             width: "100%",
@@ -123,7 +122,7 @@ export default function ReadLoading() {
               }}
             >
               {paragraph.lines.map((line) => (
-                <SkeletonBlock key={line.id} width={line.width} height={16} />
+                <SkeletonBlock key={line.id} width={line.width} height={18} />
               ))}
             </div>
           ))}

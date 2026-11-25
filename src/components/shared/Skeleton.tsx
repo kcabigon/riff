@@ -95,16 +95,16 @@ export function NavBarSkeleton({
             <span className="riff-sk-nav-wordmark">Riff</span>
           </div>
           {showCreate && (
-            <SkeletonBlock surface="dark" width={92} height={32} />
+            <SkeletonBlock surface="dark" className="riff-sk-nav-pill" />
           )}
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           {showClubDropdown && (
-            <SkeletonBlock surface="dark" width={28} height={28} />
+            <SkeletonBlock surface="dark" className="riff-sk-nav-club" />
           )}
-          <SkeletonBlock surface="dark" width={24} height={24} />
-          <SkeletonBlock surface="dark" width={32} height={32} round />
+          <SkeletonBlock surface="dark" width={32} height={32} />
+          <SkeletonBlock surface="dark" width={40} height={40} round />
         </div>
       </div>
     </nav>
