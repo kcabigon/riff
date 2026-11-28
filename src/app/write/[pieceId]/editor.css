@@ -79,6 +79,21 @@
   font-size: 20px;
 }
 
+/* Block quotes */
+.write-editor .ProseMirror blockquote {
+  margin: 0 0 1em 0;
+  padding-left: 20px;
+  border-left: 2px solid #000000;
+}
+
+.write-editor .ProseMirror blockquote p {
+  margin: 0 0 0.5em 0;
+}
+
+.write-editor .ProseMirror blockquote p:last-child {
+  margin-bottom: 0;
+}
+
 /* Lists */
 .write-editor .ProseMirror ul,
 .write-editor .ProseMirror ol {
@@ -134,7 +149,7 @@
 
 /* Selected image — green outline (write page only) */
 .write-editor .ProseMirror img.ProseMirror-selectednode {
-  outline: 2px solid #00FF66;
+  outline: 2px solid #00ff66;
 }
 
 /* Image alignment */
@@ -188,7 +203,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  background: #FFFFFF;
+  background: #ffffff;
   border: 2px solid #000000;
   box-shadow: 4px 4px 0px 0px #000000;
   padding: 8px 16px;
@@ -218,6 +233,11 @@
 
 /* Saving status pulse animation */
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
