@@ -34,7 +34,7 @@ import { useScrollDirection } from "@/hooks/useScrollDirection";
 import EmbedModal from "@/components/write/EmbedModal";
 import MediaEmbedModal from "@/components/write/MediaEmbedModal";
 import LinkPopover from "@/components/write/LinkPopover";
-import { uploadImage } from "@/lib/upload-image";
+import { uploadImage, isRiffImageUrl } from "@/lib/upload-image";
 
 const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
@@ -164,12 +164,33 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
     immediatelyRender: false,
     editorProps: {
       transformPastedHTML(html) {
-        // Pasted images are dropped, and so are their captions
-        return html
-          .replace(/<img[^>]*>/gi, "")
-          .replace(/<figcaption[^>]*>[\s\S]*?<\/figcaption>/gi, "");
+        // Images already uploaded to Riff paste as-is (copy, cut and paste
+        // within or between pieces), with their caption, size and alignment.
+        // Every other image is dropped along with its caption: images pasted
+        // from Google Docs used to crash the editor.
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        doc.querySelectorAll("img").forEach((img) => {
+          if (isRiffImageUrl(img.getAttribute("src"))) return;
+          img
+            .closest("figure")
+            ?.querySelectorAll("figcaption")
+            .forEach((caption) => caption.remove());
+          img.remove();
+        });
+        return doc.body.innerHTML;
       },
       handlePaste: (view, event) => {
+        // Copied Riff images paste through the HTML above. Some browsers also
+        // put the picture itself on the clipboard; uploading that would make a
+        // duplicate and lose the caption.
+        const pastedHtml = event.clipboardData?.getData("text/html") ?? "";
+        const hasRiffImage = Array.from(
+          new DOMParser()
+            .parseFromString(pastedHtml, "text/html")
+            .querySelectorAll("img")
+        ).some((img) => isRiffImageUrl(img.getAttribute("src")));
+        if (hasRiffImage) return false;
+
         const items = event.clipboardData?.items;
         if (items) {
           for (const item of Array.from(items)) {
