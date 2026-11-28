@@ -8,7 +8,10 @@ import {
 } from "@tiptap/react";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
-import Image from "@tiptap/extension-image";
+import {
+  RiffImage,
+  RIFF_IMAGE_OPTIONS,
+} from "@/components/editor/extensions/RiffImage";
 import Link from "@tiptap/extension-link";
 import ResizableImageView from "@/components/write/ResizableImageView";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
@@ -161,7 +164,10 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
     immediatelyRender: false,
     editorProps: {
       transformPastedHTML(html) {
-        return html.replace(/<img[^>]*>/gi, "");
+        // Pasted images are dropped, and so are their captions
+        return html
+          .replace(/<img[^>]*>/gi, "")
+          .replace(/<figcaption[^>]*>[\s\S]*?<\/figcaption>/gi, "");
       },
       handlePaste: (view, event) => {
         const items = event.clipboardData?.items;
@@ -224,36 +230,12 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
           ];
         },
       }).configure({ openOnClick: false }),
-      // Write-specific: Image with resize handles
-      Image.extend({
-        addAttributes() {
-          return {
-            ...this.parent?.(),
-            width: {
-              default: null,
-              renderHTML: (attributes) => {
-                if (!attributes.width) return {};
-                return { style: `width: ${attributes.width}` };
-              },
-              parseHTML: (element) => element.style.width || null,
-            },
-            textAlign: {
-              default: "center",
-              renderHTML: (attributes) => {
-                return { "data-align": attributes.textAlign };
-              },
-              parseHTML: (element) =>
-                element.getAttribute("data-align") || "center",
-            },
-          };
-        },
+      // Write-specific: the shared image plus resize handles and a caption box
+      RiffImage.extend({
         addNodeView() {
           return ReactNodeViewRenderer(ResizableImageView);
         },
-      }).configure({
-        inline: false,
-        allowBase64: false,
-      }),
+      }).configure(RIFF_IMAGE_OPTIONS),
       // Write-specific: placeholder + character count
       Placeholder.configure({
         placeholder: "Start typing here...",

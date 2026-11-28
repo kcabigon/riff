@@ -190,10 +190,14 @@ async function blockElementToParagraphs(el: Element): Promise<Paragraph[]> {
     }
 
     case "blockquote": {
-      // Blockquote wraps <p> tags — flatten them with indent
+      // Paragraphs are flattened with an indent; anything else in the quote
+      // (headings, lists, images) is exported as it would be outside one
       const results: Paragraph[] = [];
       for (const child of el.children) {
-        if (isElement(child) && child.name === "p") {
+        if (!isElement(child)) continue;
+        if (child.name !== "p") {
+          results.push(...(await blockElementToParagraphs(child)));
+        } else {
           results.push(
             new Paragraph({
               children: inlineNodesToRuns(child.children),
@@ -317,6 +321,31 @@ async function blockElementToParagraphs(el: Element): Promise<Paragraph[]> {
           alignment: AlignmentType.CENTER,
         }),
       ];
+    }
+
+    case "figure": {
+      // Captioned image: <figure data-image><img><figcaption>
+      const results: Paragraph[] = [];
+      const img = el.children.find(
+        (c): c is Element => isElement(c) && c.name === "img"
+      );
+      if (img) results.push(...(await blockElementToParagraphs(img)));
+      const figcaption = el.children.find(
+        (c): c is Element => isElement(c) && c.name === "figcaption"
+      );
+      const caption = figcaption ? getTextContent(figcaption).trim() : "";
+      if (caption) {
+        results.push(
+          new Paragraph({
+            children: [
+              new TextRun({ text: caption, italics: true, color: "808080" }),
+            ],
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 240 },
+          })
+        );
+      }
+      return results;
     }
 
     case "div": {
