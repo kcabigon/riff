@@ -153,16 +153,7 @@ export default async function ClubPage({
   const hasStandaloneDrafts = standaloneDraftCount > 0;
 
   if (!club) {
-    // Club is archived or user is not a member — find another active club
-    const anyMembership = await prisma.clubMember.findFirst({
-      where: { userId, club: { isArchived: false } },
-      include: { club: { select: { id: true } } },
-    });
-
-    if (anyMembership) {
-      redirect(`/clubs/${anyMembership.club.id}`);
-    }
-
+    // Club is archived or user is not a member
     redirect("/home");
   }
 
