@@ -145,23 +145,27 @@ export default function PieceJoinClient({
   };
 
   // The magic link opens in a new tab, leaving this one on "check your
-  // email". Watch for the sign-in to land (same browser, shared cookie) and
-  // carry on from here too, so going back to this tab isn't a dead end.
+  // email". When they come back to this tab, check whether sign-in landed
+  // (same browser, shared cookie) and carry on from here too, so it isn't
+  // a dead end.
   useEffect(() => {
     if (step !== "check-email") return;
-    const timer = setInterval(async () => {
+    const checkSignedIn = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch("/api/auth/session", { cache: "no-store" });
         const session = await res.json();
-        if (session?.user) {
-          clearInterval(timer);
-          window.location.assign(acceptPath);
-        }
+        if (session?.user) window.location.assign(acceptPath);
       } catch {
-        // Offline or mid-deploy — try again on the next tick.
+        // Offline or mid-deploy — try again next time they come back.
       }
-    }, 3000);
-    return () => clearInterval(timer);
+    };
+    document.addEventListener("visibilitychange", checkSignedIn);
+    window.addEventListener("focus", checkSignedIn);
+    return () => {
+      document.removeEventListener("visibilitychange", checkSignedIn);
+      window.removeEventListener("focus", checkSignedIn);
+    };
   }, [step, acceptPath]);
 
   const handleNameSubmit = async (e: React.FormEvent<HTMLFormElement>) => {

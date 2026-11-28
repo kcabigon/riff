@@ -18,33 +18,42 @@ export async function GET(
     NextResponse.redirect(new URL(path, request.url));
   const invitePage = `/pieces/${pieceId}/join`;
 
-  const session = await getSession();
-  if (!session?.user) return to(invitePage);
+  try {
+    const session = await getSession();
+    if (!session?.user) return to(invitePage);
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { firstName: true, onboardingCompleted: true },
-  });
-  if (!user) return to(invitePage);
-
-  if (!user.firstName) {
-    const next = `/pieces/${pieceId}/accept`;
-    return to(`/onboarding/name?next=${encodeURIComponent(next)}`);
-  }
-
-  // Someone who named themselves on an older flow but never finished it
-  // would otherwise be sent back to onboarding by post-login later.
-  if (!user.onboardingCompleted) {
-    await prisma.user.update({
+    const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      data: { onboardingStep: "COMPLETED", onboardingCompleted: true },
+      select: { firstName: true, onboardingCompleted: true },
     });
+    if (!user) return to(invitePage);
+
+    if (!user.firstName) {
+      const next = `/pieces/${pieceId}/accept`;
+      return to(`/onboarding/name?next=${encodeURIComponent(next)}`);
+    }
+
+    const result = await acceptPieceInvite(session.user.id, pieceId);
+
+    // Piece gone or not revealed yet: the invite page handles it.
+    // (status 400 is your own piece, which you can just read.)
+    if (!result.ok && result.status !== 400) return to(invitePage);
+
+    // Someone who named themselves on an older flow but never finished it
+    // would otherwise be sent back to onboarding by post-login later.
+    if (!user.onboardingCompleted) {
+      await prisma.user.update({
+        where: { id: session.user.id },
+        data: { onboardingStep: "COMPLETED", onboardingCompleted: true },
+      });
+    }
+
+    return to(`/read/${pieceId}`);
+  } catch (error) {
+    // Includes the rare case where this tab and the "check your email" tab
+    // accept at the same moment and one loses. The invite page sends
+    // anyone who's already a friend straight on to the piece.
+    console.error("Error accepting piece invite:", error);
+    return to(invitePage);
   }
-
-  const result = await acceptPieceInvite(session.user.id, pieceId);
-
-  // Your own piece: just read it. Any other failure (piece gone, not
-  // revealed yet) goes back to the invite page, which explains itself.
-  if (result.ok || result.status === 400) return to(`/read/${pieceId}`);
-  return to(invitePage);
 }

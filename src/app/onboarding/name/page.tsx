@@ -8,11 +8,13 @@ import PrimaryButton from "@/components/PrimaryButton";
 import Tagline from "@/components/Tagline";
 // import OnboardingProgress from "@/components/onboarding/OnboardingProgress";
 
-// Only same-site paths: "/x" yes, "//evil.com" or "/\evil.com" no.
+// Only pages on Riff itself. Let the browser resolve the address (it
+// quietly drops tabs and newlines) and keep it only if it stays on Riff.
 function safeNextPath(next: string | null): string | null {
   if (!next || !next.startsWith("/")) return null;
-  if (next.startsWith("//") || next.startsWith("/\\")) return null;
-  return next;
+  const url = new URL(next, window.location.origin);
+  if (url.origin !== window.location.origin) return null;
+  return url.pathname + url.search + url.hash;
 }
 
 export default function OnboardingNamePage() {
