@@ -59,12 +59,20 @@
 .write-editor .ProseMirror h1,
 .write-editor .ProseMirror h2,
 .write-editor .ProseMirror h3 {
-  margin: 0 0 0.5em 0;
+  margin: 32px 0 8px 0;
   padding: 0;
   color: #000000;
   font-family: var(--font-playfair), serif;
   line-height: normal;
   font-weight: bold;
+}
+
+/* No gap above a heading or quote that opens the piece */
+.write-editor .ProseMirror > h1:first-child,
+.write-editor .ProseMirror > h2:first-child,
+.write-editor .ProseMirror > h3:first-child,
+.write-editor .ProseMirror > blockquote:first-child {
+  margin-top: 0;
 }
 
 .write-editor .ProseMirror h1 {
@@ -81,7 +89,7 @@
 
 /* Block quotes */
 .write-editor .ProseMirror blockquote {
-  margin: 0 0 1em 0;
+  margin: 24px 0;
   padding-left: 20px;
   border-left: 2px solid #000000;
 }
@@ -139,12 +147,31 @@
   outline: none;
 }
 
-/* Images */
+/* Images, YouTube and Spotify all get 32px above and below.
+   Read page: the <img> sits directly in the content.
+   Write page: it's inside the resize wrapper, which carries the margin instead,
+   so the image itself must not add a second one. */
 .write-editor .ProseMirror img {
   max-width: 100%;
   height: auto;
   display: block;
-  margin: 1em auto;
+  margin: 0 auto;
+}
+
+.write-editor .ProseMirror > img {
+  margin: 32px auto;
+}
+
+.write-editor .ProseMirror .resizable-image {
+  margin: 32px 0;
+}
+
+/* No gap above media that opens the piece */
+.write-editor .ProseMirror > img:first-child,
+.write-editor .ProseMirror > :first-child .resizable-image,
+.write-editor .ProseMirror > div[data-youtube-video]:first-child,
+.write-editor .ProseMirror > .spotify-embed-wrapper:first-child {
+  margin-top: 0;
 }
 
 /* Selected image — green outline (write page only) */
@@ -172,7 +199,7 @@
 .write-editor .ProseMirror div[data-youtube-video] {
   width: 100% !important;
   max-width: 100%;
-  margin: 1em auto;
+  margin: 32px auto;
   overflow: hidden;
 }
 
@@ -185,8 +212,7 @@
 
 /* Spotify embeds */
 .write-editor .ProseMirror .spotify-embed-wrapper {
-  margin-left: auto;
-  margin-right: auto;
+  margin: 32px auto;
 }
 
 .write-editor .ProseMirror .spotify-embed-wrapper iframe {

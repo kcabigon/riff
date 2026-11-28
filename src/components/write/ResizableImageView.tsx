@@ -68,6 +68,7 @@ export default function ResizableImageView({
 
   return (
     <NodeViewWrapper
+      className="resizable-image"
       style={{
         display: "flex",
         justifyContent:
@@ -76,7 +77,6 @@ export default function ResizableImageView({
             : align === "right"
               ? "flex-end"
               : "flex-start",
-        margin: "1em 0",
       }}
     >
       <div
