@@ -1,7 +1,7 @@
 "use client";
 
 import { NodeViewWrapper, NodeViewProps } from "@tiptap/react";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { IMAGE_CAPTION_MAX_LENGTH } from "@/components/editor/extensions/RiffImage";
 
@@ -26,17 +26,44 @@ export default function ResizableImageView({
     if (!captionFocused) setCaption(savedCaption);
   }, [savedCaption, captionFocused]);
 
-  // Grow the box to fit the caption instead of scrolling inside it
-  useEffect(() => {
+  // Only show the box when there's a caption, or the image itself is clicked to
+  // add one. `selected` alone is also true while a drag selection or Cmd+A
+  // covers the image, which would pop open empty boxes mid-select.
+  const pos = getPos();
+  const isNodeSelected =
+    selected &&
+    editor.state.selection instanceof NodeSelection &&
+    editor.state.selection.from === pos;
+  const showCaption =
+    editor.isEditable &&
+    (caption.length > 0 || isNodeSelected || captionFocused);
+
+  // Grow the box to fit the caption instead of scrolling inside it. Its width
+  // isn't known until the image loads, and changes when the image is resized
+  // or the screen turns, so re-measure whenever the box's width changes.
+  const fitCaption = useCallback(() => {
     const el = captionRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
-  }, [caption, selected, captionFocused, node.attrs.width]);
+  }, []);
 
-  // Only show the box when there's a caption, or the image is selected to add one
-  const showCaption =
-    editor.isEditable && (caption.length > 0 || selected || captionFocused);
+  useEffect(() => {
+    fitCaption();
+  }, [caption, showCaption, fitCaption]);
+
+  useEffect(() => {
+    const el = captionRef.current;
+    if (!el || !showCaption) return;
+    let lastWidth = el.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.offsetWidth === lastWidth) return;
+      lastWidth = el.offsetWidth;
+      fitCaption();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [showCaption, fitCaption]);
 
   const handleCaptionChange = (value: string) => {
     // Plain text, one paragraph
@@ -45,17 +72,26 @@ export default function ResizableImageView({
     updateAttributes({ caption: clean.trim() ? clean : null });
   };
 
-  // Enter or Escape finishes the caption: put the cursor in the text after the image
+  // Enter or Escape finishes the caption: put the cursor in the text after the
+  // image, adding an empty paragraph if nothing typeable follows it.
   const leaveCaption = () => {
     captionRef.current?.blur();
-    const pos = getPos();
-    if (typeof pos !== "number") return;
-    const after = pos + node.nodeSize;
+    const imagePos = getPos();
+    if (typeof imagePos !== "number") return;
+    const after = imagePos + node.nodeSize;
     editor
       .chain()
       .focus()
-      .command(({ tr }) => {
-        tr.setSelection(TextSelection.near(tr.doc.resolve(after)));
+      .command(({ tr, state }) => {
+        // Text right after the image (a paragraph, heading…): start of it.
+        // Anything else (another image, a list, the end of the piece or quote):
+        // a new empty paragraph, so the next keystroke can't replace a node.
+        if (tr.doc.resolve(after).nodeAfter?.isTextblock) {
+          tr.setSelection(TextSelection.create(tr.doc, after + 1));
+        } else {
+          tr.insert(after, state.schema.nodes.paragraph.create());
+          tr.setSelection(TextSelection.create(tr.doc, after + 1));
+        }
         return true;
       })
       .run();
@@ -209,6 +245,8 @@ export default function ResizableImageView({
               }
             }}
             onKeyDown={(e) => {
+              // Enter that confirms a Japanese/Chinese input candidate isn't "done"
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter" || e.key === "Escape") {
                 e.preventDefault();
                 leaveCaption();

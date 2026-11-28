@@ -190,10 +190,14 @@ async function blockElementToParagraphs(el: Element): Promise<Paragraph[]> {
     }
 
     case "blockquote": {
-      // Blockquote wraps <p> tags — flatten them with indent
+      // Paragraphs are flattened with an indent; anything else in the quote
+      // (headings, lists, images) is exported as it would be outside one
       const results: Paragraph[] = [];
       for (const child of el.children) {
-        if (isElement(child) && child.name === "p") {
+        if (!isElement(child)) continue;
+        if (child.name !== "p") {
+          results.push(...(await blockElementToParagraphs(child)));
+        } else {
           results.push(
             new Paragraph({
               children: inlineNodesToRuns(child.children),

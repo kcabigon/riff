@@ -60,7 +60,17 @@ export const RiffImage = Image.extend({
 
   parseHTML() {
     return [
-      { tag: "figure[data-image]" },
+      {
+        tag: "figure[data-image]",
+        // Only a figure that still holds a real image is an image. Pasting
+        // strips <img> tags, which would otherwise leave an empty, src-less image.
+        getAttrs: (element) => {
+          const src = (element as HTMLElement)
+            .querySelector("img[src]")
+            ?.getAttribute("src");
+          return src && !src.startsWith("data:") ? null : false;
+        },
+      },
       { tag: 'img[src]:not([src^="data:"])' },
     ];
   },
@@ -70,8 +80,7 @@ export const RiffImage = Image.extend({
     const img = mergeAttributes(this.options.HTMLAttributes, HTMLAttributes);
     if (!caption) return ["img", img];
 
-    // Screen readers get the caption when the image has no alt text of its own
-    if (!img.alt) img.alt = caption;
+    // No alt copy of the caption: the <figcaption> already labels the image
     return [
       "figure",
       { "data-image": "", "data-align": node.attrs.textAlign },

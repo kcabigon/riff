@@ -164,7 +164,10 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
     immediatelyRender: false,
     editorProps: {
       transformPastedHTML(html) {
-        return html.replace(/<img[^>]*>/gi, "");
+        // Pasted images are dropped, and so are their captions
+        return html
+          .replace(/<img[^>]*>/gi, "")
+          .replace(/<figcaption[^>]*>[\s\S]*?<\/figcaption>/gi, "");
       },
       handlePaste: (view, event) => {
         const items = event.clipboardData?.items;
