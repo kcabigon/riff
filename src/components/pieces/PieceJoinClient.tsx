@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
@@ -60,6 +60,10 @@ export default function PieceJoinClient({
   const [lastName, setLastName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<"idle" | "sending" | "sent">(
+    "idle"
+  );
+  const acceptPath = `/pieces/${piece.id}/accept`;
 
   const authorName =
     piece.author.firstName ||
@@ -106,23 +110,59 @@ export default function PieceJoinClient({
     }
     setLoading(true);
     setError(null);
+    if (await sendMagicLink()) {
+      setStep("check-email");
+    } else {
+      setLoading(false);
+    }
+  };
+
+  // The link lands on /pieces/[id]/accept, which signs them in, collects a
+  // name if they're new, and opens the piece — no second trip through here.
+  const sendMagicLink = async (): Promise<boolean> => {
     try {
       const result = await signIn("resend", {
         email,
         redirect: false,
-        callbackUrl: `/pieces/${piece.id}/join`,
+        callbackUrl: acceptPath,
       });
       if (result?.error) {
         setError("Failed to send magic link. Please try again.");
-        setLoading(false);
-      } else {
-        setStep("check-email");
+        return false;
       }
+      return true;
     } catch {
       setError("Something went wrong. Please try again.");
-      setLoading(false);
+      return false;
     }
   };
+
+  const handleResend = async () => {
+    if (resendState === "sending") return;
+    setResendState("sending");
+    setError(null);
+    setResendState((await sendMagicLink()) ? "sent" : "idle");
+  };
+
+  // The magic link opens in a new tab, leaving this one on "check your
+  // email". Watch for the sign-in to land (same browser, shared cookie) and
+  // carry on from here too, so going back to this tab isn't a dead end.
+  useEffect(() => {
+    if (step !== "check-email") return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/auth/session", { cache: "no-store" });
+        const session = await res.json();
+        if (session?.user) {
+          clearInterval(timer);
+          window.location.assign(acceptPath);
+        }
+      } catch {
+        // Offline or mid-deploy — try again on the next tick.
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [step, acceptPath]);
 
   const handleNameSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -409,6 +449,44 @@ export default function PieceJoinClient({
               >
                 We sent a magic link to <strong>{email}</strong>. Click it to
                 continue.
+              </p>
+              <p
+                role="status"
+                style={{
+                  fontFamily: "var(--font-dm-sans)",
+                  fontSize: "12px",
+                  fontWeight: 300,
+                  lineHeight: 1.4,
+                  color: "#808080",
+                  margin: "16px 0 0 0",
+                }}
+              >
+                {resendState === "sent" ? (
+                  "Sent again. Check your inbox and spam."
+                ) : (
+                  <>
+                    Didn&apos;t get it?{" "}
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={resendState === "sending"}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        padding: 0,
+                        font: "inherit",
+                        color: "#000000",
+                        textDecoration: "underline",
+                        cursor:
+                          resendState === "sending" ? "default" : "pointer",
+                      }}
+                    >
+                      {resendState === "sending"
+                        ? "Sending..."
+                        : "Resend email"}
+                    </button>
+                  </>
+                )}
               </p>
             </div>
           )}

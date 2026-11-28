@@ -8,6 +8,13 @@ import PrimaryButton from "@/components/PrimaryButton";
 import Tagline from "@/components/Tagline";
 // import OnboardingProgress from "@/components/onboarding/OnboardingProgress";
 
+// Only same-site paths: "/x" yes, "//evil.com" or "/\evil.com" no.
+function safeNextPath(next: string | null): string | null {
+  if (!next || !next.startsWith("/")) return null;
+  if (next.startsWith("//") || next.startsWith("/\\")) return null;
+  return next;
+}
+
 export default function OnboardingNamePage() {
   const router = useRouter();
   const [firstName, setFirstName] = useState("");
@@ -42,8 +49,17 @@ export default function OnboardingNamePage() {
         throw new Error(data.error || "Failed to save name");
       }
 
-      // Success - onboarding is complete, home is My Riffs
-      router.push("/home");
+      // Onboarding is complete. Invite flows pass ?next= to carry on where
+      // they started (e.g. /pieces/[id]/accept); everyone else goes home.
+      // A full navigation, since `next` can be a route handler.
+      const next = safeNextPath(
+        new URLSearchParams(window.location.search).get("next")
+      );
+      if (next) {
+        window.location.assign(next);
+      } else {
+        router.push("/home");
+      }
     } catch (err: any) {
       console.error("Error saving name:", err);
       setError(err.message || "Something went wrong. Please try again.");
