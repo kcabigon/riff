@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
+import { useCallback, useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import OnboardingCard from "@/components/onboarding/OnboardingCard";
 import TextInput from "@/components/TextInput";
@@ -27,7 +27,7 @@ export default function OnboardingNamePage() {
   // Where to go once the name is saved. Invite flows pass ?next= to carry
   // on where they started (e.g. /pieces/[id]/accept); everyone else goes
   // home. A full navigation, since `next` can be a route handler.
-  const goNext = () => {
+  const goNext = useCallback(() => {
     const next = safeNextPath(
       new URLSearchParams(window.location.search).get("next")
     );
@@ -36,7 +36,7 @@ export default function OnboardingNamePage() {
     } else {
       router.push("/home");
     }
-  };
+  }, [router]);
 
   // This page can be open in two tabs (the magic link opens a new one). If
   // they fill it in over there and come back here, move on instead of
@@ -59,8 +59,7 @@ export default function OnboardingNamePage() {
       document.removeEventListener("visibilitychange", checkDone);
       window.removeEventListener("focus", checkDone);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [goNext]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
