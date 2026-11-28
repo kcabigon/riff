@@ -162,10 +162,26 @@ export async function DELETE(
       );
     }
 
-    // Remove member — clear moderatorId atomically if they were the co-host
+    // Remove member — clear moderatorId atomically if they were the co-host.
+    // Leaving before a riff reveals pulls the member out of it entirely:
+    // their participation goes, and their pieces (submitted or not) detach
+    // and fall back to their drafts. Revealed/completed riffs are left alone
+    // so they can still read what they wrote alongside the club.
+    const unrevealedRiff = {
+      clubId,
+      status: { in: ["DRAFT" as const, "ACTIVE" as const] },
+    };
     await prisma.$transaction(async (tx) => {
       await tx.clubMember.delete({
         where: { id: targetMember.id },
+      });
+
+      await tx.pieceRiff.deleteMany({
+        where: { riff: unrevealedRiff, piece: { authorId: targetUserId } },
+      });
+
+      await tx.riffParticipant.deleteMany({
+        where: { riff: unrevealedRiff, userId: targetUserId },
       });
 
       if (club.moderatorId === targetUserId) {
