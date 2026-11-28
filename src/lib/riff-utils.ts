@@ -295,6 +295,8 @@ export function isRiffFullyRead(
 // Strips HTML tags from editor content and truncates to a plain-text preview.
 export function getContentPreview(html: string, maxLength = 200): string {
   const text = html
+    // Image captions aren't part of the writing
+    .replace(/<figcaption[^>]*>[\s\S]*?<\/figcaption>/gi, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")

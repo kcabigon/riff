@@ -148,7 +148,8 @@
 }
 
 /* Images, YouTube and Spotify all get 32px above and below.
-   Read page: the <img> sits directly in the content.
+   Read page: an image sits directly in the content as an <img>, or as a
+   <figure> (image + caption) when it has a caption.
    Write page: it's inside the resize wrapper, which carries the margin instead,
    so the image itself must not add a second one. */
 .write-editor .ProseMirror img {
@@ -162,16 +163,80 @@
   margin: 32px auto;
 }
 
+/* Captioned image: as wide as the image, so the caption wraps under it */
+.write-editor .ProseMirror > figure[data-image] {
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 100%;
+  margin: 32px auto;
+}
+
+/* Read page: left / right aligned images (centered is the default above) */
+.write-editor .ProseMirror > img[data-align="left"],
+.write-editor .ProseMirror > figure[data-image][data-align="left"] {
+  margin-left: 0;
+}
+
+.write-editor .ProseMirror > img[data-align="right"],
+.write-editor .ProseMirror > figure[data-image][data-align="right"] {
+  margin-right: 0;
+}
+
 .write-editor .ProseMirror .resizable-image {
   margin: 32px 0;
 }
 
 /* No gap above media that opens the piece */
 .write-editor .ProseMirror > img:first-child,
+.write-editor .ProseMirror > figure[data-image]:first-child,
 .write-editor .ProseMirror > :first-child .resizable-image,
 .write-editor .ProseMirror > div[data-youtube-video]:first-child,
 .write-editor .ProseMirror > .spotify-embed-wrapper:first-child {
   margin-top: 0;
+}
+
+/* Image captions: the read page's <figcaption> and the write page's caption box.
+   contain: inline-size stops a long caption from widening past the image. */
+.write-editor .ProseMirror figcaption,
+.write-editor .ProseMirror .image-caption-input {
+  contain: inline-size;
+  width: 100%;
+  margin: 8px 0 0 0;
+  padding: 0;
+  color: #808080;
+  font-family: var(--font-playfair), serif;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.write-editor .ProseMirror > figure[data-image][data-align="left"] figcaption {
+  text-align: left;
+}
+
+.write-editor
+  .ProseMirror
+  > figure[data-image][data-align="center"]
+  figcaption {
+  text-align: center;
+}
+
+.write-editor .ProseMirror > figure[data-image][data-align="right"] figcaption {
+  text-align: right;
+}
+
+.write-editor .ProseMirror .image-caption-input {
+  display: block;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+}
+
+.write-editor .ProseMirror .image-caption-input::placeholder {
+  color: #cccccc;
 }
 
 /* Selected image — green outline (write page only) */

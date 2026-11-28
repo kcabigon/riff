@@ -319,6 +319,31 @@ async function blockElementToParagraphs(el: Element): Promise<Paragraph[]> {
       ];
     }
 
+    case "figure": {
+      // Captioned image: <figure data-image><img><figcaption>
+      const results: Paragraph[] = [];
+      const img = el.children.find(
+        (c): c is Element => isElement(c) && c.name === "img"
+      );
+      if (img) results.push(...(await blockElementToParagraphs(img)));
+      const figcaption = el.children.find(
+        (c): c is Element => isElement(c) && c.name === "figcaption"
+      );
+      const caption = figcaption ? getTextContent(figcaption).trim() : "";
+      if (caption) {
+        results.push(
+          new Paragraph({
+            children: [
+              new TextRun({ text: caption, italics: true, color: "808080" }),
+            ],
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 240 },
+          })
+        );
+      }
+      return results;
+    }
+
     case "div": {
       // YouTube embed: <div data-youtube-video><iframe src="...">
       if ("data-youtube-video" in el.attribs) {

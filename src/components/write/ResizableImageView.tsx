@@ -1,16 +1,65 @@
 "use client";
 
 import { NodeViewWrapper, NodeViewProps } from "@tiptap/react";
-import { useRef, useState, useCallback } from "react";
+import { TextSelection } from "@tiptap/pm/state";
+import { useRef, useState, useCallback, useEffect } from "react";
+import { IMAGE_CAPTION_MAX_LENGTH } from "@/components/editor/extensions/RiffImage";
 
 export default function ResizableImageView({
   node,
   updateAttributes,
   selected,
+  editor,
+  getPos,
 }: NodeViewProps) {
   const imgRef = useRef<HTMLImageElement>(null);
+  const captionRef = useRef<HTMLTextAreaElement>(null);
   const [isResizing, setIsResizing] = useState(false);
   const align = (node.attrs.textAlign as string) || "center";
+
+  // The caption box keeps its own copy while you type, so the cursor doesn't
+  // jump when each keystroke round-trips through the editor.
+  const savedCaption = (node.attrs.caption as string | null) ?? "";
+  const [caption, setCaption] = useState(savedCaption);
+  const [captionFocused, setCaptionFocused] = useState(false);
+  useEffect(() => {
+    if (!captionFocused) setCaption(savedCaption);
+  }, [savedCaption, captionFocused]);
+
+  // Grow the box to fit the caption instead of scrolling inside it
+  useEffect(() => {
+    const el = captionRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [caption, selected, captionFocused, node.attrs.width]);
+
+  // Only show the box when there's a caption, or the image is selected to add one
+  const showCaption =
+    editor.isEditable && (caption.length > 0 || selected || captionFocused);
+
+  const handleCaptionChange = (value: string) => {
+    // Plain text, one paragraph
+    const clean = value.replace(/\n/g, " ").slice(0, IMAGE_CAPTION_MAX_LENGTH);
+    setCaption(clean);
+    updateAttributes({ caption: clean.trim() ? clean : null });
+  };
+
+  // Enter or Escape finishes the caption: put the cursor in the text after the image
+  const leaveCaption = () => {
+    captionRef.current?.blur();
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    const after = pos + node.nodeSize;
+    editor
+      .chain()
+      .focus()
+      .command(({ tr }) => {
+        tr.setSelection(TextSelection.near(tr.doc.resolve(after)));
+        return true;
+      })
+      .run();
+  };
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -81,54 +130,92 @@ export default function ResizableImageView({
     >
       <div
         style={{
-          display: "inline-block",
-          position: "relative",
+          display: "flex",
+          flexDirection: "column",
+          width: "fit-content",
           maxWidth: "100%",
         }}
       >
-        <img
-          ref={imgRef}
-          src={node.attrs.src}
-          alt={node.attrs.alt || ""}
-          title={node.attrs.title || undefined}
+        <div
           style={{
-            display: "block",
+            display: "inline-block",
+            position: "relative",
             maxWidth: "100%",
-            height: "auto",
-            width: node.attrs.width || undefined,
-            outline: selected ? "2px solid #00FF66" : "none",
-            cursor: "pointer",
           }}
-          draggable={false}
-        />
-
-        {/* Resize handle — bottom right corner */}
-        {selected && (
-          <div
-            onMouseDown={handleMouseDown}
-            onTouchStart={handleTouchStart}
+        >
+          <img
+            ref={imgRef}
+            src={node.attrs.src}
+            alt={node.attrs.alt || ""}
+            title={node.attrs.title || undefined}
             style={{
-              position: "absolute",
-              bottom: "-8px",
-              right: "-8px",
-              width: "20px",
-              height: "20px",
-              cursor: "nwse-resize",
-              zIndex: 10,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              display: "block",
+              maxWidth: "100%",
+              height: "auto",
+              width: node.attrs.width || undefined,
+              outline: selected ? "2px solid #00FF66" : "none",
+              cursor: "pointer",
             }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/resize.svg"
-              alt="Resize"
-              width={16}
-              height={16}
-              draggable={false}
-            />
-          </div>
+            draggable={false}
+          />
+
+          {/* Resize handle — bottom right corner */}
+          {selected && (
+            <div
+              onMouseDown={handleMouseDown}
+              onTouchStart={handleTouchStart}
+              style={{
+                position: "absolute",
+                bottom: "-8px",
+                right: "-8px",
+                width: "20px",
+                height: "20px",
+                cursor: "nwse-resize",
+                zIndex: 10,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icons/resize.svg"
+                alt="Resize"
+                width={16}
+                height={16}
+                draggable={false}
+              />
+            </div>
+          )}
+        </div>
+
+        {showCaption && (
+          <textarea
+            ref={captionRef}
+            className="image-caption-input"
+            rows={1}
+            value={caption}
+            placeholder="Add a caption…"
+            maxLength={IMAGE_CAPTION_MAX_LENGTH}
+            aria-label="Image caption"
+            onChange={(e) => handleCaptionChange(e.target.value)}
+            onFocus={() => setCaptionFocused(true)}
+            onBlur={() => {
+              setCaptionFocused(false);
+              const trimmed = caption.trim();
+              if (trimmed !== caption) {
+                setCaption(trimmed);
+                updateAttributes({ caption: trimmed || null });
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === "Escape") {
+                e.preventDefault();
+                leaveCaption();
+              }
+            }}
+            style={{ textAlign: align as "left" | "center" | "right" }}
+          />
         )}
       </div>
     </NodeViewWrapper>

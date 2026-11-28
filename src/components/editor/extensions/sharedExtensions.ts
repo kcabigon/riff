@@ -2,7 +2,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import TextAlign from "@tiptap/extension-text-align";
 import Underline from "@tiptap/extension-underline";
-import Image from "@tiptap/extension-image";
+import { RiffImage, RIFF_IMAGE_OPTIONS } from "./RiffImage";
 import Youtube from "@tiptap/extension-youtube";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { FontFamily } from "@tiptap/extension-font-family";
@@ -13,8 +13,8 @@ import { Indent } from "@/components/editor/extensions/Indent";
  * Shared Tiptap extensions used by both the write page (editable)
  * and the read page (read-only). Ensures pixel-perfect fidelity.
  *
- * Note: The write page extends Image with addNodeView() for resize handles.
- * The read page uses Image without resize since it's not editable.
+ * Note: The write page extends RiffImage with addNodeView() for resize handles
+ * and the caption box. The read page uses RiffImage as-is since it's not editable.
  */
 export function getSharedExtensions() {
   return [
@@ -44,32 +44,7 @@ export function getSharedExtensions() {
     // and renders identically on the read page (which uses these same extensions).
     TextStyle,
     FontFamily.configure({ types: ["textStyle"] }),
-    Image.extend({
-      addAttributes() {
-        return {
-          ...this.parent?.(),
-          width: {
-            default: null,
-            renderHTML: (attributes) => {
-              if (!attributes.width) return {};
-              return { style: `width: ${attributes.width}` };
-            },
-            parseHTML: (element) => element.style.width || null,
-          },
-          textAlign: {
-            default: "center",
-            renderHTML: (attributes) => {
-              return { "data-align": attributes.textAlign };
-            },
-            parseHTML: (element) =>
-              element.getAttribute("data-align") || "center",
-          },
-        };
-      },
-    }).configure({
-      inline: false,
-      allowBase64: false,
-    }),
+    RiffImage.configure(RIFF_IMAGE_OPTIONS),
     Youtube.configure({
       controls: true,
       nocookie: true,
