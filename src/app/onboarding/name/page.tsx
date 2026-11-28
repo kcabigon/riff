@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import OnboardingCard from "@/components/onboarding/OnboardingCard";
 import TextInput from "@/components/TextInput";
@@ -23,6 +23,44 @@ export default function OnboardingNamePage() {
   const [lastName, setLastName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Where to go once the name is saved. Invite flows pass ?next= to carry
+  // on where they started (e.g. /pieces/[id]/accept); everyone else goes
+  // home. A full navigation, since `next` can be a route handler.
+  const goNext = () => {
+    const next = safeNextPath(
+      new URLSearchParams(window.location.search).get("next")
+    );
+    if (next) {
+      window.location.assign(next);
+    } else {
+      router.push("/home");
+    }
+  };
+
+  // This page can be open in two tabs (the magic link opens a new one). If
+  // they fill it in over there and come back here, move on instead of
+  // asking for their name again.
+  useEffect(() => {
+    const checkDone = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/users/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.user?.onboardingCompleted) goNext();
+      } catch {
+        // Offline — try again next time they come back.
+      }
+    };
+    document.addEventListener("visibilitychange", checkDone);
+    window.addEventListener("focus", checkDone);
+    return () => {
+      document.removeEventListener("visibilitychange", checkDone);
+      window.removeEventListener("focus", checkDone);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -51,17 +89,7 @@ export default function OnboardingNamePage() {
         throw new Error(data.error || "Failed to save name");
       }
 
-      // Onboarding is complete. Invite flows pass ?next= to carry on where
-      // they started (e.g. /pieces/[id]/accept); everyone else goes home.
-      // A full navigation, since `next` can be a route handler.
-      const next = safeNextPath(
-        new URLSearchParams(window.location.search).get("next")
-      );
-      if (next) {
-        window.location.assign(next);
-      } else {
-        router.push("/home");
-      }
+      goNext();
     } catch (err: any) {
       console.error("Error saving name:", err);
       setError(err.message || "Something went wrong. Please try again.");
