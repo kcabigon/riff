@@ -54,7 +54,7 @@ A private essay-sharing platform for creative communities. People write together
 **Friends & sharing**
 - Friends = clubmates, riffmates, or anyone who joined one of your pieces (see Access Model)
 - Share modal: access level, copy/open public link, **Send** a piece to specific friends by email
-- Invite friends through a piece (`/pieces/[id]/join`)
+- Invite friends through a piece (`/pieces/[id]/join`). The magic link lands on `/pieces/[id]/accept`, which becomes friends and opens the piece (through the name page first for new people), so nobody taps Let's riff twice
 
 **Profile & account**
 - Profile page: hero with avatar, bio, stats; piece grid; three-dot "Edit info"
@@ -95,6 +95,7 @@ src/app/
 ├── riffs/[id]/                   # Riff page (activity view)
 ├── riffs/[id]/join/              # Join riff by link (public; open riffs)
 ├── pieces/[id]/join/             # Accept a friend invite via a piece
+├── pieces/[id]/accept/           # Magic-link landing for piece invites (route handler, not a page)
 ├── read/[pieceId]/               # Reading page (access-gated, see Access Model)
 ├── p/[pieceId]/                  # Public read-only page
 ├── write/[pieceId]/              # Draft editor
@@ -194,6 +195,7 @@ src/lib/
 ├── names.ts                   # How people are named in emails: first names by default, full names for join announcements and bylines
 ├── html.ts                    # escapeHtml() for anything people typed that goes into an email
 ├── friends.ts                 # friendOfWhere() / isFriendOf() — the Friends access relation
+├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
