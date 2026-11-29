@@ -59,12 +59,20 @@
 .write-editor .ProseMirror h1,
 .write-editor .ProseMirror h2,
 .write-editor .ProseMirror h3 {
-  margin: 0 0 0.5em 0;
+  margin: 32px 0 8px 0;
   padding: 0;
   color: #000000;
   font-family: var(--font-playfair), serif;
   line-height: normal;
   font-weight: bold;
+}
+
+/* No gap above a heading or quote that opens the piece */
+.write-editor .ProseMirror > h1:first-child,
+.write-editor .ProseMirror > h2:first-child,
+.write-editor .ProseMirror > h3:first-child,
+.write-editor .ProseMirror > blockquote:first-child {
+  margin-top: 0;
 }
 
 .write-editor .ProseMirror h1 {
@@ -77,6 +85,27 @@
 
 .write-editor .ProseMirror h3 {
   font-size: 20px;
+}
+
+/* Block quotes */
+.write-editor .ProseMirror blockquote {
+  margin: 24px 0;
+  padding-left: 20px;
+  border-left: 2px solid #000000;
+}
+
+.write-editor .ProseMirror blockquote p {
+  margin: 0 0 0.5em 0;
+}
+
+.write-editor .ProseMirror blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Nothing adds space inside the top of a quote's border (a heading, an image…) */
+.write-editor .ProseMirror blockquote > :first-child,
+.write-editor .ProseMirror blockquote > :first-child .resizable-image {
+  margin-top: 0 !important;
 }
 
 /* Lists */
@@ -124,17 +153,105 @@
   outline: none;
 }
 
-/* Images */
+/* Images, YouTube and Spotify all get 32px above and below.
+   Read page: an image is an <img data-align>, or a <figure> (image + caption)
+   when it has a caption, at the top level or inside a quote or list.
+   Write page: it's inside the resize wrapper (whose <img> has no data-align),
+   which carries the margin instead, so the image itself must not add a second one. */
 .write-editor .ProseMirror img {
   max-width: 100%;
   height: auto;
   display: block;
-  margin: 1em auto;
+  margin: 0 auto;
+}
+
+.write-editor .ProseMirror img[data-align] {
+  margin: 32px auto;
+}
+
+/* Captioned image: as wide as the image, so the caption wraps under it */
+.write-editor .ProseMirror figure[data-image] {
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 100%;
+  margin: 32px auto;
+}
+
+.write-editor .ProseMirror figure[data-image] img {
+  margin: 0;
+}
+
+/* Read page: left / right aligned images (centered is the default above) */
+.write-editor .ProseMirror img[data-align="left"],
+.write-editor .ProseMirror figure[data-image][data-align="left"] {
+  margin-left: 0;
+}
+
+.write-editor .ProseMirror img[data-align="right"],
+.write-editor .ProseMirror figure[data-image][data-align="right"] {
+  margin-right: 0;
+}
+
+.write-editor .ProseMirror .resizable-image {
+  margin: 32px 0;
+}
+
+/* No gap above media that opens the piece */
+.write-editor .ProseMirror > img:first-child,
+.write-editor .ProseMirror > figure[data-image]:first-child,
+.write-editor .ProseMirror > :first-child .resizable-image,
+.write-editor .ProseMirror > div[data-youtube-video]:first-child,
+.write-editor .ProseMirror > .spotify-embed-wrapper:first-child {
+  margin-top: 0;
+}
+
+/* Image captions: the read page's <figcaption> and the write page's caption box.
+   contain: inline-size stops a long caption from widening past the image. */
+.write-editor .ProseMirror figcaption,
+.write-editor .ProseMirror .image-caption-input {
+  contain: inline-size;
+  width: 100%;
+  margin: 8px 0 0 0;
+  padding: 0;
+  color: #808080;
+  font-family: var(--font-playfair), serif;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.write-editor .ProseMirror figure[data-image][data-align="left"] figcaption {
+  text-align: left;
+}
+
+.write-editor
+  .ProseMirror
+  > figure[data-image][data-align="center"]
+  figcaption {
+  text-align: center;
+}
+
+.write-editor .ProseMirror figure[data-image][data-align="right"] figcaption {
+  text-align: right;
+}
+
+.write-editor .ProseMirror .image-caption-input {
+  display: block;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+}
+
+.write-editor .ProseMirror .image-caption-input::placeholder {
+  color: #cccccc;
 }
 
 /* Selected image — green outline (write page only) */
 .write-editor .ProseMirror img.ProseMirror-selectednode {
-  outline: 2px solid #00FF66;
+  outline: 2px solid #00ff66;
 }
 
 /* Image alignment */
@@ -157,7 +274,7 @@
 .write-editor .ProseMirror div[data-youtube-video] {
   width: 100% !important;
   max-width: 100%;
-  margin: 1em auto;
+  margin: 32px auto;
   overflow: hidden;
 }
 
@@ -170,8 +287,7 @@
 
 /* Spotify embeds */
 .write-editor .ProseMirror .spotify-embed-wrapper {
-  margin-left: auto;
-  margin-right: auto;
+  margin: 32px auto;
 }
 
 .write-editor .ProseMirror .spotify-embed-wrapper iframe {
@@ -188,7 +304,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  background: #FFFFFF;
+  background: #ffffff;
   border: 2px solid #000000;
   box-shadow: 4px 4px 0px 0px #000000;
   padding: 8px 16px;
@@ -218,6 +334,11 @@
 
 /* Saving status pulse animation */
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }

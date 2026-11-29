@@ -120,6 +120,32 @@ export const allButtons: ToolbarButtonConfig[] = [
       </svg>
     ),
   },
+  // Headings + quote
+  ...([1, 2, 3] as const).map(
+    (level): ToolbarButtonConfig => ({
+      key: `heading${level}`,
+      title: `Heading ${level}`,
+      isActive: (editor) => editor.isActive("heading", { level }),
+      action: (editor) => editor.chain().focus().toggleHeading({ level }).run(),
+      icon: (active) => (
+        <TextLabel text={`H${level}`} bold color={active ? "#fff" : "#000"} />
+      ),
+    })
+  ),
+  {
+    key: "blockquote",
+    title: "Quote",
+    isActive: (editor) => editor.isActive("blockquote"),
+    action: (editor) => editor.chain().focus().toggleBlockquote().run(),
+    icon: (active) => (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path
+          d="M6 17h3l2-4V7H5v6h3l-2 4zm8 0h3l2-4V7h-6v6h3l-2 4z"
+          fill={active ? "#fff" : "#000"}
+        />
+      </svg>
+    ),
+  },
   // Lists
   {
     key: "bulletList",

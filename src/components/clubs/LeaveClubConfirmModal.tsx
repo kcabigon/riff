@@ -87,7 +87,8 @@ export default function LeaveClubConfirmModal({
             lineHeight: 1.6,
           }}
         >
-          Your pieces stay on your profile — nothing is deleted.
+          Nothing is deleted. Pieces in riffs that haven&apos;t been revealed
+          yet go back to your drafts.
         </p>
       </div>
 

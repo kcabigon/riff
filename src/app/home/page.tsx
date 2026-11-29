@@ -41,8 +41,20 @@ export default async function MyRiffsPage() {
     // to read soon after reveal), so it's fetched in full. COMPLETED riffs
     // are the unbounded-growth bucket and are paginated separately below
     // (pastRiffsPage) — see the comment on getCompletedRiffsPage.
+    // Active club riffs only count while the user is still in the club —
+    // leaving cleans these up, but older leftovers would otherwise linger.
     prisma.riffParticipant.findMany({
-      where: { userId, riff: { status: { not: "COMPLETED" } } },
+      where: {
+        userId,
+        riff: {
+          status: { not: "COMPLETED" },
+          OR: [
+            { clubId: null },
+            { status: "REVEALED" },
+            { club: { members: { some: { userId } } } },
+          ],
+        },
+      },
       include: { riff: { include: RIFF_INCLUDE } },
     }),
     prisma.club.findMany({
