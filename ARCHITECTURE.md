@@ -48,6 +48,7 @@ A private essay-sharing platform for creative communities. People write together
 **Reading & comments**
 - Read page (Tiptap read-only), reading metadata ("X min read • date"), prev/next piece navigation
 - Text-selection-anchored comments with sidebar, popover, mobile compose modal, reply threads; comments stay anchored after edits
+- **Emoji reactions** — five one-tap reactions (✨✍️ craft, ❤️ felt, 💯 resonance, 😮 surprise, 😂 humor) that sit where Post goes while the comment box is empty. A reaction is a regular comment whose text is the emoji (no schema change), so it counts, notifies and re-anchors like any comment. In riff mode each reacted passage gets a small sticker of its emoji at the end of its highlight; selecting the passage shows who reacted (first names, you first) in the margin or the mobile comment modal, where you tap to add yours or take it back. Reactions save in the background (`useCommentReactions`), take no replies, and each emotion has its own motion (`reactions.css`)
 - Public read-only links (`/p/[pieceId]`)
 - **Riff in motion (Beta)** — bespoke immersive WebGL/Web Audio reader, gated to one piece (see Experiments)
 
@@ -73,6 +74,8 @@ A private essay-sharing platform for creative communities. People write together
 
 ### Known Gaps / In Progress
 - **Daily cron is a stopgap**: `/api/cron/daily-notifications` runs the comment digest, riff reminders, reading reminders and the club cadence sweep side by side (`?only=` and `?dryRun=1` for safe manual runs). The unified digest engine in `NOTIFICATIONS-PRD.md` is not started.
+- **Reactions in the riff activity feed**: the feed shows each reaction as its own card. Like the read page, reactions take no replies (the comment create route refuses them, and a reaction that already has replies can't be taken back). Grouping them into one line per passage is the planned follow-up.
+- **Stacked images share an image comment's anchor**: an image comment stores the length of the text before the image, so two images with no text between them get the same position, and comments and reactions on the second land on the first.
 - **Unused schema**: `Collection`, `CollectionPiece`, `CollectionCollaborator`, `Jam`, `JamRead`, and `ClubInvite` exist in the schema but no code queries them. `PieceVisibilitySettings` is reused for one thing only: a `PRIVATE` row means the author hid that piece from their profile (display only, access is unchanged). Club joins use the link itself, not `ClubInvite` tokens.
 
 ---
@@ -155,7 +158,8 @@ src/components/
 ├── pieces/        # PieceJoinClient
 ├── read/          # ReadPageLayout, ReadOnlyEditor, ReadToggle, ReadingProgress, PieceNavigation,
 │                  # CommentAnchor, CommentButton, CommentPopover, CommentSidebar, CommentModal,
-│                  # CommentComposeModal, ReplyThread, MotionExperienceCTA, StrangeCaseExperience
+│                  # CommentComposeModal, ReplyThread, ReactionPicker, ReactionRow, reactions.css,
+│                  # MotionExperienceCTA, StrangeCaseExperience
 ├── write/         # WritePage, DraftCard, PieceActionCTA, PieceConfirmModal, PublishConfirmModal,
 │                  # SubmitConfirmModal, CoverImageModal, EmbedModal, MediaEmbedModal, LinkPopover,
 │                  # ResizableImageView, toolbar/{StickyToolbar, ToolbarButton, toolbarButtons, FontControl}
@@ -183,7 +187,8 @@ src/hooks/
 ├── useCreationOverlay.ts      # Open/close a create-riff/club overlay, then go to what was created
 ├── useTextSelection.ts        # Text selection detection
 ├── useThemeColor.ts           # Update iOS Safari status bar color
-└── useScrollDirection.ts      # Hide-on-scroll for auto-hiding nav bars
+├── useScrollDirection.ts      # Hide-on-scroll for auto-hiding nav bars
+└── useCommentReactions.ts     # Add/remove an emoji reaction instantly, saving in the background
 
 src/lib/
 ├── prisma.ts                  # Prisma singleton
@@ -197,6 +202,7 @@ src/lib/
 ├── friends.ts                 # friendOfWhere() / isFriendOf() — the Friends access relation
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
+├── reactions.ts               # The five emoji reactions; groups them by passage for stickers and the margin
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
 ├── comment-notifications.ts   # Daily comment digest job
