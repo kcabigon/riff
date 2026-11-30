@@ -12,6 +12,7 @@ interface PieceCardProps {
     coverImage?: string | null;
     wordCount?: number;
     commentCount?: number;
+    reactionCount?: number;
     author?: {
       id: string;
       name: string | null;
@@ -45,6 +46,8 @@ export default function PieceCard({
   label,
   onClick,
 }: PieceCardProps) {
+  const commentCount = piece.commentCount ?? 0;
+  const reactionCount = piece.reactionCount ?? 0;
   const [isHovered, setIsHovered] = useState(false);
 
   const imageUrl = piece.coverImage;
@@ -90,10 +93,16 @@ export default function PieceCard({
       />
 
       {/* Own piece — comment count top-right */}
-      {isOwnPiece && (piece.commentCount ?? 0) > 0 && (
+      {isOwnPiece && commentCount + reactionCount > 0 && (
         <Badge variant="yellow" style={{ zIndex: 2 }}>
-          {piece.commentCount}{" "}
-          {piece.commentCount === 1 ? "comment" : "comments"}
+          {[
+            commentCount > 0 &&
+              `${commentCount} ${commentCount === 1 ? "comment" : "comments"}`,
+            reactionCount > 0 &&
+              `${reactionCount} ${reactionCount === 1 ? "reaction" : "reactions"}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Badge>
       )}
 

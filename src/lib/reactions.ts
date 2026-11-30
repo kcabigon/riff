@@ -186,3 +186,23 @@ export function stickerItems(members: { content: string }[]): StickerItem[] {
     members.some((m) => m.content.trim() === r.emoji)
   ).map((r) => ({ key: r.key, emoji: r.emoji }));
 }
+
+// Every reaction's exact stored text, for database filters (comments are
+// saved trimmed, and a reaction's whole text is its emoji)
+export const REACTION_CONTENTS: string[] = REACTIONS.map((r) => r.emoji);
+
+// "2 comments and 3 reactions", "1 new reaction", "4 new comments": counts
+// that tell written comments from reactions. Both zero reads as "0 comments".
+export function describeCounts(
+  comments: number,
+  reactions: number,
+  adjective = ""
+): string {
+  const word = (n: number, noun: string, withAdjective: boolean) =>
+    `${n} ${withAdjective && adjective ? `${adjective} ` : ""}${noun}${n === 1 ? "" : "s"}`;
+  const parts: string[] = [];
+  if (comments > 0 || reactions === 0)
+    parts.push(word(comments, "comment", true));
+  if (reactions > 0) parts.push(word(reactions, "reaction", comments === 0));
+  return parts.join(" and ");
+}

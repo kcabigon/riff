@@ -9,6 +9,7 @@ import {
   isAuthoredBy,
   type RiffContributor,
 } from "@/lib/riff-utils";
+import { isReaction, REACTION_CONTENTS } from "@/lib/reactions";
 
 export async function generateMetadata({
   params,
@@ -102,10 +103,14 @@ export default async function RiffPage({
               author: {
                 select: { id: true, name: true, avatarUrl: true },
               },
+              // Written comments only; reactions are counted apart
               _count: {
                 select: {
                   comments: {
-                    where: { riffId: id },
+                    where: {
+                      riffId: id,
+                      content: { notIn: REACTION_CONTENTS },
+                    },
                   },
                 },
               },
@@ -189,6 +194,7 @@ export default async function RiffPage({
   let isFirstReveal = false;
   const hasNewCommentsMap: Record<string, boolean> = {};
   let contributionData: RiffContributor[] = [];
+  const reactionCountByPiece: Record<string, number> = {};
   if (riff.status === "REVEALED") {
     // Reads, comments, and the contribution-strip membership list are three
     // independent queries — none depends on another — so they run as one
@@ -205,7 +211,13 @@ export default async function RiffPage({
       // you last read it" flags and every author's total comment count.
       prisma.comment.findMany({
         where: { riffId: id },
-        select: { pieceId: true, createdAt: true, authorId: true },
+        select: {
+          pieceId: true,
+          createdAt: true,
+          authorId: true,
+          content: true,
+          parentId: true,
+        },
       }),
       // Contribution strip data — club members for club riffs, participants for clubless
       riff.clubId
@@ -254,9 +266,17 @@ export default async function RiffPage({
     // new members browsing past riffs) should not see the "moment you've been waiting for" modal
     isFirstReveal = !isAdmin && reads.length === 0 && isJoined;
 
+    // Written comments and reactions (one-tap emoji) counted apart
     const commentCountMap: Record<string, number> = {};
+    const reactionCountMap: Record<string, number> = {};
     for (const c of allComments) {
-      commentCountMap[c.authorId] = (commentCountMap[c.authorId] ?? 0) + 1;
+      if (c.parentId === null && isReaction(c.content)) {
+        reactionCountMap[c.authorId] = (reactionCountMap[c.authorId] ?? 0) + 1;
+        reactionCountByPiece[c.pieceId] =
+          (reactionCountByPiece[c.pieceId] ?? 0) + 1;
+      } else {
+        commentCountMap[c.authorId] = (commentCountMap[c.authorId] ?? 0) + 1;
+      }
     }
 
     // For each piece the user has read, check if any comment is newer than
@@ -283,6 +303,7 @@ export default async function RiffPage({
         user: m.user,
         readCount: readCountMap[m.user.id] ?? 0,
         commentCount: commentCountMap[m.user.id] ?? 0,
+        reactionCount: reactionCountMap[m.user.id] ?? 0,
         piecesToRead: Math.max(
           submittedPieces.length -
             (submittedPieceAuthorIds.has(m.user.id) ? 1 : 0),
@@ -314,6 +335,7 @@ export default async function RiffPage({
           ...pr.piece,
           updatedAt: pr.piece.updatedAt.toISOString(),
           commentCount: pr.piece._count?.comments ?? 0,
+          reactionCount: reactionCountByPiece[pr.piece.id] ?? 0,
           _count: undefined,
           // Plain-text preview — only computed (and only sent) for the
           // viewer's own unsubmitted piece, same privacy rule as the club
