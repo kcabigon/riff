@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { SkeletonBlock } from "@/components/shared/Skeleton";
 
 const PARAGRAPHS = [
@@ -28,7 +29,7 @@ export default function ReadLoading() {
       aria-label="Loading piece"
       style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}
     >
-      {/* Guaranteed 60px white top bar matching ReadPageLayout */}
+      {/* Guaranteed 60px white top bar matching ReadPageLayout with real back arrow */}
       <div
         style={{
           maxWidth: "720px",
@@ -47,11 +48,18 @@ export default function ReadLoading() {
             boxSizing: "border-box",
           }}
         >
-          <SkeletonBlock width={32} height={32} />
+          <Image
+            src="/icons/back_arrow.svg"
+            alt=""
+            width={32}
+            height={32}
+            style={{ display: "block" }}
+          />
         </div>
       </div>
 
-      {/* Centered reading column — title + clean paragraph lines only (no guessed subtitle) */}
+      {/* Centered reading column — matches ReadPageLayout's guaranteed rows:
+          title, reading metadata (12px top margin), and author row (16px/24px margin) */}
       <div
         style={{
           maxWidth: "720px",
@@ -64,11 +72,37 @@ export default function ReadLoading() {
           boxSizing: "border-box",
         }}
       >
+        <SkeletonBlock width="60%" height={38} />
+
         <SkeletonBlock
-          width="60%"
-          height={38}
-          style={{ marginBottom: "48px" }}
+          width={120}
+          height={14}
+          style={{ marginTop: "12px", marginBottom: "4px" }}
         />
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "10px",
+            margin: "16px 0 24px",
+          }}
+        >
+          <div
+            aria-hidden="true"
+            style={{
+              width: "32px",
+              height: "32px",
+              borderRadius: "64px",
+              border: "1px solid #000000",
+              backgroundColor: "#E6E6E6",
+              flexShrink: 0,
+              boxSizing: "border-box",
+            }}
+          />
+          <SkeletonBlock width={100} height={16} />
+        </div>
 
         <div
           style={{

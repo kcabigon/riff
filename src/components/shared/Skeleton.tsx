@@ -1,5 +1,6 @@
 import type React from "react";
 import Image from "next/image";
+import CreatePillButton from "@/components/clubs/CreatePillButton";
 
 interface SkeletonBlockProps {
   width?: number | string;
@@ -47,13 +48,19 @@ export function SkeletonBlock({
   );
 }
 
+interface NavBarSkeletonProps {
+  /** Matches NavBar's Create pill on /home so it doesn't pop in late. */
+  showCreate?: boolean;
+}
+
 /**
  * Anchored black top-bar shell matching NavBar's exact 80px height
- * (16px top/bottom padding + 48px inner row from NotificationBell's 40px icon
- * + 4px padding) so navigating between pages never shifts the header by even 1px.
- * Only renders guaranteed elements (logo + wordmark left; bell + avatar right).
+ * (16px top/bottom padding + 48px NotificationBell row) and static chrome:
+ * real Riff logo + wordmark, optional Create pill, real yellow notification
+ * bell icon, and light-gray white-bordered 40px avatar circle (matching
+ * <Avatar size={40} borderColor="#FFFFFF" /> with no dark-to-light flash).
  */
-export function NavBarSkeleton() {
+export function NavBarSkeleton({ showCreate = false }: NavBarSkeletonProps) {
   return (
     <nav
       aria-hidden="true"
@@ -78,15 +85,23 @@ export function NavBarSkeleton() {
           gap: "16px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <Image
-            src="/images/landing/riff_logo.svg"
-            alt="Riff"
-            width={55}
-            height={36}
-            priority
-          />
-          <span className="riff-sk-nav-wordmark">Riff</span>
+        <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <Image
+              src="/images/landing/riff_logo.svg"
+              alt="Riff"
+              width={55}
+              height={36}
+              priority
+            />
+            <span className="riff-sk-nav-wordmark">Riff</span>
+          </div>
+
+          {showCreate && (
+            <div style={{ pointerEvents: "none" }}>
+              <CreatePillButton label="Create" icon="plus" iconLeading />
+            </div>
+          )}
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
@@ -94,14 +109,31 @@ export function NavBarSkeleton() {
             style={{
               width: "48px",
               height: "48px",
+              padding: "4px",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              boxSizing: "border-box",
             }}
           >
-            <SkeletonBlock surface="dark" width={28} height={28} />
+            <Image
+              src="/icons/notification.svg"
+              alt=""
+              width={40}
+              height={40}
+            />
           </div>
-          <SkeletonBlock surface="dark" width={40} height={40} round />
+          <div
+            style={{
+              width: "40px",
+              height: "40px",
+              borderRadius: "64px",
+              border: "2px solid #FFFFFF",
+              backgroundColor: "#E6E6E6",
+              flexShrink: 0,
+              boxSizing: "border-box",
+            }}
+          />
         </div>
       </div>
     </nav>

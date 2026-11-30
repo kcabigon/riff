@@ -7,7 +7,7 @@ export default function HomeLoading() {
       aria-label="Loading home feed"
       style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}
     >
-      <NavBarSkeleton />
+      <NavBarSkeleton showCreate />
 
       <div
         style={{

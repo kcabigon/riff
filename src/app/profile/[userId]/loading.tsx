@@ -7,15 +7,20 @@ export default function ProfileLoading() {
       aria-label="Loading profile"
       style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}
     >
-      {/* Guaranteed black header + hero band (avatar + name only) */}
+      {/* Guaranteed black header + hero band (light-gray white-bordered avatar
+          matching real ProfileHeader Avatar so it never flashes dark → light) */}
       <div style={{ backgroundColor: "#000000" }}>
         <NavBarSkeleton />
 
         <div className="riff-sk-profile-hero">
-          <SkeletonBlock
-            surface="dark"
-            round
-            className="riff-sk-profile-avatar"
+          <div
+            aria-hidden="true"
+            className="riff-sk-profile-avatar riff-sk-round"
+            style={{
+              backgroundColor: "#E6E6E6",
+              border: "2px solid #FFFFFF",
+              boxSizing: "border-box",
+            }}
           />
           <SkeletonBlock surface="dark" width={180} height={36} />
         </div>
