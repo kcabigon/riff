@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Avatar from "@/components/shared/Avatar";
 import CommentButton from "./CommentButton";
+import ReactionPicker from "./ReactionPicker";
 
 interface CommentAuthor {
   id: string;
@@ -41,6 +42,9 @@ interface CommentComposeModalProps {
   clubId: string | null;
   quoteColor?: string;
   onSubmit: (comment: NewComment) => void;
+  // Reactions save in the background (see useCommentReactions), so the box
+  // closes on tap instead of waiting for the save
+  onReact: (emoji: string) => void;
   onClose: () => void;
 }
 
@@ -52,6 +56,7 @@ export default function CommentComposeModal({
   clubId,
   quoteColor = "#01EFFC",
   onSubmit,
+  onReact,
   onClose,
 }: CommentComposeModalProps) {
   const [text, setText] = useState("");
@@ -92,15 +97,18 @@ export default function CommentComposeModal({
     }, 100);
   }, []);
 
+  const hasText = text.trim().length > 0;
+
   const handleSubmit = async () => {
-    if (!text.trim() || submitting) return;
+    const content = text.trim();
+    if (!content || submitting) return;
     setSubmitting(true);
     try {
       const res = await fetch("/api/comments/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: text.trim(),
+          content,
           pieceId,
           riffId,
           clubId,
@@ -230,6 +238,7 @@ export default function CommentComposeModal({
           style={{
             display: "flex",
             justifyContent: "flex-end",
+            alignItems: "center",
             gap: "8px",
             padding: "12px 16px",
             borderTop: "1px solid #E6E6E6",
@@ -250,13 +259,21 @@ export default function CommentComposeModal({
           >
             Cancel
           </button>
-          <CommentButton
-            onClick={handleSubmit}
-            disabled={!text.trim()}
-            loading={submitting}
-          >
-            Post
-          </CommentButton>
+          {hasText ? (
+            <span className="comment-action-fade" style={{ display: "flex" }}>
+              <CommentButton onClick={handleSubmit} loading={submitting}>
+                Post
+              </CommentButton>
+            </span>
+          ) : (
+            <ReactionPicker
+              onPick={(emoji) => {
+                onReact(emoji);
+                onClose();
+              }}
+              disabled={submitting}
+            />
+          )}
         </div>
       </div>
     </>

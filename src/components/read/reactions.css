@@ -356,3 +356,22 @@
     display: none;
   }
 }
+
+/* A reaction sticker on an image: pinned over the image's top-right corner
+   (ReadOnlyEditor places it), on a small chip so it reads on any photo. The
+   chip carries the commenter's highlight tint, like a passage's sticker. */
+.image-reaction-sticker {
+  position: absolute;
+  transform: translate(-75%, -40%) rotate(-6deg);
+  padding: 4px 8px;
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.image-reaction-sticker .reaction-sticker {
+  margin-left: 0;
+  vertical-align: baseline;
+  transform: none;
+}
