@@ -167,7 +167,7 @@ export default function PiecesGrid({
                     ? formatSubmittedDate(piece.displayDate)
                     : undefined
                 }
-                onClick={handleClick ?? (() => {})}
+                onClick={handleClick}
               />
             </div>
           );

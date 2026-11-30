@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import AvatarStack from "@/components/shared/AvatarStack";
 import { useProfileNavigation } from "@/hooks/useProfileNavigation";
+import { useTapFeedback } from "@/hooks/useTapFeedback";
 import {
   getRiffDisplayTitle,
   getSubmittedPieces,
@@ -88,6 +89,9 @@ export default function RiffEventCard({
 }: RiffEventCardProps) {
   const [isCardHovered, setIsCardHovered] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const { isPressed, isPending, triggerPending, pointerHandlers } =
+    useTapFeedback();
+  const showPressed = isPressed || isPending;
   const router = useRouter();
   const handleAvatarClick = useProfileNavigation();
   const deadlinePassed = isPastDeadline(riff.deadline ?? null);
@@ -123,6 +127,7 @@ export default function RiffEventCard({
   const handleCardClick = () => {
     // Only ever rendered for ACTIVE (pre-reveal) riffs — a club riff's home
     // while it's being written is the club page, not the standalone one.
+    triggerPending();
     router.push(
       !isClubless && club.id ? `/clubs/${club.id}` : `/riffs/${riff.id}`
     );
@@ -161,6 +166,7 @@ export default function RiffEventCard({
       onClick={handleCardClick}
       onMouseEnter={() => setIsCardHovered(true)}
       onMouseLeave={() => setIsCardHovered(false)}
+      {...pointerHandlers}
       className="riff-event-card"
       style={{
         position: "relative",
@@ -171,10 +177,17 @@ export default function RiffEventCard({
         overflow: "hidden",
         minHeight: "240px",
         backgroundColor: "#FFFFFF",
-        boxShadow: isCardHovered
-          ? "8px 8px 0px 0px #01EFFC"
-          : "8px 8px 0px 0px #000000",
-        transition: "box-shadow 0.1s ease",
+        boxShadow: showPressed
+          ? isCardHovered
+            ? "4px 4px 0px 0px #01EFFC"
+            : "4px 4px 0px 0px #000000"
+          : isCardHovered
+            ? "8px 8px 0px 0px #01EFFC"
+            : "8px 8px 0px 0px #000000",
+        transform: showPressed ? "translate(4px, 4px)" : "translate(0, 0)",
+        opacity: isPending ? 0.7 : 1,
+        transition:
+          "box-shadow 0.08s ease, transform 0.08s ease, opacity 0.12s ease",
       }}
     >
       {/* Background — club banner, or the flat fallback showing through */}
@@ -353,7 +366,10 @@ export default function RiffEventCard({
                   Joined by
                 </p>
               )}
-              <div style={{ display: "flex", alignItems: "center" }}>
+              <div
+                data-no-card-press
+                style={{ display: "flex", alignItems: "center" }}
+              >
                 <AvatarStack
                   users={riff.participants
                     .slice(0, MAX_AVATARS)
