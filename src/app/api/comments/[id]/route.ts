@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
+import { isReaction } from "@/lib/reactions";
 
 // PATCH /api/comments/[id] - Update comment (author only)
 export async function PATCH(
@@ -93,6 +94,21 @@ export async function DELETE(
         { error: "Only the comment author can delete this comment" },
         { status: 403 }
       );
+    }
+
+    // A reaction that has replies (left before reactions stopped taking
+    // them) is a conversation now: taking it back would delete the replies
+    // with it, so it stays
+    if (comment.parentId === null && isReaction(comment.content)) {
+      const replies = await prisma.comment.count({
+        where: { parentId: commentId },
+      });
+      if (replies > 0) {
+        return NextResponse.json(
+          { error: "This reaction has replies, so it can't be removed" },
+          { status: 409 }
+        );
+      }
     }
 
     // The piece author gets one unread "new comment" notification per piece,
