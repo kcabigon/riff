@@ -366,7 +366,10 @@ export default function RiffEventCard({
                   Joined by
                 </p>
               )}
-              <div style={{ display: "flex", alignItems: "center" }}>
+              <div
+                data-no-card-press
+                style={{ display: "flex", alignItems: "center" }}
+              >
                 <AvatarStack
                   users={riff.participants
                     .slice(0, MAX_AVATARS)

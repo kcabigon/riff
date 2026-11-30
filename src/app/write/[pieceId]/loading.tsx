@@ -22,7 +22,74 @@ export default function WriteLoading() {
         style={{ position: "fixed" }}
       />
 
-      {/* Guaranteed 720px white writing sheet */}
+      {/* Top bar — fixed on mobile (with mobile toolbar row), sticky 720px on desktop */}
+      <div className="riff-sk-write-topbar">
+        <div
+          style={{
+            maxWidth: "720px",
+            width: "100%",
+            margin: "0 auto",
+            padding: "0 24px",
+            boxSizing: "border-box",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "16px 0 8px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <Image
+                src="/icons/back_arrow.svg"
+                alt=""
+                width={32}
+                height={32}
+                style={{ display: "block" }}
+              />
+              <SkeletonBlock width={48} height={14} />
+            </div>
+
+            {/* Mirrors PieceActionCTA (padding 10px 32px, 12px text, 2px black border, 4px green shadow) */}
+            <div
+              aria-hidden="true"
+              style={{
+                padding: "10px 32px",
+                border: "2px solid #000000",
+                backgroundColor: "#FFFFFF",
+                boxShadow: "4px 4px 0px 0px #00FF66",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                boxSizing: "border-box",
+              }}
+            >
+              <SkeletonBlock width={80} height={15} />
+            </div>
+          </div>
+
+          {/* Mobile toolbar divider matching WritePage */}
+          <div
+            className="riff-sk-write-mobile-toolbar"
+            style={{
+              borderBottom: "2px solid #000000",
+              paddingTop: "8px",
+              paddingBottom: "8px",
+              gap: "12px",
+              alignItems: "center",
+            }}
+          >
+            <SkeletonBlock width={28} height={24} />
+            <SkeletonBlock width={28} height={24} />
+            <SkeletonBlock width={28} height={24} />
+            <SkeletonBlock width={64} height={24} />
+          </div>
+        </div>
+      </div>
+
+      {/* Guaranteed 720px white writing sheet matching WritePage spacer & vertical rhythm */}
       <div
         style={{
           width: "100%",
@@ -35,47 +102,8 @@ export default function WriteLoading() {
           boxSizing: "border-box",
         }}
       >
-        {/* Top bar matching WritePage: real back arrow + PieceActionCTA slot */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "16px 0 8px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <Image
-              src="/icons/back_arrow.svg"
-              alt=""
-              width={32}
-              height={32}
-              style={{ display: "block" }}
-            />
-            <SkeletonBlock width={48} height={14} />
-          </div>
-
-          {/* Mirrors PieceActionCTA (padding 10px 32px, 12px text, 2px black border, 4px green shadow) */}
-          <div
-            aria-hidden="true"
-            style={{
-              padding: "10px 32px",
-              border: "2px solid #000000",
-              backgroundColor: "#FFFFFF",
-              boxShadow: "4px 4px 0px 0px #00FF66",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxSizing: "border-box",
-            }}
-          >
-            <SkeletonBlock width={80} height={15} />
-          </div>
-        </div>
-
-        {/* Exact WritePage vertical rhythm so body lines start at the same y:
-            24px spacer → 38px title → 8px + 24px subtitle → 12px + 20px word count → 32px spacer */}
-        <div style={{ height: "24px" }} />
+        {/* Exact WritePage spacer: 24px desktop / 140px mobile */}
+        <div className="riff-sk-write-spacer" />
 
         <div
           style={{

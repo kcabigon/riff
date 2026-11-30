@@ -130,6 +130,23 @@
   flex-shrink: 0;
 }
 
+.riff-sk-write-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  width: 100%;
+  max-width: 720px;
+  background-color: #ffffff;
+}
+
+.riff-sk-write-mobile-toolbar {
+  display: none;
+}
+
+.riff-sk-write-spacer {
+  height: 24px;
+}
+
 @media (max-width: 1023px) {
   .riff-sk-grid-3 {
     grid-template-columns: repeat(2, 1fr);
@@ -152,6 +169,18 @@
   .riff-sk-profile-avatar {
     width: 64px;
     height: 64px;
+  }
+  .riff-sk-write-topbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    max-width: 100%;
+  }
+  .riff-sk-write-mobile-toolbar {
+    display: flex;
+  }
+  .riff-sk-write-spacer {
+    height: 140px;
   }
   .riff-sk-desktop-only {
     display: none;

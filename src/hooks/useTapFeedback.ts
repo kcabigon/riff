@@ -57,9 +57,12 @@ export function useTapFeedback(options: UseTapFeedbackOptions = {}) {
     onPointerDown: (e: React.PointerEvent) => {
       // Ignore secondary mouse buttons (e.g. right-click)
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      // Don't depress a card when the user presses a nested button or link
+      // Don't depress a card when the user presses a nested button, link, or
+      // element with its own click handler (e.g. participant avatars).
       if (e.target instanceof HTMLElement && e.target !== e.currentTarget) {
-        const nestedInteractive = e.target.closest("button, a");
+        const nestedInteractive = e.target.closest(
+          "button, a, [data-no-card-press]"
+        );
         if (
           nestedInteractive &&
           nestedInteractive !== e.currentTarget &&
