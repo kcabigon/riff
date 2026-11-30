@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import Avatar from "@/components/shared/Avatar";
 import { useProfileNavigation } from "@/hooks/useProfileNavigation";
+import { useTapFeedback } from "@/hooks/useTapFeedback";
 import type { FriendSummary } from "@/lib/friends";
 
 interface FriendsRowProps {
@@ -15,6 +16,62 @@ interface FriendsRowProps {
 }
 
 const FADE_PX = 48;
+
+function FriendTile({
+  friend,
+  label,
+  onSelect,
+}: {
+  friend: FriendSummary;
+  label: string;
+  onSelect: (id: string) => void;
+}) {
+  const { isPressed, isPending, triggerPending, pointerHandlers } =
+    useTapFeedback();
+
+  return (
+    <button
+      onClick={() => {
+        triggerPending();
+        onSelect(friend.id);
+      }}
+      {...pointerHandlers}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: "8px",
+        background: "none",
+        border: "none",
+        padding: 0,
+        cursor: "pointer",
+        flexShrink: 0,
+        width: "74px",
+        transform:
+          isPressed || isPending ? "translate(2px, 2px)" : "translate(0, 0)",
+        opacity: isPending ? 0.7 : 1,
+        transition: "transform 0.08s ease, opacity 0.12s ease",
+      }}
+    >
+      <Avatar user={friend} size={64} style={{ cursor: "pointer" }} />
+      <span
+        style={{
+          fontFamily: "var(--font-dm-sans)",
+          fontSize: "12px",
+          fontWeight: 300,
+          color: "#000000",
+          textAlign: "center",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          width: "100%",
+        }}
+      >
+        {label}
+      </span>
+    </button>
+  );
+}
 
 // Horizontal-scroll row of people you've shared a club or riff with — the
 // circular avatar + name-below layout borrows from Instagram Stories, kept
@@ -91,39 +148,12 @@ export default function FriendsRow({
         }}
       >
         {friends.map((friend) => (
-          <button
+          <FriendTile
             key={friend.id}
-            onClick={() => handleClick(friend.id)}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "8px",
-              background: "none",
-              border: "none",
-              padding: 0,
-              cursor: "pointer",
-              flexShrink: 0,
-              width: "74px",
-            }}
-          >
-            <Avatar user={friend} size={64} style={{ cursor: "pointer" }} />
-            <span
-              style={{
-                fontFamily: "var(--font-dm-sans)",
-                fontSize: "12px",
-                fontWeight: 300,
-                color: "#000000",
-                textAlign: "center",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                width: "100%",
-              }}
-            >
-              {firstName(friend)}
-            </span>
-          </button>
+            friend={friend}
+            label={firstName(friend)}
+            onSelect={handleClick}
+          />
         ))}
 
         {canInvite && (

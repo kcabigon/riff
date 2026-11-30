@@ -383,7 +383,7 @@ export default function AdminDashboard({
           </section>
         </div>
 
-        {/* Recent Users */}
+        {/* All Users */}
         <section>
           <h2
             style={{
@@ -394,7 +394,7 @@ export default function AdminDashboard({
               margin: "0 0 24px 0",
             }}
           >
-            Recent Users
+            All Users
           </h2>
           <div
             style={{

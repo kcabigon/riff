@@ -34,7 +34,6 @@ export async function GET() {
       }),
       prisma.user.findMany({
         orderBy: { createdAt: "desc" },
-        take: 10,
         select: {
           firstName: true,
           lastName: true,
