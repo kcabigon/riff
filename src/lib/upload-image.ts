@@ -8,6 +8,16 @@ const ALLOWED_TYPES = new Set([
 
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
 
+// Every image uploaded to Riff lives in the public "images" bucket of a Supabase
+// project (dev and production are different projects, so match the path, not
+// one host). Anything else — Google Docs, other websites — isn't ours.
+const RIFF_IMAGE_URL =
+  /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/images\//i;
+
+export function isRiffImageUrl(src: string | null | undefined): boolean {
+  return !!src && RIFF_IMAGE_URL.test(src);
+}
+
 // Uploads a file or blob directly to Supabase Storage via a server-issued
 // signed URL, bypassing Vercel's 4.5MB serverless body limit.
 export async function uploadImage(

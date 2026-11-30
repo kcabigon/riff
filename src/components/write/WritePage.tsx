@@ -8,7 +8,10 @@ import {
 } from "@tiptap/react";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
-import Image from "@tiptap/extension-image";
+import {
+  RiffImage,
+  RIFF_IMAGE_OPTIONS,
+} from "@/components/editor/extensions/RiffImage";
 import Link from "@tiptap/extension-link";
 import ResizableImageView from "@/components/write/ResizableImageView";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
@@ -31,7 +34,7 @@ import { useScrollDirection } from "@/hooks/useScrollDirection";
 import EmbedModal from "@/components/write/EmbedModal";
 import MediaEmbedModal from "@/components/write/MediaEmbedModal";
 import LinkPopover from "@/components/write/LinkPopover";
-import { uploadImage } from "@/lib/upload-image";
+import { uploadImage, isRiffImageUrl } from "@/lib/upload-image";
 
 const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
@@ -161,9 +164,33 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
     immediatelyRender: false,
     editorProps: {
       transformPastedHTML(html) {
-        return html.replace(/<img[^>]*>/gi, "");
+        // Images already uploaded to Riff paste as-is (copy, cut and paste
+        // within or between pieces), with their caption, size and alignment.
+        // Every other image is dropped along with its caption: images pasted
+        // from Google Docs used to crash the editor.
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        doc.querySelectorAll("img").forEach((img) => {
+          if (isRiffImageUrl(img.getAttribute("src"))) return;
+          img
+            .closest("figure")
+            ?.querySelectorAll("figcaption")
+            .forEach((caption) => caption.remove());
+          img.remove();
+        });
+        return doc.body.innerHTML;
       },
       handlePaste: (view, event) => {
+        // Copied Riff images paste through the HTML above. Some browsers also
+        // put the picture itself on the clipboard; uploading that would make a
+        // duplicate and lose the caption.
+        const pastedHtml = event.clipboardData?.getData("text/html") ?? "";
+        const hasRiffImage = Array.from(
+          new DOMParser()
+            .parseFromString(pastedHtml, "text/html")
+            .querySelectorAll("img")
+        ).some((img) => isRiffImageUrl(img.getAttribute("src")));
+        if (hasRiffImage) return false;
+
         const items = event.clipboardData?.items;
         if (items) {
           for (const item of Array.from(items)) {
@@ -224,36 +251,12 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
           ];
         },
       }).configure({ openOnClick: false }),
-      // Write-specific: Image with resize handles
-      Image.extend({
-        addAttributes() {
-          return {
-            ...this.parent?.(),
-            width: {
-              default: null,
-              renderHTML: (attributes) => {
-                if (!attributes.width) return {};
-                return { style: `width: ${attributes.width}` };
-              },
-              parseHTML: (element) => element.style.width || null,
-            },
-            textAlign: {
-              default: "center",
-              renderHTML: (attributes) => {
-                return { "data-align": attributes.textAlign };
-              },
-              parseHTML: (element) =>
-                element.getAttribute("data-align") || "center",
-            },
-          };
-        },
+      // Write-specific: the shared image plus resize handles and a caption box
+      RiffImage.extend({
         addNodeView() {
           return ReactNodeViewRenderer(ResizableImageView);
         },
-      }).configure({
-        inline: false,
-        allowBase64: false,
-      }),
+      }).configure(RIFF_IMAGE_OPTIONS),
       // Write-specific: placeholder + character count
       Placeholder.configure({
         placeholder: "Start typing here...",
