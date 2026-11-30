@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import Avatar from "@/components/shared/Avatar";
 import { useProfileNavigation } from "@/hooks/useProfileNavigation";
+import { useTapFeedback } from "@/hooks/useTapFeedback";
 import type { FriendSummary } from "@/lib/friends";
 
 interface FriendsRowProps {
@@ -21,6 +16,62 @@ interface FriendsRowProps {
 }
 
 const FADE_PX = 48;
+
+function FriendTile({
+  friend,
+  label,
+  onSelect,
+}: {
+  friend: FriendSummary;
+  label: string;
+  onSelect: (id: string) => void;
+}) {
+  const { isPressed, isPending, triggerPending, pointerHandlers } =
+    useTapFeedback();
+
+  return (
+    <button
+      onClick={() => {
+        triggerPending();
+        onSelect(friend.id);
+      }}
+      {...pointerHandlers}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: "8px",
+        background: "none",
+        border: "none",
+        padding: 0,
+        cursor: "pointer",
+        flexShrink: 0,
+        width: "74px",
+        transform:
+          isPressed || isPending ? "translate(2px, 2px)" : "translate(0, 0)",
+        opacity: isPending ? 0.7 : 1,
+        transition: "transform 0.08s ease, opacity 0.12s ease",
+      }}
+    >
+      <Avatar user={friend} size={64} style={{ cursor: "pointer" }} />
+      <span
+        style={{
+          fontFamily: "var(--font-dm-sans)",
+          fontSize: "12px",
+          fontWeight: 300,
+          color: "#000000",
+          textAlign: "center",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          width: "100%",
+        }}
+      >
+        {label}
+      </span>
+    </button>
+  );
+}
 
 // Horizontal-scroll row of people you've shared a club or riff with — the
 // circular avatar + name-below layout borrows from Instagram Stories, kept
@@ -37,39 +88,6 @@ export default function FriendsRow({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
-  const [pressedFriendId, setPressedFriendId] = useState<string | null>(null);
-  const [pendingFriendId, setPendingFriendId] = useState<string | null>(null);
-  const pendingTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const clear = () => {
-      if (pendingTimerRef.current !== null) {
-        window.clearTimeout(pendingTimerRef.current);
-        pendingTimerRef.current = null;
-      }
-      setPendingFriendId(null);
-      setPressedFriendId(null);
-    };
-    window.addEventListener("pageshow", clear);
-    return () => {
-      window.removeEventListener("pageshow", clear);
-      if (pendingTimerRef.current !== null) {
-        window.clearTimeout(pendingTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleFriendTap = (friendId: string) => {
-    setPendingFriendId(friendId);
-    if (pendingTimerRef.current !== null) {
-      window.clearTimeout(pendingTimerRef.current);
-    }
-    pendingTimerRef.current = window.setTimeout(() => {
-      setPendingFriendId(null);
-      pendingTimerRef.current = null;
-    }, 4000);
-    handleClick(friendId);
-  };
 
   // Same edge check as HorizontalScrollRow: 1px of slack, since scrollLeft is
   // fractional on zoomed/high-DPI screens.
@@ -129,58 +147,14 @@ export default function FriendsRow({
           overflowX: "auto",
         }}
       >
-        {friends.map((friend) => {
-          const isPressed = pressedFriendId === friend.id;
-          const isPending = pendingFriendId === friend.id;
-          return (
-            <button
-              key={friend.id}
-              onClick={() => handleFriendTap(friend.id)}
-              onPointerDown={(e) => {
-                if (e.pointerType === "mouse" && e.button !== 0) return;
-                setPressedFriendId(friend.id);
-              }}
-              onPointerUp={() => setPressedFriendId(null)}
-              onPointerLeave={() => setPressedFriendId(null)}
-              onPointerCancel={() => setPressedFriendId(null)}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "8px",
-                background: "none",
-                border: "none",
-                padding: 0,
-                cursor: "pointer",
-                flexShrink: 0,
-                width: "74px",
-                transform:
-                  isPressed || isPending
-                    ? "translate(2px, 2px)"
-                    : "translate(0, 0)",
-                opacity: isPending ? 0.55 : 1,
-                transition: "transform 0.08s ease, opacity 0.12s ease",
-              }}
-            >
-              <Avatar user={friend} size={64} style={{ cursor: "pointer" }} />
-              <span
-                style={{
-                  fontFamily: "var(--font-dm-sans)",
-                  fontSize: "12px",
-                  fontWeight: 300,
-                  color: "#000000",
-                  textAlign: "center",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  width: "100%",
-                }}
-              >
-                {firstName(friend)}
-              </span>
-            </button>
-          );
-        })}
+        {friends.map((friend) => (
+          <FriendTile
+            key={friend.id}
+            friend={friend}
+            label={firstName(friend)}
+            onSelect={handleClick}
+          />
+        ))}
 
         {canInvite && (
           <button

@@ -23,7 +23,7 @@ interface PieceCardProps {
   hasNewComments?: boolean;
   isOwnPiece?: boolean;
   label?: string;
-  onClick: () => void;
+  onClick?: () => void;
 }
 
 // Placeholder colors for pieces without images. Intentional pastel rotation.
@@ -49,7 +49,8 @@ export default function PieceCard({
   const [isHovered, setIsHovered] = useState(false);
   const { isPressed, isPending, triggerPending, pointerHandlers } =
     useTapFeedback();
-  const showPressed = isPressed || isPending;
+  const isInteractive = Boolean(onClick);
+  const showPressed = isInteractive && (isPressed || isPending);
 
   const imageUrl = piece.coverImage;
   const placeholderColor =
@@ -57,26 +58,30 @@ export default function PieceCard({
 
   return (
     <div
-      onClick={() => {
-        triggerPending();
-        onClick();
-      }}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      {...pointerHandlers}
+      onClick={
+        onClick
+          ? () => {
+              triggerPending();
+              onClick();
+            }
+          : undefined
+      }
+      onMouseEnter={isInteractive ? () => setIsHovered(true) : undefined}
+      onMouseLeave={isInteractive ? () => setIsHovered(false) : undefined}
+      {...(isInteractive ? pointerHandlers : {})}
       style={{
         position: "relative",
         border: "1px solid #000000",
-        cursor: "pointer",
+        cursor: isInteractive ? "pointer" : "default",
         overflow: "hidden",
         aspectRatio: "4 / 5",
         boxShadow: showPressed
           ? "4px 4px 0px 0px #000000"
-          : isHovered
+          : isInteractive && isHovered
             ? "8px 8px 0px 0px #000000"
             : "none",
         transform: showPressed ? "translate(4px, 4px)" : "translate(0, 0)",
-        opacity: isPending ? 0.7 : 1,
+        opacity: isInteractive && isPending ? 0.7 : 1,
         transition:
           "box-shadow 0.08s ease, transform 0.08s ease, opacity 0.12s ease",
         backgroundColor: imageUrl ? undefined : placeholderColor,

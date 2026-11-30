@@ -98,7 +98,7 @@ export function NavBarSkeleton({ showCreate = false }: NavBarSkeletonProps) {
           </div>
 
           {showCreate && (
-            <div style={{ pointerEvents: "none" }}>
+            <div inert style={{ pointerEvents: "none" }}>
               <CreatePillButton label="Create" icon="plus" iconLeading />
             </div>
           )}

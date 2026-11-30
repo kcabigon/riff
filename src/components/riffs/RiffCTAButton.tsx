@@ -74,7 +74,7 @@ export default function RiffCTAButton({
       loading={isPending}
       style={hasSubmitted ? { opacity: 0.5 } : undefined}
     >
-      {isPending ? "Opening..." : label}
+      {label}
     </CTAButton>
   );
 }
