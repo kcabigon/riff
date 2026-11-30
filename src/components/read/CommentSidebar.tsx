@@ -671,7 +671,13 @@ export default function CommentSidebar({
       maxBottom = Math.max(maxBottom, top + getCardHeight(item.id));
     }
     setMinHeight(maxBottom + 40);
-  }, [placedComments, contentColumnRef, pendingSelection, activeHighlightIds]);
+  }, [
+    comments,
+    placedComments,
+    contentColumnRef,
+    pendingSelection,
+    activeHighlightIds,
+  ]);
 
   // Recalculate on mount, scroll, resize, and when comments change
   useEffect(() => {
