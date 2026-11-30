@@ -1,9 +1,36 @@
 "use client";
 
 import { useRef, useEffect, useCallback } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, Extension } from "@tiptap/react";
+import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import "@/app/write/[pieceId]/editor.css";
+
+// Comment highlights are drawn as ProseMirror decorations, so the editor
+// renders the <mark> elements itself. Wrapping text in marks by hand swapped
+// out text nodes ProseMirror still pointed at, and its next selection sync
+// then cancelled the reader's click-and-drag in that paragraph.
+const commentHighlightsKey = new PluginKey<DecorationSet>("commentHighlights");
+
+const CommentHighlights = Extension.create({
+  name: "commentHighlights",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<DecorationSet>({
+        key: commentHighlightsKey,
+        state: {
+          init: () => DecorationSet.empty,
+          apply: (tr, old) =>
+            tr.getMeta(commentHighlightsKey) ?? old.map(tr.mapping, tr.doc),
+        },
+        props: {
+          decorations: (state) => commentHighlightsKey.getState(state),
+        },
+      }),
+    ];
+  },
+});
 
 interface CommentData {
   id: string;
@@ -36,6 +63,8 @@ export { AUTHOR_COLORS };
 // splits text nodes and attempt to restore its stored selection onto an offset
 // that no longer exists, producing an IndexSizeError. It goes through multiple
 // Selection/Range methods, so patch all of them once at module load.
+// Highlights are decorations now and no longer split text nodes, so this is
+// likely unneeded; it stays until that's confirmed on mobile.
 if (typeof window !== "undefined") {
   function swallowIndexSizeError(fn: () => void) {
     try {
@@ -119,6 +148,32 @@ function buildTextNodeMap(root: Element) {
   return nodes;
 }
 
+// Text offset of an image: the length of all text before it. Image comments
+// store this as their selectionStart.
+function getImageCharOffset(root: Element, img: Element): number {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let offset = 0;
+  while (walker.nextNode()) {
+    if (
+      img.compareDocumentPosition(walker.currentNode) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+    ) {
+      break;
+    }
+    offset += (walker.currentNode.textContent || "").length;
+  }
+  return offset;
+}
+
+// A captioned image and its caption count as one thing to comment on: the
+// caption's <img>, or null when the node isn't inside a caption.
+function captionImage(node: Node | null): HTMLImageElement | null {
+  const el = node instanceof Element ? node : node?.parentElement;
+  return (
+    el?.closest("figcaption")?.closest("figure")?.querySelector("img") ?? null
+  );
+}
+
 export default function ReadOnlyEditor({
   content,
   comments,
@@ -136,7 +191,7 @@ export default function ReadOnlyEditor({
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: getSharedExtensions(),
+    extensions: [...getSharedExtensions(), CommentHighlights],
     content,
     editable: false,
   });
@@ -152,26 +207,27 @@ export default function ReadOnlyEditor({
     }
   }, [editor, onEditorReady]);
 
-  // Inject comment highlights via DOM manipulation
+  // Draw comment highlights (decorations) and image comment outlines
   useEffect(() => {
     if (!editor || !containerRef.current) return;
 
     const proseMirror = containerRef.current.querySelector(".ProseMirror");
     if (!proseMirror) return;
 
-    // Preserve scroll position during DOM manipulation
+    // Preserve scroll position while highlights and outlines redraw
     const scrollY = window.scrollY;
 
-    // Remove existing marks
-    proseMirror.querySelectorAll("mark[data-comment-id]").forEach((m) => {
-      const parent = m.parentNode;
-      if (parent) {
-        while (m.firstChild) parent.insertBefore(m.firstChild, m);
-        parent.removeChild(m);
-      }
-    });
-    // Normalize text nodes after unwrapping marks
-    proseMirror.normalize();
+    // Hand ProseMirror the highlight decorations to draw (none clears them)
+    const decorations: Decoration[] = [];
+    const applyDecorations = () => {
+      if (editor.isDestroyed) return;
+      editor.view.dispatch(
+        editor.state.tr.setMeta(
+          commentHighlightsKey,
+          DecorationSet.create(editor.state.doc, decorations)
+        )
+      );
+    };
 
     // Reset image comment styles
     proseMirror.querySelectorAll("img[data-comment-id]").forEach((img) => {
@@ -182,7 +238,10 @@ export default function ReadOnlyEditor({
       el.style.cursor = "";
     });
 
-    if (!isRiffMode) return;
+    if (!isRiffMode) {
+      applyDecorations();
+      return;
+    }
 
     // Build author → color map
     const authorColors = buildAuthorColorMap(comments);
@@ -230,18 +289,35 @@ export default function ReadOnlyEditor({
       });
     }
 
-    if (allHighlights.length === 0) return;
+    if (allHighlights.length === 0) {
+      applyDecorations();
+      return;
+    }
 
-    // Sort by selectionStart descending so we inject from back to front
-    // This prevents offset drift when DOM is mutated
+    // Back to front, the order highlights have always been built in
     const sorted = [...allHighlights].sort(
       (a, b) => b.selectionStart - a.selectionStart
     );
 
-    for (const highlight of sorted) {
-      const textNodes = buildTextNodeMap(proseMirror);
-      const fullText = textNodes.map((t) => t.node.textContent).join("");
+    const outlineImage = (
+      img: HTMLElement,
+      highlight: (typeof allHighlights)[number]
+    ) => {
+      img.setAttribute("data-comment-id", highlight.id);
+      img.style.outline = `3px solid ${highlight.isActive || highlight.isPending ? highlight.color : hexToRgba(highlight.color, 0.5)}`;
+      img.style.outlineOffset = "2px";
+      img.style.cursor = "pointer";
+    };
+    const captionComments: {
+      img: HTMLImageElement;
+      highlight: (typeof allHighlights)[number];
+    }[] = [];
 
+    // Decorations don't change the page text, so one map serves every highlight
+    const textNodes = buildTextNodeMap(proseMirror);
+    const fullText = textNodes.map((t) => t.node.textContent).join("");
+
+    for (const highlight of sorted) {
       // Try exact position first, then nearby window, then full search as last resort
       let idx = -1;
       const text = highlight.selectedText;
@@ -273,7 +349,14 @@ export default function ReadOnlyEditor({
       const selStart = idx;
       const selEnd = idx + highlight.selectedText.length;
 
-      // Find text nodes that overlap and wrap them
+      const background =
+        highlight.isActive || highlight.isPending
+          ? hexToRgba(highlight.color, 0.4)
+          : hexToRgba(highlight.color, 0.2);
+
+      // Highlight each overlapping text node's share of the range
+      let marked = false;
+      let inCaptionOf: HTMLImageElement | null = null;
       for (const tn of textNodes) {
         if (tn.end <= selStart || tn.start >= selEnd) continue;
 
@@ -284,27 +367,43 @@ export default function ReadOnlyEditor({
         );
         if (nodeStart >= nodeEnd) continue;
 
+        // Caption text belongs to its image, which has no text positions
+        // inside it to decorate; image comments outline the image instead
+        const capImg = captionImage(tn.node);
+        if (capImg) {
+          inCaptionOf = capImg;
+          continue;
+        }
+
         try {
-          const range = document.createRange();
-          range.setStart(tn.node, nodeStart);
-          range.setEnd(tn.node, nodeEnd);
-
-          const mark = document.createElement("mark");
-          mark.setAttribute("data-comment-id", highlight.id);
-          mark.style.background =
-            highlight.isActive || highlight.isPending
-              ? hexToRgba(highlight.color, 0.4)
-              : hexToRgba(highlight.color, 0.2);
-          mark.style.cursor = "pointer";
-          mark.style.padding = "0";
-          mark.style.transition = "background 0.15s ease";
-
-          range.surroundContents(mark);
+          const from = editor.view.posAtDOM(tn.node, nodeStart);
+          const to = editor.view.posAtDOM(tn.node, nodeEnd);
+          if (from >= to) continue;
+          decorations.push(
+            Decoration.inline(from, to, {
+              nodeName: "mark",
+              "data-comment-id": highlight.id,
+              style: `background: ${background}; cursor: pointer; padding: 0; transition: background 0.15s ease;`,
+            })
+          );
+          marked = true;
         } catch {
-          // surroundContents can throw if range crosses element boundaries
+          // posAtDOM throws for a node outside the document; skip it
           continue;
         }
       }
+
+      // A comment made on caption words before captions counted as their
+      // image: outline the image, so it still has a place on the page
+      if (!marked && inCaptionOf) {
+        captionComments.push({ img: inCaptionOf, highlight });
+      }
+    }
+
+    applyDecorations();
+
+    for (const { img, highlight } of captionComments) {
+      outlineImage(img, highlight);
     }
 
     // Highlight images that have comments
@@ -340,15 +439,10 @@ export default function ReadOnlyEditor({
           closestImg = img;
         }
       }
-      if (closestImg) {
-        closestImg.setAttribute("data-comment-id", highlight.id);
-        closestImg.style.outline = `3px solid ${highlight.isActive || highlight.isPending ? highlight.color : hexToRgba(highlight.color, 0.5)}`;
-        closestImg.style.outlineOffset = "2px";
-        closestImg.style.cursor = "pointer";
-      }
+      if (closestImg) outlineImage(closestImg, highlight);
     }
 
-    // Restore scroll position after DOM manipulation
+    // Restore scroll position after the redraw
     window.scrollTo(0, scrollY);
   }, [
     editor,
@@ -362,12 +456,18 @@ export default function ReadOnlyEditor({
   // Handle clicks on highlights and images
   const handleClick = useCallback(
     (e: MouseEvent) => {
-      // Bug fix: if the user has text selected they're drag-selecting —
-      // let handleSelectionEnd take over instead of firing a highlight click
-      const sel = window.getSelection();
-      if (sel && !sel.isCollapsed) return;
-
       const target = e.target as HTMLElement;
+      // A caption counts as its image
+      const img = target.tagName === "IMG" ? target : captionImage(target);
+
+      // Bug fix: if the user has text selected they're drag-selecting —
+      // let handleSelectionEnd take over instead of firing a highlight click.
+      // The one selection that isn't a drag: once the reader has clicked into
+      // the piece, ProseMirror selects a clicked image as a whole node.
+      const sel = window.getSelection();
+      const imageNodeSelected =
+        !!img && editor?.state.selection instanceof NodeSelection;
+      if (sel && !sel.isCollapsed && !imageNodeSelected) return;
 
       // Collect ALL marks at this click point (not just the innermost one).
       // elementsFromPoint returns elements top-to-bottom in z-order, so we get
@@ -397,41 +497,25 @@ export default function ReadOnlyEditor({
       }
 
       // Check for image click in riff mode
-      if (isRiffMode && target.tagName === "IMG") {
+      if (isRiffMode && img) {
         e.stopPropagation();
-        const existingCommentId = target.getAttribute("data-comment-id");
-        // First click: activate existing comment. Second click: open new compose
+        const existingCommentId = img.getAttribute("data-comment-id");
+        // First click: activate existing comment. Second click: open new compose.
+        // "__pending__" is the reader's own unsent comment, not one to activate.
         if (
           existingCommentId &&
+          existingCommentId !== "__pending__" &&
           !activeHighlightIds.includes(existingCommentId)
         ) {
           onHighlightClick([existingCommentId]);
           return;
         }
         if (!onImageComment) return;
-        const rect = target.getBoundingClientRect();
-        // Calculate the character offset of the image in the text flow
         const proseMirror = containerRef.current?.querySelector(".ProseMirror");
-        let charOffset = 0;
-        if (proseMirror) {
-          const walker = document.createTreeWalker(
-            proseMirror,
-            NodeFilter.SHOW_TEXT
-          );
-          // Walk text nodes until we pass the image's position in the DOM
-          while (walker.nextNode()) {
-            const textNode = walker.currentNode;
-            // Check if this text node comes after the image
-            if (
-              target.compareDocumentPosition(textNode) &
-              Node.DOCUMENT_POSITION_FOLLOWING
-            ) {
-              break;
-            }
-            charOffset += (textNode.textContent || "").length;
-          }
-        }
-        onImageComment(rect, charOffset);
+        onImageComment(
+          img.getBoundingClientRect(),
+          proseMirror ? getImageCharOffset(proseMirror, img) : 0
+        );
       }
     },
     [
@@ -440,6 +524,7 @@ export default function ReadOnlyEditor({
       isRiffMode,
       onImageComment,
       activeHighlightIds,
+      editor,
     ]
   );
 
@@ -454,6 +539,10 @@ export default function ReadOnlyEditor({
     if (!selection || selection.isCollapsed || selection.rangeCount === 0)
       return;
 
+    // A clicked image is selected as a whole node; with a caption its text
+    // reads as selected, but it's an image click, which handleClick handles
+    if (editor?.state.selection instanceof NodeSelection) return;
+
     const range = selection.getRangeAt(0);
     const text = selection.toString().trim();
     if (!text) return;
@@ -464,6 +553,15 @@ export default function ReadOnlyEditor({
       !proseMirror.contains(range.endContainer)
     )
       return;
+
+    // Text selected inside one caption comments on the image, not the text.
+    // Drop the selection; the click that follows this mouseup reaches
+    // handleClick, which treats the caption as its image.
+    const startImg = captionImage(range.startContainer);
+    if (startImg && startImg === captionImage(range.endContainer)) {
+      selection.removeAllRanges();
+      return;
+    }
 
     const start = getCharOffset(
       proseMirror as HTMLElement,
@@ -478,7 +576,7 @@ export default function ReadOnlyEditor({
 
     const rect = range.getBoundingClientRect();
     onSelection({ text, start, end, rect });
-  }, [isRiffMode, onSelection]);
+  }, [isRiffMode, onSelection, editor]);
 
   // Attach event listeners
   useEffect(() => {
