@@ -95,6 +95,37 @@ export async function DELETE(
       );
     }
 
+    // The piece author gets one unread "new comment" notification per piece,
+    // attached to the first new comment; later comments don't add another.
+    // Deleting that comment would delete the notification with it (cascade)
+    // and leave the comments after it with none, so hand it to the next one.
+    // Reactions are one-tap undo, so this comes up often.
+    if (comment.parentId === null) {
+      const unread = await prisma.notification.findMany({
+        where: { type: "NEW_COMMENT", commentId, isRead: false },
+        select: { id: true, recipientId: true },
+      });
+      for (const n of unread) {
+        const next = await prisma.comment.findFirst({
+          where: {
+            pieceId: comment.pieceId,
+            parentId: null,
+            id: { not: commentId },
+            authorId: { not: n.recipientId },
+            createdAt: { gte: comment.createdAt },
+          },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, authorId: true },
+        });
+        if (next) {
+          await prisma.notification.update({
+            where: { id: n.id },
+            data: { commentId: next.id, actorId: next.authorId },
+          });
+        }
+      }
+    }
+
     // Delete comment (cascades to replies)
     await prisma.comment.delete({
       where: { id: commentId },
