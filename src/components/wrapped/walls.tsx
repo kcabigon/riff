@@ -19,9 +19,11 @@ const SECONDS_PER_TILE = 2.6;
 export function WrappedPieceCard({
   piece,
   author,
+  size,
 }: {
   piece: WrappedPiece;
   author: WrappedPerson;
+  size: "medium" | "small";
 }) {
   return (
     <PieceCard
@@ -36,6 +38,7 @@ export function WrappedPieceCard({
         },
       }}
       isRead
+      size={size}
     />
   );
 }
@@ -63,7 +66,11 @@ export function LibraryWall({
             className="wr-pop"
             style={{ "--d": `${350 + i * 70}ms` } as CSSProperties}
           >
-            <WrappedPieceCard piece={p} author={person(p.authorId)} />
+            <WrappedPieceCard
+              piece={p}
+              author={person(p.authorId)}
+              size="small"
+            />
           </div>
         ))}
       </div>
@@ -111,7 +118,11 @@ export function LibraryWall({
                   aria-hidden={copy === 1}
                   style={{ paddingBottom: 8 }}
                 >
-                  <WrappedPieceCard piece={p} author={person(p.authorId)} />
+                  <WrappedPieceCard
+                    piece={p}
+                    author={person(p.authorId)}
+                    size="small"
+                  />
                 </div>
               ))
             )}

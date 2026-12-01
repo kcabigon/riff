@@ -1069,7 +1069,11 @@ function TopPieces<T extends WrappedPiece>({
             flexShrink: 0,
           }}
         >
-          <WrappedPieceCard piece={first} author={person(first.authorId)} />
+          <WrappedPieceCard
+            piece={first}
+            author={person(first.authorId)}
+            size="medium"
+          />
           <span
             style={{
               position: "absolute",
