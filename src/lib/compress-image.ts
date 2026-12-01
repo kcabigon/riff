@@ -20,6 +20,31 @@ const JPEG_QUALITY = 0.85;
 // re-encode never makes an image worse for no saving.
 const SKIP_BELOW_BYTES = 300 * 1024;
 
+// Shrinking a lot in one step (a 4000px photo to a 512px avatar) looks jagged
+// in some browsers, Safari especially. Halving repeatedly until the image is
+// within 2x of the target keeps edges smooth; the caller does the last step.
+function halveUntilClose(
+  source: CanvasImageSource & { width: number; height: number },
+  targetWidth: number,
+  targetHeight: number
+): CanvasImageSource {
+  let current = source;
+  while (
+    current.width / 2 >= targetWidth &&
+    current.height / 2 >= targetHeight
+  ) {
+    const step = document.createElement("canvas");
+    step.width = Math.round(current.width / 2);
+    step.height = Math.round(current.height / 2);
+    const stepCtx = step.getContext("2d");
+    if (!stepCtx) break;
+    stepCtx.imageSmoothingQuality = "high";
+    stepCtx.drawImage(current, 0, 0, step.width, step.height);
+    current = step;
+  }
+  return current;
+}
+
 export async function compressImage(
   file: Blob,
   type: string,
@@ -59,7 +84,13 @@ export async function compressImage(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(
+    halveUntilClose(bitmap, canvas.width, canvas.height),
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
   bitmap.close();
 
   const blob = await new Promise<Blob | null>((resolve) =>
