@@ -6,6 +6,7 @@ import {
 } from "@/lib/resend";
 import { getBaseUrl } from "@/lib/env";
 import { firstNameOf } from "@/lib/names";
+import { isReaction } from "@/lib/reactions";
 
 type DigestGroup = {
   recipientId: string;
@@ -16,6 +17,8 @@ type DigestGroup = {
   // piece. Null for standalone pieces that aren't attached to a riff.
   riffId: string | null;
   commentCount: number;
+  // Reactions (one-tap emoji) on your piece, told apart from written comments
+  reactionCount: number;
   replyCount: number;
   // First names of whoever wrote them, in order, each once.
   actorNames: string[];
@@ -83,7 +86,7 @@ export async function runCommentNotifications(): Promise<{
   const bump = (
     recipientId: string,
     comment: (typeof comments)[number],
-    kind: "comment" | "reply"
+    kind: "comment" | "reaction" | "reply"
   ) => {
     if (recipientId === comment.authorId) return;
     recipientIds.add(recipientId);
@@ -92,6 +95,7 @@ export async function runCommentNotifications(): Promise<{
     const existing = groups.get(key);
     if (existing) {
       if (kind === "comment") existing.commentCount++;
+      else if (kind === "reaction") existing.reactionCount++;
       else existing.replyCount++;
       if (!existing.actorNames.includes(actorName)) {
         existing.actorNames.push(actorName);
@@ -104,6 +108,7 @@ export async function runCommentNotifications(): Promise<{
       pieceTitle: comment.piece.title || "Untitled",
       riffId: comment.riffId,
       commentCount: kind === "comment" ? 1 : 0,
+      reactionCount: kind === "reaction" ? 1 : 0,
       replyCount: kind === "reply" ? 1 : 0,
       actorNames: [actorName],
     });
@@ -112,7 +117,11 @@ export async function runCommentNotifications(): Promise<{
   for (const comment of comments) {
     if (comment.parentId === null) {
       // Top-level comment — the piece's author hears about it.
-      bump(comment.piece.authorId, comment, "comment");
+      bump(
+        comment.piece.authorId,
+        comment,
+        isReaction(comment.content) ? "reaction" : "comment"
+      );
     } else {
       // Reply — everyone already in the thread hears about it, which is how
       // the thread starter and earlier repliers both stay in the loop.
@@ -150,6 +159,7 @@ export async function runCommentNotifications(): Promise<{
         email: buildCommentNotificationEmail({
           pieceTitle: group.pieceTitle,
           commentCount: group.commentCount,
+          reactionCount: group.reactionCount,
           replyCount: group.replyCount,
           actorNames: group.actorNames,
           pieceUrl: `${baseUrl}/read/${group.pieceId}?${params.toString()}`,

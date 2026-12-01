@@ -13,6 +13,7 @@ interface PieceCardProps {
     coverImage?: string | null;
     wordCount?: number;
     commentCount?: number;
+    reactionCount?: number;
     author?: {
       id: string;
       name: string | null;
@@ -24,6 +25,8 @@ interface PieceCardProps {
   isOwnPiece?: boolean;
   label?: string;
   onClick?: () => void;
+  /** Page onClick opens, so it can start loading on hover. */
+  prefetchHref?: string;
 }
 
 // Placeholder colors for pieces without images. Intentional pastel rotation.
@@ -45,10 +48,13 @@ export default function PieceCard({
   isOwnPiece = false,
   label,
   onClick,
+  prefetchHref,
 }: PieceCardProps) {
+  const commentCount = piece.commentCount ?? 0;
+  const reactionCount = piece.reactionCount ?? 0;
   const [isHovered, setIsHovered] = useState(false);
   const { isPressed, isPending, triggerPending, pointerHandlers } =
-    useTapFeedback();
+    useTapFeedback({ prefetchHref: onClick ? prefetchHref : undefined });
   const isInteractive = Boolean(onClick);
   const showPressed = isInteractive && (isPressed || isPending);
 
@@ -110,10 +116,16 @@ export default function PieceCard({
       />
 
       {/* Own piece — comment count top-right */}
-      {isOwnPiece && (piece.commentCount ?? 0) > 0 && (
+      {isOwnPiece && commentCount + reactionCount > 0 && (
         <Badge variant="yellow" style={{ zIndex: 2 }}>
-          {piece.commentCount}{" "}
-          {piece.commentCount === 1 ? "comment" : "comments"}
+          {[
+            commentCount > 0 &&
+              `${commentCount} ${commentCount === 1 ? "comment" : "comments"}`,
+            reactionCount > 0 &&
+              `${reactionCount} ${reactionCount === 1 ? "reaction" : "reactions"}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Badge>
       )}
 

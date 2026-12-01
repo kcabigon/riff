@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/env";
 import { buildEmailExcerpt } from "@/lib/email-excerpt";
 import { escapeHtml } from "@/lib/html";
+import { describeCounts } from "@/lib/reactions";
 
 function getResend() {
   return new Resend(process.env.RESEND_API_KEY);
@@ -1375,6 +1376,8 @@ export async function sendHostTransferredEmail({
 interface CommentNotificationEmailParams {
   pieceTitle: string;
   commentCount: number;
+  // One-tap emoji reactions on your piece, counted apart from comments
+  reactionCount?: number;
   replyCount: number;
   // First names of whoever commented or replied, each once, in order.
   actorNames: string[];
@@ -1399,6 +1402,7 @@ function listNames(names: string[]): string {
 export function buildCommentNotificationEmail({
   pieceTitle,
   commentCount,
+  reactionCount = 0,
   replyCount,
   actorNames,
   pieceUrl,
@@ -1406,23 +1410,33 @@ export function buildCommentNotificationEmail({
   const title = finishedPieceTitle(pieceTitle);
   const onPiece = `on \u201c${title}\u201d`;
   const who = listNames(actorNames);
-  const verb = commentCount > 0 ? "commented" : "replied";
+  const verb =
+    commentCount > 0 ? "commented" : reactionCount > 0 ? "reacted" : "replied";
   // The subject stays generic — which piece, not who; the names lead inside.
-  const subject = `${commentCount > 0 ? "New comments" : "New replies"} ${onPiece}`;
+  const subject = `${
+    commentCount > 0
+      ? "New comments"
+      : reactionCount > 0
+        ? "New reactions"
+        : "New replies"
+  } ${onPiece}`;
 
   const parts = [
-    commentCount > 0 &&
-      `${commentCount} new comment${commentCount === 1 ? "" : "s"} on your piece`,
+    (commentCount > 0 || reactionCount > 0) &&
+      `${describeCounts(commentCount, reactionCount, "new")} on your piece`,
     replyCount > 0 &&
       `${replyCount} new ${replyCount === 1 ? "reply" : "replies"} to your comments`,
   ].filter((part): part is string => Boolean(part));
-  const summary = `${parts.join(" and ")} since yesterday.`;
+  const joined = parts.join(" and ");
+  const summary = `${joined} since yesterday.`;
   const preview = summary.charAt(0).toUpperCase() + summary.slice(1);
 
   const footerText =
     commentCount > 0
       ? `You're receiving this because someone commented on your writing on Riff.`
-      : `You're receiving this because you're part of the conversation on Riff.`;
+      : reactionCount > 0
+        ? `You're receiving this because someone reacted to your writing on Riff.`
+        : `You're receiving this because you're part of the conversation on Riff.`;
 
   return {
     subject,

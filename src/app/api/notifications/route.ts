@@ -1,6 +1,7 @@
 import { mentionEventPrefix } from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { REACTION_CONTENTS } from "@/lib/reactions";
 import { requireAuth } from "@/lib/auth-utils";
 
 // GET /api/notifications - List notifications for current user
@@ -53,14 +54,26 @@ export async function GET(req: Request) {
         }
         const anchor =
           comment.createdAt < n.createdAt ? comment.createdAt : n.createdAt;
-        const commentCount = await prisma.comment.count({
-          where: {
-            pieceId: n.piece.id,
-            authorId: { not: userId },
-            createdAt: { gte: anchor },
-          },
-        });
-        return { ...n, commentCount };
+        const since = {
+          pieceId: n.piece.id,
+          authorId: { not: userId },
+          createdAt: { gte: anchor },
+        };
+        // Reactions are comments whose whole text is a reaction emoji;
+        // they're counted apart so the bell can say which is which
+        const [commentCount, reactionCount] = await Promise.all([
+          prisma.comment.count({
+            where: { ...since, content: { notIn: REACTION_CONTENTS } },
+          }),
+          prisma.comment.count({
+            where: {
+              ...since,
+              parentId: null,
+              content: { in: REACTION_CONTENTS },
+            },
+          }),
+        ]);
+        return { ...n, commentCount, reactionCount };
       })
     );
 

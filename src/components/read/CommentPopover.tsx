@@ -8,6 +8,7 @@ import MentionComposer, {
 
 import { useState, useRef, useEffect } from "react";
 import CommentButton from "./CommentButton";
+import ReactionPicker from "./ReactionPicker";
 
 interface PendingSelection {
   text: string;
@@ -46,6 +47,9 @@ interface CommentPopoverProps {
   riffId: string | null;
   clubId: string | null;
   onSubmit: (comment: NewComment) => void;
+  // Reactions save in the background (see useCommentReactions), so the box
+  // closes on tap instead of waiting for the save
+  onReact: (emoji: string) => void;
   onClose: () => void;
 }
 
@@ -62,6 +66,7 @@ export default function CommentPopover({
   riffId,
   clubId,
   onSubmit,
+  onReact,
   onClose,
 }: CommentPopoverProps) {
   const mentionDraft = useMentionDraft();
@@ -95,8 +100,11 @@ export default function CommentPopover({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [onClose]);
 
+  const hasText = text.trim().length > 0;
+
   const handleSubmit = async () => {
-    if (!text.trim() || submitting) return;
+    const content = text.trim();
+    if (!content || submitting) return;
     setSubmitting(true);
 
     try {
@@ -235,13 +243,21 @@ export default function CommentPopover({
         >
           Cancel
         </button>
-        <CommentButton
-          onClick={handleSubmit}
-          disabled={!text.trim()}
-          loading={submitting}
-        >
-          Post
-        </CommentButton>
+        {hasText ? (
+          <span className="comment-action-fade" style={{ display: "flex" }}>
+            <CommentButton onClick={handleSubmit} loading={submitting}>
+              Post
+            </CommentButton>
+          </span>
+        ) : (
+          <ReactionPicker
+            onPick={(emoji) => {
+              onReact(emoji);
+              onClose();
+            }}
+            disabled={submitting}
+          />
+        )}
       </div>
     </div>
   );

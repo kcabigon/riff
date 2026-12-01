@@ -597,6 +597,9 @@ export default function MyRiffsClient({
           piece.publishedAt,
           piece.riffs.map((r) => r.submittedAt)
         );
+        const pieceHref = isPieceRevealed(piece)
+          ? `/read/${piece.id}`
+          : `/write/${piece.id}`;
 
         return (
           <div key={piece.id} style={{ minWidth: 0 }}>
@@ -667,13 +670,8 @@ export default function MyRiffsClient({
                   }}
                   isRead={true}
                   label={dateLabel ? formatSubmittedDate(dateLabel) : undefined}
-                  onClick={() =>
-                    router.push(
-                      isPieceRevealed(piece)
-                        ? `/read/${piece.id}`
-                        : `/write/${piece.id}`
-                    )
-                  }
+                  onClick={() => router.push(pieceHref)}
+                  prefetchHref={pieceHref}
                 />
               )}
             </div>

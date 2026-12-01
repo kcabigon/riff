@@ -6,6 +6,8 @@ import type { Mention } from "@/lib/comment-mentions";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import Avatar from "@/components/shared/Avatar";
 import CommentPopover from "./CommentPopover";
+import ReactionRow from "./ReactionRow";
+import { ReactionAnchor } from "@/hooks/useCommentReactions";
 import ReplyThread, { ReplyData } from "./ReplyThread";
 import AvatarStack from "@/components/shared/AvatarStack";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
@@ -45,6 +47,7 @@ interface PendingCommentProps {
   onSubmit: (
     comment: Omit<CommentData, "replies"> & { replies?: ReplyData[] }
   ) => void;
+  onReact: (emoji: string) => void;
   onClose: () => void;
 }
 
@@ -71,6 +74,12 @@ interface CommentSidebarProps {
   contentColumnRef: React.RefObject<HTMLDivElement | null>;
   pendingSelection?: PendingSelection | null;
   pendingCommentProps?: PendingCommentProps | null;
+  // Reaction groups keyed by their lead comment's id (see lib/reactions)
+  reactionGroups?: Record<string, CommentData[]>;
+  // Reacted passages whose sticker is on the page (see placedComments)
+  stickeredIds?: string[];
+  onReact?: (anchor: ReactionAnchor, emoji: string) => void;
+  onUnreact?: (removeIds: string[], remainingIds: string[]) => void;
 }
 
 function CommentCard({
@@ -497,10 +506,29 @@ export default function CommentSidebar({
   contentColumnRef,
   pendingSelection,
   pendingCommentProps,
+  reactionGroups = {},
+  stickeredIds = [],
+  onReact,
+  onUnreact,
 }: CommentSidebarProps) {
   const sidebarRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const authorColors = useMemo(() => buildAuthorColorMap(comments), [comments]);
+  // A reacted passage that wears its sticker on the page (in the text or on
+  // an image) only joins the margin while that passage is selected. One
+  // without a sticker (edited text, a passage that can't be found) always
+  // stays in the margin, so it's still seen.
+  const placedComments = useMemo(
+    () =>
+      comments.filter(
+        (c) =>
+          !reactionGroups[c.id] ||
+          !stickeredIds.includes(c.id) ||
+          c.selectionStart === null ||
+          activeHighlightIds.includes(c.id)
+      ),
+    [comments, reactionGroups, stickeredIds, activeHighlightIds]
+  );
   const [positions, setPositions] = useState<Record<string, number>>({});
   const [minHeight, setMinHeight] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -528,7 +556,7 @@ export default function CommentSidebar({
     // Build items list with mark positions
     const items: { id: string; markTop: number }[] = [];
 
-    for (const comment of comments) {
+    for (const comment of placedComments) {
       // Check both text highlights (mark) and image highlights (img)
       const el = document.querySelector(
         `mark[data-comment-id="${comment.id}"], img[data-comment-id="${comment.id}"]`
@@ -651,7 +679,13 @@ export default function CommentSidebar({
       maxBottom = Math.max(maxBottom, top + getCardHeight(item.id));
     }
     setMinHeight(maxBottom + 40);
-  }, [comments, contentColumnRef, pendingSelection, activeHighlightIds]);
+  }, [
+    comments,
+    placedComments,
+    contentColumnRef,
+    pendingSelection,
+    activeHighlightIds,
+  ]);
 
   // Recalculate on mount, scroll, resize, and when comments change
   useEffect(() => {
@@ -717,10 +751,14 @@ export default function CommentSidebar({
       observer.disconnect();
       clearTimeout(timeoutId);
     };
-  }, [comments, updatePositions]);
+  }, [placedComments, updatePositions]);
 
-  const anchoredComments = comments.filter((c) => c.selectionStart !== null);
-  const unanchoredComments = comments.filter((c) => c.selectionStart === null);
+  const anchoredComments = placedComments.filter(
+    (c) => c.selectionStart !== null
+  );
+  const unanchoredComments = placedComments.filter(
+    (c) => c.selectionStart === null
+  );
 
   return (
     <div
@@ -776,35 +814,49 @@ export default function CommentSidebar({
               transition: "top 0.2s ease",
             }}
           >
-            <CommentCard
-              comment={comment}
-              isActive={isActive}
-              isOwn={comment.authorId === currentUserId}
-              isEditing={editingId === comment.id}
-              isExpanded={expandedId === comment.id}
-              onDelete={() => onDelete(comment.id)}
-              onEdit={() => setEditingId(comment.id)}
-              onSave={async (newContent) => {
-                await onUpdate(comment.id, newContent);
-                setEditingId(null);
-              }}
-              onCancelEdit={() => setEditingId(null)}
-              onActivate={() => onCommentClick?.(comment.id)}
-              onToggleReplies={() =>
-                setExpandedId(expandedId === comment.id ? null : comment.id)
-              }
-              onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
-              onReplyUpdated={(replyId, newContent) =>
-                onReplyUpdated(comment.id, replyId, newContent)
-              }
-              onReplyDeleted={(replyId) => onReplyDeleted(comment.id, replyId)}
-              currentUser={currentUser}
-              pieceId={pieceId}
-              riffId={riffId}
-              clubId={clubId}
-              disableReplies={disableReplies}
-              color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
-            />
+            {reactionGroups[comment.id] ? (
+              <ReactionRow
+                members={reactionGroups[comment.id]}
+                currentUserId={currentUserId}
+                onReact={(emoji) => onReact?.(comment, emoji)}
+                onUnreact={(removeIds, remainingIds) =>
+                  onUnreact?.(removeIds, remainingIds)
+                }
+                color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
+              />
+            ) : (
+              <CommentCard
+                comment={comment}
+                isActive={isActive}
+                isOwn={comment.authorId === currentUserId}
+                isEditing={editingId === comment.id}
+                isExpanded={expandedId === comment.id}
+                onDelete={() => onDelete(comment.id)}
+                onEdit={() => setEditingId(comment.id)}
+                onSave={async (newContent) => {
+                  await onUpdate(comment.id, newContent);
+                  setEditingId(null);
+                }}
+                onCancelEdit={() => setEditingId(null)}
+                onActivate={() => onCommentClick?.(comment.id)}
+                onToggleReplies={() =>
+                  setExpandedId(expandedId === comment.id ? null : comment.id)
+                }
+                onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
+                onReplyUpdated={(replyId, newContent) =>
+                  onReplyUpdated(comment.id, replyId, newContent)
+                }
+                onReplyDeleted={(replyId) =>
+                  onReplyDeleted(comment.id, replyId)
+                }
+                currentUser={currentUser}
+                pieceId={pieceId}
+                riffId={riffId}
+                clubId={clubId}
+                disableReplies={disableReplies}
+                color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
+              />
+            )}
           </div>
         );
       })}
@@ -830,6 +882,7 @@ export default function CommentSidebar({
             riffId={pendingCommentProps.riffId}
             clubId={pendingCommentProps.clubId}
             onSubmit={pendingCommentProps.onSubmit}
+            onReact={pendingCommentProps.onReact}
             onClose={pendingCommentProps.onClose}
           />
         </div>
@@ -881,41 +934,60 @@ export default function CommentSidebar({
                     onClick={() => onCommentClick?.(comment.id)}
                     style={{ cursor: "pointer" }}
                   >
-                    <CommentCard
-                      comment={comment}
-                      isActive={activeHighlightIds.includes(comment.id)}
-                      isOwn={comment.authorId === currentUserId}
-                      isEditing={editingId === comment.id}
-                      isExpanded={expandedId === comment.id}
-                      onDelete={() => onDelete(comment.id)}
-                      onEdit={() => setEditingId(comment.id)}
-                      onSave={async (newContent) => {
-                        await onUpdate(comment.id, newContent);
-                        setEditingId(null);
-                      }}
-                      onCancelEdit={() => setEditingId(null)}
-                      onActivate={() => onCommentClick?.(comment.id)}
-                      onToggleReplies={() =>
-                        setExpandedId(
-                          expandedId === comment.id ? null : comment.id
-                        )
-                      }
-                      onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
-                      onReplyUpdated={(replyId, newContent) =>
-                        onReplyUpdated(comment.id, replyId, newContent)
-                      }
-                      onReplyDeleted={(replyId) =>
-                        onReplyDeleted(comment.id, replyId)
-                      }
-                      currentUser={currentUser}
-                      pieceId={pieceId}
-                      riffId={riffId}
-                      clubId={clubId}
-                      disableReplies={disableReplies}
-                      color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
-                      showQuote
-                      colorShadow={false}
-                    />
+                    {reactionGroups[comment.id] ? (
+                      <ReactionRow
+                        members={reactionGroups[comment.id]}
+                        currentUserId={currentUserId}
+                        onReact={(emoji) => onReact?.(comment, emoji)}
+                        onUnreact={(removeIds, remainingIds) =>
+                          onUnreact?.(removeIds, remainingIds)
+                        }
+                        color={
+                          authorColors[comment.authorId] || AUTHOR_COLORS[0]
+                        }
+                        quote={comment.selectedText}
+                      />
+                    ) : (
+                      <CommentCard
+                        comment={comment}
+                        isActive={activeHighlightIds.includes(comment.id)}
+                        isOwn={comment.authorId === currentUserId}
+                        isEditing={editingId === comment.id}
+                        isExpanded={expandedId === comment.id}
+                        onDelete={() => onDelete(comment.id)}
+                        onEdit={() => setEditingId(comment.id)}
+                        onSave={async (newContent) => {
+                          await onUpdate(comment.id, newContent);
+                          setEditingId(null);
+                        }}
+                        onCancelEdit={() => setEditingId(null)}
+                        onActivate={() => onCommentClick?.(comment.id)}
+                        onToggleReplies={() =>
+                          setExpandedId(
+                            expandedId === comment.id ? null : comment.id
+                          )
+                        }
+                        onReplyAdded={(reply) =>
+                          onReplyAdded(comment.id, reply)
+                        }
+                        onReplyUpdated={(replyId, newContent) =>
+                          onReplyUpdated(comment.id, replyId, newContent)
+                        }
+                        onReplyDeleted={(replyId) =>
+                          onReplyDeleted(comment.id, replyId)
+                        }
+                        currentUser={currentUser}
+                        pieceId={pieceId}
+                        riffId={riffId}
+                        clubId={clubId}
+                        disableReplies={disableReplies}
+                        color={
+                          authorColors[comment.authorId] || AUTHOR_COLORS[0]
+                        }
+                        showQuote
+                        colorShadow={false}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

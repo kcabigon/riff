@@ -12,6 +12,7 @@ import {
   type Mention,
 } from "@/lib/comment-mentions";
 import { isFriendOf } from "@/lib/friends";
+import { isReaction } from "@/lib/reactions";
 
 export async function POST(req: Request) {
   try {
@@ -77,7 +78,13 @@ export async function POST(req: Request) {
     if (parentId) {
       const parentComment = await prisma.comment.findUnique({
         where: { id: parentId },
-        select: { authorId: true, pieceId: true, riffId: true, parentId: true },
+        select: {
+          authorId: true,
+          pieceId: true,
+          riffId: true,
+          parentId: true,
+          content: true,
+        },
       });
       if (
         !parentComment ||
@@ -87,6 +94,14 @@ export async function POST(req: Request) {
         return NextResponse.json(
           { error: "Parent comment not found" },
           { status: 404 }
+        );
+      }
+      // Reactions take no replies: taking one back deletes it, and a reply
+      // would be deleted with it
+      if (isReaction(parentComment.content)) {
+        return NextResponse.json(
+          { error: "Reactions can't be replied to" },
+          { status: 400 }
         );
       }
       if (mentions.length > 0 && parentComment.parentId) {

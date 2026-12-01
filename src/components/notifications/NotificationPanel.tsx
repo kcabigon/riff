@@ -21,6 +21,7 @@ interface NotificationData {
   piece: { id: string; title: string } | null;
   commentId: string | null;
   commentCount?: number;
+  reactionCount?: number;
 }
 
 interface NotificationPanelProps {

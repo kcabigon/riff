@@ -6,6 +6,12 @@ import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import "@/app/write/[pieceId]/editor.css";
+import {
+  LONGEST_MOTION_MS,
+  MOTION_STAGGER_MS,
+  motionMs,
+  type StickerItem,
+} from "@/lib/reactions";
 
 // Comment highlights are drawn as ProseMirror decorations, so the editor
 // renders the <mark> elements itself. Wrapping text in marks by hand swapped
@@ -58,6 +64,19 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 export { AUTHOR_COLORS };
+
+// How long a sticker's motion can still be running: the longest motion,
+// after the second emoji's stagger. Highlights get redrawn whenever comments
+// change, e.g. when a reaction finishes saving, so a motion in progress
+// resumes where it was instead of cutting off.
+const STICKER_MOTION_WINDOW_MS = LONGEST_MOTION_MS + MOTION_STAGGER_MS * 2;
+
+interface StickerMotion {
+  // null: every emoji on the sticker, one after another (passage selected);
+  // otherwise just these (a reaction you added)
+  keys: string[] | null;
+  at: number;
+}
 
 // ProseMirror's MutationObserver can fire at any point after surroundContents
 // splits text nodes and attempt to restore its stored selection onto an offset
@@ -123,6 +142,16 @@ interface ReadOnlyEditorProps {
   onClearHighlight?: () => void;
   onImageComment?: (rect: DOMRect, charOffset: number) => void;
   onEditorReady?: () => void;
+  // Reaction passages (by their highlight's comment id) → the reactions its
+  // sticker shows at the end of the passage
+  reactionStickers?: Record<string, StickerItem[]>;
+  // Bring a passage's sticker alive when it's selected. Off on mobile, where
+  // the comment modal that opens has the moment instead.
+  animateStickersOnSelect?: boolean;
+  // A reaction you just added: its sticker plays that emotion
+  celebrate?: { id: string; key: string; at: number } | null;
+  // Told which passages (by highlight id) got a sticker on each redraw
+  onStickersDrawn?: (ids: string[]) => void;
 }
 
 function getCharOffset(root: HTMLElement, node: Node, offset: number): number {
@@ -186,8 +215,55 @@ export default function ReadOnlyEditor({
   onClearHighlight,
   onImageComment,
   onEditorReady,
+  reactionStickers,
+  animateStickersOnSelect = true,
+  celebrate,
+  onStickersDrawn,
 }: ReadOnlyEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Holds image reaction stickers, over the editor
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const imageStickersRef = useRef<{ chip: HTMLElement; img: HTMLElement }[]>(
+    []
+  );
+
+  // Tell the parent which passages got a sticker, only when that changes, so
+  // a parent that re-renders on it can't loop with this redraw
+  const reportedStickersRef = useRef<string[] | null>(null);
+  const reportStickers = useCallback(
+    (ids: string[]) => {
+      const prev = reportedStickersRef.current;
+      if (
+        prev &&
+        prev.length === ids.length &&
+        prev.every((id, i) => id === ids[i])
+      )
+        return;
+      reportedStickersRef.current = ids;
+      onStickersDrawn?.(ids);
+    },
+    [onStickersDrawn]
+  );
+
+  // Pin each image reaction sticker to its image's top-right corner. Images
+  // change size as they load and as the window resizes, so this reruns then.
+  const placeImageStickers = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const box = container.getBoundingClientRect();
+    for (const { chip, img } of imageStickersRef.current) {
+      const rect = img.getBoundingClientRect();
+      chip.style.left = `${rect.right - box.left}px`;
+      chip.style.top = `${rect.top - box.top}px`;
+      chip.style.display = rect.width > 0 ? "" : "none";
+    }
+  }, []);
+  // Which highlights were active last time the highlights were drawn, so a
+  // sticker only comes alive when its passage is newly selected, not every
+  // time the highlights are redrawn
+  const prevActiveIdsRef = useRef<string[]>([]);
+  // Sticker motions in progress, by highlight id
+  const stickerMotionsRef = useRef<Map<string, StickerMotion>>(new Map());
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -229,6 +305,12 @@ export default function ReadOnlyEditor({
       );
     };
 
+    // Image reaction stickers are redrawn from scratch each time
+    const overlay = overlayRef.current;
+    overlay?.replaceChildren();
+    const imageStickers: { chip: HTMLElement; img: HTMLElement }[] = [];
+    imageStickersRef.current = imageStickers;
+
     // Reset image comment styles
     proseMirror.querySelectorAll("img[data-comment-id]").forEach((img) => {
       const el = img as HTMLElement;
@@ -240,6 +322,7 @@ export default function ReadOnlyEditor({
 
     if (!isRiffMode) {
       applyDecorations();
+      reportStickers([]);
       return;
     }
 
@@ -291,6 +374,7 @@ export default function ReadOnlyEditor({
 
     if (allHighlights.length === 0) {
       applyDecorations();
+      reportStickers([]);
       return;
     }
 
@@ -308,6 +392,10 @@ export default function ReadOnlyEditor({
       img.style.outlineOffset = "2px";
       img.style.cursor = "pointer";
     };
+    const stickerAnchors = new Map<
+      string,
+      { pos: number; background: string }
+    >();
     const captionComments: {
       img: HTMLImageElement;
       highlight: (typeof allHighlights)[number];
@@ -387,6 +475,12 @@ export default function ReadOnlyEditor({
             })
           );
           marked = true;
+          // Where this passage's reaction sticker goes: the end of its last
+          // highlighted stretch, on the same highlight color
+          const anchor = stickerAnchors.get(highlight.id);
+          if (!anchor || to > anchor.pos) {
+            stickerAnchors.set(highlight.id, { pos: to, background });
+          }
         } catch {
           // posAtDOM throws for a node outside the document; skip it
           continue;
@@ -400,10 +494,111 @@ export default function ReadOnlyEditor({
       }
     }
 
+    // Reaction stickers: the passage's emoji sit at the end of its last
+    // highlight, on the highlight color. Empty spans whose emoji CSS draws
+    // from data attributes (.reaction-sticker in reactions.css): no text, so
+    // selection offsets, anchoring and copy/paste never see them. They're
+    // ProseMirror widget decorations, like the highlights, so the editor
+    // draws them itself. Clicks are handled below. When a passage is newly
+    // selected, each of its emoji moves like its emotion, one after another.
+    const now = Date.now();
+    const motions = stickerMotionsRef.current;
+    for (const [id, motion] of motions) {
+      if (now - motion.at > STICKER_MOTION_WINDOW_MS) motions.delete(id);
+    }
+    const newlyActive = activeHighlightIds.filter(
+      (id) => !prevActiveIdsRef.current.includes(id)
+    );
+    prevActiveIdsRef.current = activeHighlightIds;
+    if (animateStickersOnSelect) {
+      for (const id of newlyActive) motions.set(id, { keys: null, at: now });
+    }
+    // Set on every redraw while it lasts, so it follows the reaction when its
+    // saved id replaces the temporary one
+    if (celebrate && now - celebrate.at < STICKER_MOTION_WINDOW_MS) {
+      motions.set(celebrate.id, { keys: [celebrate.key], at: celebrate.at });
+    }
+    // One sticker's element: its first two emoji (moving if their motion is
+    // under way), then "+N" for the rest
+    const buildSticker = (id: string, items: StickerItem[]) => {
+      const sticker = document.createElement("span");
+      sticker.className = "reaction-sticker";
+      sticker.setAttribute("data-reaction-sticker-for", id);
+      sticker.setAttribute("aria-hidden", "true");
+
+      const motion = motions.get(id);
+      items.slice(0, 2).forEach((item, index) => {
+        const glyph = document.createElement("span");
+        const animate =
+          motion && (motion.keys === null || motion.keys.includes(item.key));
+        glyph.className = animate
+          ? `sticker-emoji reaction-motion-${item.key}`
+          : "sticker-emoji";
+        if (motion && animate) {
+          // A negative delay picks the motion up where a redraw left it
+          const start = motion.keys === null ? index * MOTION_STAGGER_MS : 0;
+          const delay = `${start - (now - motion.at)}ms`;
+          glyph.style.animationDelay = delay;
+          glyph.style.setProperty("--motion-delay", delay);
+          glyph.style.setProperty("--motion-ms", `${motionMs(item.key)}ms`);
+        }
+        // Craft's sparkle and hand move separately
+        const parts =
+          item.key === "craft"
+            ? [
+                ["craft-sparkle", "✨"],
+                ["craft-hand", item.emoji.slice("✨".length)],
+              ]
+            : [["", item.emoji]];
+        for (const [className, text] of parts) {
+          const part = document.createElement("span");
+          if (className) part.className = className;
+          part.setAttribute("data-glyph", text);
+          glyph.appendChild(part);
+        }
+        sticker.appendChild(glyph);
+      });
+      if (items.length > 2) {
+        const more = document.createElement("span");
+        more.className = "sticker-more";
+        more.setAttribute("data-glyph", `+${items.length - 2}`);
+        sticker.appendChild(more);
+      }
+      return sticker;
+    };
+
+    // Which passages got a sticker, so the margin knows which reaction rows
+    // it can leave to the text
+    const drawnStickerIds: string[] = [];
+
+    if (reactionStickers) {
+      for (const [id, items] of Object.entries(reactionStickers)) {
+        if (items.length === 0) continue;
+        const anchor = stickerAnchors.get(id);
+        if (!anchor) continue;
+        // The wrapper carries the highlight color, so it runs behind the
+        // sticker (and its left margin) as it did inside the <mark>
+        const wrapper = document.createElement("span");
+        wrapper.style.background = anchor.background;
+        wrapper.appendChild(buildSticker(id, items));
+        // side -1: it belongs to the passage before it
+        decorations.push(
+          Decoration.widget(anchor.pos, wrapper, {
+            side: -1,
+            ignoreSelection: true,
+          })
+        );
+        drawnStickerIds.push(id);
+      }
+    }
+
     applyDecorations();
 
+    // Image comments by highlight id → the image they outline
+    const imageOf = new Map<string, HTMLElement>();
     for (const { img, highlight } of captionComments) {
       outlineImage(img, highlight);
+      imageOf.set(highlight.id, img);
     }
 
     // Highlight images that have comments
@@ -439,8 +634,37 @@ export default function ReadOnlyEditor({
           closestImg = img;
         }
       }
-      if (closestImg) outlineImage(closestImg, highlight);
+      if (closestImg) {
+        outlineImage(closestImg, highlight);
+        imageOf.set(highlight.id, closestImg);
+      }
     }
+
+    // Reactions on an image: the sticker sits on the image's top-right
+    // corner, like a sticker on a photo. It lives in an overlay beside the
+    // editor (not inside ProseMirror's DOM), placed by placeImageStickers.
+    if (reactionStickers) {
+      for (const [id, img] of imageOf) {
+        const items = reactionStickers[id];
+        if (!items?.length) continue;
+        const highlight = allHighlights.find((h) => h.id === id);
+        const tint = hexToRgba(
+          highlight?.color ?? AUTHOR_COLORS[0],
+          highlight?.isActive ? 0.4 : 0.2
+        );
+        const chip = document.createElement("span");
+        chip.className = "image-reaction-sticker";
+        // The highlight tint over white, so it reads on any photo
+        chip.style.background = `linear-gradient(${tint}, ${tint}), #FFFFFF`;
+        chip.appendChild(buildSticker(id, items));
+        overlay?.appendChild(chip);
+        imageStickers.push({ chip, img });
+        drawnStickerIds.push(id);
+      }
+    }
+    imageStickersRef.current = imageStickers;
+    placeImageStickers();
+    reportStickers(drawnStickerIds);
 
     // Restore scroll position after the redraw
     window.scrollTo(0, scrollY);
@@ -451,6 +675,11 @@ export default function ReadOnlyEditor({
     activeHighlightIds,
     pendingSelection,
     currentUserId,
+    reactionStickers,
+    animateStickersOnSelect,
+    celebrate,
+    reportStickers,
+    placeImageStickers,
   ]);
 
   // Handle clicks on highlights and images
@@ -468,6 +697,17 @@ export default function ReadOnlyEditor({
       const imageNodeSelected =
         !!img && editor?.state.selection instanceof NodeSelection;
       if (sel && !sel.isCollapsed && !imageNodeSelected) return;
+
+      // Tapping a reaction sticker selects its passage, the same as tapping
+      // the highlight (checked first, since overlapping marks can sit under it)
+      const stickerFor = target
+        .closest?.("[data-reaction-sticker-for]")
+        ?.getAttribute("data-reaction-sticker-for");
+      if (stickerFor) {
+        e.stopPropagation();
+        onHighlightClick([stickerFor]);
+        return;
+      }
 
       // Collect ALL marks at this click point (not just the innermost one).
       // elementsFromPoint returns elements top-to-bottom in z-order, so we get
@@ -578,6 +818,24 @@ export default function ReadOnlyEditor({
     onSelection({ text, start, end, rect });
   }, [isRiffMode, onSelection, editor]);
 
+  // Keep image reaction stickers on their image's corner as images load and
+  // the layout changes size
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!editor || !container) return;
+    const observer = new ResizeObserver(() => placeImageStickers());
+    observer.observe(container);
+    // An image's load event doesn't bubble, so listen while it travels down
+    const onLoad = () => placeImageStickers();
+    container.addEventListener("load", onLoad, true);
+    window.addEventListener("resize", onLoad);
+    return () => {
+      observer.disconnect();
+      container.removeEventListener("load", onLoad, true);
+      window.removeEventListener("resize", onLoad);
+    };
+  }, [editor, placeImageStickers]);
+
   // Attach event listeners
   useEffect(() => {
     const el = containerRef.current;
@@ -597,8 +855,16 @@ export default function ReadOnlyEditor({
   if (!editor) return null;
 
   return (
-    <div ref={containerRef} className="write-editor">
+    <div
+      ref={containerRef}
+      className="write-editor"
+      style={{ position: "relative" }}
+    >
       <EditorContent editor={editor} style={{ cursor: "default" }} />
+      <div
+        ref={overlayRef}
+        style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+      />
     </div>
   );
 }

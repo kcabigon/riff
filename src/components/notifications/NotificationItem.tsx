@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Avatar from "@/components/shared/Avatar";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
 import { relativeTime } from "@/lib/timeAgo";
+import { describeCounts } from "@/lib/reactions";
 
 interface NotificationItemProps {
   notification: {
@@ -23,6 +24,7 @@ interface NotificationItemProps {
     commentId: string | null;
     commentCount?: number;
     mentionInReply?: boolean;
+    reactionCount?: number;
   };
   onClose: () => void;
   onDismiss: (id: string) => void;
@@ -56,8 +58,11 @@ function getMessage(n: NotificationItemProps["notification"]): string {
     case "RIFF_DEADLINE_CHANGED":
       return `Riff deadline change in ${n.club ? n.club.name : "your club"}`;
     case "NEW_COMMENT": {
-      const count = n.commentCount ?? 1;
-      const label = count === 1 ? "1 new comment" : `${count} new comments`;
+      const label = describeCounts(
+        n.commentCount ?? 1,
+        n.reactionCount ?? 0,
+        "new"
+      );
       return `${label} on ${n.piece ? `"${n.piece.title}"` : "your piece"}`;
     }
     case "COMMENT_MENTION":

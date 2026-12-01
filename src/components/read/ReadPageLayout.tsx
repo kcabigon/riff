@@ -23,6 +23,14 @@ import BackButton from "@/components/BackButton";
 import { canGoBackTo } from "@/lib/history-back";
 import { CommentAuthor } from "@/types";
 import { ReplyData } from "./ReplyThread";
+import { useCommentReactions } from "@/hooks/useCommentReactions";
+import {
+  groupReactions,
+  passageKey,
+  reactionKey,
+  stickerItems,
+} from "@/lib/reactions";
+import "./reactions.css";
 
 // The "Riff in motion" experiment shows on a single piece, so its code is
 // only downloaded when that piece renders it, not on every piece page.
@@ -123,6 +131,49 @@ export default function ReadPageLayout({
   const [pendingSelection, setPendingSelection] =
     useState<PendingSelection | null>(null);
 
+  // Every reaction on the same passage shows as one group, led by the
+  // earliest. Highlights, stickers, cards and active state use the lead's id.
+  const {
+    visible: visibleComments,
+    groups: reactionGroups,
+    leadOf,
+  } = useMemo(() => groupReactions(comments), [comments]);
+  const reactionStickers = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(reactionGroups).map(([leadId, members]) => [
+          leadId,
+          stickerItems(members),
+        ])
+      ),
+    [reactionGroups]
+  );
+  // The reaction you just added from the comment box, so its sticker plays
+  // that emotion as it lands. Found by passage, since the group's lead id
+  // changes when a new reaction's temporary id is replaced by its saved one.
+  const [celebration, setCelebration] = useState<{
+    passage: string;
+    key: string;
+    at: number;
+  } | null>(null);
+  const celebrate = useMemo(() => {
+    if (!celebration) return null;
+    const leadId = Object.keys(reactionGroups).find((id) => {
+      const lead = reactionGroups[id][0];
+      return (
+        passageKey(lead.selectionStart, lead.selectedText) ===
+        celebration.passage
+      );
+    });
+    return leadId
+      ? { id: leadId, key: celebration.key, at: celebration.at }
+      : null;
+  }, [celebration, reactionGroups]);
+  const shownActiveIds = useMemo(
+    () => [...new Set(activeHighlightIds.map((id) => leadOf[id] ?? id))],
+    [activeHighlightIds, leadOf]
+  );
+
   const isMobile = useIsMobile();
   const keyboardTriggerRef = useRef<HTMLInputElement>(null);
   useThemeColor("#FFFFFF");
@@ -208,11 +259,15 @@ export default function ReadPageLayout({
           comment.replies.some((reply) => reply.id === targetCommentId)
       )?.id
     : undefined;
+  // A reaction that joined someone else's renders on the group's lead
+  const shownThreadId = linkedThreadId
+    ? (leadOf[linkedThreadId] ?? linkedThreadId)
+    : undefined;
 
   useEffect(() => {
-    if (!linkedThreadId || !isRiffMode || hasNavigatedToComment.current) return;
+    if (!shownThreadId || !isRiffMode || hasNavigatedToComment.current) return;
     hasNavigatedToComment.current = true;
-    setActiveHighlightIds([linkedThreadId]);
+    setActiveHighlightIds([shownThreadId]);
     const timer = window.setTimeout(() => {
       // Text comments use a mark, image comments use the image itself, and
       // comments whose source text has changed live in the sidebar. Each
@@ -220,23 +275,88 @@ export default function ReadPageLayout({
       document
         .querySelector(
           [
-            `mark[data-comment-id="${linkedThreadId}"]`,
-            `img[data-comment-id="${linkedThreadId}"]`,
-            `[data-sidebar-comment-id="${linkedThreadId}"]`,
+            `mark[data-comment-id="${shownThreadId}"]`,
+            `img[data-comment-id="${shownThreadId}"]`,
+            `[data-sidebar-comment-id="${shownThreadId}"]`,
           ].join(", ")
         )
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 150);
 
     return () => window.clearTimeout(timer);
-  }, [isRiffMode, linkedThreadId]);
+  }, [isRiffMode, shownThreadId]);
 
   const handleClearHighlight = useCallback(() => setActiveHighlightIds([]), []);
+
+  // Reacted passages whose sticker made it onto the page. Only those leave
+  // their reaction row out of the margin; one without a sticker (text that
+  // can't be found anymore, say) keeps its row so it's still seen.
+  const [stickeredIds, setStickeredIds] = useState<string[]>([]);
+  const handleStickersDrawn = useCallback((ids: string[]) => {
+    setStickeredIds((prev) =>
+      prev.length === ids.length && prev.every((id, i) => id === ids[i])
+        ? prev
+        : ids
+    );
+  }, []);
 
   const handleDeleteComment = useCallback((commentId: string) => {
     setComments((prev) => prev.filter((c) => c.id !== commentId));
     setActiveHighlightIds((prev) => prev.filter((id) => id !== commentId));
   }, []);
+
+  const { react, unreact } = useCommentReactions({
+    currentUser,
+    pieceId: piece.id,
+    riffId,
+    clubId,
+    setComments,
+    setActiveHighlightIds,
+  });
+
+  // A reaction tapped in the comment box, on the passage just selected
+  const reactToSelection = useCallback(
+    (emoji: string) => {
+      if (!pendingSelection) return;
+      // Already yours on this passage: don't save a second one
+      const passage = passageKey(pendingSelection.start, pendingSelection.text);
+      const alreadyMine = comments.some(
+        (c) =>
+          c.authorId === currentUser.id &&
+          c.content.trim() === emoji &&
+          passageKey(c.selectionStart, c.selectedText ?? "") === passage
+      );
+      if (!alreadyMine) {
+        react(
+          {
+            selectionStart: pendingSelection.start,
+            selectionEnd: pendingSelection.end,
+            selectedText: pendingSelection.text,
+          },
+          emoji
+        );
+      }
+      const key = reactionKey(emoji);
+      if (key) {
+        setCelebration({
+          passage,
+          key,
+          at: Date.now(),
+        });
+      }
+    },
+    [pendingSelection, react, comments, currentUser.id]
+  );
+
+  const handleUnreact = useCallback(
+    (removeIds: string[], remainingIds: string[]) => {
+      unreact(
+        comments.filter((c) => removeIds.includes(c.id)),
+        remainingIds
+      );
+    },
+    [comments, unreact]
+  );
 
   const handleUpdateComment = useCallback(
     async (commentId: string, newContent: string) => {
@@ -362,8 +482,8 @@ export default function ReadPageLayout({
   const readMinutes = Math.max(1, piece.readLengthMin);
 
   const authorColorMap = useMemo(
-    () => buildAuthorColorMap(comments),
-    [comments]
+    () => buildAuthorColorMap(visibleComments),
+    [visibleComments]
   );
 
   const currentUserColor =
@@ -372,10 +492,10 @@ export default function ReadPageLayout({
 
   const activeComments = useMemo(
     () =>
-      activeHighlightIds
-        .map((id) => comments.find((c) => c.id === id))
+      shownActiveIds
+        .map((id) => visibleComments.find((c) => c.id === id))
         .filter((c): c is CommentData => c !== undefined),
-    [activeHighlightIds, comments]
+    [shownActiveIds, visibleComments]
   );
 
   return (
@@ -625,9 +745,9 @@ export default function ReadPageLayout({
           {/* Content — Tiptap read-only */}
           <ReadOnlyEditor
             content={piece.currentContent}
-            comments={isRiffMode ? comments : []}
+            comments={isRiffMode ? visibleComments : []}
             isRiffMode={isRiffMode}
-            activeHighlightIds={activeHighlightIds}
+            activeHighlightIds={shownActiveIds}
             pendingSelection={pendingSelection}
             currentUserId={currentUser.id}
             onSelection={(sel) => {
@@ -641,6 +761,10 @@ export default function ReadPageLayout({
             onClearHighlight={handleClearHighlight}
             onImageComment={isMobile ? undefined : handleImageComment}
             onEditorReady={handleEditorReady}
+            reactionStickers={reactionStickers}
+            animateStickersOnSelect={!isMobile}
+            celebrate={celebrate}
+            onStickersDrawn={handleStickersDrawn}
           />
 
           {/* End sentinel for read tracking */}
@@ -650,9 +774,9 @@ export default function ReadPageLayout({
         {/* Sidebar — desktop riff mode only */}
         {isRiffMode && !isMobile && (
           <CommentSidebar
-            initialExpandedId={linkedThreadId}
-            comments={comments}
-            activeHighlightIds={activeHighlightIds}
+            initialExpandedId={shownThreadId}
+            comments={visibleComments}
+            activeHighlightIds={shownActiveIds}
             currentUserId={currentUser.id}
             currentUser={currentUser}
             pieceId={piece.id}
@@ -667,6 +791,10 @@ export default function ReadPageLayout({
             onCommentClick={handleSidebarCommentClick}
             contentColumnRef={contentColumnRef}
             pendingSelection={pendingSelection}
+            reactionGroups={reactionGroups}
+            stickeredIds={stickeredIds}
+            onReact={react}
+            onUnreact={handleUnreact}
             pendingCommentProps={
               pendingSelection
                 ? {
@@ -676,6 +804,7 @@ export default function ReadPageLayout({
                     riffId,
                     clubId,
                     onSubmit: handleNewComment,
+                    onReact: reactToSelection,
                     onClose: () => setPendingSelection(null),
                   }
                 : null
@@ -694,6 +823,7 @@ export default function ReadPageLayout({
           clubId={clubId}
           quoteColor={currentUserColor}
           onSubmit={handleNewComment}
+          onReact={reactToSelection}
           onClose={() => setPendingSelection(null)}
         />
       )}
@@ -714,6 +844,9 @@ export default function ReadPageLayout({
           onReplyAdded={handleReplyAdded}
           onReplyUpdated={handleReplyUpdated}
           onReplyDeleted={handleReplyDeleted}
+          reactionGroups={reactionGroups}
+          onReact={react}
+          onUnreact={handleUnreact}
         />
       )}
     </div>
