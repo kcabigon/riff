@@ -33,6 +33,11 @@
   animation: wr-ticker var(--ticker-duration, 30s) linear infinite;
 }
 
+/* The intro's banner photo drifts in from slightly zoomed */
+.wr-settle {
+  animation: wr-settle 9s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+}
+
 /* Progress segments */
 .wr-progress-fill {
   transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -87,6 +92,15 @@
   }
 }
 
+@keyframes wr-settle {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: none;
+  }
+}
+
 @keyframes wr-fade {
   from {
     opacity: 0;
@@ -112,7 +126,8 @@
   .wr-drop,
   .wr-fade,
   .wr-blink,
-  .wr-ticker {
+  .wr-ticker,
+  .wr-settle {
     animation: none;
   }
   .wr-drop {

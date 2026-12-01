@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { ClubWrapped } from "@/lib/wrapped";
 import { buildSlides, THEMES, type SlideSound } from "./slides";
@@ -246,6 +247,34 @@ export default function ClubWrappedStory({
           </svg>
         </button>
       </div>
+
+      {/* Backdrop photo, slowly settling in */}
+      {slide.backdrop && (
+        <div
+          key={`${round}-${slide.key}-backdrop`}
+          className="wr-fade"
+          aria-hidden="true"
+          style={{ position: "absolute", inset: 0, overflow: "hidden" }}
+        >
+          <div className="wr-settle" style={{ position: "absolute", inset: 0 }}>
+            <Image
+              src={slide.backdrop}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              style={{ objectFit: "cover" }}
+            />
+          </div>
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "rgba(0,0,0,0.6)",
+            }}
+          />
+        </div>
+      )}
 
       {/* Slide */}
       <div

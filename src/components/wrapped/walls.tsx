@@ -12,6 +12,66 @@ import type { WrappedPiece } from "@/lib/wrapped";
 const STILL_MAX = 9;
 const SECONDS_PER_TILE = 2.6;
 
+// A piece's cover filling its box, or, with no cover, a plain title card
+// (like a book in a plain jacket). Shared by the library and the top pieces.
+export function CoverArt({
+  piece,
+  authorName,
+  sizes,
+  titleSize = 16,
+}: {
+  piece: WrappedPiece;
+  authorName: string;
+  sizes: string;
+  titleSize?: number;
+}) {
+  if (piece.coverImage) {
+    return (
+      <Image
+        src={piece.coverImage}
+        alt={`${piece.title} by ${authorName}`}
+        fill
+        sizes={sizes}
+        style={{ objectFit: "cover" }}
+      />
+    );
+  }
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        padding: 10,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        background: "#FFFFFF",
+        color: "#000000",
+      }}
+    >
+      <span
+        style={{
+          fontFamily: "var(--font-dm-serif-text)",
+          fontSize: `${titleSize}px`,
+          lineHeight: 1.2,
+          overflow: "hidden",
+        }}
+      >
+        {piece.title}
+      </span>
+      <span
+        style={{
+          fontFamily: "var(--font-dm-sans)",
+          fontWeight: 700,
+          fontSize: "11px",
+        }}
+      >
+        {authorName}
+      </span>
+    </div>
+  );
+}
+
 function PieceTile({
   piece,
   authorName,
@@ -29,45 +89,34 @@ function PieceTile({
         overflow: "hidden",
       }}
     >
-      {piece.coverImage ? (
-        <Image
-          src={piece.coverImage}
-          alt={`${piece.title} by ${authorName}`}
-          fill
-          sizes="180px"
-          style={{ objectFit: "cover" }}
-        />
-      ) : (
-        // No cover: a title card, like a book with a plain jacket
+      <CoverArt piece={piece} authorName={authorName} sizes="180px" />
+      {/* Covers carry their title on a white label along the bottom (title
+          cards already show it) */}
+      {piece.coverImage && (
         <div
           style={{
             position: "absolute",
-            inset: 0,
-            padding: 10,
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            padding: "4px 6px",
+            background: "#FFFFFF",
+            borderTop: "2px solid #000000",
             color: "#000000",
           }}
         >
           <span
             style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "16px",
-              lineHeight: 1.2,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
               overflow: "hidden",
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "12px",
+              lineHeight: 1.2,
             }}
           >
             {piece.title}
-          </span>
-          <span
-            style={{
-              fontFamily: "var(--font-dm-sans)",
-              fontWeight: 700,
-              fontSize: "11px",
-            }}
-          >
-            {authorName}
           </span>
         </div>
       )}

@@ -7,6 +7,7 @@ export interface ShareCardContent {
   big: string; // the stat or quote
   caption?: string; // a line under it
   quote?: boolean; // set the big text as a quote, smaller
+  image?: string; // a piece's cover, drawn 4:5 above the text
   background: string;
   ink: string;
 }
@@ -61,6 +62,43 @@ function fitText(
   return { size, lines };
 }
 
+// Loads an image the canvas may export (Supabase serves public images with
+// open CORS). Resolves null if it can't, so the card falls back to text only.
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// Draws img into the box like object-fit: cover
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const sw = w / scale;
+  const sh = h / scale;
+  ctx.drawImage(
+    img,
+    (img.naturalWidth - sw) / 2,
+    (img.naturalHeight - sh) / 2,
+    sw,
+    sh,
+    x,
+    y,
+    w,
+    h
+  );
+}
+
 export async function renderShareCard(
   content: ShareCardContent,
   clubName: string,
@@ -89,7 +127,25 @@ export async function renderShareCard(
   ctx.fillText(`${year} Wrapped`, PAD, PAD + 96);
   ctx.fillRect(PAD, PAD + 136, W - PAD * 2, 4);
 
-  // Body, vertically centred between header and footer
+  // Cover, if there is one: 4:5 with a black border and hard shadow
+  const cover = content.image ? await loadImage(content.image) : null;
+  let top = PAD + 160;
+  if (cover) {
+    const cw = 560;
+    const ch = 700;
+    const cx = PAD;
+    const cy = PAD + 200;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(cx + 16, cy + 16, cw, ch);
+    drawCover(ctx, cover, cx, cy, cw, ch);
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(cx + 3, cy + 3, cw - 6, ch - 6);
+    ctx.fillStyle = content.ink;
+    top = cy + ch + 40;
+  }
+
+  // Body, vertically centred between header (or cover) and footer
   const maxWidth = W - PAD * 2;
   ctx.font = `300 52px ${sans}`;
   const eyebrowLines = wrap(ctx, content.eyebrow, maxWidth);
@@ -97,7 +153,11 @@ export async function renderShareCard(
     ctx,
     content.quote ? `“${content.big}”` : content.big,
     serif,
-    content.quote ? [88, 76, 64, 56] : [260, 220, 180, 140, 110, 90],
+    content.quote
+      ? [88, 76, 64, 56]
+      : cover
+        ? [120, 100, 84, 72, 60]
+        : [260, 220, 180, 140, 110, 90],
     maxWidth,
     content.quote ? 9 : 3
   );
@@ -112,7 +172,6 @@ export async function renderShareCard(
   const captionH = captionLines.length * 68;
   const gap = 48;
   const total = eyebrowH + gap + bigH + (captionH ? gap + captionH : 0);
-  const top = PAD + 160;
   const bottom = H - 360;
   let y = top + Math.max(0, (bottom - top - total) / 2);
 

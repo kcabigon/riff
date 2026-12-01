@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   useEffect,
   useRef,
@@ -12,7 +11,7 @@ import Avatar from "@/components/shared/Avatar";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { ShareCardContent } from "./share-card";
 import type { WrappedMood } from "./wrapped-audio";
-import { ImageMosaic, LibraryWall } from "./walls";
+import { CoverArt, ImageMosaic, LibraryWall } from "./walls";
 
 // ── Themes: the palette's colors, one per slide ─────────────────────────────
 export const THEMES = {
@@ -32,6 +31,8 @@ export interface SlideDef {
   theme: ThemeName;
   energy: number; // how busy the music is, 0–1
   mood?: WrappedMood;
+  // A full-bleed photo behind the slide, darkened so the text reads
+  backdrop?: string;
   content: ReactNode;
   share?: Omit<ShareCardContent, "background" | "ink">;
 }
@@ -210,40 +211,6 @@ function CountUp({
   );
 }
 
-function Cover({
-  piece,
-  width,
-  height,
-}: {
-  piece: Pick<WrappedPiece, "coverImage" | "title">;
-  width: number;
-  height: number;
-}) {
-  return (
-    <div
-      style={{
-        position: "relative",
-        width,
-        height,
-        flexShrink: 0,
-        border: "2px solid #000000",
-        background: "#E6E6E6",
-        overflow: "hidden",
-      }}
-    >
-      {piece.coverImage && (
-        <Image
-          src={piece.coverImage}
-          alt=""
-          fill
-          sizes={`${width}px`}
-          style={{ objectFit: "cover" }}
-        />
-      )}
-    </div>
-  );
-}
-
 function PersonChip({
   person,
   size = 32,
@@ -309,6 +276,7 @@ export function buildSlides(
   slides.push({
     key: "intro",
     theme: "black",
+    backdrop: w.club.bannerImage ?? undefined,
     energy: 0.1,
     mood: "quiet",
     content: (
@@ -615,18 +583,20 @@ export function buildSlides(
       energy: 0.5,
       content: (
         <>
-          <Eyebrow>The longest pieces</Eyebrow>
-          <Big size="large">The long reads</Big>
-          <PieceList
+          <Eyebrow>The long reads</Eyebrow>
+          <Big size="large">Longest pieces</Big>
+          <TopPieces
             pieces={w.longestPieces}
             stat={(p) => plural(p.wordCount, "word")}
-            name={name}
+            person={person}
+            ink={THEMES.white.ink}
           />
         </>
       ),
       share: {
         eyebrow: "Our longest piece this year",
         big: w.longestPieces[0].title,
+        image: w.longestPieces[0].coverImage ?? undefined,
         caption: `by ${name(w.longestPieces[0].authorId)} · ${plural(
           w.longestPieces[0].wordCount,
           "word"
@@ -652,12 +622,18 @@ export function buildSlides(
         <>
           <Eyebrow>The pieces that got everyone talking</Eyebrow>
           <Big size="large">Most discussed</Big>
-          <PieceList pieces={w.mostDiscussed} stat={responses} name={name} />
+          <TopPieces
+            pieces={w.mostDiscussed}
+            stat={responses}
+            person={person}
+            ink={THEMES.pink.ink}
+          />
         </>
       ),
       share: {
         eyebrow: "Our most discussed piece this year",
         big: w.mostDiscussed[0].title,
+        image: w.mostDiscussed[0].coverImage ?? undefined,
         caption: `by ${name(w.mostDiscussed[0].authorId)} · ${responses(
           w.mostDiscussed[0]
         )}`,
@@ -1064,67 +1040,141 @@ const bodyText: CSSProperties = {
   lineHeight: 1.6,
 };
 
-function PieceList<T extends WrappedPiece>({
+// #1 gets its cover, big, with the writer and the number under the title;
+// #2 and #3 follow as plain lines of title and data
+function TopPieces<T extends WrappedPiece>({
   pieces,
   stat,
-  name,
+  person,
+  ink,
 }: {
   pieces: T[];
   stat: (p: T) => string;
-  name: (id: string) => string;
+  person: (id: string) => WrappedPerson;
+  ink: string;
 }) {
+  const [first, ...rest] = pieces;
+  const rule = ink === "#FFFFFF" ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.2)";
   return (
-    <div
-      style={{
-        marginTop: 32,
-        display: "flex",
-        flexDirection: "column",
-        gap: 20,
-      }}
-    >
-      {pieces.map((p, i) => (
-        <Card
-          key={p.id}
-          d={400 + i * 180}
+    <div style={{ marginTop: 32 }}>
+      <div style={{ display: "flex", gap: 20, alignItems: "flex-end" }}>
+        <div
+          className="wr-drop"
           style={{
-            padding: 12,
-            display: "flex",
-            gap: 12,
-            alignItems: "center",
+            ...delay(300),
+            position: "relative",
+            width: "46%",
+            maxWidth: "min(240px, 28vh)",
+            flexShrink: 0,
+            aspectRatio: "4 / 5",
+            border: "2px solid #000000",
+            boxShadow: "8px 8px 0 0 #000000",
+            background: "#FFFFFF",
+            overflow: "hidden",
           }}
         >
+          <CoverArt
+            piece={first}
+            authorName={person(first.authorId).name}
+            sizes="240px"
+            titleSize={24}
+          />
           <span
             style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: 40,
+              height: 40,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "#EECF01",
+              color: "#000000",
+              borderRight: "2px solid #000000",
+              borderBottom: "2px solid #000000",
               fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "32px",
-              lineHeight: 1,
-              width: 24,
-              flexShrink: 0,
-              textAlign: "center",
+              fontSize: "24px",
             }}
           >
-            {i + 1}
+            1
           </span>
-          <Cover piece={p} width={48} height={60} />
-          <div style={{ minWidth: 0 }}>
-            <div
+        </div>
+        <div className="wr-rise" style={{ ...delay(650), minWidth: 0 }}>
+          <div
+            style={{
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "24px",
+              lineHeight: 1.2,
+              display: "-webkit-box",
+              WebkitLineClamp: 4,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {first.title}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <PersonChip person={person(first.authorId)} size={32} ink={ink} />
+          </div>
+          <div
+            style={{
+              marginTop: 8,
+              fontFamily: "var(--font-dm-sans)",
+              fontWeight: 700,
+              fontSize: "16px",
+            }}
+          >
+            {stat(first)}
+          </div>
+        </div>
+      </div>
+      {rest.length > 0 && (
+        <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
+          {rest.map((p, i) => (
+            <li
+              key={p.id}
+              className="wr-rise"
               style={{
-                fontFamily: "var(--font-dm-serif-text)",
-                fontSize: "16px",
-                lineHeight: 1.2,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
+                ...delay(1000 + i * 150),
+                display: "flex",
+                alignItems: "baseline",
+                gap: 12,
+                padding: "12px 0",
+                borderTop: `1px solid ${rule}`,
               }}
             >
-              {p.title}
-            </div>
-            <div>
-              <Small bold>{name(p.authorId)}</Small> <Small>· {stat(p)}</Small>
-            </div>
-          </div>
-        </Card>
-      ))}
+              <span
+                style={{
+                  width: 24,
+                  flexShrink: 0,
+                  fontFamily: "var(--font-dm-serif-text)",
+                  fontSize: "24px",
+                  lineHeight: 1,
+                }}
+              >
+                {i + 2}
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontFamily: "var(--font-dm-serif-text)",
+                    fontSize: "20px",
+                    lineHeight: 1.2,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {p.title}
+                </div>
+                <Small bold>{person(p.authorId).name}</Small>{" "}
+                <Small>· {stat(p)}</Small>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
