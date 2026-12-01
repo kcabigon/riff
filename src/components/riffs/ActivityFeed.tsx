@@ -87,8 +87,14 @@ function toFeedItems(comments: FeedComment[]): FeedItem[] {
   const grouped = new Map<string, FeedComment[]>();
   const folded = new Set<string>();
   for (const list of byPiece.values()) {
+    // Only reactions that still know where they sit. Editing a piece clears
+    // the position of a comment whose quote no longer appears exactly once,
+    // so two reactions on separate "Again."s would otherwise look like one
+    // passage. Those stay as their own cards.
     const { groups } = groupReactions(
-      list.map((c) => ({ ...c, selectedText: c.selectedText ?? "" }))
+      list
+        .filter((c) => c.selectionStart !== null)
+        .map((c) => ({ ...c, selectedText: c.selectedText ?? "" }))
     );
     for (const [leadId, members] of Object.entries(groups)) {
       if (members.length < 2) continue;
