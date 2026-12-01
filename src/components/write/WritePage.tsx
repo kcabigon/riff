@@ -118,6 +118,9 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
     piece.riffs.some((r) => r.submittedAt !== null)
   );
   const [isPublished, setIsPublished] = useState(piece.publishedAt !== null);
+  const [publishedAt, setPublishedAt] = useState<string | null>(
+    piece.publishedAt
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const subtitleRef = useRef<HTMLTextAreaElement>(null);
@@ -948,11 +951,29 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
             if (!res.ok) {
               throw new Error("Failed to publish piece");
             }
+            const updated = await res.json();
             setIsPublished(true);
+            if (updated?.publishedAt) {
+              setPublishedAt(updated.publishedAt);
+            }
             setShowPublishModal(false);
             setShowShareModal(true);
           }}
+          onUpdateDate={async (publishDate) => {
+            const res = await fetch(`/api/pieces/${piece.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ displayDate: publishDate }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.displayDate) {
+              throw new Error(data.error ?? "Failed to update date");
+            }
+            setPublishedAt(data.displayDate);
+            router.refresh();
+          }}
           publishDisabled={isPublished}
+          publishedAt={publishedAt}
           onCoverAction={() => {
             if (coverImage) {
               setCoverImage(null);

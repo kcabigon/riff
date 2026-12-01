@@ -2,13 +2,19 @@
 
 import { useState } from "react";
 import PieceConfirmModal from "./PieceConfirmModal";
+import PrimaryButton from "@/components/PrimaryButton";
+import FormErrorText from "@/components/shared/FormErrorText";
+import { toPieceDateInputValue } from "@/lib/riff-utils";
+import { formatSubmittedDate } from "@/lib/timeAgo";
 
 interface PublishConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: (publishDate: string) => Promise<void>;
+  onUpdateDate?: (publishDate: string) => Promise<void>;
   onCoverAction: () => void;
   publishDisabled?: boolean;
+  publishedAt?: string | null;
   piece: {
     id: string;
     title: string;
@@ -18,12 +24,12 @@ interface PublishConfirmModalProps {
 
 const dateInputStyle: React.CSSProperties = {
   fontFamily: "var(--font-dm-sans)",
-  fontSize: "12px",
+  fontSize: "16px",
   fontWeight: 300,
   color: "#000000",
   backgroundColor: "#FFFFFF",
   border: "2px solid #000000",
-  padding: "6px 8px",
+  padding: "8px 12px",
   outline: "none",
   WebkitAppearance: "none",
   appearance: "none",
@@ -46,18 +52,43 @@ const todayLocalDate = () => new Date().toLocaleDateString("en-CA");
 
 export default function PublishConfirmModal({
   publishDisabled = false,
+  publishedAt = null,
   onConfirm,
+  onUpdateDate,
   ...props
 }: PublishConfirmModalProps) {
   // Computed fresh on every render (not seeded once at mount) so a
   // never-touched field always reflects "today" even if this modal has
   // been sitting mounted since before a day boundary.
   const today = todayLocalDate();
+  const defaultDate = publishedAt ? toPieceDateInputValue(publishedAt) : today;
+  const maxDate = defaultDate > today ? defaultDate : today;
   const [publishDateOverride, setPublishDateOverride] = useState<string | null>(
     null
   );
-  const publishDate = publishDateOverride ?? today;
+  const publishDate = publishDateOverride ?? defaultDate;
   const [isEditingDate, setIsEditingDate] = useState(false);
+  const [isSavingDate, setIsSavingDate] = useState(false);
+  const [dateError, setDateError] = useState<string | null>(null);
+
+  const handleSaveDate = async () => {
+    if (!onUpdateDate || isSavingDate) return;
+    setIsSavingDate(true);
+    setDateError(null);
+    try {
+      await onUpdateDate(publishDate);
+      setIsEditingDate(false);
+      setPublishDateOverride(null);
+    } catch (err) {
+      setDateError(
+        err instanceof Error ? err.message : "Failed to update date."
+      );
+    } finally {
+      setIsSavingDate(false);
+    }
+  };
+
+  const canEditDate = !publishDisabled || Boolean(onUpdateDate);
 
   return (
     <PieceConfirmModal
@@ -68,32 +99,83 @@ export default function PublishConfirmModal({
       doneLabel="Finished"
       disabled={publishDisabled}
       footerExtra={
-        !publishDisabled && (
+        canEditDate && (
           <div style={{ marginTop: "24px", textAlign: "center" }}>
             {isEditingDate ? (
-              <input
-                id="publish-date"
-                aria-label="Finished date"
-                type="date"
-                value={publishDate}
-                max={today}
-                required
-                onChange={(e) => {
-                  const value = e.target.value;
-                  // Never let the field go empty or land in the future.
-                  if (!value) return;
-                  setPublishDateOverride(value > today ? today : value);
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "8px",
                 }}
-                style={dateInputStyle}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsEditingDate(true)}
-                style={editLinkStyle}
               >
-                Edit finish date
-              </button>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                  }}
+                >
+                  <input
+                    id="publish-date"
+                    aria-label="Finished date"
+                    type="date"
+                    value={publishDate}
+                    max={maxDate}
+                    required
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      // Never let the field go empty or land in the future.
+                      if (!value) return;
+                      setPublishDateOverride(value > maxDate ? maxDate : value);
+                      if (dateError) setDateError(null);
+                    }}
+                    style={dateInputStyle}
+                  />
+                  {publishDisabled && onUpdateDate && (
+                    <PrimaryButton
+                      size="sm"
+                      onClick={handleSaveDate}
+                      loading={isSavingDate}
+                      disabled={isSavingDate}
+                    >
+                      Save
+                    </PrimaryButton>
+                  )}
+                </div>
+                <FormErrorText message={dateError} />
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                }}
+              >
+                {publishDisabled && publishedAt && (
+                  <span
+                    style={{
+                      fontFamily: "var(--font-dm-sans)",
+                      fontSize: "12px",
+                      fontWeight: 300,
+                      color: "#808080",
+                    }}
+                  >
+                    {formatSubmittedDate(publishedAt)}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsEditingDate(true)}
+                  style={editLinkStyle}
+                >
+                  {publishDisabled ? "Edit date" : "Written earlier? Edit date"}
+                </button>
+              </div>
             )}
           </div>
         )
