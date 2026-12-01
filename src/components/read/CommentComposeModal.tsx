@@ -1,5 +1,11 @@
 "use client";
 
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import { useState, useRef, useEffect } from "react";
 import Avatar from "@/components/shared/Avatar";
 import CommentButton from "./CommentButton";
@@ -22,6 +28,7 @@ interface PendingSelection {
 interface NewComment {
   id: string;
   content: string;
+  mentions?: Mention[];
   pieceId: string;
   riffId: string | null;
   clubId: string | null;
@@ -59,14 +66,15 @@ export default function CommentComposeModal({
   onReact,
   onClose,
 }: CommentComposeModalProps) {
-  const [text, setText] = useState("");
+  const mentionDraft = useMentionDraft();
+  const { text } = mentionDraft;
   const [submitting, setSubmitting] = useState(false);
   const [position, setPosition] = useState({
     top: "50%",
     left: "50%",
     maxHeight: "85vh",
   });
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
 
   // Stay centered in the visible area above the keyboard
   useEffect(() => {
@@ -108,7 +116,8 @@ export default function CommentComposeModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content,
+          content: text,
+          mentions: mentionDraft.mentions,
           pieceId,
           riffId,
           clubId,
@@ -207,15 +216,12 @@ export default function CommentComposeModal({
           </p>
 
           {/* Textarea — 16px prevents iOS auto-zoom on focus */}
-          <textarea
+          <MentionComposer
+            draft={mentionDraft}
+            pieceId={pieceId}
+            riffId={riffId}
             ref={textareaRef}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              e.target.style.height = "auto";
-              e.target.style.height = `${e.target.scrollHeight}px`;
-            }}
-            placeholder="Write a comment..."
+            placeholder="Write a comment… Type @ to mention someone"
             rows={3}
             style={{
               width: "100%",

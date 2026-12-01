@@ -1,5 +1,12 @@
 "use client";
 
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "@/components/shared/Avatar";
@@ -17,6 +24,7 @@ interface ReadPiece {
 interface FeedReply {
   id: string;
   content: string;
+  mentions?: Mention[];
   createdAt: string;
   author: { id: string; name: string | null; avatarUrl: string | null };
 }
@@ -24,6 +32,7 @@ interface FeedReply {
 interface FeedComment {
   id: string;
   content: string;
+  mentions?: Mention[];
   createdAt: string;
   selectedText: string | null;
   isNew: boolean;
@@ -70,10 +79,11 @@ export default function ActivityFeed({
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [replyText, setReplyText] = useState("");
+  const mentionDraft = useMentionDraft();
+  const { text: replyText } = mentionDraft;
   const [replyError, setReplyError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     fetch(`/api/riffs/${riffId}/comments`)
@@ -129,12 +139,12 @@ export default function ActivityFeed({
     // still marks it seen, but opens no reply box
     if (isReaction(comment.content)) return;
     setReplyingTo(comment.id);
-    setReplyText("");
+    mentionDraft.clear();
   };
 
   const closeReply = () => {
     setReplyingTo(null);
-    setReplyText("");
+    mentionDraft.clear();
     setReplyError(null);
   };
 
@@ -147,7 +157,8 @@ export default function ActivityFeed({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: trimmed,
+          content: replyText,
+          mentions: mentionDraft.mentions,
           pieceId: comment.piece.id,
           riffId,
           clubId,
@@ -159,6 +170,7 @@ export default function ActivityFeed({
         const reply: FeedReply = {
           id: newReply.id,
           content: newReply.content,
+          mentions: newReply.mentions,
           createdAt: newReply.createdAt,
           author: newReply.author,
         };
@@ -411,7 +423,10 @@ export default function ActivityFeed({
                     wordBreak: "break-word",
                   }}
                 >
-                  {comment.content}
+                  <CommentText
+                    text={comment.content}
+                    mentions={comment.mentions}
+                  />
                 </p>
 
                 {/* Threaded replies */}
@@ -491,7 +506,10 @@ export default function ActivityFeed({
                               wordBreak: "break-word",
                             }}
                           >
-                            {reply.content}
+                            <CommentText
+                              text={reply.content}
+                              mentions={reply.mentions}
+                            />
                           </p>
                         </div>
                       );
@@ -521,20 +539,17 @@ export default function ActivityFeed({
                       borderColor="#000000"
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <textarea
+                      <MentionComposer
+                        draft={mentionDraft}
+                        pieceId={comment.piece.id}
+                        riffId={riffId}
                         ref={textareaRef}
-                        value={replyText}
-                        onChange={(e) => {
-                          setReplyText(e.target.value);
-                          e.target.style.height = "auto";
-                          e.target.style.height = `${e.target.scrollHeight}px`;
-                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                             handleSubmitReply(comment);
                           if (e.key === "Escape") closeReply();
                         }}
-                        placeholder="Reply..."
+                        placeholder="Reply… Type @ to mention someone"
                         rows={1}
                         style={{
                           width: "100%",

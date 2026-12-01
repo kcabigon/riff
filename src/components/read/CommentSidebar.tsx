@@ -1,5 +1,8 @@
 "use client";
 
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import Avatar from "@/components/shared/Avatar";
 import CommentPopover from "./CommentPopover";
@@ -17,6 +20,7 @@ import { CommentAuthor } from "@/types";
 interface CommentData {
   id: string;
   content: string;
+  mentions?: Mention[];
   selectionStart: number | null;
   selectionEnd: number | null;
   selectedText: string;
@@ -48,6 +52,7 @@ interface PendingCommentProps {
 }
 
 interface CommentSidebarProps {
+  initialExpandedId?: string;
   comments: CommentData[];
   activeHighlightIds: string[];
   currentUserId: string;
@@ -361,7 +366,7 @@ function CommentCard({
               whiteSpace: "pre-wrap",
             }}
           >
-            {comment.content}
+            <CommentText text={comment.content} mentions={comment.mentions} />
           </p>
           {confirmingDelete && (
             <div
@@ -483,6 +488,7 @@ function CommentCard({
 }
 
 export default function CommentSidebar({
+  initialExpandedId,
   comments,
   activeHighlightIds,
   currentUserId,
@@ -526,7 +532,9 @@ export default function CommentSidebar({
   const [positions, setPositions] = useState<Record<string, number>>({});
   const [minHeight, setMinHeight] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(
+    initialExpandedId ?? null
+  );
   // Measure actual rendered height of a comment card
   const getCardHeight = (id: string) => {
     const el = cardRefs.current[id];
@@ -714,8 +722,14 @@ export default function CommentSidebar({
   useEffect(() => {
     if (!expandedId) return;
     function handleClickOutside(e: MouseEvent) {
+      const target = e.target as Node | null;
+      const targetEl =
+        target instanceof Element ? target : target?.parentElement;
+      if (targetEl?.closest("[data-mention-menu]")) {
+        return;
+      }
       const el = cardRefs.current[expandedId!];
-      if (el && !el.contains(e.target as Node)) {
+      if (el && !el.contains(target)) {
         setExpandedId(null);
       }
     }

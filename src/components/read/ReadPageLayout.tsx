@@ -1,5 +1,7 @@
 "use client";
 
+import { editedMentions, type Mention } from "@/lib/comment-mentions";
+
 import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { formatSubmittedDate } from "@/lib/timeAgo";
 import { useRouter } from "next/navigation";
@@ -39,6 +41,7 @@ const MotionExperienceCTA = dynamic(
 interface CommentData {
   id: string;
   content: string;
+  mentions?: Mention[];
   selectionStart: number | null;
   selectionEnd: number | null;
   selectedText: string;
@@ -249,22 +252,22 @@ export default function ReadPageLayout({
   // A reply is rendered within its parent comment card, while the highlighted
   // text lives on that parent. Resolve either notification type to the parent
   // and scroll there once the editor has rendered its comment marks.
+  const linkedThreadId = targetCommentId
+    ? comments.find(
+        (comment) =>
+          comment.id === targetCommentId ||
+          comment.replies.some((reply) => reply.id === targetCommentId)
+      )?.id
+    : undefined;
+  // A reaction that joined someone else's renders on the group's lead
+  const shownThreadId = linkedThreadId
+    ? (leadOf[linkedThreadId] ?? linkedThreadId)
+    : undefined;
+
   useEffect(() => {
-    if (!targetCommentId || !isRiffMode || hasNavigatedToComment.current) {
-      return;
-    }
-
-    const target = comments.find(
-      (comment) =>
-        comment.id === targetCommentId ||
-        comment.replies.some((reply) => reply.id === targetCommentId)
-    );
-    if (!target) return;
-
+    if (!shownThreadId || !isRiffMode || hasNavigatedToComment.current) return;
     hasNavigatedToComment.current = true;
-    // A reaction that joined someone else's renders on the group's lead
-    const shownId = leadOf[target.id] ?? target.id;
-    setActiveHighlightIds([shownId]);
+    setActiveHighlightIds([shownThreadId]);
     const timer = window.setTimeout(() => {
       // Text comments use a mark, image comments use the image itself, and
       // comments whose source text has changed live in the sidebar. Each
@@ -272,16 +275,16 @@ export default function ReadPageLayout({
       document
         .querySelector(
           [
-            `mark[data-comment-id="${shownId}"]`,
-            `img[data-comment-id="${shownId}"]`,
-            `[data-sidebar-comment-id="${shownId}"]`,
+            `mark[data-comment-id="${shownThreadId}"]`,
+            `img[data-comment-id="${shownThreadId}"]`,
+            `[data-sidebar-comment-id="${shownThreadId}"]`,
           ].join(", ")
         )
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 150);
 
     return () => window.clearTimeout(timer);
-  }, [comments, isRiffMode, targetCommentId, leadOf]);
+  }, [isRiffMode, shownThreadId]);
 
   const handleClearHighlight = useCallback(() => setActiveHighlightIds([]), []);
 
@@ -363,10 +366,16 @@ export default function ReadPageLayout({
         body: JSON.stringify({ content: newContent }),
       });
       if (!res.ok) return;
+      const { comment }: { comment: CommentData } = await res.json();
       setComments((prev) =>
         prev.map((c) =>
           c.id === commentId
-            ? { ...c, content: newContent, updatedAt: new Date().toISOString() }
+            ? {
+                ...c,
+                content: comment.content,
+                mentions: comment.mentions,
+                updatedAt: comment.updatedAt,
+              }
             : c
         )
       );
@@ -397,6 +406,11 @@ export default function ReadPageLayout({
                     ? {
                         ...r,
                         content: newContent,
+                        mentions: editedMentions(
+                          r.content,
+                          newContent,
+                          r.mentions ?? []
+                        ),
                         updatedAt: new Date().toISOString(),
                       }
                     : r
@@ -760,6 +774,7 @@ export default function ReadPageLayout({
         {/* Sidebar — desktop riff mode only */}
         {isRiffMode && !isMobile && (
           <CommentSidebar
+            initialExpandedId={shownThreadId}
             comments={visibleComments}
             activeHighlightIds={shownActiveIds}
             currentUserId={currentUser.id}

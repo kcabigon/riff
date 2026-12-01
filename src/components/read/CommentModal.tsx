@@ -1,5 +1,12 @@
 "use client";
 
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "@/components/shared/Avatar";
 import ReplyThread, { ReplyData, ReplyThreadHandle } from "./ReplyThread";
@@ -15,6 +22,7 @@ import { CommentAuthor } from "@/types";
 interface CommentData {
   id: string;
   content: string;
+  mentions?: Mention[];
   selectionStart: number | null;
   selectionEnd: number | null;
   selectedText: string;
@@ -72,7 +80,8 @@ export default function CommentModal({
   const [editContent, setEditContent] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [replyText, setReplyText] = useState("");
+  const mentionDraft = useMentionDraft();
+  const { text: replyText, clear: clearDraft } = mentionDraft;
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
   const [isEditingReply, setIsEditingReply] = useState(false);
@@ -94,9 +103,10 @@ export default function CommentModal({
   const scrollRef = useRef<HTMLDivElement>(null);
   const keyboardTriggerRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const replyTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const replyTextareaRef = useRef<HTMLElement>(null);
   const replyAbortRef = useRef<AbortController | null>(null);
   const replyThreadRef = useRef<ReplyThreadHandle>(null);
+  const comment = comments[currentIndex] ?? null;
   const trimmedReplyText = replyText.trim();
 
   useEffect(() => {
@@ -129,7 +139,7 @@ export default function CommentModal({
   // Re-check when content changes (replies added/deleted, navigation)
   useEffect(() => {
     requestAnimationFrame(checkOverflow);
-  }, [comments[currentIndex]?.replies, currentIndex, checkOverflow]);
+  }, [comment?.replies, currentIndex, checkOverflow]);
 
   // When a reply textarea is focused or a reply is being edited, iOS fires a
   // scroll-to-focus on the page even though the textarea is inside a
@@ -210,22 +220,21 @@ export default function CommentModal({
   }, [isEditing]);
 
   const isOpen = comments.length > 0;
-  const comment = comments[currentIndex] ?? null;
   const hasMultiple = comments.length > 1;
   const reactionMembers = comment ? reactionGroups[comment.id] : undefined;
 
   // Reset per-card state when navigating between comments
   useEffect(() => {
     setIsEditing(false);
-    setEditContent(comment?.content ?? "");
+    setEditContent("");
     setConfirmingDelete(false);
     setIsEditingReply(false);
     setIsConfirmingReplyDelete(false);
-    setReplyText("");
+    clearDraft();
     if (replyTextareaRef.current)
       replyTextareaRef.current.style.height = "auto";
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [currentIndex, comment?.id]);
+  }, [currentIndex, comment?.id, clearDraft]);
 
   // Fix 3: only reset index when which parent comments are shown changes,
   // not when reply data within them changes (e.g. reply added/edited/deleted)
@@ -252,7 +261,8 @@ export default function CommentModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: trimmedReplyText,
+          content: replyText,
+          mentions: mentionDraft.mentions,
           pieceId,
           riffId,
           clubId,
@@ -265,12 +275,13 @@ export default function CommentModal({
         onReplyAdded(comment.id, {
           id: created.id,
           content: created.content,
+          mentions: created.mentions,
           authorId: created.authorId,
           createdAt: created.createdAt,
           updatedAt: created.updatedAt,
           author: created.author,
         });
-        setReplyText("");
+        clearDraft();
         if (replyTextareaRef.current)
           replyTextareaRef.current.style.height = "auto";
       }
@@ -508,7 +519,10 @@ export default function CommentModal({
                         overflowWrap: "break-word",
                       }}
                     >
-                      {comment.content}
+                      <CommentText
+                        text={comment.content}
+                        mentions={comment.mentions}
+                      />
                     </p>
                   )}
 
@@ -602,28 +616,18 @@ export default function CommentModal({
               >
                 <Avatar user={currentUser} size={32} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <textarea
+                  <MentionComposer
+                    draft={mentionDraft}
+                    pieceId={pieceId}
+                    riffId={riffId}
                     ref={replyTextareaRef}
-                    value={replyText}
                     onFocus={() => setReplyFocused(true)}
                     onBlur={() => setReplyFocused(false)}
-                    onChange={(e) => {
-                      setReplyText(e.target.value);
-                      const MAX_H = 156; // 6 lines × 16px × 1.5 + 12px padding
-                      e.target.style.overflow =
-                        e.target.scrollHeight > MAX_H ? "auto" : "hidden";
-                      e.target.style.height = `${Math.min(e.target.scrollHeight, MAX_H)}px`;
-                      requestAnimationFrame(() => {
-                        if (scrollRef.current)
-                          scrollRef.current.scrollTop =
-                            scrollRef.current.scrollHeight;
-                      });
-                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                         handleReplySubmit();
                     }}
-                    placeholder="Reply..."
+                    placeholder="Reply… Type @ to mention someone"
                     rows={1}
                     style={{
                       width: "100%",
@@ -650,7 +654,7 @@ export default function CommentModal({
                     >
                       <button
                         onClick={() => {
-                          setReplyText("");
+                          clearDraft();
                           if (replyTextareaRef.current)
                             replyTextareaRef.current.style.height = "auto";
                           onClose();

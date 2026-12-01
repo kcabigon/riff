@@ -1,5 +1,12 @@
 "use client";
 
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import {
   useState,
   useRef,
@@ -18,6 +25,7 @@ import { useIsMobile } from "@/hooks/useMediaQuery";
 export interface ReplyData {
   id: string;
   content: string;
+  mentions?: Mention[];
   authorId: string;
   createdAt: string;
   updatedAt: string;
@@ -72,7 +80,8 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
     },
     ref
   ) {
-    const [text, setText] = useState("");
+    const mentionDraft = useMentionDraft();
+    const { text } = mentionDraft;
     const [submitting, setSubmitting] = useState(false);
     const [hoveredReplyId, setHoveredReplyId] = useState<string | null>(null);
     const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
@@ -84,7 +93,7 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
     const [deleting, setDeleting] = useState(false);
     const [replyThreeDotOpenUp, setReplyThreeDotOpenUp] = useState(false);
     const abortRef = useRef<AbortController | null>(null);
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const textareaRef = useRef<HTMLElement>(null);
     const editTextareaRef = useRef<HTMLTextAreaElement>(null);
     const isMobile = useIsMobile();
     const textareaFontSize = isMobile ? "16px" : "13px";
@@ -189,7 +198,6 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
 
     const handleSubmit = async () => {
       if (!trimmedText || submitting) return;
-      const trimmed = trimmedText;
       setSubmitting(true);
       abortRef.current = new AbortController();
       try {
@@ -197,7 +205,8 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            content: trimmed,
+            content: text,
+            mentions: mentionDraft.mentions,
             pieceId,
             riffId,
             clubId,
@@ -210,12 +219,13 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
           onReplyAdded({
             id: comment.id,
             content: comment.content,
+            mentions: comment.mentions,
             authorId: comment.authorId,
             createdAt: comment.createdAt,
             updatedAt: comment.updatedAt,
             author: comment.author,
           });
-          setText("");
+          mentionDraft.clear();
           if (textareaRef.current) {
             textareaRef.current.style.height = "auto";
           }
@@ -466,7 +476,10 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
                         whiteSpace: "pre-wrap",
                       }}
                     >
-                      {reply.content}
+                      <CommentText
+                        text={reply.content}
+                        mentions={reply.mentions}
+                      />
                     </p>
                   )}
                 </div>
@@ -480,20 +493,17 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
           >
             <Avatar user={currentUser} size={32} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <textarea
+              <MentionComposer
+                draft={mentionDraft}
+                pieceId={pieceId}
+                riffId={riffId}
                 ref={textareaRef}
-                value={text}
                 onClick={(e) => e.stopPropagation()}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  e.target.style.height = "auto";
-                  e.target.style.height = `${e.target.scrollHeight}px`;
-                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                     handleSubmit();
                 }}
-                placeholder="Reply..."
+                placeholder="Reply… Type @ to mention someone"
                 rows={1}
                 style={{
                   width: "100%",

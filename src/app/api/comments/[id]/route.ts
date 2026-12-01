@@ -1,3 +1,10 @@
+import {
+  readComment,
+  storeComment,
+  exposeComment,
+  editedMentions,
+  mentionEventPrefix,
+} from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -37,11 +44,13 @@ export async function PATCH(
       );
     }
 
+    const previous = readComment(comment.content);
+    const mentions = editedMentions(previous.text, content, previous.mentions);
     // Update comment
     const updatedComment = await prisma.comment.update({
       where: { id: commentId },
       data: {
-        content: content.trim(),
+        content: storeComment(content, mentions),
       },
       include: {
         author: {
@@ -59,7 +68,7 @@ export async function PATCH(
 
     return NextResponse.json({
       success: true,
-      comment: updatedComment,
+      comment: exposeComment(updatedComment),
     });
   } catch (error: any) {
     if (error.message === "Unauthorized") {
@@ -121,7 +130,13 @@ export async function DELETE(
     // Reactions are one-tap undo, so this comes up often.
     if (comment.parentId === null) {
       const unread = await prisma.notification.findMany({
-        where: { type: "NEW_COMMENT", commentId, isRead: false },
+        // A mention belongs to the comment that made it, so it goes with it
+        where: {
+          type: "NEW_COMMENT",
+          commentId,
+          isRead: false,
+          NOT: { id: { startsWith: mentionEventPrefix } },
+        },
         select: { id: true, recipientId: true },
       });
       for (const n of unread) {

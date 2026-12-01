@@ -1,3 +1,4 @@
+import { mentionEventPrefix } from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { REACTION_CONTENTS } from "@/lib/reactions";
@@ -23,7 +24,8 @@ export async function GET(req: Request) {
           riff: {
             select: { id: true, title: true, clubId: true, volumeNumber: true },
           },
-          piece: { select: { id: true, title: true } },
+          piece: { select: { id: true, title: true, authorId: true } },
+          comment: { select: { parentId: true, createdAt: true } },
         },
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
@@ -34,64 +36,46 @@ export async function GET(req: Request) {
       }),
     ]);
 
-    // Count comments per piece anchored to the exact triggering comment's createdAt
-    const commentNotifs = notifications.filter(
-      (n) => n.type === "NEW_COMMENT" && n.pieceId && n.commentId
-    );
-    const commentCountMap = new Map<string, number>();
-    const reactionCountMap = new Map<string, number>();
-    if (commentNotifs.length > 0) {
-      // Look up each notification's triggering comment to get the exact anchor timestamp
-      const anchorCommentIds = commentNotifs.map((n) => n.commentId!);
-      const anchorComments = await prisma.comment.findMany({
-        where: { id: { in: anchorCommentIds } },
-        select: { id: true, createdAt: true },
-      });
-      const anchorById = new Map(
-        anchorComments.map((c) => [c.id, c.createdAt])
-      );
-
-      // Count per piece from its own anchor (parallel, typically 1-3 pieces)
-      await Promise.all(
-        commentNotifs.map(async (n) => {
-          const anchorTime = anchorById.get(n.commentId!);
-          if (!anchorTime || !n.pieceId) return;
-          const since = {
-            pieceId: n.pieceId,
-            authorId: { not: userId },
-            createdAt: { gte: anchorTime },
+    // A NEW_COMMENT delivered outside the usual top-level author group is a
+    // direct mention. Keep its individual thread link and skip the group count.
+    const enriched = await Promise.all(
+      notifications.map(async ({ comment, ...n }) => {
+        if (n.type !== "NEW_COMMENT" || !n.piece || !comment) return n;
+        if (
+          n.id.startsWith(mentionEventPrefix) ||
+          n.piece.authorId !== userId ||
+          comment.parentId !== null
+        ) {
+          return {
+            ...n,
+            type: "COMMENT_MENTION",
+            mentionInReply: Boolean(comment.parentId),
           };
-          // Reactions are comments whose whole text is a reaction emoji;
-          // they're counted apart so the bell can say which is which
-          const [comments, reactions] = await Promise.all([
-            prisma.comment.count({
-              where: { ...since, content: { notIn: REACTION_CONTENTS } },
-            }),
-            prisma.comment.count({
-              where: {
-                ...since,
-                parentId: null,
-                content: { in: REACTION_CONTENTS },
-              },
-            }),
-          ]);
-          commentCountMap.set(n.pieceId, comments);
-          reactionCountMap.set(n.pieceId, reactions);
-        })
-      );
-    }
-
-    const enriched = notifications.map((n) => ({
-      ...n,
-      commentCount:
-        n.type === "NEW_COMMENT" && n.pieceId
-          ? (commentCountMap.get(n.pieceId) ?? 1)
-          : undefined,
-      reactionCount:
-        n.type === "NEW_COMMENT" && n.pieceId
-          ? (reactionCountMap.get(n.pieceId) ?? 0)
-          : undefined,
-    }));
+        }
+        const anchor =
+          comment.createdAt < n.createdAt ? comment.createdAt : n.createdAt;
+        const since = {
+          pieceId: n.piece.id,
+          authorId: { not: userId },
+          createdAt: { gte: anchor },
+        };
+        // Reactions are comments whose whole text is a reaction emoji;
+        // they're counted apart so the bell can say which is which
+        const [commentCount, reactionCount] = await Promise.all([
+          prisma.comment.count({
+            where: { ...since, content: { notIn: REACTION_CONTENTS } },
+          }),
+          prisma.comment.count({
+            where: {
+              ...since,
+              parentId: null,
+              content: { in: REACTION_CONTENTS },
+            },
+          }),
+        ]);
+        return { ...n, commentCount, reactionCount };
+      })
+    );
 
     return NextResponse.json({ notifications: enriched, total });
   } catch (error: any) {

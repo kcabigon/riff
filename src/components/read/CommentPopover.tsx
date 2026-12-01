@@ -1,5 +1,11 @@
 "use client";
 
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import { useState, useRef, useEffect } from "react";
 import CommentButton from "./CommentButton";
 import ReactionPicker from "./ReactionPicker";
@@ -21,6 +27,7 @@ interface CommentAuthor {
 interface NewComment {
   id: string;
   content: string;
+  mentions?: Mention[];
   pieceId: string;
   riffId: string | null;
   clubId: string | null;
@@ -62,9 +69,10 @@ export default function CommentPopover({
   onReact,
   onClose,
 }: CommentPopoverProps) {
-  const [text, setText] = useState("");
+  const mentionDraft = useMentionDraft();
+  const { text } = mentionDraft;
   const [submitting, setSubmitting] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
@@ -78,10 +86,13 @@ export default function CommentPopover({
   // Click-outside to dismiss
   useEffect(() => {
     function handlePointerDown(e: PointerEvent) {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Node | null;
+      const targetEl =
+        target instanceof Element ? target : target?.parentElement;
+      if (targetEl?.closest("[data-mention-menu]")) {
+        return;
+      }
+      if (popoverRef.current && !popoverRef.current.contains(target)) {
         onClose();
       }
     }
@@ -101,7 +112,8 @@ export default function CommentPopover({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content,
+          content: text,
+          mentions: mentionDraft.mentions,
           pieceId,
           riffId,
           clubId,
@@ -178,15 +190,12 @@ export default function CommentPopover({
         </div>
 
         {/* Textarea */}
-        <textarea
+        <MentionComposer
+          draft={mentionDraft}
+          pieceId={pieceId}
+          riffId={riffId}
           ref={textareaRef}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            e.target.style.height = "auto";
-            e.target.style.height = `${e.target.scrollHeight}px`;
-          }}
-          placeholder="Write a comment..."
+          placeholder="Write a comment… Type @ to mention someone"
           rows={3}
           style={{
             flex: 1,
