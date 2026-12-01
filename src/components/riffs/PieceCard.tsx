@@ -24,7 +24,7 @@ interface PieceCardProps {
   isOwnPiece?: boolean;
   label?: string;
   onClick?: () => void;
-  /** Page onClick opens, so it can start loading on hover or touch. */
+  /** Page onClick opens, so it can start loading on hover. */
   prefetchHref?: string;
 }
 

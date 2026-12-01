@@ -14,7 +14,7 @@ interface DraftCardProps {
     dueDate: string | null;
   };
   onClick: () => void;
-  /** Page onClick opens, so it can start loading on hover or touch. */
+  /** Page onClick opens, so it can start loading on hover. */
   prefetchHref?: string;
 }
 

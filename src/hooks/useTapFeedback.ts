@@ -12,10 +12,14 @@ interface UseTapFeedbackOptions {
   resetAfterMs?: number;
   /**
    * Page this element opens. When set, the page (data included) starts
-   * loading as soon as the user shows intent: the mouse moving onto the
-   * element, or a finger touching down before it lifts. Only fetched on
-   * intent, never just for being on screen, so it adds little server load
+   * loading as soon as the mouse moves onto the element. Only fetched on
+   * hover, never just for being on screen, so it adds little server load
    * and the page is seconds old at most when it opens.
+   *
+   * Mouse only, on purpose: on a phone the earliest signal is a finger
+   * touching down, but every scroll that starts on a card is also a touch,
+   * so prefetching there would load a page per card scrolled past — for a
+   * head start of only ~0.1s before the tap lands.
    */
   prefetchHref?: string;
 }
@@ -32,7 +36,6 @@ interface UseTapFeedbackOptions {
 export function useTapFeedback(options: UseTapFeedbackOptions = {}) {
   const { resetAfterMs = 4000, prefetchHref } = options;
   const router = useRouter();
-  const prefetchedHrefRef = useRef<string | null>(null);
   const [isPressed, setIsPressed] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -67,17 +70,13 @@ export function useTapFeedback(options: UseTapFeedbackOptions = {}) {
     };
   }, [clearPending]);
 
-  // Once per href per mount; Next.js also dedupes, this just skips the call.
-  const prefetch = useCallback(() => {
-    if (!prefetchHref || prefetchedHrefRef.current === prefetchHref) return;
-    prefetchedHrefRef.current = prefetchHref;
-    router.prefetch(prefetchHref, { kind: PrefetchKind.FULL });
-  }, [prefetchHref, router]);
-
   const pointerHandlers = {
     onPointerEnter: (e: React.PointerEvent) => {
-      // Hover only exists for a mouse; touch intent is handled on pointerdown
-      if (e.pointerType === "mouse") prefetch();
+      // Called on every hover: Next.js skips the request while its copy is
+      // still fresh and fetches again once it has expired (5 minutes).
+      if (prefetchHref && e.pointerType === "mouse") {
+        router.prefetch(prefetchHref, { kind: PrefetchKind.FULL });
+      }
     },
     onPointerDown: (e: React.PointerEvent) => {
       // Ignore secondary mouse buttons (e.g. right-click)
@@ -96,7 +95,6 @@ export function useTapFeedback(options: UseTapFeedbackOptions = {}) {
           return;
         }
       }
-      prefetch();
       setIsPressed(true);
     },
     onPointerUp: () => setIsPressed(false),
