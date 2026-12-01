@@ -59,6 +59,7 @@ export default function PiecesGrid({
   onDelete,
   onShare,
   onHide,
+  onEditDate,
 }: {
   pieces: Piece[];
   isOwnProfile: boolean;
@@ -66,6 +67,11 @@ export default function PiecesGrid({
   onDelete: (id: string, title: string | null) => void;
   onShare: (pieceId: string) => void;
   onHide: (pieceId: string) => void;
+  onEditDate: (piece: {
+    id: string;
+    title: string | null;
+    displayDate: string | null;
+  }) => void;
 }) {
   const router = useRouter();
 
@@ -84,6 +90,20 @@ export default function PiecesGrid({
       label: "Edit",
       onClick: () => router.push(`/write/${piece.id}`),
     },
+    ...(piece.displayDate
+      ? [
+          {
+            type: "action" as const,
+            label: "Edit date",
+            onClick: () =>
+              onEditDate({
+                id: piece.id,
+                title: piece.title,
+                displayDate: piece.displayDate,
+              }),
+          },
+        ]
+      : []),
     {
       type: "action",
       label: "Hide",

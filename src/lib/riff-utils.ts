@@ -216,6 +216,35 @@ export function toLocalDateInputValue(date: string | Date): string {
   return `${year}-${month}-${day}`;
 }
 
+// Parses a YYYY-MM-DD date input for a piece's display date as UTC noon so
+// formatting in any US/international timezone renders the exact calendar day
+// chosen instead of shifting back a day. Rejects invalid or future dates.
+export function parsePieceDateInput(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1900) return null;
+
+  const parsed = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  // Allow up to UTC+14 "today" while rejecting future calendar dates.
+  const maxAllowed = Date.now() + 26 * 60 * 60 * 1000;
+  if (parsed.getTime() > maxAllowed) return null;
+
+  return parsed;
+}
+
 // Returns the date to show for a piece — the latest riff submission, or
 // (for riff-less pieces) when it was published standalone. Submission
 // always wins over publishedAt when both are somehow present.

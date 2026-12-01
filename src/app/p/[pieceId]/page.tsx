@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { getPieceDisplayDate } from "@/lib/riff-utils";
 import PublicReadLayout from "./PublicReadLayout";
 
 async function getPiece(pieceId: string) {
@@ -14,6 +15,7 @@ async function getPiece(pieceId: string) {
       coverImage: true,
       wordCount: true,
       readLengthMin: true,
+      publishedAt: true,
       author: {
         select: { id: true, name: true, username: true, avatarUrl: true },
       },
@@ -33,7 +35,10 @@ async function getPiece(pieceId: string) {
 
   if (!piece || piece.newShares.length === 0) return null;
 
-  const submittedAt = piece.riffs[0]?.submittedAt?.toISOString() ?? null;
+  const submittedAt = getPieceDisplayDate(
+    piece.publishedAt,
+    piece.riffs.map((r) => r.submittedAt)
+  );
   return { ...piece, submittedAt };
 }
 
