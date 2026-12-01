@@ -38,7 +38,7 @@ import Image from "next/image";
 import { getCroppedImg } from "@/lib/crop-image";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/convert-heic";
 import ImageDropZone from "@/components/shared/ImageDropZone";
-import { uploadImage } from "@/lib/upload-image";
+import { uploadImage, MAX_ORIGINAL_SIZE } from "@/lib/upload-image";
 
 export interface ImageUploadFlowHandle {
   saveCrop: () => Promise<string | null>;
@@ -58,6 +58,8 @@ interface ImageUploadFlowProps {
   onSkip?: () => void;
   cropperHeight?: string;
   hideSaveButton?: boolean;
+  /** Longest side of the uploaded image, in pixels (IMAGE_MAX_DIMENSION). */
+  maxDimension?: number;
   onCropStateChange?: (active: boolean) => void;
 }
 
@@ -80,6 +82,7 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
       onSkip,
       cropperHeight,
       hideSaveButton = false,
+      maxDimension,
       onCropStateChange,
     },
     ref
@@ -116,7 +119,10 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
 
     const uploadBlob = async (blob: Blob): Promise<string | null> => {
       try {
-        return await uploadImage(blob, "image/jpeg");
+        return await uploadImage(blob, {
+          contentType: "image/jpeg",
+          maxDimension,
+        });
       } catch (err) {
         alert(
           "Failed to upload image: " +
@@ -127,8 +133,8 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
     };
 
     const handleFileSelected = async (file: File) => {
-      if (file.size > 10 * 1024 * 1024) {
-        alert("Image must be under 10MB");
+      if (file.size > MAX_ORIGINAL_SIZE) {
+        alert("Image must be under 25MB");
         return;
       }
 
@@ -136,7 +142,7 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
       if (file.type === "image/gif") {
         setIsUploading(true);
         try {
-          const url = await uploadImage(file);
+          const url = await uploadImage(file, { maxDimension });
           onSelect(url);
           resetCropper();
         } catch (err) {

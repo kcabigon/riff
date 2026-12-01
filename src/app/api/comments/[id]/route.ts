@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { isReaction } from "@/lib/reactions";
+import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 
 // PATCH /api/comments/[id] - Update comment (author only)
 export async function PATCH(
@@ -54,6 +55,8 @@ export async function PATCH(
       },
     });
 
+    deleteImagesIfUnused(comment.content);
+
     return NextResponse.json({
       success: true,
       comment: updatedComment,
@@ -100,10 +103,10 @@ export async function DELETE(
     // them) is a conversation now: taking it back would delete the replies
     // with it, so it stays
     if (comment.parentId === null && isReaction(comment.content)) {
-      const replies = await prisma.comment.count({
+      const replyCount = await prisma.comment.count({
         where: { parentId: commentId },
       });
-      if (replies > 0) {
+      if (replyCount > 0) {
         return NextResponse.json(
           { error: "This reaction has replies, so it can't be removed" },
           { status: 409 }
@@ -142,10 +145,17 @@ export async function DELETE(
       }
     }
 
+    // Collected first: the delete cascades to replies.
+    const replies = await prisma.comment.findMany({
+      where: { parentId: commentId },
+      select: { content: true },
+    });
+
     // Delete comment (cascades to replies)
     await prisma.comment.delete({
       where: { id: commentId },
     });
+    deleteImagesIfUnused(comment.content, ...replies.map((r) => r.content));
 
     return NextResponse.json({
       success: true,

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 import { requireAuth } from "@/lib/auth-utils";
 
 // PATCH /api/users/[id] - Update user profile
@@ -48,6 +49,16 @@ export async function PATCH(
       data.name = [newFirst, newLast].filter(Boolean).join(" ") || null;
     }
 
+    const previousAvatar =
+      avatarUrl !== undefined
+        ? (
+            await prisma.user.findUnique({
+              where: { id },
+              select: { avatarUrl: true },
+            })
+          )?.avatarUrl
+        : null;
+
     const updated = await prisma.user.update({
       where: { id },
       data,
@@ -60,6 +71,10 @@ export async function PATCH(
         avatarUrl: true,
       },
     });
+
+    if (previousAvatar && previousAvatar !== updated.avatarUrl) {
+      deleteImagesIfUnused(previousAvatar);
+    }
 
     return NextResponse.json({ user: updated });
   } catch (error: any) {
