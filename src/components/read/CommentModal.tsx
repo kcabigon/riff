@@ -96,6 +96,7 @@ export default function CommentModal({
   const replyTextareaRef = useRef<HTMLElement>(null);
   const replyAbortRef = useRef<AbortController | null>(null);
   const replyThreadRef = useRef<ReplyThreadHandle>(null);
+  const comment = comments[currentIndex] ?? null;
   const trimmedReplyText = replyText.trim();
 
   useEffect(() => {
@@ -128,7 +129,7 @@ export default function CommentModal({
   // Re-check when content changes (replies added/deleted, navigation)
   useEffect(() => {
     requestAnimationFrame(checkOverflow);
-  }, [comments[currentIndex]?.replies, currentIndex, checkOverflow]);
+  }, [comment?.replies, currentIndex, checkOverflow]);
 
   // When a reply textarea is focused or a reply is being edited, iOS fires a
   // scroll-to-focus on the page even though the textarea is inside a
@@ -209,13 +210,12 @@ export default function CommentModal({
   }, [isEditing]);
 
   const isOpen = comments.length > 0;
-  const comment = comments[currentIndex] ?? null;
   const hasMultiple = comments.length > 1;
 
   // Reset per-card state when navigating between comments
   useEffect(() => {
     setIsEditing(false);
-    setEditContent(comment?.content ?? "");
+    setEditContent("");
     setConfirmingDelete(false);
     setIsEditingReply(false);
     setIsConfirmingReplyDelete(false);

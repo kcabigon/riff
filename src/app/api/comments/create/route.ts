@@ -82,12 +82,17 @@ export async function POST(req: Request) {
       if (
         !parentComment ||
         parentComment.pieceId !== pieceId ||
-        parentComment.riffId !== (riffId ?? null) ||
-        (mentions.length > 0 && parentComment.parentId)
+        parentComment.riffId !== (riffId ?? null)
       ) {
         return NextResponse.json(
           { error: "Parent comment not found" },
           { status: 404 }
+        );
+      }
+      if (mentions.length > 0 && parentComment.parentId) {
+        return NextResponse.json(
+          { error: "Mentions aren't supported in nested replies" },
+          { status: 400 }
         );
       }
       parentAuthorId = parentComment.authorId;
@@ -171,82 +176,89 @@ export async function POST(req: Request) {
       verified = selected.filter((m) => labels.get(m.id) === m.label);
     }
 
-    const comment = await prisma.$transaction(async (tx) => {
-      const created = await tx.comment.create({
-        data: {
-          content: storeComment(content, verified),
-          pieceId,
-          riffId,
-          clubId,
-          authorId: userId,
-          selectionStart: parentId ? null : selectionStart,
-          selectionEnd: parentId ? null : selectionEnd,
-          selectedText: parentId ? null : selectedText,
-          parentId: parentId ?? null,
-        },
-        include: {
-          author: {
-            select: { id: true, name: true, username: true, avatarUrl: true },
-          },
-        },
-      });
-      const event = {
-        actorId: userId,
+    const comment = await prisma.comment.create({
+      data: {
+        content: storeComment(content, verified),
         pieceId,
-        clubId,
         riffId,
-        commentId: created.id,
-      };
-      const usualRecipient = parentId ? parentAuthorId : piece.authorId;
-      const mentionedIds = new Set(verified.map((m) => m.id));
-      if (mentionedIds.size) {
-        await tx.notification.createMany({
-          data: [...mentionedIds].map((recipientId) => ({
-            ...event,
-            id: mentionEventId(created.id, recipientId),
-            type: "NEW_COMMENT",
-            recipientId,
-          })),
-        });
-      }
-      if (
-        !usualRecipient ||
-        usualRecipient === userId ||
-        mentionedIds.has(usualRecipient)
-      )
-        return created;
-      if (parentId) {
-        await tx.notification.create({
-          data: {
-            ...event,
-            type: "COMMENT_REPLY",
-            recipientId: usualRecipient,
-          },
-        });
-      } else {
-        const existing = await tx.notification.findFirst({
-          where: {
-            type: "NEW_COMMENT",
-            recipientId: usualRecipient,
-            pieceId,
-            isRead: false,
-            NOT: { id: { startsWith: mentionEventPrefix } },
-            comment: { parentId: null },
-          },
-          select: { id: true },
-        });
-        if (existing) return created;
-        await tx.notification.create({
-          data: {
-            ...event,
-            type: "NEW_COMMENT",
-            recipientId: usualRecipient,
-            createdAt: created.createdAt,
-          },
-        });
-      }
-      return created;
+        clubId,
+        authorId: userId,
+        selectionStart: parentId ? null : selectionStart,
+        selectionEnd: parentId ? null : selectionEnd,
+        selectedText: parentId ? null : selectedText,
+        parentId: parentId ?? null,
+      },
+      include: {
+        author: {
+          select: { id: true, name: true, username: true, avatarUrl: true },
+        },
+      },
     });
+    try {
+      await prisma.$transaction(async (tx) => {
+        const event = {
+          actorId: userId,
+          pieceId,
+          clubId,
+          riffId,
+          commentId: comment.id,
+        };
+        const usualRecipient = parentId ? parentAuthorId : piece.authorId;
+        const mentionedIds = new Set(verified.map((m) => m.id));
+        if (mentionedIds.size) {
+          await tx.notification.createMany({
+            data: [...mentionedIds].map((recipientId) => ({
+              ...event,
+              id: mentionEventId(comment.id, recipientId),
+              type: "NEW_COMMENT",
+              recipientId,
+            })),
+          });
+        }
+        if (
+          !usualRecipient ||
+          usualRecipient === userId ||
+          mentionedIds.has(usualRecipient)
+        )
+          return;
+        if (parentId) {
+          await tx.notification.create({
+            data: {
+              ...event,
+              type: "COMMENT_REPLY",
+              recipientId: usualRecipient,
+            },
+          });
+        } else {
+          const existing = await tx.notification.findFirst({
+            where: {
+              type: "NEW_COMMENT",
+              recipientId: usualRecipient,
+              pieceId,
+              isRead: false,
+              NOT: { id: { startsWith: mentionEventPrefix } },
+              comment: { parentId: null },
+            },
+            select: { id: true },
+          });
+          if (existing) return;
+          await tx.notification.create({
+            data: {
+              ...event,
+              type: "NEW_COMMENT",
+              recipientId: usualRecipient,
+              createdAt: comment.createdAt,
+            },
+          });
+        }
+      });
+    } catch (error) {
+      console.error(
+        "Error creating notifications for comment",
+        comment.id,
+        error
+      );
+    }
 
     return NextResponse.json(
       { success: true, comment: exposeComment(comment) },
