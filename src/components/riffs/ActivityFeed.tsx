@@ -417,6 +417,7 @@ export default function ActivityFeed({
                       <AvatarStack
                         users={reactors.slice(0, MAX_REACTOR_AVATARS)}
                         size={32}
+                        style={{ flexShrink: 0 }}
                       />
                     ) : (
                       <Avatar
@@ -550,8 +551,9 @@ export default function ActivityFeed({
                         >
                           {s.emoji}
                         </span>
-                        {/* With one emoji the names above already say who */}
-                        {summaries.length > 1 && (
+                        {/* With one emoji, or one person, the names above
+                            already say who */}
+                        {summaries.length > 1 && reactors.length > 1 && (
                           <span
                             style={{
                               fontFamily: "var(--font-dm-sans)",
