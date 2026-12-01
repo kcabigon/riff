@@ -370,6 +370,44 @@ function RankRow({
   );
 }
 
+// A labelled block on the dark slide (no card): small bold label, then its
+// content in a row, divided from the next by a hairline
+function Section({
+  label,
+  d,
+  children,
+}: {
+  label: string;
+  d: number;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="wr-rise"
+      style={{
+        ...delay(d),
+        padding: "20px 0",
+        borderTop: `1px solid ${RULE}`,
+      }}
+    >
+      <Small bold color={MUTED}>
+        {label.toUpperCase()}
+      </Small>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 16,
+          marginTop: 12,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -725,10 +763,7 @@ export function buildSlides(
       dim: 0.78,
       content: (
         <>
-          <Tag
-            text={i === 0 ? "Lines of the year" : "Another line that stuck"}
-            accent={ACCENTS.yellow}
-          />
+          <Tag text="Lines of the year" accent={ACCENTS.yellow} />
           <blockquote
             className="wr-fade"
             style={{
@@ -921,25 +956,11 @@ export function buildSlides(
             />
           </div>
           {w.reading.readEverything.length > 0 && (
-            <Card
-              accent={ACCENTS.purple}
-              d={1700}
-              style={{ padding: 24, marginTop: 40 }}
-            >
-              <Small bold>Read every single piece</Small>
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 16,
-                  marginTop: 12,
-                }}
-              >
-                {w.reading.readEverything.map((id) => (
-                  <PersonChip key={id} person={person(id)} color="#000000" />
-                ))}
-              </div>
-            </Card>
+            <Section label="Read every single piece" d={1700}>
+              {w.reading.readEverything.map((id) => (
+                <PersonChip key={id} person={person(id)} />
+              ))}
+            </Section>
           )}
         </>
       ),
@@ -1090,37 +1111,18 @@ export function buildSlides(
               marginTop: 32,
               display: "flex",
               flexDirection: "column",
-              gap: 24,
+              gap: 0,
             }}
           >
             {neverMissed.length > 0 && (
-              <Card accent={ACCENTS.green} d={next()} style={{ padding: 24 }}>
-                <Small bold>Turned in a piece for every riff</Small>
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 16,
-                    marginTop: 12,
-                  }}
-                >
-                  {neverMissed.map((id) => (
-                    <PersonChip key={id} person={person(id)} color="#000000" />
-                  ))}
-                </div>
-              </Card>
+              <Section label="Turned in a piece for every riff" d={next()}>
+                {neverMissed.map((id) => (
+                  <PersonChip key={id} person={person(id)} />
+                ))}
+              </Section>
             )}
             {closest && (
-              <Card
-                accent={ACCENTS.green}
-                d={next()}
-                style={{
-                  padding: 16,
-                  display: "flex",
-                  gap: 16,
-                  alignItems: "center",
-                }}
-              >
+              <Section label="Cutting it close" d={next()}>
                 {closestPiece && (
                   <div style={{ width: 72, flexShrink: 0 }}>
                     <WrappedPieceCard
@@ -1130,24 +1132,20 @@ export function buildSlides(
                     />
                   </div>
                 )}
-                <div>
-                  <Small bold>Cutting it close</Small>
-                  <p style={bodyText}>
-                    {name(closest.personId)} turned in{" "}
-                    <em>{closest.pieceTitle}</em> with{" "}
-                    {minutesLabel(closest.minutesToSpare)} to spare.
-                  </p>
-                </div>
-              </Card>
+                <p style={{ ...bodyText, margin: 0, flex: 1, minWidth: 160 }}>
+                  {name(closest.personId)} turned in{" "}
+                  <em>{closest.pieceTitle}</em> with{" "}
+                  {minutesLabel(closest.minutesToSpare)} to spare.
+                </p>
+              </Section>
             )}
             {lateTotal > 0 && (
-              <Card accent={ACCENTS.green} d={next()} style={{ padding: 24 }}>
-                <Small bold>After the deadline</Small>
-                <p style={bodyText}>
+              <Section label="After the deadline" d={next()}>
+                <p style={{ ...bodyText, margin: 0 }}>
                   {plural(lateTotal, "piece")} came in late, from{" "}
                   {listNames(late.map((l) => name(l.personId)))}. Still counts.
                 </p>
-              </Card>
+              </Section>
             )}
           </div>
         </>
@@ -1210,11 +1208,7 @@ export function buildSlides(
                   height="80"
                   loading="lazy"
                   allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  style={{
-                    border: "2px solid #000000",
-                    boxShadow: `4px 4px 0 0 ${ACCENTS.green}`,
-                    display: "block",
-                  }}
+                  style={{ border: 0, display: "block" }}
                 />
                 <Small color={MUTED}>
                   {name(track.authorId)}, in <em>{track.pieceTitle}</em>
