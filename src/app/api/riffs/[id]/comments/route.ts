@@ -1,3 +1,4 @@
+import { exposeThread } from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -97,7 +98,7 @@ export async function GET(
         return { ...c, isNew: commentIsNew || replyIsNew, isOwnPiece };
       });
 
-    return NextResponse.json({ comments });
+    return NextResponse.json({ comments: comments.map(exposeThread) });
   } catch (error: unknown) {
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

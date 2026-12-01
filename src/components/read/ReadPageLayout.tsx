@@ -1,5 +1,7 @@
 "use client";
 
+import { editedMentions, type Mention } from "@/lib/comment-mentions";
+
 import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { formatSubmittedDate } from "@/lib/timeAgo";
 import { useRouter } from "next/navigation";
@@ -31,6 +33,7 @@ const MotionExperienceCTA = dynamic(
 interface CommentData {
   id: string;
   content: string;
+  mentions?: Mention[];
   selectionStart: number | null;
   selectionEnd: number | null;
   selectedText: string;
@@ -198,20 +201,18 @@ export default function ReadPageLayout({
   // A reply is rendered within its parent comment card, while the highlighted
   // text lives on that parent. Resolve either notification type to the parent
   // and scroll there once the editor has rendered its comment marks.
+  const linkedThreadId = targetCommentId
+    ? comments.find(
+        (comment) =>
+          comment.id === targetCommentId ||
+          comment.replies.some((reply) => reply.id === targetCommentId)
+      )?.id
+    : undefined;
+
   useEffect(() => {
-    if (!targetCommentId || !isRiffMode || hasNavigatedToComment.current) {
-      return;
-    }
-
-    const target = comments.find(
-      (comment) =>
-        comment.id === targetCommentId ||
-        comment.replies.some((reply) => reply.id === targetCommentId)
-    );
-    if (!target) return;
-
+    if (!linkedThreadId || !isRiffMode || hasNavigatedToComment.current) return;
     hasNavigatedToComment.current = true;
-    setActiveHighlightIds([target.id]);
+    setActiveHighlightIds([linkedThreadId]);
     const timer = window.setTimeout(() => {
       // Text comments use a mark, image comments use the image itself, and
       // comments whose source text has changed live in the sidebar. Each
@@ -219,16 +220,16 @@ export default function ReadPageLayout({
       document
         .querySelector(
           [
-            `mark[data-comment-id="${target.id}"]`,
-            `img[data-comment-id="${target.id}"]`,
-            `[data-sidebar-comment-id="${target.id}"]`,
+            `mark[data-comment-id="${linkedThreadId}"]`,
+            `img[data-comment-id="${linkedThreadId}"]`,
+            `[data-sidebar-comment-id="${linkedThreadId}"]`,
           ].join(", ")
         )
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 150);
 
     return () => window.clearTimeout(timer);
-  }, [comments, isRiffMode, targetCommentId]);
+  }, [isRiffMode, linkedThreadId]);
 
   const handleClearHighlight = useCallback(() => setActiveHighlightIds([]), []);
 
@@ -248,7 +249,16 @@ export default function ReadPageLayout({
       setComments((prev) =>
         prev.map((c) =>
           c.id === commentId
-            ? { ...c, content: newContent, updatedAt: new Date().toISOString() }
+            ? {
+                ...c,
+                content: newContent,
+                mentions: editedMentions(
+                  c.content,
+                  newContent,
+                  c.mentions ?? []
+                ),
+                updatedAt: new Date().toISOString(),
+              }
             : c
         )
       );
@@ -279,6 +289,11 @@ export default function ReadPageLayout({
                     ? {
                         ...r,
                         content: newContent,
+                        mentions: editedMentions(
+                          r.content,
+                          newContent,
+                          r.mentions ?? []
+                        ),
                         updatedAt: new Date().toISOString(),
                       }
                     : r
@@ -638,6 +653,7 @@ export default function ReadPageLayout({
         {/* Sidebar — desktop riff mode only */}
         {isRiffMode && !isMobile && (
           <CommentSidebar
+            initialExpandedId={linkedThreadId}
             comments={comments}
             activeHighlightIds={activeHighlightIds}
             currentUserId={currentUser.id}

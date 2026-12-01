@@ -22,6 +22,7 @@ interface NotificationItemProps {
     piece: { id: string; title: string } | null;
     commentId: string | null;
     commentCount?: number;
+    mentionInReply?: boolean;
   };
   onClose: () => void;
   onDismiss: (id: string) => void;
@@ -59,6 +60,8 @@ function getMessage(n: NotificationItemProps["notification"]): string {
       const label = count === 1 ? "1 new comment" : `${count} new comments`;
       return `${label} on ${n.piece ? `"${n.piece.title}"` : "your piece"}`;
     }
+    case "COMMENT_MENTION":
+      return `${actor} mentioned you in a ${n.mentionInReply ? "reply" : "comment"}`;
     case "COMMENT_REPLY":
       return `${actor} replied to your comment`;
     case "CLUB_INVITATION":
@@ -73,6 +76,7 @@ function getMessage(n: NotificationItemProps["notification"]): string {
 function getLink(n: NotificationItemProps["notification"]): string {
   switch (n.type) {
     case "NEW_COMMENT":
+    case "COMMENT_MENTION":
     case "COMMENT_REPLY":
       if (n.piece) {
         const params = new URLSearchParams();

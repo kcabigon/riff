@@ -1,3 +1,9 @@
+import {
+  readComment,
+  storeComment,
+  exposeComment,
+  editedMentions,
+} from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -35,11 +41,13 @@ export async function PATCH(
       );
     }
 
+    const previous = readComment(comment.content);
+    const mentions = editedMentions(previous.text, content, previous.mentions);
     // Update comment
     const updatedComment = await prisma.comment.update({
       where: { id: commentId },
       data: {
-        content: content.trim(),
+        content: storeComment(content, mentions),
       },
       include: {
         author: {
@@ -55,7 +63,7 @@ export async function PATCH(
 
     return NextResponse.json({
       success: true,
-      comment: updatedComment,
+      comment: exposeComment(updatedComment),
     });
   } catch (error: any) {
     if (error.message === "Unauthorized") {
