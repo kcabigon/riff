@@ -549,15 +549,7 @@ export default function MyRiffsClient({
   const handleDateSaved = (pieceId: string, newIsoDate: string) => {
     setAllPieces((prev) =>
       prev.map((p) =>
-        p.id === pieceId
-          ? {
-              ...p,
-              publishedAt: p.publishedAt !== null ? newIsoDate : p.publishedAt,
-              riffs: p.riffs.map((r) =>
-                r.submittedAt !== null ? { ...r, submittedAt: newIsoDate } : r
-              ),
-            }
-          : p
+        p.id === pieceId ? { ...p, publishedAt: newIsoDate } : p
       )
     );
     router.refresh();
@@ -594,7 +586,9 @@ export default function MyRiffsClient({
             label: "Edit",
             onClick: () => router.push(`/write/${piece.id}`),
           },
-          ...(variant === "piece"
+          ...(variant === "piece" &&
+          piece.publishedAt !== null &&
+          piece.riffs.length === 0
             ? [
                 {
                   type: "action" as const,

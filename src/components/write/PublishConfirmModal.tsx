@@ -4,7 +4,7 @@ import { useState } from "react";
 import PieceConfirmModal from "./PieceConfirmModal";
 import PrimaryButton from "@/components/PrimaryButton";
 import FormErrorText from "@/components/shared/FormErrorText";
-import { toLocalDateInputValue } from "@/lib/riff-utils";
+import { toPieceDateInputValue } from "@/lib/riff-utils";
 import { formatSubmittedDate } from "@/lib/timeAgo";
 
 interface PublishConfirmModalProps {
@@ -61,7 +61,7 @@ export default function PublishConfirmModal({
   // never-touched field always reflects "today" even if this modal has
   // been sitting mounted since before a day boundary.
   const today = todayLocalDate();
-  const defaultDate = publishedAt ? toLocalDateInputValue(publishedAt) : today;
+  const defaultDate = publishedAt ? toPieceDateInputValue(publishedAt) : today;
   const [publishDateOverride, setPublishDateOverride] = useState<string | null>(
     null
   );
@@ -173,7 +173,7 @@ export default function PublishConfirmModal({
                   onClick={() => setIsEditingDate(true)}
                   style={editLinkStyle}
                 >
-                  Edit finish date
+                  {publishDisabled ? "Edit date" : "Written earlier? Edit date"}
                 </button>
               </div>
             )}

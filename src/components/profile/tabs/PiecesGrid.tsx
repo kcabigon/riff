@@ -15,6 +15,7 @@ export interface Piece {
   viewerHasAccess: boolean;
   isPublic: boolean;
   publicShareId: string | null;
+  canEditDate: boolean;
   displayDate: string | null;
 }
 
@@ -90,7 +91,7 @@ export default function PiecesGrid({
       label: "Edit",
       onClick: () => router.push(`/write/${piece.id}`),
     },
-    ...(piece.displayDate
+    ...(piece.canEditDate && piece.displayDate
       ? [
           {
             type: "action" as const,

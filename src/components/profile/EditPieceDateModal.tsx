@@ -4,7 +4,7 @@ import { useState } from "react";
 import Modal from "@/components/shared/Modal";
 import FormErrorText from "@/components/shared/FormErrorText";
 import PrimaryButton from "@/components/PrimaryButton";
-import { toLocalDateInputValue } from "@/lib/riff-utils";
+import { toPieceDateInputValue } from "@/lib/riff-utils";
 
 interface EditPieceDateModalProps {
   pieceId: string;
@@ -24,10 +24,9 @@ export default function EditPieceDateModal({
   onSaved,
 }: EditPieceDateModalProps) {
   const today = todayLocalDate();
-  const initialDate = currentDate ? toLocalDateInputValue(currentDate) : today;
-  const [selectedDate, setSelectedDate] = useState(
-    initialDate > today ? today : initialDate
-  );
+  const initialDate = currentDate ? toPieceDateInputValue(currentDate) : today;
+  const maxDate = initialDate > today ? initialDate : today;
+  const [selectedDate, setSelectedDate] = useState(initialDate);
   const [isFocused, setIsFocused] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +78,11 @@ export default function EditPieceDateModal({
           lineHeight: 1.6,
         }}
       >
-        Choose the date shown for{" "}
+        Set when{" "}
         <strong style={{ fontWeight: 700 }}>
           {pieceTitle || "this piece"}
-        </strong>
-        .
+        </strong>{" "}
+        was originally written.
       </p>
 
       <label
@@ -97,21 +96,21 @@ export default function EditPieceDateModal({
           marginBottom: "8px",
         }}
       >
-        Piece date
+        Date written
       </label>
 
       <input
         id="edit-piece-date"
         type="date"
         value={selectedDate}
-        max={today}
+        max={maxDate}
         required
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         onChange={(e) => {
           const value = e.target.value;
           if (!value) return;
-          setSelectedDate(value > today ? today : value);
+          setSelectedDate(value > maxDate ? maxDate : value);
           if (error) setError(null);
         }}
         onKeyDown={(e) => {

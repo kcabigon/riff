@@ -82,8 +82,8 @@ export async function PATCH(
       where: { id: pieceId },
       include: {
         riffs: {
-          where: { submittedAt: { not: null } },
           select: { id: true },
+          take: 1,
         },
       },
     });
@@ -123,49 +123,40 @@ export async function PATCH(
           { status: 400 }
         );
       }
-      const isFinished = piece.publishedAt !== null || piece.riffs.length > 0;
-      if (!isFinished) {
+      // Preserve riff submission timestamps (used for reading order and riff
+      // history) — only standalone finished pieces can edit publishedAt here.
+      if (piece.riffs.length > 0 || piece.publishedAt === null) {
         return NextResponse.json(
-          { error: "Only finished pieces can have their date edited" },
+          {
+            error: "Only standalone finished pieces can have their date edited",
+          },
           { status: 400 }
         );
       }
       parsedDisplayDate = parsed;
     }
 
-    // Update piece (and submitted riff timestamp(s) when backdating a riff piece)
-    const updatedPiece = await prisma.$transaction(async (tx) => {
-      if (parsedDisplayDate && piece.riffs.length > 0) {
-        await tx.pieceRiff.updateMany({
-          where: { pieceId, submittedAt: { not: null } },
-          data: { submittedAt: parsedDisplayDate },
-        });
-      }
-
-      return tx.piece.update({
-        where: { id: pieceId },
-        data: {
-          ...(title !== undefined && { title: title.trim() }),
-          ...(content !== undefined && { currentContent: content }),
-          ...(excerpt !== undefined && {
-            currentExcerpt: excerpt?.trim() || null,
-          }),
-          ...(parsedDisplayDate &&
-            piece.publishedAt !== null && {
-              publishedAt: parsedDisplayDate,
-            }),
-        },
-        include: {
-          author: {
-            select: {
-              id: true,
-              name: true,
-              username: true,
-              avatarUrl: true,
-            },
+    // Update piece
+    const updatedPiece = await prisma.piece.update({
+      where: { id: pieceId },
+      data: {
+        ...(title !== undefined && { title: title.trim() }),
+        ...(content !== undefined && { currentContent: content }),
+        ...(excerpt !== undefined && {
+          currentExcerpt: excerpt?.trim() || null,
+        }),
+        ...(parsedDisplayDate && { publishedAt: parsedDisplayDate }),
+      },
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            avatarUrl: true,
           },
         },
-      });
+      },
     });
 
     return NextResponse.json({
