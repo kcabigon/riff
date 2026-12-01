@@ -8,6 +8,7 @@ import { isReaction } from "@/lib/reactions";
 import { readComment } from "@/lib/comment-mentions";
 import { extractAllImages } from "@/lib/extract-first-image";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
+import { DomUtils, parseDocument } from "htmlparser2";
 
 // A club needs more than this many revealed riffs in the year to get one
 export const WRAPPED_MIN_RIFFS = 3;
@@ -91,12 +92,15 @@ export interface ClubWrapped {
   }[];
   longestPieces: WrappedPiece[];
   mostDiscussed: (WrappedPiece & {
+    people: number; // different people who commented or reacted
     comments: number;
     reactions: number;
   })[];
   // The passages people responded to most
   lines: {
-    text: string;
+    text: string; // the whole paragraph
+    // The part readers highlighted most, as offsets into text
+    highlight: { start: number; end: number };
     pieceId: string;
     pieceTitle: string;
     coverImage: string | null; // the line's piece, shown behind it
@@ -139,12 +143,61 @@ function spotifyEmbeds(html: string): string[] {
   return urls;
 }
 
-// Prefers passages that read like a whole line: a sentence or two, not a
-// fragment and not a paragraph
-function sentenceScore(text: string): number {
-  const len = text.length;
-  const lengthFit = len < 40 ? len / 40 : len > 220 ? 220 / len : 1;
-  return lengthFit + (/[.!?"”]$/.test(text) ? 0.5 : 0);
+// A piece's paragraphs (and headings and list items) as plain text, each
+// with where it starts in the piece's whole text: the same text the reader's
+// highlight offsets count through
+interface Paragraph {
+  text: string;
+  offset: number;
+}
+const BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li"]);
+function paragraphsOf(html: string): Paragraph[] {
+  const doc = parseDocument(html, { decodeEntities: true });
+  const fullText = DomUtils.textContent(doc);
+  const blocks = DomUtils.findAll(
+    (el) =>
+      BLOCKS.has(el.name) &&
+      // a list item holding paragraphs counts through those instead
+      !DomUtils.findOne((child) => BLOCKS.has(child.name), el.children, true),
+    doc.children
+  );
+  const paragraphs: Paragraph[] = [];
+  let cursor = 0;
+  for (const block of blocks) {
+    const text = DomUtils.textContent(block);
+    if (!text.trim()) continue;
+    const offset = fullText.indexOf(text, cursor);
+    if (offset < 0) continue;
+    cursor = offset + text.length;
+    paragraphs.push({ text, offset });
+  }
+  return paragraphs;
+}
+
+// The paragraph holding a highlight: where its text appears, closest to where
+// the reader's highlight said it started (a phrase can repeat in a piece)
+function findParagraph(
+  paragraphs: Paragraph[],
+  selected: string,
+  selectionStart: number | null
+): { paragraph: Paragraph; index: number; at: number } | null {
+  let best: { paragraph: Paragraph; index: number; at: number } | null = null;
+  let bestDistance = Infinity;
+  paragraphs.forEach((paragraph, index) => {
+    let at = paragraph.text.indexOf(selected);
+    while (at >= 0) {
+      const distance =
+        selectionStart === null
+          ? 0
+          : Math.abs(paragraph.offset + at - selectionStart);
+      if (distance < bestDistance) {
+        best = { paragraph, index, at };
+        bestDistance = distance;
+      }
+      at = paragraph.text.indexOf(selected, at + 1);
+    }
+  });
+  return best;
 }
 
 function topCounts(
@@ -257,6 +310,7 @@ export async function getClubWrapped(
         authorId: true,
         parentId: true,
         selectedText: true,
+        selectionStart: true,
       },
     }),
     prisma.pieceRead.findMany({
@@ -329,6 +383,13 @@ export async function getClubWrapped(
   const pieceReactions = new Map<string, number>();
   const riffResponses = new Map<string, number>();
   const pairCounts = new Map<string, number>();
+  // Lines of the Year are paragraphs: every highlight is placed in the
+  // paragraph that holds it, so different highlights of the same paragraph
+  // add up. A highlight that can't be found (the piece changed since) stands
+  // on its own.
+  const paragraphsByPiece = new Map(
+    allPieces.map((p) => [p.id, paragraphsOf(p.html)])
+  );
   const lineMap = new Map<
     string,
     {
@@ -336,8 +397,10 @@ export async function getClubWrapped(
       pieceId: string;
       people: Set<string>;
       emoji: Map<string, number>;
+      highlights: Map<string, { start: number; end: number; count: number }>;
     }
   >();
+  const pieceResponders = new Map<string, Set<string>>();
   let commentTotal = 0;
   let reactionTotal = 0;
   const commentsBy = new Map<string, number>();
@@ -356,18 +419,40 @@ export async function getClubWrapped(
     if (c.riffId) bump(riffResponses, c.riffId);
     if (c.authorId === author) continue;
     bump(pairCounts, `${c.authorId}|${author}`);
-    const text = c.selectedText?.trim();
-    if (!c.parentId && text && text !== "[Image]" && text.length >= 25) {
-      const key = `${c.pieceId}|${text}`;
-      const line = lineMap.get(key) ?? {
-        text,
-        pieceId: c.pieceId,
-        people: new Set<string>(),
-        emoji: new Map<string, number>(),
-      };
-      line.people.add(c.authorId);
-      if (reaction) bump(line.emoji, c.content.trim());
-      lineMap.set(key, line);
+    const responders = pieceResponders.get(c.pieceId) ?? new Set<string>();
+    responders.add(c.authorId);
+    pieceResponders.set(c.pieceId, responders);
+    const selected = c.selectedText?.trim();
+    if (!c.parentId && selected && selected !== "[Image]") {
+      const found = findParagraph(
+        paragraphsByPiece.get(c.pieceId) ?? [],
+        selected,
+        c.selectionStart
+      );
+      const text = found ? found.paragraph.text : selected;
+      if (text.length >= 25) {
+        const key = found
+          ? `${c.pieceId}|p${found.index}`
+          : `${c.pieceId}|${selected}`;
+        const line = lineMap.get(key) ?? {
+          text,
+          pieceId: c.pieceId,
+          people: new Set<string>(),
+          emoji: new Map<string, number>(),
+          highlights: new Map(),
+        };
+        line.people.add(c.authorId);
+        if (reaction) bump(line.emoji, c.content.trim());
+        const at = found ? found.at : 0;
+        const spot = line.highlights.get(selected) ?? {
+          start: at,
+          end: at + selected.length,
+          count: 0,
+        };
+        spot.count++;
+        line.highlights.set(selected, spot);
+        lineMap.set(key, line);
+      }
     }
   }
 
@@ -486,42 +571,46 @@ export async function getClubWrapped(
   const discussed = allPieces
     .map((p) => ({
       ...stripHtml(p),
+      people: pieceResponders.get(p.id)?.size ?? 0,
       comments: pieceComments.get(p.id) ?? 0,
       reactions: pieceReactions.get(p.id) ?? 0,
     }))
-    .filter((p) => p.comments + p.reactions > 0)
-    .sort((a, b) => b.comments + b.reactions - (a.comments + a.reactions))
+    .filter((p) => p.people > 0)
+    // How many people a piece reached, not how long one thread ran; the
+    // number of comments and reactions only breaks ties
+    .sort(
+      (a, b) =>
+        b.people - a.people ||
+        b.comments + b.reactions - (a.comments + a.reactions)
+    )
     .slice(0, 3);
 
-  // A line one person responded to only makes it if it reads as a whole
-  // sentence; anything two or more people responded to always can
-  // Lines of the Year: one per writer, their passage the most people
-  // responded to. A passage only one person responded to has to read as a
-  // whole sentence to win, unless that's all the writer has.
-  const isSentence = (text: string) =>
-    text.length >= 40 && /^[A-Z"“‘']/.test(text) && /[.!?"”’]$/.test(text);
+  // Lines of the Year: one per writer, the paragraph the most different
+  // people responded to (more kinds of reaction, then more highlights, break
+  // ties)
+  type LineCandidate = typeof lineMap extends Map<string, infer V> ? V : never;
+  const highlightCount = (l: LineCandidate) =>
+    [...l.highlights.values()].reduce((n, h) => n + h.count, 0);
   const rankLines = (a: LineCandidate, b: LineCandidate) =>
     b.people.size - a.people.size ||
     b.emoji.size - a.emoji.size ||
-    sentenceScore(b.text) - sentenceScore(a.text);
-  type LineCandidate = typeof lineMap extends Map<string, infer V> ? V : never;
+    highlightCount(b) - highlightCount(a);
   const linesByWriter = new Map<string, LineCandidate[]>();
   for (const line of lineMap.values()) {
     const writer = pieceById.get(line.pieceId)!.authorId;
     linesByWriter.set(writer, [...(linesByWriter.get(writer) ?? []), line]);
   }
   const lines = [...linesByWriter.values()]
-    .map((candidates) => {
-      const strong = candidates.filter(
-        (l) => l.people.size >= 2 || isSentence(l.text)
-      );
-      return [...(strong.length ? strong : candidates)].sort(rankLines)[0];
-    })
+    .map((candidates) => [...candidates].sort(rankLines)[0])
     .sort(rankLines)
     .map((l) => {
       const piece = pieceById.get(l.pieceId)!;
+      const top = [...l.highlights.values()].sort(
+        (a, b) => b.count - a.count || b.end - b.start - (a.end - a.start)
+      )[0];
       return {
         text: l.text,
+        highlight: { start: top.start, end: top.end },
         pieceId: l.pieceId,
         pieceTitle: piece.title,
         coverImage: piece.coverImage,

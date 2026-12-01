@@ -14,6 +14,7 @@ import Tagline from "@/components/Tagline";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { WrappedMood } from "./wrapped-audio";
+import { FittedPassage } from "./passage";
 import {
   CoverFan,
   ImageMosaic,
@@ -753,8 +754,10 @@ export function buildSlides(
 
   // 8. Most discussed
   if (w.mostDiscussed.length > 0) {
+    // Led by how many people responded; the comment and reaction counts follow
     const responses = (p: (typeof w.mostDiscussed)[0]) =>
       [
+        plural(p.people, "person", "people"),
         p.comments ? plural(p.comments, "comment") : "",
         p.reactions ? plural(p.reactions, "reaction") : "",
       ]
@@ -791,18 +794,13 @@ export function buildSlides(
       content: (
         <>
           <Tag text="Lines of the year" accent={ACCENTS.yellow} />
-          <blockquote
-            className="wr-fade"
-            style={{
-              ...delay(250),
-              margin: "8px 0 0",
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: line.text.length > 160 ? "28px" : "36px",
-              lineHeight: 1.3,
-            }}
-          >
-            “{line.text}”
-          </blockquote>
+          <div className="wr-fade" style={{ ...delay(250), marginTop: 8 }}>
+            <FittedPassage
+              text={line.text}
+              highlight={line.highlight}
+              accent={ACCENTS.yellow}
+            />
+          </div>
           <div
             className="wr-rise"
             style={{
@@ -826,7 +824,8 @@ export function buildSlides(
               </div>
               <Small color={MUTED}>
                 from <em>{line.pieceTitle}</em> ·{" "}
-                {plural(line.responses, "person", "people")} responded
+                {plural(line.responses, "person", "people")} responded to this
+                passage
                 {line.reactions.length > 0 && ` ${line.reactions.join(" ")}`}
               </Small>
             </div>
