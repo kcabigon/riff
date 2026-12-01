@@ -151,38 +151,6 @@ function Caption({ children, d = 300 }: { children: ReactNode; d?: number }) {
   );
 }
 
-// White Neo-Brutalist card whose hard shadow (in the accent) lands last
-function Card({
-  children,
-  accent,
-  d = 0,
-  style,
-}: {
-  children: ReactNode;
-  accent: string;
-  d?: number;
-  style?: CSSProperties;
-}) {
-  return (
-    <div
-      className="wr-drop"
-      style={
-        {
-          ...delay(d),
-          "--shadow": accent,
-          background: "#FFFFFF",
-          color: "#000000",
-          border: "2px solid #000000",
-          boxShadow: `8px 8px 0 0 ${accent}`,
-          ...style,
-        } as CSSProperties
-      }
-    >
-      {children}
-    </div>
-  );
-}
-
 function Small({
   children,
   bold,
@@ -562,13 +530,8 @@ export function buildSlides(
     ),
   });
 
-  // 5. The totals
-  const totalCards = [
-    { label: "comments", value: w.totals.comments },
-    { label: "reactions", value: w.totals.reactions },
-    { label: "images", value: w.totals.images },
-    { label: "reads", value: w.totals.reads },
-  ].filter((t) => t.value > 0);
+  // 5. By the numbers: two figures, equal weight
+  const responses = w.totals.comments + w.totals.reactions;
   slides.push({
     key: "totals",
     accent: ACCENTS.yellow,
@@ -576,37 +539,34 @@ export function buildSlides(
     content: (
       <>
         <Tag text="By the numbers" accent={ACCENTS.yellow} />
-        <Big color={accentText(ACCENTS.yellow)}>
-          <CountUp value={w.totals.words} sound={sound} />
-        </Big>
-        <Caption d={250}>words, written by all of you.</Caption>
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 20,
-            marginTop: 40,
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "32px 48px",
+            marginTop: 8,
           }}
         >
-          {totalCards.map((t, i) => (
-            <Card
-              key={t.label}
-              accent={ACCENTS.yellow}
-              d={2100 + i * 120}
-              style={{ padding: 16 }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  lineHeight: 1,
-                }}
-              >
-                {fmt(t.value)}
-              </div>
-              <Small>{t.label}</Small>
-            </Card>
+          {[
+            { value: w.totals.words, label: "words written", d: 150, at: 350 },
+            {
+              value: responses,
+              label: "comments and reactions",
+              d: 400,
+              // Starts as the first one lands, so the two climbs don't overlap
+              at: 2100,
+            },
+          ].map((figure) => (
+            <div key={figure.label} style={{ flex: "1 1 200px" }}>
+              <Big color={accentText(ACCENTS.yellow)} d={figure.d}>
+                <CountUp
+                  value={figure.value}
+                  sound={sound}
+                  delayMs={figure.at}
+                />
+              </Big>
+              <Caption d={figure.d + 150}>{figure.label}</Caption>
+            </div>
           ))}
         </div>
       </>
@@ -682,42 +642,39 @@ export function buildSlides(
     });
   }
 
-  // 6b. Most comments dropped: the club's total, and who left the most
-  const topCommenter = w.mostComments[0];
-  if (topCommenter && w.totals.comments > 0) {
-    const top = person(topCommenter.personId);
+  // 6b. Most comments dropped: one slide each for the top three, with a few
+  // of their actual comments
+  const COMMENT_TAGS = [
+    "Most comments dropped",
+    "Second most comments",
+    "Third most comments",
+  ];
+  w.mostComments.forEach((entry, rank) => {
+    const commenter = person(entry.personId);
     slides.push({
-      key: "most-comments",
+      key: `most-comments-${rank}`,
       accent: ACCENTS.green,
-      energy: 0.75,
+      energy: 0.75 - rank * 0.1,
       content: (
         <>
-          <Tag text="Most comments dropped" accent={ACCENTS.green} />
-          <Big color={accentText(ACCENTS.green)}>
-            <CountUp value={w.totals.comments} sound={sound} duration={1300} />
-          </Big>
-          <Caption d={250}>comments left across the club this year.</Caption>
+          <Tag text={COMMENT_TAGS[rank]} accent={ACCENTS.green} />
           <div
             style={{
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
               gap: 20,
-              marginTop: 40,
             }}
           >
-            <div className="wr-pop" style={delay(1500)}>
-              <HeroAvatar person={top} ring={ACCENTS.green} />
+            <div className="wr-pop" style={delay(150)}>
+              <HeroAvatar person={commenter} ring={ACCENTS.green} />
             </div>
-            <div
-              className="wr-rise"
-              style={{ ...delay(1650), flex: "1 1 160px", minWidth: 0 }}
-            >
-              <Big size="large" d={1650}>
-                {top.name}
-              </Big>
+            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+              <Big size="large">{commenter.name}</Big>
               <p
+                className="wr-rise"
                 style={{
+                  ...delay(300),
                   margin: "8px 0 0",
                   fontFamily: "var(--font-dm-sans)",
                   fontWeight: 700,
@@ -725,58 +682,53 @@ export function buildSlides(
                   color: accentText(ACCENTS.green),
                 }}
               >
-                {plural(topCommenter.count, "comment")}
+                {plural(entry.count, "comment")}
               </p>
             </div>
           </div>
-          {w.topCommentSamples.length > 0 && (
+          {entry.samples.length > 0 && (
             <div
               style={{
-                marginTop: 24,
+                marginTop: 32,
                 display: "flex",
                 flexDirection: "column",
-                gap: 12,
+                gap: 20,
               }}
             >
-              {w.topCommentSamples.map((sample, i) => (
-                <p
+              {entry.samples.map((sample, i) => (
+                <div
                   key={sample.text}
                   className="wr-rise"
                   style={{
-                    ...delay(1900 + i * 150),
-                    margin: 0,
-                    paddingLeft: 12,
+                    ...delay(600 + i * 250),
+                    paddingLeft: 16,
                     borderLeft: `2px solid ${ACCENTS.green}`,
-                    fontFamily: "var(--font-dm-sans)",
-                    fontWeight: 300,
-                    fontSize: "16px",
-                    lineHeight: 1.5,
                   }}
                 >
-                  “{sample.text}”{" "}
-                  <Small color={MUTED}>
-                    on {name(sample.pieceAuthorId)}&apos;s{" "}
-                    <em>{sample.pieceTitle}</em>
-                  </Small>
-                </p>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontFamily: "var(--font-dm-serif-text)",
+                      fontSize: "20px",
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    “{sample.text}”
+                  </p>
+                  <div style={{ marginTop: 6 }}>
+                    <Small color={MUTED}>
+                      on {name(sample.pieceAuthorId)}&apos;s{" "}
+                      <em>{sample.pieceTitle}</em>
+                    </Small>
+                  </div>
+                </div>
               ))}
             </div>
           )}
-          <ol style={{ listStyle: "none", padding: 0, margin: "24px 0 0" }}>
-            {w.mostComments.slice(1).map((entry, i) => (
-              <RankRow
-                key={entry.personId}
-                rank={i + 2}
-                person={person(entry.personId)}
-                figure={plural(entry.count, "comment")}
-                d={2300 + i * 150}
-              />
-            ))}
-          </ol>
         </>
       ),
     });
-  }
+  });
 
   // 7. Longest pieces
   if (w.longestPieces.length > 0) {
@@ -827,10 +779,10 @@ export function buildSlides(
     });
   }
 
-  // 9. Lines of the Year, each over its own piece's cover
-  w.lines.slice(0, 3).forEach((line, i) => {
+  // 9. Lines of the Year: one for every writer, each over its own piece's cover
+  w.lines.forEach((line) => {
     slides.push({
-      key: `line-${i}`,
+      key: `line-${line.pieceId}`,
       accent: ACCENTS.yellow,
       energy: 0.15,
       mood: "quiet",

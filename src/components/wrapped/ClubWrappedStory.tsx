@@ -146,8 +146,11 @@ export default function ClubWrappedStory({
     }
   };
 
-  // Arrows only where there's a mouse: touch screens tap and swipe
-  const hasMouse = useMediaQuery("(hover: hover) and (pointer: fine)");
+  // Arrows only where there's a mouse and room beside the slide: touch screens
+  // tap and swipe, and a narrow window would have them over the text
+  const hasMouse = useMediaQuery(
+    "(hover: hover) and (pointer: fine) and (min-width: 700px)"
+  );
 
   const toggleMute = () => {
     const next = !muted;

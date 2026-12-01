@@ -82,13 +82,12 @@ export interface ClubWrapped {
   // Leaderboards, top first
   mostPieces: { personId: string; count: number }[];
   mostWords: { personId: string; count: number }[];
-  // Who left the most comments (reactions don't count), and a few of the top
-  // commenter's comments to show
-  mostComments: { personId: string; count: number }[];
-  topCommentSamples: {
-    text: string;
-    pieceTitle: string;
-    pieceAuthorId: string;
+  // Who left the most comments (reactions don't count), each with a few of
+  // their comments to show
+  mostComments: {
+    personId: string;
+    count: number;
+    samples: { text: string; pieceTitle: string; pieceAuthorId: string }[];
   }[];
   longestPieces: WrappedPiece[];
   mostDiscussed: (WrappedPiece & {
@@ -496,21 +495,29 @@ export async function getClubWrapped(
 
   // A line one person responded to only makes it if it reads as a whole
   // sentence; anything two or more people responded to always can
-  const lines = [...lineMap.values()]
-    .filter(
-      (l) =>
-        l.people.size >= 2 ||
-        (l.text.length >= 40 &&
-          /^[A-Z"“‘']/.test(l.text) &&
-          /[.!?"”’]$/.test(l.text))
-    )
-    .sort(
-      (a, b) =>
-        b.people.size - a.people.size ||
-        b.emoji.size - a.emoji.size ||
-        sentenceScore(b.text) - sentenceScore(a.text)
-    )
-    .slice(0, 5)
+  // Lines of the Year: one per writer, their passage the most people
+  // responded to. A passage only one person responded to has to read as a
+  // whole sentence to win, unless that's all the writer has.
+  const isSentence = (text: string) =>
+    text.length >= 40 && /^[A-Z"“‘']/.test(text) && /[.!?"”’]$/.test(text);
+  const rankLines = (a: LineCandidate, b: LineCandidate) =>
+    b.people.size - a.people.size ||
+    b.emoji.size - a.emoji.size ||
+    sentenceScore(b.text) - sentenceScore(a.text);
+  type LineCandidate = typeof lineMap extends Map<string, infer V> ? V : never;
+  const linesByWriter = new Map<string, LineCandidate[]>();
+  for (const line of lineMap.values()) {
+    const writer = pieceById.get(line.pieceId)!.authorId;
+    linesByWriter.set(writer, [...(linesByWriter.get(writer) ?? []), line]);
+  }
+  const lines = [...linesByWriter.values()]
+    .map((candidates) => {
+      const strong = candidates.filter(
+        (l) => l.people.size >= 2 || isSentence(l.text)
+      );
+      return [...(strong.length ? strong : candidates)].sort(rankLines)[0];
+    })
+    .sort(rankLines)
     .map((l) => {
       const piece = pieceById.get(l.pieceId)!;
       return {
@@ -534,36 +541,43 @@ export async function getClubWrapped(
         (a.wordCount + a.responseCount * 50)
     )[0] ?? null;
 
-  // The top commenter's comments on other people's pieces, sentence-sized,
-  // longest first: a taste of what they had to say
-  const mostComments = topCounts(commentsBy, 3);
-  const topCommenter = mostComments[0]?.personId;
-  const topCommentSamples = topCommenter
-    ? comments
-        .filter((c) => {
-          const author = authorOf(c.pieceId);
-          const text = readComment(c.content).text;
-          return (
-            c.authorId === topCommenter &&
-            author &&
-            author !== topCommenter &&
-            !isReaction(text) &&
-            text.length >= 20 &&
-            text.length <= 140
-          );
-        })
-        .map((c) => ({ c, text: readComment(c.content).text }))
-        .sort((a, b) => b.text.length - a.text.length)
-        .slice(0, 2)
-        .map(({ c, text }) => {
-          const piece = pieceById.get(c.pieceId)!;
-          return {
-            text,
-            pieceTitle: piece.title,
-            pieceAuthorId: piece.authorId,
-          };
-        })
-    : [];
+  // The top three commenters, each with up to three of their comments on
+  // other people's pieces: sentence-sized, longest first, from different
+  // pieces where possible
+  const samplesFor = (personId: string) => {
+    const theirs = comments
+      .map((c) => ({ c, text: readComment(c.content).text }))
+      .filter(({ c, text }) => {
+        const author = authorOf(c.pieceId);
+        return (
+          c.authorId === personId &&
+          author &&
+          author !== personId &&
+          !isReaction(text) &&
+          text.length >= 20 &&
+          text.length <= 160
+        );
+      })
+      .sort((a, b) => b.text.length - a.text.length);
+    const picked: typeof theirs = [];
+    const seen = new Set<string>();
+    for (const pass of [true, false]) {
+      for (const t of theirs) {
+        if (picked.length === 3) break;
+        if (picked.includes(t) || (pass && seen.has(t.c.pieceId))) continue;
+        picked.push(t);
+        seen.add(t.c.pieceId);
+      }
+    }
+    return picked.map(({ c, text }) => {
+      const piece = pieceById.get(c.pieceId)!;
+      return { text, pieceTitle: piece.title, pieceAuthorId: piece.authorId };
+    });
+  };
+  const mostComments = topCounts(commentsBy, 3).map((entry) => ({
+    ...entry,
+    samples: samplesFor(entry.personId),
+  }));
 
   const lateTotal = [...lateBy.values()].reduce((s, n) => s + n, 0);
 
@@ -588,7 +602,6 @@ export async function getClubWrapped(
     mostPieces: topCounts(piecesBy, 3),
     mostWords: topCounts(wordsBy, 3),
     mostComments,
-    topCommentSamples,
     longestPieces: [...allPieces]
       .sort((a, b) => b.wordCount - a.wordCount)
       .slice(0, 3)
