@@ -20,6 +20,8 @@ interface ImageUploadModalProps {
   existingImagesLabel?: string;
   inlinePreview?: boolean;
   onSkip?: () => void;
+  /** Longest side of the uploaded image, in pixels (IMAGE_MAX_DIMENSION). */
+  maxDimension?: number;
 }
 
 export default function ImageUploadModal({
@@ -35,6 +37,7 @@ export default function ImageUploadModal({
   existingImagesLabel = "Choose existing",
   inlinePreview = false,
   onSkip,
+  maxDimension,
 }: ImageUploadModalProps) {
   const flowRef = useRef<ImageUploadFlowHandle>(null);
   const [cropActive, setCropActive] = useState(false);
@@ -86,6 +89,7 @@ export default function ImageUploadModal({
         existingImagesLabel={existingImagesLabel}
         inlinePreview={inlinePreview}
         onSkip={onSkip}
+        maxDimension={maxDimension}
         hideSaveButton={true}
         onCropStateChange={setCropActive}
       />
