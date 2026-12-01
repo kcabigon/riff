@@ -3,10 +3,11 @@ import type { Editor } from "@tiptap/react";
 import { extractImageNames, extractImageUrls } from "@/lib/image-urls";
 
 // Remembers every Riff image a piece held during this editing session, and
-// when the writer leaves (closes the tab, navigates away, or the page is
-// hidden on a phone) asks the server to delete the ones no longer in it.
+// when the writer leaves (closes the tab or navigates away) asks the server to delete the ones no longer in it.
 // Nothing is deleted while editing: a cut image comes back on paste, and undo
-// keeps working. The server still deletes only images nothing links to.
+// keeps working. Switching apps on a phone or opening the photo picker only
+// hides the page, so it doesn't count as leaving. The server still deletes
+// only images nothing links to.
 export function useReleaseRemovedImages(
   pieceId: string,
   editor: Editor | null,
@@ -82,15 +83,9 @@ export function useReleaseRemovedImages(
       extractImageNames(...urls).forEach((name) => seen.delete(name));
     };
 
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") release();
-    };
-
     window.addEventListener("pagehide", release);
-    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("pagehide", release);
-      document.removeEventListener("visibilitychange", onVisibility);
       // Leaving the write page within the app (no pagehide).
       release();
     };

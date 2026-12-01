@@ -38,7 +38,7 @@ import Image from "next/image";
 import { getCroppedImg } from "@/lib/crop-image";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/convert-heic";
 import ImageDropZone from "@/components/shared/ImageDropZone";
-import { uploadImage } from "@/lib/upload-image";
+import { uploadImage, MAX_ORIGINAL_SIZE } from "@/lib/upload-image";
 
 export interface ImageUploadFlowHandle {
   saveCrop: () => Promise<string | null>;
@@ -133,8 +133,8 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
     };
 
     const handleFileSelected = async (file: File) => {
-      if (file.size > 10 * 1024 * 1024) {
-        alert("Image must be under 10MB");
+      if (file.size > MAX_ORIGINAL_SIZE) {
+        alert("Image must be under 25MB");
         return;
       }
 

@@ -621,11 +621,17 @@ export async function DELETE(
       );
     }
 
+    // Collected first: the delete cascades to the riff's comments.
+    const comments = await prisma.comment.findMany({
+      where: { riffId },
+      select: { content: true },
+    });
+
     // Delete riff (CASCADE will handle participants and piece_riffs)
     await prisma.riff.delete({
       where: { id: riffId },
     });
-    deleteImagesIfUnused(riff.prompt);
+    deleteImagesIfUnused(riff.prompt, ...comments.map((c) => c.content));
 
     return NextResponse.json({
       success: true,

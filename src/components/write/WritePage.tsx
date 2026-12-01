@@ -35,7 +35,11 @@ import { useReleaseRemovedImages } from "@/hooks/useReleaseRemovedImages";
 import EmbedModal from "@/components/write/EmbedModal";
 import MediaEmbedModal from "@/components/write/MediaEmbedModal";
 import LinkPopover from "@/components/write/LinkPopover";
-import { uploadImage, isRiffImageUrl } from "@/lib/upload-image";
+import {
+  uploadImage,
+  isRiffImageUrl,
+  MAX_ORIGINAL_SIZE,
+} from "@/lib/upload-image";
 
 const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
@@ -145,8 +149,8 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      showImageError("File too large — max 10MB");
+    if (file.size > MAX_ORIGINAL_SIZE) {
+      showImageError("File too large — max 25MB");
       return;
     }
 
@@ -468,8 +472,8 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      showImageError("File too large — max 10MB");
+    if (file.size > MAX_ORIGINAL_SIZE) {
+      showImageError("File too large — max 25MB");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
