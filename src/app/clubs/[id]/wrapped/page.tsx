@@ -23,5 +23,5 @@ export default async function ClubWrappedPage({
   const wrapped = await getClubWrapped(id, session.user.id);
   if (!wrapped) redirect(`/clubs/${id}`);
 
-  return <ClubWrappedStory wrapped={wrapped} viewerId={session.user.id} />;
+  return <ClubWrappedStory wrapped={wrapped} />;
 }

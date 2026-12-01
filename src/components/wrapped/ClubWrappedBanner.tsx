@@ -6,8 +6,8 @@ import { useState } from "react";
 import Tagline from "@/components/Tagline";
 
 // Home's way into a club's Wrapped: the club's own banner, darkened like the
-// story itself, with the club name over it. The shadow goes from green to
-// cyan on hover, like the app's CTAs.
+// story itself, with the club name over it. The whole card is the link; its
+// shadow goes from green to cyan on hover, like the app's CTAs.
 export default function ClubWrappedBanner({
   clubId,
   clubName,
@@ -106,24 +106,6 @@ export default function ClubWrappedBanner({
             The club&apos;s year of riffs, read back to all of you.
           </p>
         </div>
-        <span
-          aria-hidden="true"
-          style={{
-            flexShrink: 0,
-            width: 48,
-            height: 48,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: accent,
-            border: "2px solid #000000",
-            transition: "background 150ms ease",
-          }}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16">
-            <path d="M4 2l10 6-10 6z" fill="#000000" />
-          </svg>
-        </span>
       </div>
     </Link>
   );

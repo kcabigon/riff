@@ -12,7 +12,6 @@ import AvatarStack from "@/components/shared/AvatarStack";
 import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
 import Tagline from "@/components/Tagline";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
-import type { ShareCardContent } from "./share-card";
 import type { WrappedMood } from "./wrapped-audio";
 import {
   CoverFan,
@@ -52,7 +51,6 @@ export interface SlideDef {
   backdrop?: string | null;
   dim?: number;
   content: ReactNode;
-  share?: Omit<ShareCardContent, "accent" | "backdrop">;
 }
 
 // Audio hooks the slides call (count-ups climb and land)
@@ -422,7 +420,6 @@ function minutesLabel(minutes: number): string {
 // ── The slides ──────────────────────────────────────────────────────────────
 export function buildSlides(
   w: ClubWrapped,
-  viewerId: string,
   sound: SlideSound,
   actions: { replay: () => void; nextRiffHref: string; clubHref: string }
 ): SlideDef[] {
@@ -541,10 +538,6 @@ export function buildSlides(
         <RiffReel riffs={w.riffs} accent={ACCENTS.cyan} />
       </>
     ),
-    share: {
-      eyebrow: "This year we wrote our way through",
-      big: plural(w.totals.riffs, "riff"),
-    },
   });
 
   // 4. The library
@@ -559,11 +552,6 @@ export function buildSlides(
         <LibraryWall pieces={w.pieces} person={person} />
       </>
     ),
-    share: {
-      eyebrow: "This year we wrote",
-      big: plural(w.totals.pieces, "piece"),
-      caption: `across ${plural(w.totals.riffs, "riff")}`,
-    },
   });
 
   // 5. The totals
@@ -615,11 +603,6 @@ export function buildSlides(
         </div>
       </>
     ),
-    share: {
-      eyebrow: "This year we wrote",
-      big: fmt(w.totals.words),
-      caption: "words",
-    },
   });
 
   // 6. Who wrote the most: their face, their covers
@@ -681,17 +664,11 @@ export function buildSlides(
           )}
         </>
       ),
-      share: {
-        eyebrow: `Most words written in ${w.club.name}`,
-        big: top.name,
-        caption: plural(topWords.count, "word"),
-      },
     });
   }
 
   // 7. Longest pieces
   if (w.longestPieces.length > 0) {
-    const first = w.longestPieces[0];
     slides.push({
       key: "longest",
       accent: ACCENTS.orange,
@@ -708,18 +685,11 @@ export function buildSlides(
           />
         </>
       ),
-      share: {
-        eyebrow: "Our longest piece this year",
-        big: plural(first.wordCount, "word"),
-        caption: `by ${name(first.authorId)}`,
-        cover: { image: first.coverImage, title: first.title },
-      },
     });
   }
 
   // 8. Most discussed
   if (w.mostDiscussed.length > 0) {
-    const first = w.mostDiscussed[0];
     const responses = (p: (typeof w.mostDiscussed)[0]) =>
       [
         p.comments ? plural(p.comments, "comment") : "",
@@ -743,12 +713,6 @@ export function buildSlides(
           />
         </>
       ),
-      share: {
-        eyebrow: "Our most discussed piece this year",
-        big: responses(first),
-        caption: `by ${name(first.authorId)}`,
-        cover: { image: first.coverImage, title: first.title },
-      },
     });
   }
 
@@ -806,16 +770,6 @@ export function buildSlides(
           </div>
         </>
       ),
-      // Only the writer can share their own line outside the club
-      share:
-        line.authorId === viewerId
-          ? {
-              eyebrow: "One of our lines of the year",
-              big: line.text,
-              caption: `from ${line.pieceTitle}`,
-              quote: true,
-            }
-          : undefined,
     });
   });
 
@@ -897,14 +851,6 @@ export function buildSlides(
           </div>
         </>
       ),
-      share: {
-        eyebrow: "The riff that hit hardest",
-        big: r.title,
-        caption: `${plural(r.wordCount, "word")} · ${plural(
-          r.responseCount,
-          "response"
-        )}`,
-      },
     });
   }
 
@@ -964,11 +910,6 @@ export function buildSlides(
           )}
         </>
       ),
-      share: {
-        eyebrow: "This year we read",
-        big: `${pct}%`,
-        caption: "of each other's pieces",
-      },
     });
   }
 
@@ -1079,15 +1020,6 @@ export function buildSlides(
           </ol>
         </>
       ),
-      share: {
-        eyebrow: "Who read whom",
-        big: `${name(top.readerId)} → ${name(top.authorId)}`,
-        caption: plural(
-          top.responses,
-          "comment or reaction",
-          "comments and reactions"
-        ),
-      },
     });
   }
 
@@ -1168,10 +1100,6 @@ export function buildSlides(
           <ImageMosaic images={w.images} />
         </>
       ),
-      share: {
-        eyebrow: "This year we shared",
-        big: plural(w.totals.images, "image"),
-      },
     });
   }
 

@@ -8,7 +8,6 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ClubWrapped } from "@/lib/wrapped";
 import { buildSlides, type SlideSound } from "./slides";
 import { createWrappedAudio, type WrappedAudio } from "./wrapped-audio";
-import { renderShareCard, shareCard } from "./share-card";
 import "./wrapped.css";
 
 const MUTE_KEY = "riff-wrapped-muted";
@@ -25,17 +24,14 @@ const DEFAULT_DIM = 0.84;
 // since browsers only allow sound after one.
 export default function ClubWrappedStory({
   wrapped,
-  viewerId,
 }: {
   wrapped: ClubWrapped;
-  viewerId: string;
 }) {
   const router = useRouter();
   const [index, setIndex] = useState(0);
   // Bumped on replay so every slide's animations run again
   const [round, setRound] = useState(0);
   const [muted, setMuted] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const audioRef = useRef<WrappedAudio | null>(null);
 
   useEffect(() => {
@@ -58,14 +54,14 @@ export default function ClubWrappedStory({
 
   const slides = useMemo(
     () =>
-      buildSlides(wrapped, viewerId, sound, {
+      buildSlides(wrapped, sound, {
         replay,
         clubHref,
         nextRiffHref: wrapped.nextRiff
           ? `/riffs/${wrapped.nextRiff.id}`
           : clubHref,
       }),
-    [wrapped, viewerId, sound, replay, clubHref]
+    [wrapped, sound, replay, clubHref]
   );
   const slide = slides[index];
   // The club banner sits behind every slide unless a slide brings its own
@@ -165,33 +161,6 @@ export default function ClubWrappedStory({
     }
   };
 
-  const onShare = async () => {
-    if (!slide.share || sharing) return;
-    setSharing(true);
-    try {
-      const blob = await renderShareCard(
-        {
-          ...slide.share,
-          accent: slide.accent,
-          backdrop: wrapped.club.bannerImage,
-        },
-        wrapped.club.name,
-        wrapped.year
-      );
-      if (blob) {
-        const slug = wrapped.club.name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-");
-        await shareCard(
-          blob,
-          `${slug}-${wrapped.year}-wrapped-${slide.key}.png`
-        );
-      }
-    } finally {
-      setSharing(false);
-    }
-  };
-
   const controlStyle: React.CSSProperties = {
     width: 40,
     height: 40,
@@ -278,42 +247,6 @@ export default function ClubWrappedStory({
           zIndex: 2,
         }}
       >
-        {/* Share sits with the other controls so it never covers a slide */}
-        {slide.share && (
-          <button
-            type="button"
-            onClick={onShare}
-            disabled={sharing}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              height: 40,
-              padding: "0 16px",
-              background: "#FFFFFF",
-              color: "#000000",
-              border: "2px solid #000000",
-              boxShadow: `4px 4px 0 0 ${slide.accent}`,
-              fontFamily: "var(--font-dm-sans)",
-              fontWeight: 700,
-              fontSize: "12px",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              cursor: sharing ? "default" : "pointer",
-              opacity: sharing ? 0.6 : 1,
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M8 1v9M4 5l4-4 4 4M2 9v6h12V9"
-                stroke="currentColor"
-                strokeWidth="2"
-                fill="none"
-              />
-            </svg>
-            {sharing ? "Making image…" : "Share"}
-          </button>
-        )}
         <button
           type="button"
           onClick={toggleMute}
