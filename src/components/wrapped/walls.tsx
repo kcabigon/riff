@@ -221,11 +221,18 @@ export function ImageMosaic({ images }: { images: string[] }) {
 }
 
 // ── The year's riffs as reveal cards ─────────────────────────────────────────
-// The same cover-strip card the app shows for a revealed riff. A few sit
-// still; more run past in two full-width rows going opposite ways.
+// The same cover-strip card the app shows for a revealed riff, laid out by
+// what actually fits the screen, so a card never shows twice side by side:
+// - all of them fit across → one still, centered row
+// - enough to overflow the screen twice → two rows running opposite ways
+// - otherwise → one row running past
 
-const REEL_STILL_MAX = 3;
+const REEL_CARD = 200;
+const REEL_GAP = 24;
+const REEL_SIDES = 48; // breathing room at the screen edges
 const SECONDS_PER_CARD = 4;
+
+const rowWidth = (count: number) => count * (REEL_CARD + REEL_GAP) - REEL_GAP;
 
 export function RiffReel({
   riffs,
@@ -234,8 +241,17 @@ export function RiffReel({
   riffs: WrappedRiff[];
   accent: string;
 }) {
-  const card = (r: WrappedRiff, width: number) => (
-    <div style={{ width, flexShrink: 0 }}>
+  // The screen's width decides the layout; measured after mount
+  const [screen, setScreen] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => setScreen(window.innerWidth);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const card = (r: WrappedRiff) => (
+    <div style={{ width: REEL_CARD, flexShrink: 0 }}>
       <CompletedRiffCard
         riff={{
           id: r.id,
@@ -251,44 +267,51 @@ export function RiffReel({
     </div>
   );
 
-  if (riffs.length <= REEL_STILL_MAX) {
+  // Full screen width, past the text column
+  const bleed: CSSProperties = {
+    width: "100vw",
+    marginLeft: "calc(50% - 50vw)",
+    marginTop: 32,
+    overflow: "hidden",
+    paddingBottom: 8,
+  };
+
+  if (screen === null) return <div style={{ ...bleed, height: 168 }} />;
+
+  const room = screen - REEL_SIDES;
+  if (rowWidth(riffs.length) <= room) {
     return (
       <div
         style={{
+          ...bleed,
           display: "flex",
-          flexWrap: "wrap",
-          gap: 24,
-          marginTop: 32,
+          justifyContent: "center",
+          gap: REEL_GAP,
         }}
       >
         {riffs.map((r, i) => (
           <div
             key={r.id}
             className="wr-drop-plain"
-            style={{ "--d": `${350 + i * 150}ms` } as CSSProperties}
+            style={{ "--d": `${350 + i * 120}ms` } as CSSProperties}
           >
-            {card(r, 220)}
+            {card(r)}
           </div>
         ))}
       </div>
     );
   }
 
-  const rows = [0, 1].map((row) => riffs.filter((_, i) => i % 2 === row));
+  // Two rows only if even the shorter one overflows the screen
+  const twoRows = rowWidth(Math.floor(riffs.length / 2)) > room;
+  const rows = twoRows
+    ? [0, 1].map((row) => riffs.filter((_, i) => i % 2 === row))
+    : [riffs];
+
   return (
     <div
       aria-label={`All ${riffs.length} riffs`}
-      style={{
-        // Full width of the screen, past the text column
-        width: "100vw",
-        marginLeft: "calc(50% - 50vw)",
-        marginTop: 32,
-        display: "flex",
-        flexDirection: "column",
-        gap: 24,
-        overflow: "hidden",
-        paddingBottom: 8,
-      }}
+      style={{ ...bleed, display: "flex", flexDirection: "column", gap: 24 }}
     >
       {rows.map((row, r) => (
         <div
@@ -296,30 +319,25 @@ export function RiffReel({
           className="wr-rise"
           style={{ "--d": `${300 + r * 200}ms` } as CSSProperties}
         >
+          {/* The row twice, moved by half: since one copy is already wider
+              than the screen, the loop never shows a card twice at once */}
           <div
             className="wr-reel"
             style={
               {
-                "--reel-duration": `${Math.max(row.length, 3) * SECONDS_PER_CARD}s`,
+                "--reel-duration": `${row.length * SECONDS_PER_CARD}s`,
                 animationDirection: r === 1 ? "reverse" : "normal",
               } as CSSProperties
             }
           >
-            {/* Repeated so short rows still fill wide screens; moving by
-                half loops seamlessly */}
             {[0, 1].map((copy) =>
-              [
-                ...row.map((riff) => ({ riff, key: riff.id })),
-                ...(row.length < 4
-                  ? row.map((riff) => ({ riff, key: `${riff.id}-again` }))
-                  : []),
-              ].map(({ riff, key }) => (
+              row.map((riff) => (
                 <div
-                  key={`${copy}-${key}`}
+                  key={`${copy}-${riff.id}`}
                   aria-hidden={copy === 1}
-                  style={{ paddingRight: 24 }}
+                  style={{ paddingRight: REEL_GAP }}
                 >
-                  {card(riff, 200)}
+                  {card(riff)}
                 </div>
               ))
             )}
