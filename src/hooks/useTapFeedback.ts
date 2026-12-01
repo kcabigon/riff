@@ -74,7 +74,14 @@ export function useTapFeedback(options: UseTapFeedbackOptions = {}) {
     onPointerEnter: (e: React.PointerEvent) => {
       // Called on every hover: Next.js skips the request while its copy is
       // still fresh and fetches again once it has expired (5 minutes).
-      if (prefetchHref && e.pointerType === "mouse") {
+      // Never the editor: a prefetched /write page carries the draft text and
+      // is reused for up to 5 minutes, so reopening a draft after editing it
+      // could load the older copy and autosave would write it back.
+      if (
+        prefetchHref &&
+        !prefetchHref.startsWith("/write/") &&
+        e.pointerType === "mouse"
+      ) {
         router.prefetch(prefetchHref, { kind: PrefetchKind.FULL });
       }
     },

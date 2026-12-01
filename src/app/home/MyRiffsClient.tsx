@@ -660,7 +660,6 @@ export default function MyRiffsClient({
                     dueDate: pieceDueDate(piece),
                   }}
                   onClick={() => router.push(`/write/${piece.id}`)}
-                  prefetchHref={`/write/${piece.id}`}
                 />
               ) : (
                 <PieceCard
