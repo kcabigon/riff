@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import MosaicCollage from "./MosaicCollage";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
+import { useTapFeedback } from "@/hooks/useTapFeedback";
 
 interface CompletedRiffPiece {
   id: string;
@@ -29,9 +30,13 @@ export default function CompletedRiffCard({
   pieces,
 }: CompletedRiffCardProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const { isPressed, isPending, triggerPending, pointerHandlers } =
+    useTapFeedback();
+  const showPressed = isPressed || isPending;
   const router = useRouter();
 
   const handleClick = () => {
+    triggerPending();
     router.push(`/riffs/${riff.id}`);
   };
 
@@ -75,13 +80,20 @@ export default function CompletedRiffCard({
     flexShrink: 0,
     aspectRatio: "5 / 4",
     border: "2px solid #000000",
-    boxShadow: isHovered
-      ? "8px 8px 0px 0px #01EFFC"
-      : "8px 8px 0px 0px #000000",
+    boxShadow: showPressed
+      ? isHovered
+        ? "4px 4px 0px 0px #01EFFC"
+        : "4px 4px 0px 0px #000000"
+      : isHovered
+        ? "8px 8px 0px 0px #01EFFC"
+        : "8px 8px 0px 0px #000000",
+    transform: showPressed ? "translate(4px, 4px)" : "translate(0, 0)",
+    opacity: isPending ? 0.7 : 1,
     position: "relative" as const,
     cursor: "pointer",
     overflow: "hidden",
-    transition: "none",
+    transition:
+      "transform 0.08s ease, box-shadow 0.08s ease, opacity 0.12s ease",
     containerType: "inline-size" as const,
   };
 
@@ -92,6 +104,7 @@ export default function CompletedRiffCard({
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        {...pointerHandlers}
         className="completed-riff-card"
         style={{ ...cardStyle, backgroundColor: "#E6E6E6" }}
       >
@@ -112,6 +125,7 @@ export default function CompletedRiffCard({
       onClick={handleClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      {...pointerHandlers}
       className="completed-riff-card"
       style={cardStyle}
     >

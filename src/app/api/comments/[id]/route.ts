@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
+import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 
 // PATCH /api/comments/[id] - Update comment (author only)
 export async function PATCH(
@@ -53,6 +54,8 @@ export async function PATCH(
       },
     });
 
+    deleteImagesIfUnused(comment.content);
+
     return NextResponse.json({
       success: true,
       comment: updatedComment,
@@ -95,10 +98,16 @@ export async function DELETE(
       );
     }
 
+    const replies = await prisma.comment.findMany({
+      where: { parentId: commentId },
+      select: { content: true },
+    });
+
     // Delete comment (cascades to replies)
     await prisma.comment.delete({
       where: { id: commentId },
     });
+    deleteImagesIfUnused(comment.content, ...replies.map((r) => r.content));
 
     return NextResponse.json({
       success: true,

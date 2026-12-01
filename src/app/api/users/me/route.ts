@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
+import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 
 // GET /api/users/me - Get current user info
 export async function GET() {
@@ -104,6 +105,38 @@ export async function DELETE() {
       );
     }
 
+    // Every image this account links to, gathered before the rows (and the
+    // clubs, riffs, versions and comments that cascade with them) are gone.
+    const [account, pieces, versions, comments, clubs, riffs] =
+      await Promise.all([
+        prisma.user.findUnique({
+          where: { id: userId },
+          select: { avatarUrl: true },
+        }),
+        prisma.piece.findMany({
+          where: { authorId: userId },
+          select: { coverImage: true, currentContent: true },
+        }),
+        prisma.pieceVersion.findMany({
+          where: { piece: { authorId: userId } },
+          select: { content: true },
+        }),
+        prisma.comment.findMany({
+          where: {
+            OR: [{ authorId: userId }, { piece: { authorId: userId } }],
+          },
+          select: { content: true },
+        }),
+        prisma.club.findMany({
+          where: { adminId: userId },
+          select: { bannerImage: true },
+        }),
+        prisma.riff.findMany({
+          where: { OR: [{ creatorId: userId }, { club: { adminId: userId } }] },
+          select: { prompt: true },
+        }),
+      ]);
+
     // Delete in order of dependencies
     await prisma.$transaction([
       prisma.notification.deleteMany({ where: { recipientId: userId } }),
@@ -115,6 +148,15 @@ export async function DELETE() {
       prisma.piece.deleteMany({ where: { authorId: userId } }),
       prisma.user.delete({ where: { id: userId } }),
     ]);
+
+    deleteImagesIfUnused(
+      account?.avatarUrl,
+      ...pieces.flatMap((p) => [p.coverImage, p.currentContent]),
+      ...versions.map((v) => v.content),
+      ...comments.map((c) => c.content),
+      ...clubs.map((c) => c.bannerImage),
+      ...riffs.map((r) => r.prompt)
+    );
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

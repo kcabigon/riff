@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 import { requireAuth } from "@/lib/auth-utils";
 import { isCadenceValue, isIntervalCadence } from "@/lib/cadence";
 import { openRiffIfDue } from "@/lib/club-cadence";
@@ -177,6 +178,8 @@ export async function PATCH(
     }
 
     // Update club
+    const previousBanner = club.bannerImage;
+
     const updatedClub = await prisma.club.update({
       where: { id: clubId },
       data: {
@@ -237,6 +240,10 @@ export async function PATCH(
       }
     }
 
+    if (previousBanner && previousBanner !== updatedClub.bannerImage) {
+      deleteImagesIfUnused(previousBanner);
+    }
+
     return NextResponse.json({
       success: true,
       club: updatedClub,
@@ -290,7 +297,7 @@ export async function DELETE(
     // announcement.
     const strandedRiffs = await prisma.riff.findMany({
       where: { clubId, status: { in: ["DRAFT", "ACTIVE"] } },
-      select: { id: true, status: true },
+      select: { id: true, status: true, prompt: true },
     });
 
     for (const riff of strandedRiffs) {
@@ -310,6 +317,7 @@ export async function DELETE(
         });
       } else {
         await prisma.riff.delete({ where: { id: riff.id } });
+        deleteImagesIfUnused(riff.prompt);
       }
     }
 

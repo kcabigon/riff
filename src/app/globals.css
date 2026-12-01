@@ -39,3 +39,157 @@
     --foreground: #000000;
   }
 }
+
+/* ── Loading skeletons (see src/components/shared/Skeleton.tsx) ── */
+@keyframes riff-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes riff-skeleton-pulse-dark {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.18;
+  }
+}
+
+.riff-sk {
+  background-color: #e6e6e6;
+  animation: riff-skeleton-pulse 1.5s ease-in-out infinite;
+  border-radius: 0;
+}
+
+.riff-sk-dark {
+  background-color: #808080;
+  animation: riff-skeleton-pulse-dark 1.5s ease-in-out infinite;
+  border-radius: 0;
+}
+
+.riff-sk-round {
+  border-radius: 64px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .riff-sk,
+  .riff-sk-dark {
+    animation: none;
+  }
+}
+
+.riff-sk-nav-wordmark {
+  font-family: var(--font-playfair);
+  font-size: 32px;
+  font-weight: 900;
+  font-style: italic;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.riff-sk-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.riff-sk-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.riff-sk-club-banner {
+  background-color: #000000;
+  min-height: 320px;
+  padding: 40px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.riff-sk-profile-hero {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 24px 40px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 24px;
+}
+
+.riff-sk-profile-avatar {
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+
+.riff-sk-write-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  width: 100%;
+  max-width: 720px;
+  background-color: #ffffff;
+}
+
+.riff-sk-write-mobile-toolbar {
+  display: none;
+}
+
+.riff-sk-write-spacer {
+  height: 24px;
+}
+
+@media (max-width: 1023px) {
+  .riff-sk-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .riff-sk-nav-wordmark {
+    display: none;
+  }
+  .riff-sk-club-banner {
+    min-height: 200px;
+    padding: 24px 24px 32px;
+    justify-content: flex-start;
+  }
+  .riff-sk-profile-hero {
+    padding: 12px 24px 20px;
+    gap: 16px;
+  }
+  .riff-sk-profile-avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .riff-sk-write-topbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    max-width: 100%;
+  }
+  .riff-sk-write-mobile-toolbar {
+    display: flex;
+  }
+  .riff-sk-write-spacer {
+    height: 140px;
+  }
+  .riff-sk-desktop-only {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .riff-sk-grid-2,
+  .riff-sk-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
