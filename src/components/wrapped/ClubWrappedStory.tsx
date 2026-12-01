@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { ChevronIcon } from "@/components/shared/icons";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ClubWrapped } from "@/lib/wrapped";
 import { buildSlides, type SlideSound } from "./slides";
 import { createWrappedAudio, type WrappedAudio } from "./wrapped-audio";
@@ -10,11 +12,16 @@ import { renderShareCard, shareCard } from "./share-card";
 import "./wrapped.css";
 
 const MUTE_KEY = "riff-wrapped-muted";
+// Taps in this share of the width (from the left) go back
+const BACK_ZONE = 0.3;
+// How far a finger has to travel sideways to count as a swipe
+const SWIPE_PX = 50;
 // How dark the banner sits behind a slide unless the slide says otherwise
 const DEFAULT_DIM = 0.84;
 
-// A full-screen story: tap the lower half to go forward, the upper half to go
-// back (arrow keys and space work too). The score starts on the first tap,
+// A full-screen story: tap the right of the screen (or swipe left) to go
+// forward, the left third (or swipe right) to go back; desktop also gets
+// arrows, and the arrow keys and space work too. The score starts on the first tap,
 // since browsers only allow sound after one.
 export default function ClubWrappedStory({
   wrapped,
@@ -108,11 +115,43 @@ export default function ClubWrappedStory({
     return () => window.removeEventListener("keydown", onKey);
   }, [go, router, clubHref]);
 
+  // Tap the left third to go back, anywhere else to go forward (like
+  // Instagram and Spotify stories). Controls, links and players don't count.
   const onTap = (e: React.MouseEvent<HTMLDivElement>) => {
+    // A swipe also fires a click when the finger lifts; it already moved
+    if (swipedRef.current) {
+      swipedRef.current = false;
+      return;
+    }
     const target = e.target as HTMLElement;
     if (target.closest("[data-no-tap], button, a, iframe")) return;
-    go(e.clientY < window.innerHeight / 2 ? -1 : 1);
+    go(e.clientX < window.innerWidth * BACK_ZONE ? -1 : 1);
   };
+
+  // Swipe left for the next slide, right for the one before. Mostly-vertical
+  // drags are scrolling a tall slide, so they're left alone.
+  const touchRef = useRef<{ x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const t = e.touches[0];
+    touchRef.current = { x: t.clientX, y: t.clientY };
+    swipedRef.current = false;
+  };
+  const onTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchRef.current;
+    touchRef.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      swipedRef.current = true;
+      go(dx < 0 ? 1 : -1);
+    }
+  };
+
+  // Arrows only where there's a mouse: touch screens tap and swipe
+  const hasMouse = useMediaQuery("(hover: hover) and (pointer: fine)");
 
   const toggleMute = () => {
     const next = !muted;
@@ -172,6 +211,8 @@ export default function ClubWrappedStory({
       aria-roledescription="story"
       aria-label={`${wrapped.club.name} ${wrapped.year} Wrapped`}
       onClick={onTap}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
       style={{
         position: "fixed",
         inset: 0,
@@ -216,6 +257,14 @@ export default function ClubWrappedStory({
           </div>
         ))}
       </div>
+
+      {/* Desktop arrows: the app's frosted round arrows, at the screen edges */}
+      {hasMouse && index > 0 && (
+        <StoryArrow direction="left" onClick={() => go(-1)} />
+      )}
+      {hasMouse && index < slides.length - 1 && (
+        <StoryArrow direction="right" onClick={() => go(1)} />
+      )}
 
       {/* Controls */}
       <div
@@ -373,5 +422,50 @@ function SpeakerIcon({ muted }: { muted: boolean }) {
         />
       )}
     </svg>
+  );
+}
+
+// Same frosted glass as HorizontalScrollRow's arrows (20% white, blur, white
+// chevron), one of the round overlays the design system allows over imagery
+function StoryArrow({
+  direction,
+  onClick,
+}: {
+  direction: "left" | "right";
+  onClick: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      aria-label={direction === "left" ? "Previous slide" : "Next slide"}
+      style={{
+        position: "absolute",
+        top: "50%",
+        [direction]: 24,
+        transform: "translateY(-50%)",
+        zIndex: 2,
+        width: 48,
+        height: 48,
+        borderRadius: "50%",
+        padding: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: hovered
+          ? "rgba(255, 255, 255, 0.4)"
+          : "rgba(255, 255, 255, 0.2)",
+        border: "1px solid rgba(255, 255, 255, 0.5)",
+        backdropFilter: "blur(8px)",
+        WebkitBackdropFilter: "blur(8px)",
+        cursor: "pointer",
+        transition: "background-color 0.15s ease",
+      }}
+    >
+      <ChevronIcon direction={direction} color="#FFFFFF" size={24} />
+    </button>
   );
 }
