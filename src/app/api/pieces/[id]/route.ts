@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
+import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 import { friendOfWhere } from "@/lib/friends";
 
 // GET /api/pieces/[id] - Get piece details
@@ -217,10 +218,28 @@ export async function DELETE(
       }
     }
 
+    // Collected first: the delete cascades to versions and comments.
+    const [versions, comments] = await Promise.all([
+      prisma.pieceVersion.findMany({
+        where: { pieceId },
+        select: { content: true },
+      }),
+      prisma.comment.findMany({
+        where: { pieceId },
+        select: { content: true },
+      }),
+    ]);
+
     // Delete piece (cascades to versions, shares, comments)
     await prisma.piece.delete({
       where: { id: pieceId },
     });
+    deleteImagesIfUnused(
+      piece.coverImage,
+      piece.currentContent,
+      ...versions.map((v) => v.content),
+      ...comments.map((c) => c.content)
+    );
 
     return NextResponse.json({
       success: true,

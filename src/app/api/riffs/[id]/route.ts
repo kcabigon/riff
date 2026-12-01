@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
+import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 import { notifyUsers } from "@/lib/notifications";
 import {
   buildRiffCreatedEmail,
@@ -356,6 +357,10 @@ export async function PATCH(
       });
     });
 
+    if (prompt !== undefined && riff.prompt !== updatedRiff.prompt) {
+      deleteImagesIfUnused(riff.prompt);
+    }
+
     // Fire notifications for status changes — isolated so failures don't affect the riff response
     if (status && status !== riff.status) {
       const actorId = user.id;
@@ -620,6 +625,7 @@ export async function DELETE(
     await prisma.riff.delete({
       where: { id: riffId },
     });
+    deleteImagesIfUnused(riff.prompt);
 
     return NextResponse.json({
       success: true,
