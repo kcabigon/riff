@@ -86,8 +86,9 @@ export function exposeThread<
   };
 }
 
-// Plain-text editors can preserve untouched mentions on either side of an edit.
-// Text typed inside a name becomes ordinary text and edits never send new bells.
+// For an edit sent as plain text only (no mention list): untouched mentions on
+// either side of the change are kept, text typed inside a name becomes ordinary
+// text, and nobody new is mentioned. The edit boxes send a mention list instead.
 export function editedMentions(
   before: string,
   after: string,

@@ -43,12 +43,17 @@ interface CommentModalProps {
   authorColorMap: Record<string, string>;
   onClose: () => void;
   onDelete: (commentId: string) => void;
-  onUpdate: (commentId: string, newContent: string) => Promise<void>;
+  onUpdate: (
+    commentId: string,
+    newContent: string,
+    mentions: Mention[]
+  ) => Promise<void>;
   onReplyAdded: (commentId: string, reply: ReplyData) => void;
   onReplyUpdated: (
     commentId: string,
     replyId: string,
-    newContent: string
+    newContent: string,
+    mentions: Mention[]
   ) => void;
   onReplyDeleted: (commentId: string, replyId: string) => void;
   // Reaction groups keyed by their lead comment's id (see lib/reactions)
@@ -77,7 +82,8 @@ export default function CommentModal({
 }: CommentModalProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
-  const [editContent, setEditContent] = useState("");
+  const editDraft = useMentionDraft();
+  const { clear: clearEdit } = editDraft;
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const mentionDraft = useMentionDraft();
@@ -102,7 +108,7 @@ export default function CommentModal({
   });
   const scrollRef = useRef<HTMLDivElement>(null);
   const keyboardTriggerRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
   const replyTextareaRef = useRef<HTMLElement>(null);
   const replyAbortRef = useRef<AbortController | null>(null);
   const replyThreadRef = useRef<ReplyThreadHandle>(null);
@@ -207,16 +213,14 @@ export default function CommentModal({
     };
   }, [isEditing, replyFocused, isEditingReply]);
 
-  // Expand textarea to full content height when edit mode opens, then
-  // transfer focus from the hidden keyboard trigger input to the textarea
+  // When edit mode opens, transfer focus from the hidden keyboard trigger
+  // input to the edit box (it grows with its content on its own)
   useEffect(() => {
-    if (!isEditing || !textareaRef.current) return;
-    const el = textareaRef.current;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-    setTimeout(() => {
-      el.focus({ preventScroll: true });
+    if (!isEditing) return;
+    const timer = setTimeout(() => {
+      textareaRef.current?.focus({ preventScroll: true });
     }, 100);
+    return () => clearTimeout(timer);
   }, [isEditing]);
 
   const isOpen = comments.length > 0;
@@ -226,7 +230,7 @@ export default function CommentModal({
   // Reset per-card state when navigating between comments
   useEffect(() => {
     setIsEditing(false);
-    setEditContent("");
+    clearEdit();
     setConfirmingDelete(false);
     setIsEditingReply(false);
     setIsConfirmingReplyDelete(false);
@@ -234,7 +238,7 @@ export default function CommentModal({
     if (replyTextareaRef.current)
       replyTextareaRef.current.style.height = "auto";
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [currentIndex, comment?.id, clearDraft]);
+  }, [currentIndex, comment?.id, clearDraft, clearEdit]);
 
   // Fix 3: only reset index when which parent comments are shown changes,
   // not when reply data within them changes (e.g. reply added/edited/deleted)
@@ -296,11 +300,12 @@ export default function CommentModal({
 
   const handleSave = async () => {
     if (!comment) return;
-    const trimmed = editContent.trim();
-    if (!trimmed) return;
+    // Sent untrimmed: mention positions count from the start of this text,
+    // and the server trims both together.
+    if (!editDraft.text.trim()) return;
     setSaving(true);
     try {
-      await onUpdate(comment.id, trimmed);
+      await onUpdate(comment.id, editDraft.text, editDraft.mentions);
       setIsEditing(false);
     } finally {
       setSaving(false);
@@ -445,7 +450,10 @@ export default function CommentModal({
                             label: "Edit",
                             onClick: () => {
                               keyboardTriggerRef.current?.focus();
-                              setEditContent(comment.content);
+                              editDraft.update({
+                                text: comment.content,
+                                mentions: comment.mentions ?? [],
+                              });
                               setIsEditing(true);
                             },
                           },
@@ -476,22 +484,17 @@ export default function CommentModal({
                   </p>
 
                   {isEditing ? (
-                    <textarea
-                      value={editContent}
-                      onChange={(e) => {
-                        setEditContent(e.target.value);
-                        e.target.style.height = "auto";
-                        e.target.style.height = `${e.target.scrollHeight}px`;
-                      }}
+                    <MentionComposer
+                      draft={editDraft}
+                      pieceId={pieceId}
+                      riffId={riffId}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                           handleSave();
-                        if (e.key === "Escape") {
-                          setEditContent(comment.content);
-                          setIsEditing(false);
-                        }
+                        if (e.key === "Escape") setIsEditing(false);
                       }}
                       ref={textareaRef}
+                      placeholder="Edit comment… Type @ to mention someone"
                       rows={3}
                       style={{
                         width: "100%",
@@ -546,8 +549,13 @@ export default function CommentModal({
                         onReplyAdded={(reply) =>
                           onReplyAdded(comment.id, reply)
                         }
-                        onReplyUpdated={(replyId, newContent) =>
-                          onReplyUpdated(comment.id, replyId, newContent)
+                        onReplyUpdated={(replyId, newContent, mentions) =>
+                          onReplyUpdated(
+                            comment.id,
+                            replyId,
+                            newContent,
+                            mentions
+                          )
                         }
                         onReplyDeleted={(replyId) =>
                           onReplyDeleted(comment.id, replyId)
@@ -796,10 +804,7 @@ export default function CommentModal({
             {isEditing ? (
               <>
                 <button
-                  onClick={() => {
-                    setEditContent(comment.content);
-                    setIsEditing(false);
-                  }}
+                  onClick={() => setIsEditing(false)}
                   style={{
                     background: "none",
                     border: "none",
@@ -814,7 +819,7 @@ export default function CommentModal({
                 </button>
                 <CommentButton
                   onClick={handleSave}
-                  disabled={saving || !editContent.trim()}
+                  disabled={saving || !editDraft.text.trim()}
                   loading={saving}
                 >
                   Save

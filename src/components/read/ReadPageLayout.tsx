@@ -1,6 +1,6 @@
 "use client";
 
-import { editedMentions, type Mention } from "@/lib/comment-mentions";
+import type { Mention } from "@/lib/comment-mentions";
 
 import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { formatSubmittedDate } from "@/lib/timeAgo";
@@ -359,11 +359,11 @@ export default function ReadPageLayout({
   );
 
   const handleUpdateComment = useCallback(
-    async (commentId: string, newContent: string) => {
+    async (commentId: string, newContent: string, mentions: Mention[]) => {
       const res = await fetch(`/api/comments/${commentId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: newContent }),
+        body: JSON.stringify({ content: newContent, mentions }),
       });
       if (!res.ok) return;
       const { comment }: { comment: CommentData } = await res.json();
@@ -395,7 +395,12 @@ export default function ReadPageLayout({
   );
 
   const handleReplyUpdated = useCallback(
-    (commentId: string, replyId: string, newContent: string) => {
+    (
+      commentId: string,
+      replyId: string,
+      newContent: string,
+      mentions: Mention[]
+    ) => {
       setComments((prev) =>
         prev.map((c) =>
           c.id === commentId
@@ -406,11 +411,7 @@ export default function ReadPageLayout({
                     ? {
                         ...r,
                         content: newContent,
-                        mentions: editedMentions(
-                          r.content,
-                          newContent,
-                          r.mentions ?? []
-                        ),
+                        mentions,
                         updatedAt: new Date().toISOString(),
                       }
                     : r
