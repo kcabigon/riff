@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getSession } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import ClubPageLayout from "@/components/clubs/ClubPageLayout";
+import { clubsWithWrapped } from "@/lib/wrapped";
 import {
   getSubmittedPieces,
   getTotalWordCount,
@@ -55,6 +56,7 @@ export default async function ClubPage({
     ownPieceContents,
     pastReads,
     pastComments,
+    wrapped,
   ] = await Promise.all([
     prisma.club.findFirst({
       where: { id, members: { some: { userId } }, isArchived: false },
@@ -149,6 +151,8 @@ export default async function ClubPage({
         authorId: true,
       },
     }),
+    // Membership is checked by the club query above; this only counts riffs
+    clubsWithWrapped([id]),
   ]);
   const hasStandaloneDrafts = standaloneDraftCount > 0;
 
@@ -320,6 +324,7 @@ export default async function ClubPage({
       newCommentCounts={newCommentCounts}
       commentCounts={commentCounts}
       completedRiffs={completedRiffs}
+      wrappedYear={wrapped?.year ?? null}
       stats={{ riffCount, pieceCount, wordCount }}
       predictedVolumeNumber={predictedVolumeNumber}
       hasStandaloneDrafts={hasStandaloneDrafts}

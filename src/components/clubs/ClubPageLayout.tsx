@@ -48,6 +48,7 @@ import AssignCoHostModal from "@/components/clubs/AssignCoHostModal";
 import CadenceSettingsModal from "@/components/clubs/CadenceSettingsModal";
 import ClubStatsRow from "@/components/clubs/ClubStatsRow";
 import ClubCadenceLine from "@/components/clubs/ClubCadenceLine";
+import ClubWrappedBanner from "@/components/wrapped/ClubWrappedBanner";
 import RiffPromptEditor from "@/components/clubs/RiffPromptEditor";
 import {
   isIntervalCadence,
@@ -133,6 +134,8 @@ interface ClubPageLayoutProps {
   newCommentCounts: Record<string, number>;
   commentCounts: Record<string, number>;
   completedRiffs: Riff[];
+  // Set while this club has a Wrapped to show (December and January)
+  wrappedYear?: number | null;
   stats: {
     riffCount: number;
     pieceCount: number;
@@ -225,6 +228,7 @@ export default function ClubPageLayout({
   newCommentCounts,
   commentCounts,
   completedRiffs,
+  wrappedYear,
   stats,
   predictedVolumeNumber,
   hasStandaloneDrafts,
@@ -832,6 +836,16 @@ export default function ClubPageLayout({
             )}
 
             <ClubStatsRow stats={stats} />
+          </div>
+        )}
+
+        {wrappedYear && (
+          <div style={{ marginBottom: "56px" }}>
+            <ClubWrappedBanner
+              clubId={club.id}
+              clubName={club.name}
+              year={wrappedYear}
+            />
           </div>
         )}
 

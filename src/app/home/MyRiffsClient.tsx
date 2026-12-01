@@ -22,6 +22,7 @@ import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
+import ClubWrappedBanner from "@/components/wrapped/ClubWrappedBanner";
 import {
   getSubmittedPieces,
   hasUnreadPieces,
@@ -155,6 +156,8 @@ interface MyRiffsClientProps {
   submittedCursor: string | null;
   hasMorePastRiffs: boolean;
   pastRiffsCursor: string | null;
+  // Clubs with a Wrapped to show right now (December and January)
+  wrapped: { year: number; clubs: Array<{ id: string; name: string }> } | null;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -274,6 +277,7 @@ export default function MyRiffsClient({
   submittedCursor,
   hasMorePastRiffs,
   pastRiffsCursor,
+  wrapped,
 }: MyRiffsClientProps) {
   const router = useRouter();
   const [allPieces, setAllPieces] = useState(pieces);
@@ -779,6 +783,28 @@ export default function MyRiffsClient({
             padding: "32px 0 64px",
           }}
         >
+          {wrapped && (
+            <SectionColumn maxWidth={FEED_WIDTH}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "20px",
+                }}
+              >
+                {wrapped.clubs.map((club) => (
+                  <ClubWrappedBanner
+                    key={club.id}
+                    clubId={club.id}
+                    clubName={club.name}
+                    year={wrapped.year}
+                    showClubName
+                  />
+                ))}
+              </div>
+            </SectionColumn>
+          )}
+
           {/* Friends — anyone you've shared a club or riff with, plus the
               "+" tile to invite someone new via a piece. Shown once there's
               either an existing friend to display or a revealed piece to

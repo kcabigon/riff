@@ -9,6 +9,7 @@ import {
   serializeRiff,
 } from "@/lib/home-data";
 import MyRiffsClient from "./MyRiffsClient";
+import { clubsWithWrapped } from "@/lib/wrapped";
 
 // Matches MyRiffsClient's DRAFTS_CAP/PIECES_CAP/PAST_RIFFS_CAP — only this
 // many of each are fetched up front; "View all" fetches the rest from
@@ -155,43 +156,47 @@ export default async function MyRiffsPage() {
       .map((p) => p.piece.id)
   );
 
-  const [pieceReads, volumeCounts, friendSubmissions] = await Promise.all([
-    riffIds.length > 0
-      ? prisma.pieceRead.findMany({
-          where: {
-            userId,
-            riffId: { in: riffIds },
-            ...(ownPieceIds.length > 0 && { pieceId: { notIn: ownPieceIds } }),
-          },
-          select: { riffId: true, pieceId: true },
-        })
-      : Promise.resolve([]),
-    activeClubIds.length > 0
-      ? prisma.riff.groupBy({
-          by: ["clubId"],
-          where: {
-            clubId: { in: activeClubIds },
-            status: { in: ["REVEALED", "COMPLETED"] },
-          },
-          _count: { id: true },
-        })
-      : Promise.resolve([]),
-    // Every submission a friend has ever made, across any riff — not just
-    // ones shared with the current user. Powers the Friends row as a
-    // general "active friends" feed rather than only shared collaborators.
-    friendIds.length > 0
-      ? prisma.pieceRiff.findMany({
-          where: {
-            submittedAt: { not: null },
-            piece: { authorId: { in: friendIds } },
-          },
-          select: {
-            submittedAt: true,
-            piece: { select: { authorId: true } },
-          },
-        })
-      : Promise.resolve([]),
-  ]);
+  const [pieceReads, volumeCounts, friendSubmissions, wrapped] =
+    await Promise.all([
+      riffIds.length > 0
+        ? prisma.pieceRead.findMany({
+            where: {
+              userId,
+              riffId: { in: riffIds },
+              ...(ownPieceIds.length > 0 && {
+                pieceId: { notIn: ownPieceIds },
+              }),
+            },
+            select: { riffId: true, pieceId: true },
+          })
+        : Promise.resolve([]),
+      activeClubIds.length > 0
+        ? prisma.riff.groupBy({
+            by: ["clubId"],
+            where: {
+              clubId: { in: activeClubIds },
+              status: { in: ["REVEALED", "COMPLETED"] },
+            },
+            _count: { id: true },
+          })
+        : Promise.resolve([]),
+      // Every submission a friend has ever made, across any riff — not just
+      // ones shared with the current user. Powers the Friends row as a
+      // general "active friends" feed rather than only shared collaborators.
+      friendIds.length > 0
+        ? prisma.pieceRiff.findMany({
+            where: {
+              submittedAt: { not: null },
+              piece: { authorId: { in: friendIds } },
+            },
+            select: {
+              submittedAt: true,
+              piece: { select: { authorId: true } },
+            },
+          })
+        : Promise.resolve([]),
+      clubsWithWrapped(userClubs.map((c) => c.id)),
+    ]);
 
   const readCounts: Record<string, number> = {};
   for (const read of pieceReads) {
@@ -271,6 +276,14 @@ export default async function MyRiffsPage() {
       submittedCursor={submittedPage.nextCursor}
       hasMorePastRiffs={pastRiffsPage.hasMore}
       pastRiffsCursor={pastRiffsPage.nextCursor}
+      wrapped={
+        wrapped
+          ? {
+              year: wrapped.year,
+              clubs: userClubs.filter((c) => wrapped.clubIds.includes(c.id)),
+            }
+          : null
+      }
     />
   );
 }
