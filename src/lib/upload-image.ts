@@ -8,7 +8,10 @@ const ALLOWED_TYPES = new Set([
   "image/webp",
 ]);
 
-const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+// Originals can be big phone photos: compression shrinks them well under the
+// 10MB the server accepts. GIFs aren't compressed, so they must already fit.
+export const MAX_ORIGINAL_SIZE = 25 * 1024 * 1024; // 25MB
+const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // 10MB, matches /api/upload/image
 
 // Every image uploaded to Riff lives in the public "images" bucket of a Supabase
 // project (dev and production are different projects, so match the path, not
@@ -49,12 +52,20 @@ export async function uploadImage(
     );
   }
 
-  if (file.size > MAX_SIZE) {
-    throw new Error("File too large — max 10MB");
+  if (file.size > MAX_ORIGINAL_SIZE) {
+    throw new Error("File too large — max 25MB");
   }
 
   const { blob, type } = await compressImage(file, originalType, maxDimension);
   const size = blob.size;
+
+  if (size > MAX_UPLOAD_SIZE) {
+    throw new Error(
+      type === "image/gif"
+        ? "GIF too large — max 10MB"
+        : "Image too large even after compressing — max 10MB"
+    );
+  }
 
   // Step 1: get a signed upload URL from the server (no file bytes sent)
   const res = await fetch("/api/upload/image", {
