@@ -7,12 +7,12 @@ import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
 import type { WrappedPerson, WrappedPiece, WrappedRiff } from "@/lib/wrapped";
 
 // ── The library: every piece, at its real 4:5 cover shape ───────────────────
-// Up to nine fit as a still grid. Past that, three columns scroll past each
-// other (the middle one the other way) on an endless loop, so the whole
+// Up to six fit as a still grid. Past that, two columns scroll past each
+// other (the second one the other way) on an endless loop, so the whole
 // library goes by.
 
-const STILL_MAX = 9;
-const SECONDS_PER_TILE = 2.6;
+const STILL_MAX = 6;
+const SECONDS_PER_TILE = 3.2;
 
 // A piece's cover exactly as the app draws it (PieceCard): the photo under a
 // dark overlay, the title centered, the writer's avatar at the bottom, and a
@@ -56,7 +56,7 @@ export function LibraryWall({
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
+          gridTemplateColumns: "repeat(2, 1fr)",
           gap: 8,
           marginTop: 32,
         }}
@@ -70,7 +70,7 @@ export function LibraryWall({
             <WrappedPieceCard
               piece={p}
               author={person(p.authorId)}
-              size="small"
+              size="medium"
             />
           </div>
         ))}
@@ -78,17 +78,17 @@ export function LibraryWall({
     );
   }
 
-  const columns = [0, 1, 2].map((c) => pieces.filter((_, i) => i % 3 === c));
+  const columns = [0, 1].map((c) => pieces.filter((_, i) => i % 2 === c));
 
   return (
     <div
       aria-label={`All ${pieces.length} pieces`}
       style={{
         display: "grid",
-        gridTemplateColumns: "repeat(3, 1fr)",
+        gridTemplateColumns: "repeat(2, 1fr)",
         gap: 8,
         marginTop: 32,
-        height: "min(52vh, 480px)",
+        height: "min(60vh, 560px)",
         overflow: "hidden",
       }}
     >
@@ -122,7 +122,7 @@ export function LibraryWall({
                   <WrappedPieceCard
                     piece={p}
                     author={person(p.authorId)}
-                    size="small"
+                    size="medium"
                   />
                 </div>
               ))
@@ -227,7 +227,7 @@ export function ImageMosaic({ images }: { images: string[] }) {
 // - enough to overflow the screen twice → two rows running opposite ways
 // - otherwise → one row running past
 
-const REEL_CARD = 200;
+const REEL_CARD = 280;
 const REEL_GAP = 24;
 const REEL_SIDES = 48; // breathing room at the screen edges
 const SECONDS_PER_CARD = 4;
@@ -276,7 +276,8 @@ export function RiffReel({
     paddingBottom: 8,
   };
 
-  if (screen === null) return <div style={{ ...bleed, height: 168 }} />;
+  if (screen === null)
+    return <div style={{ ...bleed, height: (REEL_CARD * 4) / 5 + 8 }} />;
 
   const room = screen - REEL_SIDES;
   if (rowWidth(riffs.length) <= room) {
