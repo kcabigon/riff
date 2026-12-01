@@ -11,6 +11,9 @@ import { getRiffDisplayTitle } from "@/lib/riff-utils";
 // A club needs more than this many revealed riffs in the year to get one
 export const WRAPPED_MIN_RIFFS = 3;
 
+// The mosaic shows every image up to this many (tiles get tiny past it)
+const MAX_MOSAIC_IMAGES = 400;
+
 // Submitting with less than this left counts as cutting it close
 const CLOSE_CALL_MINUTES = 24 * 60;
 
@@ -99,7 +102,7 @@ export interface ClubWrapped {
     late: { personId: string; count: number }[];
     lateTotal: number;
   };
-  images: string[]; // a sample for the mosaic
+  images: string[]; // every distinct image, covers first, for the mosaic
   soundtrack: { embedUrl: string; pieceTitle: string; authorId: string }[];
   // Where the closing slide sends people
   nextRiff: { id: string; title: string } | null;
@@ -514,7 +517,7 @@ export async function getClubWrapped(
       words: allPieces.reduce((s, p) => s + p.wordCount, 0),
       comments: commentTotal,
       reactions: reactionTotal,
-      images: covers.length + inlineImages.length,
+      images: images.length,
       reads: done,
     },
     riffs: riffSummaries,
@@ -542,7 +545,7 @@ export async function getClubWrapped(
       late: topCounts(lateBy, 3),
       lateTotal,
     },
-    images: images.slice(0, 40),
+    images: images.slice(0, MAX_MOSAIC_IMAGES),
     soundtrack,
     nextRiff: nextRiff
       ? {

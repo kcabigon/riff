@@ -12,6 +12,7 @@ import Avatar from "@/components/shared/Avatar";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { ShareCardContent } from "./share-card";
 import type { WrappedMood } from "./wrapped-audio";
+import { ImageMosaic, LibraryWall } from "./walls";
 
 // ── Themes: the palette's colors, one per slide ─────────────────────────────
 export const THEMES = {
@@ -314,7 +315,9 @@ export function buildSlides(
       <>
         <Eyebrow>{w.year} Wrapped</Eyebrow>
         <Big>{w.club.name}</Big>
-        <Caption>Your year of riffs, read back to you.</Caption>
+        <Caption>
+          The club&apos;s year of riffs, read back to all of you.
+        </Caption>
         <p
           className="wr-fade"
           style={{
@@ -337,7 +340,7 @@ export function buildSlides(
   slides.push({
     key: "members",
     theme: "yellow",
-    energy: 0.3,
+    energy: 0.35,
     content: (
       <>
         <Eyebrow>This year, {w.club.name} was</Eyebrow>
@@ -393,10 +396,10 @@ export function buildSlides(
   slides.push({
     key: "riffs",
     theme: "white",
-    energy: 0.35,
+    energy: 0.45,
     content: (
       <>
-        <Eyebrow>Together you wrote your way through</Eyebrow>
+        <Eyebrow>Together, the club wrote its way through</Eyebrow>
         <Big>{plural(w.totals.riffs, "riff")}</Big>
         <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
           {shownRiffs.map((r, i) => (
@@ -454,65 +457,15 @@ export function buildSlides(
   });
 
   // 4. The library
-  const wall = w.pieces.slice(0, 12);
   slides.push({
     key: "library",
     theme: "black",
-    energy: 0.45,
+    energy: 0.6,
     content: (
       <>
-        <Eyebrow>That added up to</Eyebrow>
+        <Eyebrow>All of that added up to</Eyebrow>
         <Big>{plural(w.totals.pieces, "piece")}</Big>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
-            gap: 8,
-            marginTop: 32,
-          }}
-        >
-          {wall.map((p, i) => (
-            <div
-              key={p.id}
-              className="wr-pop"
-              style={{
-                ...delay(350 + i * 45),
-                position: "relative",
-                aspectRatio: "16 / 9",
-                border: "2px solid #FFFFFF",
-                background: "#FFFFFF",
-                overflow: "hidden",
-              }}
-            >
-              {p.coverImage ? (
-                <Image
-                  src={p.coverImage}
-                  alt={p.title}
-                  fill
-                  sizes="180px"
-                  style={{ objectFit: "cover" }}
-                />
-              ) : (
-                <span
-                  style={{
-                    position: "absolute",
-                    inset: 6,
-                    color: "#000000",
-                    fontFamily: "var(--font-dm-serif-text)",
-                    fontSize: "12px",
-                    lineHeight: 1.2,
-                    overflow: "hidden",
-                  }}
-                >
-                  {p.title}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-        {w.pieces.length > wall.length && (
-          <Caption d={1200}>…and {w.pieces.length - wall.length} more.</Caption>
-        )}
+        <LibraryWall pieces={w.pieces} name={name} />
       </>
     ),
     share: {
@@ -532,10 +485,10 @@ export function buildSlides(
   slides.push({
     key: "totals",
     theme: "green",
-    energy: 0.7,
+    energy: 0.85,
     content: (
       <>
-        <Eyebrow>All told, you wrote</Eyebrow>
+        <Eyebrow>All told, you all wrote</Eyebrow>
         <Big>
           <CountUp value={w.totals.words} sound={sound} />
         </Big>
@@ -583,7 +536,7 @@ export function buildSlides(
     slides.push({
       key: "most-words",
       theme: "cyan",
-      energy: 0.6,
+      energy: 0.7,
       content: (
         <>
           <Eyebrow>Most words written</Eyebrow>
@@ -659,7 +612,7 @@ export function buildSlides(
     slides.push({
       key: "longest",
       theme: "white",
-      energy: 0.45,
+      energy: 0.5,
       content: (
         <>
           <Eyebrow>The longest pieces</Eyebrow>
@@ -694,7 +647,7 @@ export function buildSlides(
     slides.push({
       key: "discussed",
       theme: "pink",
-      energy: 0.6,
+      energy: 0.75,
       content: (
         <>
           <Eyebrow>The pieces that got everyone talking</Eyebrow>
@@ -781,7 +734,7 @@ export function buildSlides(
     slides.push({
       key: "prompt",
       theme: "orange",
-      energy: 0.55,
+      energy: 0.65,
       content: (
         <>
           <Eyebrow>The riff that hit hardest</Eyebrow>
@@ -827,10 +780,10 @@ export function buildSlides(
     slides.push({
       key: "reading",
       theme: "purple",
-      energy: 0.5,
+      energy: 0.7,
       content: (
         <>
-          <Eyebrow>You read</Eyebrow>
+          <Eyebrow>As a club, you all read</Eyebrow>
           <Big>
             <CountUp
               value={pct}
@@ -839,7 +792,7 @@ export function buildSlides(
               format={(n) => `${n}%`}
             />
           </Big>
-          <Caption d={250}>of everything the rest of the club wrote.</Caption>
+          <Caption d={250}>of each other&apos;s pieces.</Caption>
           {readers.length > 0 && (
             <Card d={1700} style={{ padding: 24, marginTop: 40 }}>
               <Small bold>Read every single piece</Small>
@@ -873,7 +826,7 @@ export function buildSlides(
     slides.push({
       key: "pairs",
       theme: "yellow",
-      energy: 0.6,
+      energy: 0.8,
       content: (
         <>
           <Eyebrow>Who read whom</Eyebrow>
@@ -942,7 +895,7 @@ export function buildSlides(
     slides.push({
       key: "showing-up",
       theme: "white",
-      energy: 0.55,
+      energy: 0.6,
       content: (
         <>
           <Eyebrow>Showing up</Eyebrow>
@@ -999,46 +952,15 @@ export function buildSlides(
 
   // 14. Images
   if (w.images.length >= 4) {
-    const mosaic = w.images.slice(0, 16);
     slides.push({
       key: "images",
       theme: "black",
-      energy: 0.65,
+      energy: 0.9,
       content: (
         <>
-          <Eyebrow>And you showed us</Eyebrow>
+          <Eyebrow>And between you all, the club shared</Eyebrow>
           <Big>{plural(w.totals.images, "image")}</Big>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: 6,
-              marginTop: 32,
-            }}
-          >
-            {mosaic.map((src, i) => (
-              <div
-                key={src}
-                className="wr-pop"
-                style={{
-                  ...delay(300 + ((i * 7) % mosaic.length) * 40),
-                  position: "relative",
-                  aspectRatio: "1",
-                  border: "2px solid #FFFFFF",
-                  overflow: "hidden",
-                  background: "#808080",
-                }}
-              >
-                <Image
-                  src={src}
-                  alt=""
-                  fill
-                  sizes="140px"
-                  style={{ objectFit: "cover" }}
-                />
-              </div>
-            ))}
-          </div>
+          <ImageMosaic images={w.images} />
         </>
       ),
       share: {
@@ -1057,7 +979,7 @@ export function buildSlides(
       mood: "duck",
       content: (
         <>
-          <Eyebrow>The songs in your pieces</Eyebrow>
+          <Eyebrow>The songs in the club&apos;s pieces</Eyebrow>
           <Big size="large">The soundtrack</Big>
           <div
             data-no-tap
@@ -1098,7 +1020,7 @@ export function buildSlides(
   slides.push({
     key: "close",
     theme: "black",
-    energy: 0.4,
+    energy: 0.85,
     content: (
       <>
         <Eyebrow>That was {w.year}.</Eyebrow>
@@ -1183,7 +1105,7 @@ function PieceList<T extends WrappedPiece>({
           >
             {i + 1}
           </span>
-          <Cover piece={p} width={96} height={54} />
+          <Cover piece={p} width={48} height={60} />
           <div style={{ minWidth: 0 }}>
             <div
               style={{

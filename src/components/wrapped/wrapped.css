@@ -27,6 +27,12 @@
   animation-delay: 1.2s;
 }
 
+/* The library's scrolling columns: the list is there twice, so moving it up
+   by half its height loops without a seam */
+.wr-ticker {
+  animation: wr-ticker var(--ticker-duration, 30s) linear infinite;
+}
+
 /* Progress segments */
 .wr-progress-fill {
   transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -72,6 +78,15 @@
   }
 }
 
+@keyframes wr-ticker {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
 @keyframes wr-fade {
   from {
     opacity: 0;
@@ -96,7 +111,8 @@
   .wr-pop,
   .wr-drop,
   .wr-fade,
-  .wr-blink {
+  .wr-blink,
+  .wr-ticker {
     animation: none;
   }
   .wr-drop {

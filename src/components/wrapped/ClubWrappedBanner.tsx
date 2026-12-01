@@ -78,7 +78,7 @@ export default function ClubWrappedBanner({
             margin: "4px 0 0",
           }}
         >
-          Your year of riffs, read back to you.
+          The club&apos;s year of riffs, read back to all of you.
         </p>
       </div>
       <span
