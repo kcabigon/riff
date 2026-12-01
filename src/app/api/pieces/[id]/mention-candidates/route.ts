@@ -25,12 +25,20 @@ export async function GET(
       where: {
         AND: [
           audience.candidates,
-          { OR: [{ name: contains }, { username: contains }] },
+          {
+            OR: [
+              { firstName: contains },
+              { lastName: contains },
+              { name: contains },
+              { username: contains },
+            ],
+          },
         ],
       },
       select: {
         id: true,
         firstName: true,
+        lastName: true,
         name: true,
         username: true,
         avatarUrl: true,

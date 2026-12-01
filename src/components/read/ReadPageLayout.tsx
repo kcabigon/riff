@@ -246,18 +246,15 @@ export default function ReadPageLayout({
         body: JSON.stringify({ content: newContent }),
       });
       if (!res.ok) return;
+      const { comment }: { comment: CommentData } = await res.json();
       setComments((prev) =>
         prev.map((c) =>
           c.id === commentId
             ? {
                 ...c,
-                content: newContent,
-                mentions: editedMentions(
-                  c.content,
-                  newContent,
-                  c.mentions ?? []
-                ),
-                updatedAt: new Date().toISOString(),
+                content: comment.content,
+                mentions: comment.mentions,
+                updatedAt: comment.updatedAt,
               }
             : c
         )

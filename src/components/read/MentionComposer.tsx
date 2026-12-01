@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { firstNameOf } from "@/lib/names";
 import {
   useEffect,
@@ -90,7 +91,10 @@ export function useMentionDraft() {
   return { ...body, update, clear };
 }
 
-type Person = CommentAuthor & { firstName: string | null };
+type Person = CommentAuthor & {
+  firstName: string | null;
+  lastName: string | null;
+};
 type Props = {
   ref: RefObject<HTMLElement | null>;
   draft: ReturnType<typeof useMentionDraft>;
@@ -137,6 +141,43 @@ export default function MentionComposer(props: Props) {
     : "";
   const people = url && result?.url === url ? result.people : [];
   const current = Math.min(active, people.length - 1);
+
+  const menu = useRef<HTMLDivElement>(null);
+  const showMenu = people.length > 0;
+  useLayoutEffect(() => {
+    const anchor = host.current;
+    const list = menu.current;
+    if (!anchor || !list || !showMenu) return;
+    const viewport = window.visualViewport;
+    function positionMenu() {
+      if (!anchor || !list) return;
+      const rect = anchor.getBoundingClientRect();
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const below = bottom - rect.bottom - 8;
+      const above = rect.top - top - 8;
+      const openUp = below < 120 && above > below;
+      list.style.width = `${rect.width}px`;
+      list.style.left = `${rect.left}px`;
+      list.style.maxHeight = `${Math.max(0, Math.min(120, openUp ? above : below))}px`;
+      list.style.top = `${openUp ? rect.top - 4 - list.offsetHeight : rect.bottom + 4}px`;
+    }
+    positionMenu();
+    const observer = new ResizeObserver(positionMenu);
+    observer.observe(anchor);
+    observer.observe(list);
+    window.addEventListener("scroll", positionMenu, true);
+    window.addEventListener("resize", positionMenu);
+    viewport?.addEventListener("resize", positionMenu);
+    viewport?.addEventListener("scroll", positionMenu);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", positionMenu, true);
+      window.removeEventListener("resize", positionMenu);
+      viewport?.removeEventListener("resize", positionMenu);
+      viewport?.removeEventListener("scroll", positionMenu);
+    };
+  }, [showMenu]);
 
   function pick(person: Person) {
     const editor = view.current;
@@ -300,53 +341,79 @@ export default function MentionComposer(props: Props) {
           props.onBlur?.();
         }}
       />
-      {people.length > 0 && (
-        <div
-          role="listbox"
-          id={listId}
-          aria-label="People to mention"
-          style={{
-            border: "2px solid #000",
-            background: "white",
-            maxHeight: 120,
-            overflowY: "auto",
-          }}
-        >
-          {people.map((person, i) => (
-            <button
-              key={person.id}
-              type="button"
-              role="option"
-              aria-selected={i === current}
-              id={`${listId}-${i}`}
-              tabIndex={-1}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation();
-                pick(person);
-              }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "6px 8px",
-                width: "100%",
-                textAlign: "left",
-                cursor: "pointer",
-                background: i === current ? "#F5F5F5" : "white",
-              }}
-            >
-              <Avatar user={person} size={24} />
-              <span>
-                {person.name || person.username}
-                {person.name && person.username && (
-                  <small> @{person.username}</small>
-                )}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+      {showMenu &&
+        createPortal(
+          <div
+            ref={menu}
+            role="listbox"
+            onPointerDown={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+            id={listId}
+            aria-label="People to mention"
+            style={{
+              position: "fixed",
+              zIndex: 1001,
+              boxSizing: "border-box",
+              border: "2px solid #000000",
+              boxShadow: "4px 4px 0px 0px #000000",
+              background: "#FFFFFF",
+              maxHeight: 120,
+              overflowY: "auto",
+            }}
+          >
+            {people.map((person, i) => {
+              const name =
+                person.name?.trim() ||
+                [person.firstName, person.lastName].filter(Boolean).join(" ");
+              return (
+                <button
+                  key={person.id}
+                  type="button"
+                  role="option"
+                  aria-selected={i === current}
+                  id={`${listId}-${i}`}
+                  tabIndex={-1}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pick(person);
+                  }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "8px 12px",
+                    border: "none",
+                    fontFamily: "var(--font-dm-sans)",
+                    fontSize: "14px",
+                    color: "#000000",
+                    width: "100%",
+                    textAlign: "left",
+                    cursor: "pointer",
+                    background: i === current ? "#F5F5F5" : "#FFFFFF",
+                  }}
+                >
+                  <Avatar user={person} size={24} />
+                  <span>
+                    {name || person.username}
+                    {name && person.username && (
+                      <small
+                        style={{
+                          fontFamily: "var(--font-dm-sans)",
+                          color: "#808080",
+                        }}
+                      >
+                        {" "}
+                        @{person.username}
+                      </small>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
