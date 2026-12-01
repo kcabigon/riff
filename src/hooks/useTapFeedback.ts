@@ -2,10 +2,26 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
+import { useRouter } from "next/navigation";
+// Next.js doesn't export this enum publicly yet, but router.prefetch() reads
+// it to choose between a partial (loading shell only) and a full prefetch.
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 
 interface UseTapFeedbackOptions {
   /** Auto-clear pending state after this many ms as a safety net (default 4000). */
   resetAfterMs?: number;
+  /**
+   * Page this element opens. When set, the page (data included) starts
+   * loading as soon as the mouse moves onto the element. Only fetched on
+   * hover, never just for being on screen, so it adds little server load
+   * and the page is seconds old at most when it opens.
+   *
+   * Mouse only, on purpose: on a phone the earliest signal is a finger
+   * touching down, but every scroll that starts on a card is also a touch,
+   * so prefetching there would load a page per card scrolled past — for a
+   * head start of only ~0.1s before the tap lands.
+   */
+  prefetchHref?: string;
 }
 
 /**
@@ -18,7 +34,8 @@ interface UseTapFeedbackOptions {
  *   so cancelled or back-cached navigations never leave an element stuck.
  */
 export function useTapFeedback(options: UseTapFeedbackOptions = {}) {
-  const { resetAfterMs = 4000 } = options;
+  const { resetAfterMs = 4000, prefetchHref } = options;
+  const router = useRouter();
   const [isPressed, setIsPressed] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -54,6 +71,20 @@ export function useTapFeedback(options: UseTapFeedbackOptions = {}) {
   }, [clearPending]);
 
   const pointerHandlers = {
+    onPointerEnter: (e: React.PointerEvent) => {
+      // Called on every hover: Next.js skips the request while its copy is
+      // still fresh and fetches again once it has expired (5 minutes).
+      // Never the editor: a prefetched /write page carries the draft text and
+      // is reused for up to 5 minutes, so reopening a draft after editing it
+      // could load the older copy and autosave would write it back.
+      if (
+        prefetchHref &&
+        !prefetchHref.startsWith("/write/") &&
+        e.pointerType === "mouse"
+      ) {
+        router.prefetch(prefetchHref, { kind: PrefetchKind.FULL });
+      }
+    },
     onPointerDown: (e: React.PointerEvent) => {
       // Ignore secondary mouse buttons (e.g. right-click)
       if (e.pointerType === "mouse" && e.button !== 0) return;

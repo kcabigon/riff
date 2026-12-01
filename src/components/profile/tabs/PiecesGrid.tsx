@@ -117,20 +117,18 @@ export default function PiecesGrid({
       <div className="pieces-grid">
         {pieces.map((piece) => {
           const isLocked = !piece.isRevealed && !piece.isPublic;
-          const handleClick = !piece.isRevealed
+          const href = !piece.isRevealed
             ? isOwnProfile
-              ? () => router.push(`/write/${piece.id}`)
+              ? `/write/${piece.id}`
               : piece.isPublic
-                ? () => router.push(`/p/${piece.id}`)
+                ? `/p/${piece.id}`
                 : undefined
             : isOwnProfile || piece.viewerHasAccess
-              ? () =>
-                  router.push(
-                    `/read/${piece.id}?from=profile&userId=${profileUserId}`
-                  )
+              ? `/read/${piece.id}?from=profile&userId=${profileUserId}`
               : piece.isPublic
-                ? () => router.push(`/p/${piece.id}`)
+                ? `/p/${piece.id}`
                 : undefined;
+          const handleClick = href ? () => router.push(href) : undefined;
 
           return (
             <div key={piece.id} style={{ position: "relative" }}>
@@ -168,6 +166,7 @@ export default function PiecesGrid({
                     : undefined
                 }
                 onClick={handleClick}
+                prefetchHref={href}
               />
             </div>
           );

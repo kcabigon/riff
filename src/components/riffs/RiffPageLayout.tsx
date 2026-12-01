@@ -534,6 +534,7 @@ export default function RiffPageLayout({
                     onClick={() =>
                       router.push(`/read/${pieceRiff.piece.id}?riff=${riff.id}`)
                     }
+                    prefetchHref={`/read/${pieceRiff.piece.id}?riff=${riff.id}`}
                   />
                 ))}
               </div>

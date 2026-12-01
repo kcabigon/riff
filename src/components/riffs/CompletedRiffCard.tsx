@@ -31,7 +31,7 @@ export default function CompletedRiffCard({
 }: CompletedRiffCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const { isPressed, isPending, triggerPending, pointerHandlers } =
-    useTapFeedback();
+    useTapFeedback({ prefetchHref: `/riffs/${riff.id}` });
   const showPressed = isPressed || isPending;
   const router = useRouter();
 
