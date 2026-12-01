@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import PieceCard from "@/components/riffs/PieceCard";
-import type { WrappedPerson, WrappedPiece } from "@/lib/wrapped";
+import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
+import type { WrappedPerson, WrappedPiece, WrappedRiff } from "@/lib/wrapped";
 
 // ── The library: every piece, at its real 4:5 cover shape ───────────────────
 // Up to nine fit as a still grid. Past that, three columns scroll past each
@@ -215,6 +216,159 @@ export function ImageMosaic({ images }: { images: string[] }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ── The year's riffs as reveal cards ─────────────────────────────────────────
+// The same cover-strip card the app shows for a revealed riff. A few sit
+// still; more run past in two full-width rows going opposite ways.
+
+const REEL_STILL_MAX = 3;
+const SECONDS_PER_CARD = 4;
+
+export function RiffReel({
+  riffs,
+  accent,
+}: {
+  riffs: WrappedRiff[];
+  accent: string;
+}) {
+  const card = (r: WrappedRiff, width: number) => (
+    <div style={{ width, flexShrink: 0 }}>
+      <CompletedRiffCard
+        riff={{
+          id: r.id,
+          title: r.rawTitle,
+          volumeNumber: r.volumeNumber,
+          status: "REVEALED",
+          createdAt: new Date(r.deadline ?? 0),
+        }}
+        pieces={r.covers}
+        interactive={false}
+        shadowColor={accent}
+      />
+    </div>
+  );
+
+  if (riffs.length <= REEL_STILL_MAX) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 24,
+          marginTop: 32,
+        }}
+      >
+        {riffs.map((r, i) => (
+          <div
+            key={r.id}
+            className="wr-drop-plain"
+            style={{ "--d": `${350 + i * 150}ms` } as CSSProperties}
+          >
+            {card(r, 220)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const rows = [0, 1].map((row) => riffs.filter((_, i) => i % 2 === row));
+  return (
+    <div
+      aria-label={`All ${riffs.length} riffs`}
+      style={{
+        // Full width of the screen, past the text column
+        width: "100vw",
+        marginLeft: "calc(50% - 50vw)",
+        marginTop: 32,
+        display: "flex",
+        flexDirection: "column",
+        gap: 24,
+        overflow: "hidden",
+        paddingBottom: 8,
+      }}
+    >
+      {rows.map((row, r) => (
+        <div
+          key={row[0].id}
+          className="wr-rise"
+          style={{ "--d": `${300 + r * 200}ms` } as CSSProperties}
+        >
+          <div
+            className="wr-reel"
+            style={
+              {
+                "--reel-duration": `${Math.max(row.length, 3) * SECONDS_PER_CARD}s`,
+                animationDirection: r === 1 ? "reverse" : "normal",
+              } as CSSProperties
+            }
+          >
+            {/* Repeated so short rows still fill wide screens; moving by
+                half loops seamlessly */}
+            {[0, 1].map((copy) =>
+              [
+                ...row.map((riff) => ({ riff, key: riff.id })),
+                ...(row.length < 4
+                  ? row.map((riff) => ({ riff, key: `${riff.id}-again` }))
+                  : []),
+              ].map(({ riff, key }) => (
+                <div
+                  key={`${copy}-${key}`}
+                  aria-hidden={copy === 1}
+                  style={{ paddingRight: 24 }}
+                >
+                  {card(riff, 200)}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── A writer's covers, fanned like a hand of cards ───────────────────────────
+const FAN_TILT = [-7, -2, 3, 8];
+
+export function CoverFan({
+  pieces,
+  author,
+}: {
+  pieces: WrappedPiece[];
+  author: WrappedPerson;
+}) {
+  const shown = pieces.slice(0, 4);
+  return (
+    <div style={{ display: "flex", marginTop: 32, paddingLeft: 8 }}>
+      {shown.map((p, i) => (
+        // The tilt sits on a wrapper: the pop-in animation owns the inner
+        // element's transform
+        <div
+          key={p.id}
+          style={{
+            width: 116,
+            flexShrink: 0,
+            marginLeft: i === 0 ? 0 : -36,
+            transform: `rotate(${FAN_TILT[i]}deg)`,
+            zIndex: i,
+          }}
+        >
+          <div
+            className="wr-pop"
+            style={
+              {
+                "--d": `${500 + i * 120}ms`,
+                boxShadow: "4px 4px 0 0 #000000",
+              } as CSSProperties
+            }
+          >
+            <WrappedPieceCard piece={p} author={author} size="small" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

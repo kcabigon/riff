@@ -8,33 +8,51 @@ import {
   type ReactNode,
 } from "react";
 import Avatar from "@/components/shared/Avatar";
+import AvatarStack from "@/components/shared/AvatarStack";
+import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
+import Tagline from "@/components/Tagline";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { ShareCardContent } from "./share-card";
 import type { WrappedMood } from "./wrapped-audio";
-import { ImageMosaic, LibraryWall, WrappedPieceCard } from "./walls";
+import {
+  CoverFan,
+  ImageMosaic,
+  LibraryWall,
+  RiffReel,
+  WrappedPieceCard,
+} from "./walls";
 
-// ── Themes: the palette's colors, one per slide ─────────────────────────────
-export const THEMES = {
-  black: { background: "#000000", ink: "#FFFFFF" },
-  white: { background: "#FFFFFF", ink: "#000000" },
-  green: { background: "#00FF66", ink: "#000000" },
-  cyan: { background: "#01EFFC", ink: "#000000" },
-  yellow: { background: "#EECF01", ink: "#000000" },
-  orange: { background: "#FF6B35", ink: "#000000" },
-  pink: { background: "#C01582", ink: "#FFFFFF" },
-  purple: { background: "#955CB5", ink: "#FFFFFF" },
+// Every slide sits on the club's banner, darkened, so each club's Wrapped
+// looks like its own. Each slide has one palette accent: its label, its
+// highlights and its card shadows.
+export const ACCENTS = {
+  green: "#00FF66",
+  cyan: "#01EFFC",
+  yellow: "#EECF01",
+  orange: "#FF6B35",
+  pink: "#C01582",
+  purple: "#955CB5",
 } as const;
-export type ThemeName = keyof typeof THEMES;
+export type AccentName = keyof typeof ACCENTS;
+
+// Pink and purple are too dark to read as text on black, so text that would
+// be in the accent stays white on those slides
+const DARK_ACCENTS = new Set<string>([ACCENTS.pink, ACCENTS.purple]);
+export const inkOn = (accent: string) =>
+  DARK_ACCENTS.has(accent) ? "#FFFFFF" : "#000000";
+const accentText = (accent: string) =>
+  DARK_ACCENTS.has(accent) ? "#FFFFFF" : accent;
 
 export interface SlideDef {
   key: string;
-  theme: ThemeName;
+  accent: string;
   energy: number; // how busy the music is, 0–1
   mood?: WrappedMood;
-  // A full-bleed photo behind the slide, darkened so the text reads
-  backdrop?: string;
+  // Photo behind the slide (defaults to the club banner) and how dark it is
+  backdrop?: string | null;
+  dim?: number;
   content: ReactNode;
-  share?: Omit<ShareCardContent, "background" | "ink">;
+  share?: Omit<ShareCardContent, "accent" | "backdrop">;
 }
 
 // Audio hooks the slides call (count-ups climb and land)
@@ -52,21 +70,33 @@ function delay(ms: number): CSSProperties {
   return { "--d": `${ms}ms` } as CSSProperties;
 }
 
-function Eyebrow({ children, d = 0 }: { children: ReactNode; d?: number }) {
+const WHITE = "#FFFFFF";
+const MUTED = "rgba(255,255,255,0.72)";
+const RULE = "rgba(255,255,255,0.2)";
+
+// The slide's label: the app's highlighter tag (as on "CURRENT RIFF")
+function Tag({
+  text,
+  accent,
+  d = 0,
+}: {
+  text: string;
+  accent: string;
+  d?: number;
+}) {
   return (
-    <p
-      className="wr-rise"
-      style={{
-        ...delay(d),
-        fontFamily: "var(--font-dm-sans)",
-        fontWeight: 300,
-        fontSize: "20px",
-        lineHeight: 1.4,
-        margin: 0,
-      }}
-    >
-      {children}
-    </p>
+    <div className="wr-rise" style={{ ...delay(d), marginBottom: 16 }}>
+      <Tagline
+        text={text.toUpperCase()}
+        color={accent}
+        textColor={inkOn(accent)}
+        width="fit"
+        fontSize={16}
+        fontWeight={700}
+        align="left"
+        heightPadding={9}
+      />
+    </div>
   );
 }
 
@@ -74,10 +104,12 @@ function Big({
   children,
   d = 150,
   size = "hero",
+  color = WHITE,
 }: {
   children: ReactNode;
   d?: number;
   size?: "hero" | "large";
+  color?: string;
 }) {
   return (
     <h1
@@ -91,7 +123,8 @@ function Big({
             ? "clamp(56px, 16vw, 96px)"
             : "clamp(40px, 11vw, 64px)",
         lineHeight: 1,
-        margin: "8px 0 0",
+        margin: 0,
+        color,
         overflowWrap: "anywhere",
       }}
     >
@@ -111,6 +144,7 @@ function Caption({ children, d = 300 }: { children: ReactNode; d?: number }) {
         fontSize: "20px",
         lineHeight: 1.4,
         margin: "16px 0 0",
+        color: MUTED,
       }}
     >
       {children}
@@ -118,34 +152,47 @@ function Caption({ children, d = 300 }: { children: ReactNode; d?: number }) {
   );
 }
 
-// White Neo-Brutalist card: black border and a hard shadow that lands last
+// White Neo-Brutalist card whose hard shadow (in the accent) lands last
 function Card({
   children,
+  accent,
   d = 0,
   style,
 }: {
   children: ReactNode;
+  accent: string;
   d?: number;
   style?: CSSProperties;
 }) {
   return (
     <div
       className="wr-drop"
-      style={{
-        ...delay(d),
-        background: "#FFFFFF",
-        color: "#000000",
-        border: "2px solid #000000",
-        boxShadow: "8px 8px 0 0 #000000",
-        ...style,
-      }}
+      style={
+        {
+          ...delay(d),
+          "--shadow": accent,
+          background: "#FFFFFF",
+          color: "#000000",
+          border: "2px solid #000000",
+          boxShadow: `8px 8px 0 0 ${accent}`,
+          ...style,
+        } as CSSProperties
+      }
     >
       {children}
     </div>
   );
 }
 
-function Small({ children, bold }: { children: ReactNode; bold?: boolean }) {
+function Small({
+  children,
+  bold,
+  color,
+}: {
+  children: ReactNode;
+  bold?: boolean;
+  color?: string;
+}) {
   return (
     <span
       style={{
@@ -153,6 +200,7 @@ function Small({ children, bold }: { children: ReactNode; bold?: boolean }) {
         fontWeight: bold ? 700 : 300,
         fontSize: "12px",
         lineHeight: 1.4,
+        color,
       }}
     >
       {children}
@@ -176,7 +224,9 @@ function CountUp({
 }) {
   const [shown, setShown] = useState(0);
   const soundRef = useRef(sound);
-  soundRef.current = sound;
+  useEffect(() => {
+    soundRef.current = sound;
+  }, [sound]);
 
   useEffect(() => {
     const reduced = window.matchMedia(
@@ -211,37 +261,112 @@ function CountUp({
   );
 }
 
+function PersonAvatar({
+  person,
+  size,
+  ring,
+}: {
+  person: WrappedPerson;
+  size: 24 | 32 | 40 | 48 | 56 | 64 | 120;
+  ring?: string;
+}) {
+  return (
+    <Avatar
+      user={{
+        id: person.id,
+        name: person.fullName ?? person.name,
+        username: person.username,
+        avatarUrl: person.avatarUrl,
+      }}
+      size={size}
+      borderColor={ring ?? WHITE}
+    />
+  );
+}
+
 function PersonChip({
   person,
   size = 32,
-  ink,
+  color = WHITE,
 }: {
   person: WrappedPerson;
-  size?: 32 | 40 | 48 | 56 | 64;
-  ink?: string;
+  size?: 24 | 32 | 40;
+  color?: string;
 }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      <Avatar
-        user={{
-          id: person.id,
-          name: person.fullName ?? person.name,
-          username: person.username,
-          avatarUrl: person.avatarUrl,
-        }}
-        size={size}
-      />
+      <PersonAvatar person={person} size={size} />
       <span
         style={{
           fontFamily: "var(--font-dm-sans)",
           fontWeight: 700,
           fontSize: "16px",
-          color: ink,
+          color,
         }}
       >
         {person.name}
       </span>
     </span>
+  );
+}
+
+// A ranked line under a #1: number, avatar, name and the figure
+function RankRow({
+  rank,
+  person,
+  title,
+  figure,
+  d,
+}: {
+  rank: number;
+  person: WrappedPerson;
+  title?: string;
+  figure: string;
+  d: number;
+}) {
+  return (
+    <li
+      className="wr-rise"
+      style={{
+        ...delay(d),
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        padding: "12px 0",
+        borderTop: `1px solid ${RULE}`,
+      }}
+    >
+      <span
+        style={{
+          width: 24,
+          flexShrink: 0,
+          fontFamily: "var(--font-dm-serif-text)",
+          fontSize: "24px",
+          lineHeight: 1,
+        }}
+      >
+        {rank}
+      </span>
+      <PersonAvatar person={person} size={32} />
+      <div style={{ minWidth: 0, flex: 1 }}>
+        {title && (
+          <div
+            style={{
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "20px",
+              lineHeight: 1.2,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {title}
+          </div>
+        )}
+        <Small bold>{person.name}</Small>
+      </div>
+      <Small color={MUTED}>{figure}</Small>
+    </li>
   );
 }
 
@@ -256,11 +381,6 @@ function minutesLabel(minutes: number): string {
   return plural(Math.floor(minutes / 60), "hour");
 }
 
-const MONTH = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  timeZone: "America/Los_Angeles",
-});
-
 // ── The slides ──────────────────────────────────────────────────────────────
 export function buildSlides(
   w: ClubWrapped,
@@ -270,27 +390,38 @@ export function buildSlides(
 ): SlideDef[] {
   const person = (id: string) => w.people[id];
   const name = (id: string) => person(id)?.name ?? "Someone";
+  const piecesBy = (id: string) => w.pieces.filter((p) => p.authorId === id);
+  const pieceById = new Map(w.pieces.map((p) => [p.id, p]));
+  const memberUsers = w.members.map((m) => ({
+    id: m.id,
+    name: m.fullName ?? m.name,
+    username: m.username,
+    avatarUrl: m.avatarUrl,
+  }));
   const slides: SlideDef[] = [];
 
-  // 1. Intro
+  // 1. Intro: the banner, barely dimmed
   slides.push({
     key: "intro",
-    theme: "black",
-    backdrop: w.club.bannerImage ?? undefined,
+    accent: ACCENTS.green,
     energy: 0.1,
     mood: "quiet",
+    dim: 0.5,
     content: (
       <>
-        <Eyebrow>{w.year} Wrapped</Eyebrow>
+        <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
         <Big>{w.club.name}</Big>
         <Caption>
           The club&apos;s year of riffs, read back to all of you.
         </Caption>
+        <div className="wr-rise" style={{ ...delay(550), marginTop: 32 }}>
+          <AvatarStack users={memberUsers} size={40} borderColor={WHITE} />
+        </div>
         <p
           className="wr-fade"
           style={{
-            ...delay(900),
-            marginTop: 56,
+            ...delay(1000),
+            marginTop: 48,
             fontFamily: "var(--font-dm-sans)",
             fontWeight: 700,
             fontSize: "12px",
@@ -304,118 +435,72 @@ export function buildSlides(
     ),
   });
 
-  // 2. Members
+  // 2. The writers, each with what they wrote
   slides.push({
     key: "members",
-    theme: "yellow",
+    accent: ACCENTS.yellow,
     energy: 0.35,
     content: (
       <>
-        <Eyebrow>This year, {w.club.name} was</Eyebrow>
+        <Tag text="The writers" accent={ACCENTS.yellow} />
         <Big>{plural(w.members.length, "writer")}</Big>
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
-            gap: 20,
+            gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))",
+            gap: 24,
             marginTop: 40,
           }}
         >
-          {w.members.map((m, i) => (
-            <div
-              key={m.id}
-              className="wr-pop"
-              style={{
-                ...delay(400 + i * 90),
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <Avatar
-                user={{
-                  id: m.id,
-                  name: m.fullName ?? m.name,
-                  username: m.username,
-                  avatarUrl: m.avatarUrl,
-                }}
-                size={64}
-              />
-              <span
+          {w.members.map((m, i) => {
+            const theirs = piecesBy(m.id);
+            return (
+              <div
+                key={m.id}
+                className="wr-pop"
                 style={{
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "16px",
+                  ...delay(400 + i * 90),
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 8,
+                  textAlign: "center",
                 }}
               >
-                {m.name}
-              </span>
-            </div>
-          ))}
+                <PersonAvatar person={m} size={64} ring={ACCENTS.yellow} />
+                <span
+                  style={{
+                    fontFamily: "var(--font-dm-sans)",
+                    fontWeight: 700,
+                    fontSize: "16px",
+                  }}
+                >
+                  {m.name}
+                </span>
+                <Small color={MUTED}>
+                  {theirs.length > 0
+                    ? plural(theirs.length, "piece")
+                    : "Reading along"}
+                </Small>
+              </div>
+            );
+          })}
         </div>
       </>
     ),
   });
 
-  // 3. The year in riffs
-  const MAX_RIFF_ROWS = 10;
-  const shownRiffs = w.riffs.slice(0, MAX_RIFF_ROWS);
+  // 3. The year's riffs, as their reveal cards
   slides.push({
     key: "riffs",
-    theme: "white",
+    accent: ACCENTS.cyan,
     energy: 0.45,
     content: (
       <>
-        <Eyebrow>Together, the club wrote its way through</Eyebrow>
+        <Tag text="The riffs" accent={ACCENTS.cyan} />
         <Big>{plural(w.totals.riffs, "riff")}</Big>
-        <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
-          {shownRiffs.map((r, i) => (
-            <li
-              key={r.id}
-              className="wr-rise"
-              style={{
-                ...delay(350 + i * 70),
-                display: "flex",
-                alignItems: "baseline",
-                gap: 12,
-                padding: "8px 0",
-                borderBottom: "1px solid #E6E6E6",
-              }}
-            >
-              <span
-                style={{
-                  width: 40,
-                  flexShrink: 0,
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "12px",
-                  color: "#808080",
-                  textTransform: "uppercase",
-                }}
-              >
-                {r.deadline ? MONTH.format(new Date(r.deadline)) : ""}
-              </span>
-              <span
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontFamily: "var(--font-dm-serif-text)",
-                  fontSize: "20px",
-                  lineHeight: 1.2,
-                }}
-              >
-                {r.title}
-              </span>
-              <Small>{plural(r.pieceCount, "piece")}</Small>
-            </li>
-          ))}
-          {w.riffs.length > MAX_RIFF_ROWS && (
-            <li style={{ padding: "8px 0" }}>
-              <Small bold>+ {w.riffs.length - MAX_RIFF_ROWS} more</Small>
-            </li>
-          )}
-        </ol>
+        <Caption>Together, the club wrote its way through all of them.</Caption>
+        <RiffReel riffs={w.riffs} accent={ACCENTS.cyan} />
       </>
     ),
     share: {
@@ -427,11 +512,11 @@ export function buildSlides(
   // 4. The library
   slides.push({
     key: "library",
-    theme: "black",
+    accent: ACCENTS.green,
     energy: 0.6,
     content: (
       <>
-        <Eyebrow>All of that added up to</Eyebrow>
+        <Tag text="The library" accent={ACCENTS.green} />
         <Big>{plural(w.totals.pieces, "piece")}</Big>
         <LibraryWall pieces={w.pieces} person={person} />
       </>
@@ -452,15 +537,15 @@ export function buildSlides(
   ].filter((t) => t.value > 0);
   slides.push({
     key: "totals",
-    theme: "green",
+    accent: ACCENTS.yellow,
     energy: 0.85,
     content: (
       <>
-        <Eyebrow>All told, you all wrote</Eyebrow>
-        <Big>
+        <Tag text="By the numbers" accent={ACCENTS.yellow} />
+        <Big color={accentText(ACCENTS.yellow)}>
           <CountUp value={w.totals.words} sound={sound} />
         </Big>
-        <Caption d={250}>words.</Caption>
+        <Caption d={250}>words, written by all of you.</Caption>
         <div
           style={{
             display: "grid",
@@ -470,7 +555,12 @@ export function buildSlides(
           }}
         >
           {totalCards.map((t, i) => (
-            <Card key={t.label} d={2100 + i * 120} style={{ padding: 16 }}>
+            <Card
+              key={t.label}
+              accent={ACCENTS.yellow}
+              d={2100 + i * 120}
+              style={{ padding: 16 }}
+            >
               <div
                 style={{
                   fontFamily: "var(--font-dm-sans)",
@@ -494,82 +584,68 @@ export function buildSlides(
     },
   });
 
-  // 6. Who wrote the most
+  // 6. Who wrote the most: their face, their covers
   const topWords = w.mostWords[0];
   const topPieces = w.mostPieces[0];
   if (topWords) {
-    const piecesByTop = w.pieces.filter(
-      (p) => p.authorId === topWords.personId
-    ).length;
+    const top = person(topWords.personId);
+    const theirs = [...piecesBy(top.id)].sort(
+      (a, b) => b.wordCount - a.wordCount
+    );
     slides.push({
       key: "most-words",
-      theme: "cyan",
+      accent: ACCENTS.cyan,
       energy: 0.7,
       content: (
         <>
-          <Eyebrow>Most words written</Eyebrow>
-          <Big>{name(topWords.personId)}</Big>
-          <Caption>
-            {plural(topWords.count, "word")} across{" "}
-            {plural(piecesByTop, "piece")}
-            {topPieces?.personId === topWords.personId
-              ? ", the most pieces too."
-              : "."}
-          </Caption>
-          <div
-            style={{
-              marginTop: 40,
-              display: "flex",
-              flexDirection: "column",
-              gap: 20,
-            }}
-          >
-            {w.mostWords.slice(1).map((entry, i) => (
-              <Card
-                key={entry.personId}
-                d={600 + i * 150}
+          <Tag text="Most words" accent={ACCENTS.cyan} />
+          <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+            <div className="wr-pop" style={delay(150)}>
+              <PersonAvatar person={top} size={120} ring={ACCENTS.cyan} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <Big size="large">{top.name}</Big>
+              <p
+                className="wr-rise"
                 style={{
-                  padding: "12px 16px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
+                  ...delay(300),
+                  margin: "8px 0 0",
+                  fontFamily: "var(--font-dm-sans)",
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  color: accentText(ACCENTS.cyan),
                 }}
               >
-                <span
-                  style={{ display: "flex", alignItems: "center", gap: 12 }}
-                >
-                  <Small bold>#{i + 2}</Small>
-                  <PersonChip person={person(entry.personId)} size={32} />
-                </span>
-                <Small>{plural(entry.count, "word")}</Small>
-              </Card>
-            ))}
-            {topPieces && topPieces.personId !== topWords.personId && (
-              <Card
-                d={600 + (w.mostWords.length - 1) * 150}
-                style={{ padding: "12px 16px" }}
-              >
-                <Small bold>Most pieces</Small>
-                <div
-                  style={{
-                    marginTop: 8,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <PersonChip person={person(topPieces.personId)} size={32} />
-                  <Small>{plural(topPieces.count, "piece")}</Small>
-                </div>
-              </Card>
-            )}
+                {plural(topWords.count, "word")}
+              </p>
+            </div>
           </div>
+          <Caption d={400}>
+            across {plural(theirs.length, "piece")}
+            {topPieces?.personId === top.id ? ", the most pieces too." : "."}
+          </Caption>
+          <CoverFan pieces={theirs} author={top} />
+          <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
+            {w.mostWords.slice(1).map((entry, i) => (
+              <RankRow
+                key={entry.personId}
+                rank={i + 2}
+                person={person(entry.personId)}
+                figure={plural(entry.count, "word")}
+                d={1000 + i * 150}
+              />
+            ))}
+          </ol>
+          {topPieces && topPieces.personId !== top.id && (
+            <Caption d={1400}>
+              Most pieces: {name(topPieces.personId)}, with {topPieces.count}.
+            </Caption>
+          )}
         </>
       ),
       share: {
         eyebrow: `Most words written in ${w.club.name}`,
-        big: name(topWords.personId),
+        big: top.name,
         caption: plural(topWords.count, "word"),
       },
     });
@@ -577,36 +653,35 @@ export function buildSlides(
 
   // 7. Longest pieces
   if (w.longestPieces.length > 0) {
+    const first = w.longestPieces[0];
     slides.push({
       key: "longest",
-      theme: "white",
+      accent: ACCENTS.orange,
       energy: 0.5,
       content: (
         <>
-          <Eyebrow>The long reads</Eyebrow>
+          <Tag text="The long reads" accent={ACCENTS.orange} />
           <Big size="large">Longest pieces</Big>
           <TopPieces
             pieces={w.longestPieces}
             stat={(p) => plural(p.wordCount, "word")}
             person={person}
-            ink={THEMES.white.ink}
+            accent={ACCENTS.orange}
           />
         </>
       ),
       share: {
         eyebrow: "Our longest piece this year",
-        big: plural(w.longestPieces[0].wordCount, "word"),
-        caption: `by ${name(w.longestPieces[0].authorId)}`,
-        cover: {
-          image: w.longestPieces[0].coverImage,
-          title: w.longestPieces[0].title,
-        },
+        big: plural(first.wordCount, "word"),
+        caption: `by ${name(first.authorId)}`,
+        cover: { image: first.coverImage, title: first.title },
       },
     });
   }
 
   // 8. Most discussed
   if (w.mostDiscussed.length > 0) {
+    const first = w.mostDiscussed[0];
     const responses = (p: (typeof w.mostDiscussed)[0]) =>
       [
         p.comments ? plural(p.comments, "comment") : "",
@@ -616,79 +691,83 @@ export function buildSlides(
         .join(" · ");
     slides.push({
       key: "discussed",
-      theme: "pink",
+      accent: ACCENTS.pink,
       energy: 0.75,
       content: (
         <>
-          <Eyebrow>The pieces that got everyone talking</Eyebrow>
-          <Big size="large">Most discussed</Big>
+          <Tag text="Most discussed" accent={ACCENTS.pink} />
+          <Big size="large">Everyone had something to say</Big>
           <TopPieces
             pieces={w.mostDiscussed}
             stat={responses}
             person={person}
-            ink={THEMES.pink.ink}
+            accent={ACCENTS.pink}
           />
         </>
       ),
       share: {
         eyebrow: "Our most discussed piece this year",
-        big: responses(w.mostDiscussed[0]),
-        caption: `by ${name(w.mostDiscussed[0].authorId)}`,
-        cover: {
-          image: w.mostDiscussed[0].coverImage,
-          title: w.mostDiscussed[0].title,
-        },
+        big: responses(first),
+        caption: `by ${name(first.authorId)}`,
+        cover: { image: first.coverImage, title: first.title },
       },
     });
   }
 
-  // 9. Lines of the Year, one slide each
+  // 9. Lines of the Year, each over its own piece's cover
   w.lines.slice(0, 3).forEach((line, i) => {
     slides.push({
       key: `line-${i}`,
-      theme: "black",
+      accent: ACCENTS.yellow,
       energy: 0.15,
       mood: "quiet",
+      backdrop: line.coverImage,
+      dim: 0.78,
       content: (
         <>
-          <Eyebrow>
-            {i === 0 ? "Lines of the year" : "Another line that stuck"}
-          </Eyebrow>
+          <Tag
+            text={i === 0 ? "Lines of the year" : "Another line that stuck"}
+            accent={ACCENTS.yellow}
+          />
           <blockquote
             className="wr-fade"
             style={{
               ...delay(250),
-              margin: "24px 0 0",
+              margin: "8px 0 0",
               fontFamily: "var(--font-dm-serif-text)",
-              fontSize: line.text.length > 160 ? "24px" : "32px",
+              fontSize: line.text.length > 160 ? "28px" : "36px",
               lineHeight: 1.3,
             }}
           >
             “{line.text}”
           </blockquote>
-          <div className="wr-rise" style={{ ...delay(900), marginTop: 32 }}>
-            <PersonChip person={person(line.authorId)} size={40} />
-            <p
-              style={{
-                margin: "8px 0 0",
-                fontFamily: "var(--font-dm-sans)",
-                fontWeight: 300,
-                fontSize: "16px",
-              }}
-            >
-              from <em>{line.pieceTitle}</em>
-            </p>
-            <p
-              style={{
-                margin: "16px 0 0",
-                fontFamily: "var(--font-dm-sans)",
-                fontWeight: 700,
-                fontSize: "12px",
-              }}
-            >
-              {plural(line.responses, "person", "people")} responded
-              {line.reactions.length > 0 && ` ${line.reactions.join(" ")}`}
-            </p>
+          <div
+            className="wr-rise"
+            style={{
+              ...delay(900),
+              marginTop: 32,
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+            }}
+          >
+            <PersonAvatar person={person(line.authorId)} size={40} />
+            <div>
+              <div
+                style={{
+                  fontFamily: "var(--font-dm-sans)",
+                  fontWeight: 700,
+                  fontSize: "16px",
+                }}
+              >
+                {name(line.authorId)}
+              </div>
+              <Small color={MUTED}>
+                from <em>{line.pieceTitle}</em> ·{" "}
+                {plural(line.responses, "person", "people")} responded
+                {line.reactions.length > 0 && ` ${line.reactions.join(" ")}`}
+              </Small>
+            </div>
           </div>
         </>
       ),
@@ -705,38 +784,82 @@ export function buildSlides(
     });
   });
 
-  // 10. The prompt that hit hardest
+  // 10. The riff that hit hardest, as its reveal card
   if (w.topPrompt && w.riffs.length > 1) {
     const r = w.topPrompt;
     slides.push({
       key: "prompt",
-      theme: "orange",
+      accent: ACCENTS.orange,
       energy: 0.65,
       content: (
         <>
-          <Eyebrow>The riff that hit hardest</Eyebrow>
-          <Big size="large">{r.title}</Big>
+          <Tag text="The riff that hit hardest" accent={ACCENTS.orange} />
+          <div
+            className="wr-drop-plain"
+            style={{ ...delay(200), maxWidth: 360 }}
+          >
+            <CompletedRiffCard
+              riff={{
+                id: r.id,
+                title: r.rawTitle,
+                volumeNumber: r.volumeNumber,
+                status: "REVEALED",
+                createdAt: new Date(r.deadline ?? 0),
+              }}
+              pieces={r.covers}
+              interactive={false}
+              shadowColor={ACCENTS.orange}
+            />
+          </div>
           {r.prompt && (
-            <Card d={400} style={{ padding: 24, marginTop: 32 }}>
-              <p
-                style={{
-                  margin: 0,
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 300,
-                  fontSize: "16px",
-                  lineHeight: 1.6,
-                }}
-              >
-                {r.prompt.length > 280
-                  ? `${r.prompt.slice(0, 280).trim()}…`
-                  : r.prompt}
-              </p>
-            </Card>
+            <p
+              className="wr-rise"
+              style={{
+                ...delay(600),
+                margin: "32px 0 0",
+                fontFamily: "var(--font-dm-serif-text)",
+                fontSize: "20px",
+                lineHeight: 1.4,
+              }}
+            >
+              “
+              {r.prompt.length > 240
+                ? `${r.prompt.slice(0, 240).trim()}…`
+                : r.prompt}
+              ”
+            </p>
           )}
-          <Caption d={r.prompt ? 800 : 300}>
-            {plural(r.pieceCount, "piece")} · {plural(r.wordCount, "word")} ·{" "}
-            {plural(r.responseCount, "response")}
-          </Caption>
+          <div
+            className="wr-rise"
+            style={{
+              ...delay(r.prompt ? 900 : 600),
+              marginTop: 32,
+              display: "flex",
+              gap: 32,
+              flexWrap: "wrap",
+            }}
+          >
+            {[
+              [fmt(r.pieceCount), r.pieceCount === 1 ? "piece" : "pieces"],
+              [fmt(r.wordCount), "words"],
+              [fmt(r.responseCount), "responses"],
+            ].map(([value, label]) => (
+              <div key={label}>
+                <div
+                  style={{
+                    fontFamily: "var(--font-dm-sans)",
+                    fontWeight: 700,
+                    fontSize: "28px",
+                    lineHeight: 1,
+                    color: accentText(ACCENTS.orange),
+                  }}
+                >
+                  {value}
+                </div>
+                <Small color={MUTED}>{label}</Small>
+              </div>
+            ))}
+          </div>
         </>
       ),
       share: {
@@ -753,14 +876,13 @@ export function buildSlides(
   // 11. Reading
   if (w.totals.reads > 0) {
     const pct = Math.round(w.reading.rate * 100);
-    const readers = w.reading.readEverything.map(name);
     slides.push({
       key: "reading",
-      theme: "purple",
+      accent: ACCENTS.purple,
       energy: 0.7,
       content: (
         <>
-          <Eyebrow>As a club, you all read</Eyebrow>
+          <Tag text="Reading" accent={ACCENTS.purple} />
           <Big>
             <CountUp
               value={pct}
@@ -769,9 +891,41 @@ export function buildSlides(
               format={(n) => `${n}%`}
             />
           </Big>
-          <Caption d={250}>of each other&apos;s pieces.</Caption>
-          {readers.length > 0 && (
-            <Card d={1700} style={{ padding: 24, marginTop: 40 }}>
+          <Caption d={250}>
+            As a club, you all read that much of each other&apos;s pieces.
+          </Caption>
+          {/* A hard-edged bar that fills to the figure */}
+          <div
+            className="wr-rise"
+            style={{
+              ...delay(400),
+              marginTop: 32,
+              height: 24,
+              border: `2px solid ${WHITE}`,
+              position: "relative",
+            }}
+          >
+            <div
+              className="wr-fill"
+              style={
+                {
+                  "--fill": `${pct}%`,
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  right: `calc(100% - ${pct}%)`,
+                  background: ACCENTS.purple,
+                } as CSSProperties
+              }
+            />
+          </div>
+          {w.reading.readEverything.length > 0 && (
+            <Card
+              accent={ACCENTS.purple}
+              d={1700}
+              style={{ padding: 24, marginTop: 40 }}
+            >
               <Small bold>Read every single piece</Small>
               <div
                 style={{
@@ -782,7 +936,7 @@ export function buildSlides(
                 }}
               >
                 {w.reading.readEverything.map((id) => (
-                  <PersonChip key={id} person={person(id)} size={32} />
+                  <PersonChip key={id} person={person(id)} color="#000000" />
                 ))}
               </div>
             </Card>
@@ -797,58 +951,111 @@ export function buildSlides(
     });
   }
 
-  // 12. Writing pairs
+  // 12. Who read whom: two faces and the line between them
   if (w.pairs.length > 0) {
     const top = w.pairs[0];
     slides.push({
       key: "pairs",
-      theme: "yellow",
+      accent: ACCENTS.yellow,
       energy: 0.8,
       content: (
         <>
-          <Eyebrow>Who read whom</Eyebrow>
-          <Big size="large">
-            {name(top.readerId)} → {name(top.authorId)}
-          </Big>
-          <Caption>
-            {name(top.readerId)} left{" "}
-            {plural(
-              top.responses,
-              "comment or reaction",
-              "comments and reactions"
-            )}{" "}
-            on {name(top.authorId)}&apos;s pieces, more than anyone.
-          </Caption>
+          <Tag text="Who read whom" accent={ACCENTS.yellow} />
           <div
             style={{
-              marginTop: 40,
               display: "flex",
-              flexDirection: "column",
-              gap: 20,
+              alignItems: "center",
+              gap: 16,
+              marginTop: 8,
             }}
           >
-            {w.pairs.map((pair, i) => (
-              <Card
-                key={`${pair.readerId}-${pair.authorId}`}
-                d={600 + i * 150}
+            <div className="wr-pop" style={delay(200)}>
+              <PersonAvatar
+                person={person(top.readerId)}
+                size={120}
+                ring={ACCENTS.yellow}
+              />
+            </div>
+            <div
+              className="wr-rise"
+              style={{
+                ...delay(450),
+                flex: 1,
+                textAlign: "center",
+                fontFamily: "var(--font-dm-sans)",
+              }}
+            >
+              <div
                 style={{
-                  padding: "12px 16px",
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  lineHeight: 1,
+                  color: accentText(ACCENTS.yellow),
+                }}
+              >
+                {fmt(top.responses)}
+              </div>
+              <div
+                aria-hidden="true"
+                style={{
+                  height: 2,
+                  background: ACCENTS.yellow,
+                  margin: "8px 0",
+                  position: "relative",
+                }}
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    right: -2,
+                    top: -5,
+                    borderLeft: `10px solid ${ACCENTS.yellow}`,
+                    borderTop: "6px solid transparent",
+                    borderBottom: "6px solid transparent",
+                  }}
+                />
+              </div>
+              <Small color={MUTED}>comments and reactions</Small>
+            </div>
+            <div className="wr-pop" style={delay(700)}>
+              <PersonAvatar
+                person={person(top.authorId)}
+                size={120}
+                ring={WHITE}
+              />
+            </div>
+          </div>
+          <Big size="large" d={850}>
+            {name(top.readerId)} → {name(top.authorId)}
+          </Big>
+          <Caption d={950}>
+            Nobody responded to anyone more than {name(top.readerId)} did to{" "}
+            {name(top.authorId)}&apos;s pieces.
+          </Caption>
+          <ol style={{ listStyle: "none", padding: 0, margin: "24px 0 0" }}>
+            {w.pairs.slice(1).map((pair, i) => (
+              <li
+                key={`${pair.readerId}-${pair.authorId}`}
+                className="wr-rise"
+                style={{
+                  ...delay(1200 + i * 150),
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
                   gap: 8,
-                  flexWrap: "wrap",
+                  padding: "12px 0",
+                  borderTop: `1px solid ${RULE}`,
                 }}
               >
                 <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <PersonChip person={person(pair.readerId)} size={32} />
+                  <PersonChip person={person(pair.readerId)} />
                   <span aria-label="responded to">→</span>
-                  <PersonChip person={person(pair.authorId)} size={32} />
+                  <PersonChip person={person(pair.authorId)} />
                 </span>
-                <Small>{fmt(pair.responses)}</Small>
-              </Card>
+                <Small color={MUTED}>{fmt(pair.responses)}</Small>
+              </li>
             ))}
-          </div>
+          </ol>
         </>
       ),
       share: {
@@ -867,15 +1074,16 @@ export function buildSlides(
   const { neverMissed, closestCalls, late, lateTotal } = w.showingUp;
   if (neverMissed.length || closestCalls.length || lateTotal) {
     const closest = closestCalls[0];
+    const closestPiece = closest ? pieceById.get(closest.pieceId) : undefined;
     let d = 300;
     const next = () => (d += 250);
     slides.push({
       key: "showing-up",
-      theme: "white",
+      accent: ACCENTS.green,
       energy: 0.6,
       content: (
         <>
-          <Eyebrow>Showing up</Eyebrow>
+          <Tag text="Showing up" accent={ACCENTS.green} />
           <Big size="large">Every deadline, more or less</Big>
           <div
             style={{
@@ -886,7 +1094,7 @@ export function buildSlides(
             }}
           >
             {neverMissed.length > 0 && (
-              <Card d={next()} style={{ padding: 24 }}>
+              <Card accent={ACCENTS.green} d={next()} style={{ padding: 24 }}>
                 <Small bold>Turned in a piece for every riff</Small>
                 <div
                   style={{
@@ -897,23 +1105,43 @@ export function buildSlides(
                   }}
                 >
                   {neverMissed.map((id) => (
-                    <PersonChip key={id} person={person(id)} size={32} />
+                    <PersonChip key={id} person={person(id)} color="#000000" />
                   ))}
                 </div>
               </Card>
             )}
             {closest && (
-              <Card d={next()} style={{ padding: 24 }}>
-                <Small bold>Cutting it close</Small>
-                <p style={bodyText}>
-                  {name(closest.personId)} turned in{" "}
-                  <em>{closest.pieceTitle}</em> with{" "}
-                  {minutesLabel(closest.minutesToSpare)} to spare.
-                </p>
+              <Card
+                accent={ACCENTS.green}
+                d={next()}
+                style={{
+                  padding: 16,
+                  display: "flex",
+                  gap: 16,
+                  alignItems: "center",
+                }}
+              >
+                {closestPiece && (
+                  <div style={{ width: 72, flexShrink: 0 }}>
+                    <WrappedPieceCard
+                      piece={closestPiece}
+                      author={person(closest.personId)}
+                      size="small"
+                    />
+                  </div>
+                )}
+                <div>
+                  <Small bold>Cutting it close</Small>
+                  <p style={bodyText}>
+                    {name(closest.personId)} turned in{" "}
+                    <em>{closest.pieceTitle}</em> with{" "}
+                    {minutesLabel(closest.minutesToSpare)} to spare.
+                  </p>
+                </div>
               </Card>
             )}
             {lateTotal > 0 && (
-              <Card d={next()} style={{ padding: 24 }}>
+              <Card accent={ACCENTS.green} d={next()} style={{ padding: 24 }}>
                 <Small bold>After the deadline</Small>
                 <p style={bodyText}>
                   {plural(lateTotal, "piece")} came in late, from{" "}
@@ -931,12 +1159,14 @@ export function buildSlides(
   if (w.images.length >= 4) {
     slides.push({
       key: "images",
-      theme: "black",
+      accent: ACCENTS.pink,
       energy: 0.9,
+      dim: 0.9,
       content: (
         <>
-          <Eyebrow>And between you all, the club shared</Eyebrow>
+          <Tag text="The images" accent={ACCENTS.pink} />
           <Big>{plural(w.totals.images, "image")}</Big>
+          <Caption>Shared between all of you, all year.</Caption>
           <ImageMosaic images={w.images} />
         </>
       ),
@@ -951,20 +1181,20 @@ export function buildSlides(
   if (w.soundtrack.length > 0) {
     slides.push({
       key: "soundtrack",
-      theme: "green",
+      accent: ACCENTS.green,
       energy: 0.2,
       mood: "duck",
       content: (
         <>
-          <Eyebrow>The songs in the club&apos;s pieces</Eyebrow>
-          <Big size="large">The soundtrack</Big>
+          <Tag text="The soundtrack" accent={ACCENTS.green} />
+          <Big size="large">The songs in the club&apos;s pieces</Big>
           <div
             data-no-tap
             style={{
               marginTop: 32,
               display: "flex",
               flexDirection: "column",
-              gap: 12,
+              gap: 16,
             }}
           >
             {w.soundtrack.slice(0, 5).map((track, i) => (
@@ -980,9 +1210,13 @@ export function buildSlides(
                   height="80"
                   loading="lazy"
                   allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  style={{ border: "2px solid #000000", display: "block" }}
+                  style={{
+                    border: "2px solid #000000",
+                    boxShadow: `4px 4px 0 0 ${ACCENTS.green}`,
+                    display: "block",
+                  }}
                 />
-                <Small>
+                <Small color={MUTED}>
                   {name(track.authorId)}, in <em>{track.pieceTitle}</em>
                 </Small>
               </div>
@@ -993,25 +1227,29 @@ export function buildSlides(
     });
   }
 
-  // 16. Close
+  // 16. Close: back to the banner
   slides.push({
     key: "close",
-    theme: "black",
+    accent: ACCENTS.cyan,
     energy: 0.85,
+    dim: 0.55,
     content: (
       <>
-        <Eyebrow>That was {w.year}.</Eyebrow>
+        <Tag text={`That was ${w.year}`} accent={ACCENTS.cyan} />
         <Big size="large">
           {w.nextRiff?.title
             ? `On to ${w.nextRiff.title}.`
             : "On to the next one."}
         </Big>
+        <div className="wr-rise" style={{ ...delay(350), marginTop: 24 }}>
+          <AvatarStack users={memberUsers} size={40} borderColor={WHITE} />
+        </div>
         <div
           data-no-tap
           className="wr-rise"
           style={{
-            ...delay(500),
-            marginTop: 48,
+            ...delay(600),
+            marginTop: 40,
             display: "flex",
             flexDirection: "column",
             gap: 24,
@@ -1041,33 +1279,36 @@ const bodyText: CSSProperties = {
   lineHeight: 1.6,
 };
 
-// #1 gets its cover, big, with the writer and the number under the title;
-// #2 and #3 follow as plain lines of title and data
+// #1 gets the app's cover card, big, with the figure beside it; #2 and #3
+// follow as lines of title, writer and figure
 function TopPieces<T extends WrappedPiece>({
   pieces,
   stat,
   person,
-  ink,
+  accent,
 }: {
   pieces: T[];
   stat: (p: T) => string;
   person: (id: string) => WrappedPerson;
-  ink: string;
+  accent: string;
 }) {
   const [first, ...rest] = pieces;
-  const rule = ink === "#FFFFFF" ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.2)";
   return (
     <div style={{ marginTop: 32 }}>
-      <div style={{ display: "flex", gap: 20, alignItems: "flex-end" }}>
+      <div style={{ display: "flex", gap: 24, alignItems: "flex-end" }}>
         <div
           className="wr-drop"
-          style={{
-            ...delay(300),
-            position: "relative",
-            width: "46%",
-            maxWidth: "min(240px, 28vh)",
-            flexShrink: 0,
-          }}
+          style={
+            {
+              ...delay(300),
+              "--shadow": accent,
+              position: "relative",
+              width: "46%",
+              maxWidth: "min(240px, 28vh)",
+              flexShrink: 0,
+              boxShadow: `8px 8px 0 0 ${accent}`,
+            } as CSSProperties
+          }
         >
           <WrappedPieceCard
             piece={first}
@@ -1085,8 +1326,8 @@ function TopPieces<T extends WrappedPiece>({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              background: "#EECF01",
-              color: "#000000",
+              background: accent,
+              color: inkOn(accent),
               border: "1px solid #000000",
               fontFamily: "var(--font-dm-serif-text)",
               fontSize: "24px",
@@ -1095,67 +1336,34 @@ function TopPieces<T extends WrappedPiece>({
             1
           </span>
         </div>
-        {/* The card already carries the title and avatar; this side is the
-            number and who wrote it */}
         <div className="wr-rise" style={{ ...delay(650), minWidth: 0 }}>
           <div
             style={{
               fontFamily: "var(--font-dm-sans)",
               fontWeight: 700,
               fontSize: "28px",
-              lineHeight: 1,
+              lineHeight: 1.1,
+              color: accentText(accent),
             }}
           >
             {stat(first)}
           </div>
           <div style={{ marginTop: 12 }}>
-            <PersonChip person={person(first.authorId)} size={32} ink={ink} />
+            <PersonChip person={person(first.authorId)} />
           </div>
         </div>
       </div>
       {rest.length > 0 && (
         <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
           {rest.map((p, i) => (
-            <li
+            <RankRow
               key={p.id}
-              className="wr-rise"
-              style={{
-                ...delay(1000 + i * 150),
-                display: "flex",
-                alignItems: "baseline",
-                gap: 12,
-                padding: "12px 0",
-                borderTop: `1px solid ${rule}`,
-              }}
-            >
-              <span
-                style={{
-                  width: 24,
-                  flexShrink: 0,
-                  fontFamily: "var(--font-dm-serif-text)",
-                  fontSize: "24px",
-                  lineHeight: 1,
-                }}
-              >
-                {i + 2}
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <div
-                  style={{
-                    fontFamily: "var(--font-dm-serif-text)",
-                    fontSize: "20px",
-                    lineHeight: 1.2,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {p.title}
-                </div>
-                <Small bold>{person(p.authorId).name}</Small>{" "}
-                <Small>· {stat(p)}</Small>
-              </div>
-            </li>
+              rank={i + 2}
+              person={person(p.authorId)}
+              title={p.title}
+              figure={stat(p)}
+              d={1000 + i * 150}
+            />
           ))}
         </ol>
       )}
@@ -1189,8 +1397,8 @@ function CloseLinks({
         href={nextRiffHref}
         style={{
           ...base,
-          background: "#00FF66",
-          boxShadow: "8px 8px 0 0 #FFFFFF",
+          background: ACCENTS.green,
+          boxShadow: `8px 8px 0 0 ${WHITE}`,
         }}
       >
         {nextLabel}
@@ -1200,8 +1408,8 @@ function CloseLinks({
         onClick={replay}
         style={{
           ...base,
-          background: "#FFFFFF",
-          boxShadow: "8px 8px 0 0 #01EFFC",
+          background: WHITE,
+          boxShadow: `8px 8px 0 0 ${ACCENTS.cyan}`,
         }}
       >
         Replay

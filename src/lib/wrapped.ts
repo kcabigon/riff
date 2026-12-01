@@ -47,6 +47,15 @@ export interface WrappedPiece {
 export interface WrappedRiff {
   id: string;
   title: string; // "Volume 3: Summer Stories"
+  rawTitle: string | null; // the title as typed, for the reveal card
+  volumeNumber: number | null;
+  // Its pieces' covers, for the reveal card (the riff's cover strip)
+  covers: {
+    id: string;
+    title: string;
+    coverImage: string | null;
+    wordCount: number;
+  }[];
   prompt: string | null;
   deadline: string | null;
   pieceCount: number;
@@ -82,6 +91,7 @@ export interface ClubWrapped {
     text: string;
     pieceId: string;
     pieceTitle: string;
+    coverImage: string | null; // the line's piece, shown behind it
     authorId: string;
     responses: number;
     reactions: string[]; // the emoji left on it, most used first
@@ -96,6 +106,7 @@ export interface ClubWrapped {
     neverMissed: string[]; // submitted to every riff since joining
     closestCalls: {
       personId: string;
+      pieceId: string;
       pieceTitle: string;
       minutesToSpare: number;
     }[];
@@ -363,6 +374,14 @@ export async function getClubWrapped(
     return {
       id: r.id,
       title: getRiffDisplayTitle(r),
+      rawTitle: r.title,
+      volumeNumber: r.volumeNumber,
+      covers: own.map((p) => ({
+        id: p.id,
+        title: p.title || "Untitled",
+        coverImage: p.coverImage,
+        wordCount: p.wordCount,
+      })),
       prompt: r.prompt,
       deadline: r.deadline?.toISOString() ?? null,
       pieceCount: own.length,
@@ -423,6 +442,7 @@ export async function getClubWrapped(
       else
         closestCalls.push({
           personId: pr.piece.authorId,
+          pieceId: pr.piece.id,
           pieceTitle: pr.piece.title || "Untitled",
           minutesToSpare: minutes,
         });
@@ -486,6 +506,7 @@ export async function getClubWrapped(
         text: l.text,
         pieceId: l.pieceId,
         pieceTitle: piece.title,
+        coverImage: piece.coverImage,
         authorId: piece.authorId,
         responses: l.people.size,
         reactions: [...l.emoji.entries()]

@@ -10,9 +10,14 @@ export interface ShareCardContent {
   // A piece's cover, drawn 4:5 above the text the way the app shows covers:
   // darkened, with the title centered in white
   cover?: { image: string | null; title: string };
-  background: string;
-  ink: string;
+  accent: string; // the slide's palette color: label chip and shadows
+  backdrop: string | null; // the club banner, drawn very dark behind it all
 }
+
+const INK = "#FFFFFF";
+// Text on the accent chip: white on the two dark accents, black otherwise
+const chipInk = (accent: string) =>
+  accent === "#C01582" || accent === "#955CB5" ? "#FFFFFF" : "#000000";
 
 const W = 1080;
 const H = 1920;
@@ -117,9 +122,16 @@ export async function renderShareCard(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  ctx.fillStyle = content.background;
+  // Black, then the club banner very dark over it
+  ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = content.ink;
+  const banner = content.backdrop ? await loadImage(content.backdrop) : null;
+  if (banner) {
+    drawCover(ctx, banner, 0, 0, W, H);
+    ctx.fillStyle = "rgba(0,0,0,0.8)";
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.fillStyle = INK;
   ctx.textBaseline = "alphabetic";
 
   // Header: club and year
@@ -137,7 +149,7 @@ export async function renderShareCard(
     const ch = 700;
     const cx = PAD;
     const cy = PAD + 200;
-    ctx.fillStyle = "#000000";
+    ctx.fillStyle = content.accent;
     ctx.fillRect(cx + 16, cy + 16, cw, ch);
     const img = content.cover.image
       ? await loadImage(content.cover.image)
@@ -172,7 +184,7 @@ export async function renderShareCard(
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 4;
     ctx.strokeRect(cx + 2, cy + 2, cw - 4, ch - 4);
-    ctx.fillStyle = content.ink;
+    ctx.fillStyle = INK;
     top = cy + ch + 40;
   }
 
@@ -206,10 +218,16 @@ export async function renderShareCard(
   const bottom = H - 360;
   let y = top + Math.max(0, (bottom - top - total) / 2);
 
+  // The eyebrow sits on an accent chip, like the slide's label
   ctx.font = `300 52px ${sans}`;
   eyebrowLines.forEach((line) => {
     y += 68;
+    const chipW = ctx.measureText(line).width + 32;
+    ctx.fillStyle = content.accent;
+    ctx.fillRect(PAD - 16, y - 62, chipW, 64);
+    ctx.fillStyle = chipInk(content.accent);
     ctx.fillText(line, PAD, y - 14);
+    ctx.fillStyle = INK;
   });
   y += gap;
   ctx.font = `400 ${big.size}px ${serif}`;
@@ -226,12 +244,12 @@ export async function renderShareCard(
     });
   }
 
-  // Footer: a Neo-Brutalist white tag with the wordmark and a hard shadow
+  // Footer: a Neo-Brutalist white tag with the wordmark and an accent shadow
   const tagW = 420;
   const tagH = 140;
   const tagX = PAD;
   const tagY = H - PAD - tagH;
-  ctx.fillStyle = "#000000";
+  ctx.fillStyle = content.accent;
   ctx.fillRect(tagX + 16, tagY + 16, tagW, tagH);
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(tagX, tagY, tagW, tagH);

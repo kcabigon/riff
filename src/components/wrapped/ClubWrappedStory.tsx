@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { ClubWrapped } from "@/lib/wrapped";
-import { buildSlides, THEMES, type SlideSound } from "./slides";
+import { buildSlides, type SlideSound } from "./slides";
 import { createWrappedAudio, type WrappedAudio } from "./wrapped-audio";
 import { renderShareCard, shareCard } from "./share-card";
 import "./wrapped.css";
 
 const MUTE_KEY = "riff-wrapped-muted";
+// How dark the banner sits behind a slide unless the slide says otherwise
+const DEFAULT_DIM = 0.84;
 
 // A full-screen story: tap the lower half to go forward, the upper half to go
 // back (arrow keys and space work too). The score starts on the first tap,
@@ -59,7 +61,11 @@ export default function ClubWrappedStory({
     [wrapped, viewerId, sound, replay, clubHref]
   );
   const slide = slides[index];
-  const theme = THEMES[slide.theme];
+  // The club banner sits behind every slide unless a slide brings its own
+  // photo (a line over its piece's cover); with no banner it's plain black
+  const backdrop =
+    slide.backdrop === undefined ? wrapped.club.bannerImage : slide.backdrop;
+  const dim = slide.dim ?? DEFAULT_DIM;
 
   // Start the score inside a tap (the only time browsers allow it)
   const ensureAudio = useCallback(() => {
@@ -125,7 +131,11 @@ export default function ClubWrappedStory({
     setSharing(true);
     try {
       const blob = await renderShareCard(
-        { ...slide.share, ...theme },
+        {
+          ...slide.share,
+          accent: slide.accent,
+          backdrop: wrapped.club.bannerImage,
+        },
         wrapped.club.name,
         wrapped.year
       );
@@ -165,9 +175,8 @@ export default function ClubWrappedStory({
       style={{
         position: "fixed",
         inset: 0,
-        background: theme.background,
-        color: theme.ink,
-        transition: "background-color 450ms ease, color 450ms ease",
+        background: "#000000",
+        color: "#FFFFFF",
         overflow: "hidden",
         userSelect: "none",
         cursor: "pointer",
@@ -192,10 +201,7 @@ export default function ClubWrappedStory({
             style={{
               flex: 1,
               height: 4,
-              background:
-                theme.ink === "#FFFFFF"
-                  ? "rgba(255,255,255,0.3)"
-                  : "rgba(0,0,0,0.2)",
+              background: "rgba(255,255,255,0.3)",
               overflow: "hidden",
             }}
           >
@@ -203,7 +209,7 @@ export default function ClubWrappedStory({
               className="wr-progress-fill"
               style={{
                 height: "100%",
-                background: theme.ink,
+                background: "#FFFFFF",
                 transform: `scaleX(${i <= index ? 1 : 0})`,
               }}
             />
@@ -223,6 +229,42 @@ export default function ClubWrappedStory({
           zIndex: 2,
         }}
       >
+        {/* Share sits with the other controls so it never covers a slide */}
+        {slide.share && (
+          <button
+            type="button"
+            onClick={onShare}
+            disabled={sharing}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              height: 40,
+              padding: "0 16px",
+              background: "#FFFFFF",
+              color: "#000000",
+              border: "2px solid #000000",
+              boxShadow: `4px 4px 0 0 ${slide.accent}`,
+              fontFamily: "var(--font-dm-sans)",
+              fontWeight: 700,
+              fontSize: "12px",
+              textTransform: "uppercase",
+              letterSpacing: "0.08em",
+              cursor: sharing ? "default" : "pointer",
+              opacity: sharing ? 0.6 : 1,
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 1v9M4 5l4-4 4 4M2 9v6h12V9"
+                stroke="currentColor"
+                strokeWidth="2"
+                fill="none"
+              />
+            </svg>
+            {sharing ? "Making image…" : "Share"}
+          </button>
+        )}
         <button
           type="button"
           onClick={toggleMute}
@@ -248,17 +290,18 @@ export default function ClubWrappedStory({
         </button>
       </div>
 
-      {/* Backdrop photo, slowly settling in */}
-      {slide.backdrop && (
+      {/* Backdrop: keyed by the photo, so it only fades and settles when
+          the photo changes; the darkness eases between slides */}
+      {backdrop && (
         <div
-          key={`${round}-${slide.key}-backdrop`}
+          key={backdrop}
           className="wr-fade"
           aria-hidden="true"
           style={{ position: "absolute", inset: 0, overflow: "hidden" }}
         >
           <div className="wr-settle" style={{ position: "absolute", inset: 0 }}>
             <Image
-              src={slide.backdrop}
+              src={backdrop}
               alt=""
               fill
               priority
@@ -266,15 +309,17 @@ export default function ClubWrappedStory({
               style={{ objectFit: "cover" }}
             />
           </div>
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background: "rgba(0,0,0,0.6)",
-            }}
-          />
         </div>
       )}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: `rgba(0,0,0,${dim})`,
+          transition: "background-color 600ms ease",
+        }}
+      />
 
       {/* Slide */}
       <div
@@ -282,6 +327,7 @@ export default function ClubWrappedStory({
           position: "absolute",
           inset: 0,
           overflowY: "auto",
+          overflowX: "hidden",
           display: "flex",
           justifyContent: "center",
         }}
@@ -294,7 +340,7 @@ export default function ClubWrappedStory({
             maxWidth: 560,
             minHeight: "100%",
             boxSizing: "border-box",
-            padding: "96px 24px 120px",
+            padding: "96px 24px 56px",
             display: "flex",
             flexDirection: "column",
           }}
@@ -304,55 +350,6 @@ export default function ClubWrappedStory({
           <div style={{ margin: "auto 0" }}>{slide.content}</div>
         </div>
       </div>
-
-      {/* Share */}
-      {slide.share && (
-        <div
-          data-no-tap
-          style={{
-            position: "absolute",
-            bottom: 24,
-            left: 0,
-            right: 0,
-            display: "flex",
-            justifyContent: "center",
-            zIndex: 2,
-          }}
-        >
-          <button
-            type="button"
-            onClick={onShare}
-            disabled={sharing}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "8px 24px",
-              background: "#FFFFFF",
-              color: "#000000",
-              border: "2px solid #000000",
-              boxShadow: "4px 4px 0 0 #000000",
-              fontFamily: "var(--font-dm-sans)",
-              fontWeight: 700,
-              fontSize: "12px",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              cursor: sharing ? "default" : "pointer",
-              opacity: sharing ? 0.6 : 1,
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M8 1v9M4 5l4-4 4 4M2 9v6h12V9"
-                stroke="currentColor"
-                strokeWidth="2"
-                fill="none"
-              />
-            </svg>
-            {sharing ? "Making image…" : "Share"}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

@@ -23,11 +23,17 @@ interface CompletedRiffCardProps {
     deadline?: Date | null;
   };
   pieces: CompletedRiffPiece[];
+  /** Off for display only (Club Wrapped): no link, hover or press, and
+   * the shadow takes shadowColor */
+  interactive?: boolean;
+  shadowColor?: string;
 }
 
 export default function CompletedRiffCard({
   riff,
   pieces,
+  interactive = true,
+  shadowColor = "#000000",
 }: CompletedRiffCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const { isPressed, isPending, triggerPending, pointerHandlers } =
@@ -74,6 +80,16 @@ export default function CompletedRiffCard({
     </div>
   );
 
+  // The still variant drops every interaction so Wrapped's taps pass through
+  const handlers = interactive
+    ? {
+        onClick: handleClick,
+        onMouseEnter: () => setIsHovered(true),
+        onMouseLeave: () => setIsHovered(false),
+        ...pointerHandlers,
+      }
+    : {};
+
   const cardStyle = {
     width: "100%",
     maxWidth: "320px",
@@ -86,11 +102,11 @@ export default function CompletedRiffCard({
         : "4px 4px 0px 0px #000000"
       : isHovered
         ? "8px 8px 0px 0px #01EFFC"
-        : "8px 8px 0px 0px #000000",
+        : `8px 8px 0px 0px ${shadowColor}`,
     transform: showPressed ? "translate(4px, 4px)" : "translate(0, 0)",
     opacity: isPending ? 0.7 : 1,
     position: "relative" as const,
-    cursor: "pointer",
+    cursor: interactive ? "pointer" : "default",
     overflow: "hidden",
     transition:
       "transform 0.08s ease, box-shadow 0.08s ease, opacity 0.12s ease",
@@ -101,10 +117,7 @@ export default function CompletedRiffCard({
   if (pieces.length === 0) {
     return (
       <div
-        onClick={handleClick}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        {...pointerHandlers}
+        {...handlers}
         className="completed-riff-card"
         style={{ ...cardStyle, backgroundColor: "#E6E6E6" }}
       >
@@ -121,14 +134,7 @@ export default function CompletedRiffCard({
   }
 
   return (
-    <div
-      onClick={handleClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      {...pointerHandlers}
-      className="completed-riff-card"
-      style={cardStyle}
-    >
+    <div {...handlers} className="completed-riff-card" style={cardStyle}>
       <MosaicCollage pieces={pieces} />
       {labelStrip}
       <style>{`
