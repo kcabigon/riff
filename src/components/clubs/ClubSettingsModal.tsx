@@ -10,6 +10,7 @@ import Tagline from "@/components/Tagline";
 import TextInput from "@/components/TextInput";
 import PrimaryButton from "@/components/PrimaryButton";
 import { CLUB_NAME_MAX, DESCRIPTION_MAX } from "@/lib/constants";
+import { IMAGE_MAX_DIMENSION } from "@/lib/compress-image";
 
 interface ClubUpdatedData {
   name: string;
@@ -203,6 +204,7 @@ export default function ClubSettingsModal({
               </div>
             ) : (
               <ImageUploadFlow
+                maxDimension={IMAGE_MAX_DIMENSION.banner}
                 ref={uploadFlowRef}
                 onSelect={(url) => {
                   setBannerImage(url || null);
