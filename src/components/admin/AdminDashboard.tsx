@@ -167,11 +167,7 @@ export default function AdminDashboard({
             />
             <StatCard label="Clubs" value={overview.clubs} accent="#01EFFC" />
             <StatCard label="Riffs" value={overview.riffs} accent="#EECF01" />
-            <StatCard
-              label="Pieces"
-              value={overview.pieces}
-              accent="#FF6B35"
-            />
+            <StatCard label="Pieces" value={overview.pieces} accent="#FF6B35" />
             <StatCard
               label="Comments"
               value={overview.comments}
@@ -199,10 +195,7 @@ export default function AdminDashboard({
           >
             Riff Pipeline
           </h2>
-          <RiffStatusBar
-            statuses={riffsByStatus}
-            total={overview.riffs}
-          />
+          <RiffStatusBar statuses={riffsByStatus} total={overview.riffs} />
         </section>
 
         {/* Two-column layout: Top Clubs + Recent Pieces */}
@@ -241,9 +234,7 @@ export default function AdminDashboard({
                     alignItems: "center",
                     justifyContent: "space-between",
                     borderBottom:
-                      i < topClubs.length - 1
-                        ? "1px solid #E6E6E6"
-                        : undefined,
+                      i < topClubs.length - 1 ? "1px solid #E6E6E6" : undefined,
                   }}
                 >
                   <span
@@ -383,7 +374,7 @@ export default function AdminDashboard({
           </section>
         </div>
 
-        {/* Recent Users */}
+        {/* All Users */}
         <section>
           <h2
             style={{
@@ -394,7 +385,7 @@ export default function AdminDashboard({
               margin: "0 0 24px 0",
             }}
           >
-            Recent Users
+            All Users
           </h2>
           <div
             style={{

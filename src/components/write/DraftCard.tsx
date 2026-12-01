@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatDateShort } from "@/lib/riff-utils";
+import { useTapFeedback } from "@/hooks/useTapFeedback";
 
 interface DraftCardProps {
   piece: {
@@ -17,12 +18,19 @@ interface DraftCardProps {
 
 export default function DraftCard({ piece, onClick }: DraftCardProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const { isPressed, isPending, triggerPending, pointerHandlers } =
+    useTapFeedback();
+  const showPressed = isPressed || isPending;
 
   return (
     <div
-      onClick={onClick}
+      onClick={() => {
+        triggerPending();
+        onClick();
+      }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      {...pointerHandlers}
       className="draft-card"
       style={{
         display: "flex",
@@ -30,8 +38,15 @@ export default function DraftCard({ piece, onClick }: DraftCardProps) {
         aspectRatio: "4 / 5",
         backgroundColor: "#FFFFFF",
         border: "2px solid #000000",
-        boxShadow: isHovered ? "8px 8px 0px 0px #000000" : "none",
-        transition: "box-shadow 0.1s ease",
+        boxShadow: showPressed
+          ? "4px 4px 0px 0px #000000"
+          : isHovered
+            ? "8px 8px 0px 0px #000000"
+            : "none",
+        transform: showPressed ? "translate(4px, 4px)" : "translate(0, 0)",
+        opacity: isPending ? 0.7 : 1,
+        transition:
+          "box-shadow 0.08s ease, transform 0.08s ease, opacity 0.12s ease",
         cursor: "pointer",
         padding: "20px",
         // Query container so the preview's font-size (cqi, below) scales

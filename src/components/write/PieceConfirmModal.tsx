@@ -103,7 +103,6 @@ export default function PieceConfirmModal({
             coverImage: piece.coverImage,
           }}
           isRead={true}
-          onClick={() => {}}
         />
         <div style={badgeWrapperStyle}>
           {piece.coverImage ? (
