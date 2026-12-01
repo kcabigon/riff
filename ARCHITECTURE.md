@@ -37,7 +37,7 @@ A private essay-sharing platform for creative communities. People write together
 - Lifecycle: DRAFT → ACTIVE → REVEALED → COMPLETED (reveal celebration)
 - Reveal: clubs on any cadence but Freestyle reveal automatically at the deadline (Paused included), so hosts get no Reveal button. Freestyle hosts and open-riff hosts get it after the deadline, or before it once everyone has submitted (every club member for club riffs). "Reveal now" in the 3-dot menu reveals any time there's a submission. The reveal modal groups the club into Submitted / Still writing / Haven't started
 - **Open (clubless) riffs** — created with no club, joined via invite link (`/riffs/[id]/join`)
-- Riff page is one scrolling activity view: progress cards (locked until reveal), activity/comment feed, Read-by strip with progress rings
+- Riff page is one scrolling activity view: progress cards (locked until reveal), activity/comment feed, Read-by strip with progress rings. In the feed, every reaction on one passage shares a single card (`toFeedItems` in `ActivityFeed`), placed where the newest of them would sit; reactions take no replies there either (the comment create route refuses them, and a reaction that already has replies stays its own card and can't be taken back)
 - Mandatory deadlines with a live countdown (days, then hours and minutes in the last 24 hours; auto-reveal clubs count to the sweep run — see Crons & Email); editing a riff never silently moves the deadline
 - Unified draft experience across riff + club pages (new draft vs attach existing draft)
 
@@ -77,7 +77,6 @@ A private essay-sharing platform for creative communities. People write together
 
 ### Known Gaps / In Progress
 - **Daily cron is a stopgap**: `/api/cron/daily-notifications` runs the comment digest, riff reminders, reading reminders and the club cadence sweep side by side (`?only=` and `?dryRun=1` for safe manual runs). The unified digest engine in `NOTIFICATIONS-PRD.md` is not started.
-- **Reactions in the riff activity feed**: the feed shows each reaction as its own card. Like the read page, reactions take no replies (the comment create route refuses them, and a reaction that already has replies can't be taken back). Grouping them into one line per passage is the planned follow-up.
 - **Stacked images share an image comment's anchor**: an image comment stores the length of the text before the image, so two images with no text between them get the same position, and comments and reactions on the second land on the first.
 - **Unused schema**: `Collection`, `CollectionPiece`, `CollectionCollaborator`, `Jam`, `JamRead`, and `ClubInvite` exist in the schema but no code queries them. `PieceVisibilitySettings` is reused for one thing only: a `PRIVATE` row means the author hid that piece from their profile (display only, access is unchanged). Club joins use the link itself, not `ClubInvite` tokens.
 
@@ -208,7 +207,7 @@ src/lib/
 ├── friends.ts                 # friendOfWhere() / isFriendOf() — the Friends access relation
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
-├── reactions.ts               # The five emoji reactions; groups them by passage for stickers and the margin
+├── reactions.ts               # The five emoji reactions; groups them by passage for stickers, the margin and the riff feed
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
 ├── comment-notifications.ts   # Daily comment digest job
