@@ -24,6 +24,8 @@ interface PieceCardProps {
   isOwnPiece?: boolean;
   label?: string;
   onClick?: () => void;
+  /** Page onClick opens, so it can start loading on hover or touch. */
+  prefetchHref?: string;
 }
 
 // Placeholder colors for pieces without images. Intentional pastel rotation.
@@ -45,10 +47,11 @@ export default function PieceCard({
   isOwnPiece = false,
   label,
   onClick,
+  prefetchHref,
 }: PieceCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const { isPressed, isPending, triggerPending, pointerHandlers } =
-    useTapFeedback();
+    useTapFeedback({ prefetchHref: onClick ? prefetchHref : undefined });
   const isInteractive = Boolean(onClick);
   const showPressed = isInteractive && (isPressed || isPending);
 

@@ -89,8 +89,12 @@ export default function RiffEventCard({
 }: RiffEventCardProps) {
   const [isCardHovered, setIsCardHovered] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  // Only ever rendered for ACTIVE (pre-reveal) riffs — a club riff's home
+  // while it's being written is the club page, not the standalone one.
+  const cardHref =
+    !isClubless && club.id ? `/clubs/${club.id}` : `/riffs/${riff.id}`;
   const { isPressed, isPending, triggerPending, pointerHandlers } =
-    useTapFeedback();
+    useTapFeedback({ prefetchHref: cardHref });
   const showPressed = isPressed || isPending;
   const router = useRouter();
   const handleAvatarClick = useProfileNavigation();
@@ -125,12 +129,8 @@ export default function RiffEventCard({
     riff.participants.length <= 1;
 
   const handleCardClick = () => {
-    // Only ever rendered for ACTIVE (pre-reveal) riffs — a club riff's home
-    // while it's being written is the club page, not the standalone one.
     triggerPending();
-    router.push(
-      !isClubless && club.id ? `/clubs/${club.id}` : `/riffs/${riff.id}`
-    );
+    router.push(cardHref);
   };
 
   const handleInviteClick = (e: React.MouseEvent) => {
