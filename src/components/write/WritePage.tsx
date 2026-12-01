@@ -31,6 +31,7 @@ import { useIsMobile } from "@/hooks/useMediaQuery";
 import StickyToolbar from "@/components/write/toolbar/StickyToolbar";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { useScrollDirection } from "@/hooks/useScrollDirection";
+import { useReleaseRemovedImages } from "@/hooks/useReleaseRemovedImages";
 import EmbedModal from "@/components/write/EmbedModal";
 import MediaEmbedModal from "@/components/write/MediaEmbedModal";
 import LinkPopover from "@/components/write/LinkPopover";
@@ -283,6 +284,9 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  // Images removed during this session are deleted from Storage on leave.
+  useReleaseRemovedImages(piece.id, editor, coverImage, piece.currentContent);
 
   const autosaveContent = useCallback(
     async (content: string, wordCount: number, readLengthMin: number) => {

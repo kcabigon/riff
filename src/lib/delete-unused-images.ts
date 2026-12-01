@@ -1,23 +1,7 @@
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSupabaseAdmin } from "@/lib/supabase";
-
-// Images live in the public "images" bucket under random UUID file names, so
-// a file name alone identifies one image wherever its URL is stored.
-const IMAGE_URL =
-  /https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/images\/([A-Za-z0-9._-]+)/gi;
-
-/** File names of every Riff image linked from the given strings (URLs or HTML). */
-export function extractImageNames(
-  ...sources: (string | null | undefined)[]
-): string[] {
-  const names = new Set<string>();
-  for (const source of sources) {
-    if (!source) continue;
-    for (const match of source.matchAll(IMAGE_URL)) names.add(match[1]);
-  }
-  return [...names];
-}
+import { extractImageNames } from "@/lib/image-urls";
 
 // Batches keep each `OR` list short.
 const CHUNK = 50;
