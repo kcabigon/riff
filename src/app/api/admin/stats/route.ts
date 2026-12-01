@@ -64,8 +64,7 @@ export async function GET() {
         completed: riffStatusMap["COMPLETED"] ?? 0,
       },
       recentUsers: recentUsers.map((u) => ({
-        name:
-          [u.firstName, u.lastName].filter(Boolean).join(" ") || "(no name)",
+        name: [u.firstName, u.lastName].filter(Boolean).join(" ") || "(no name)",
         email: u.email,
         joined: u.createdAt,
         onboarded: u.onboardingCompleted,
