@@ -68,6 +68,11 @@ A private essay-sharing platform for creative communities. People write together
 - Email dates are formatted in Pacific time; all text people typed is HTML-escaped by the shared email frame
 - Sends retry when Resend rate-limits them (the daily jobs run side by side). The reminder jobs log only the emails that actually went out
 
+**Club Wrapped**
+- A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the lower half to go forward, the upper half to go back) of the year's riffs, pieces, totals, top writers, longest and most-discussed pieces, Lines of the Year, the riff that hit hardest, reading, who read whom, showing up (every riff, close calls, late pieces), images, Spotify songs from pieces, and a link to the current riff
+- Shows December 1 – January 31 for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a banner on the club page and a card at the top of Home (`ClubWrappedBanner`)
+- Stats are worked out live from existing tables in `src/lib/wrapped.ts` (no schema). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap. Stat slides have a Share button that draws a 1080×1920 story image on a canvas (`share-card.ts`) and opens the share sheet or downloads it; a Lines of the Year card can only be shared by that line's writer
+
 **Internal**
 - Admin analytics dashboard (`/admin`) — Kyle, Chris, Jarric and Derek; leaderboard (`/leaderboard`) — Kyle only
 - Release notes page (`/release-notes`) — built but hidden/unlinked
@@ -95,6 +100,7 @@ src/app/
 ├── home/                         # Unified feed (formerly /my-riffs)
 ├── clubs/[id]/                   # Club page
 ├── clubs/[id]/join/              # Join club by link (public)
+├── clubs/[id]/wrapped/           # Club Wrapped: the year in review story (members only)
 ├── riffs/[id]/                   # Riff page (activity view)
 ├── riffs/[id]/join/              # Join riff by link (public; open riffs)
 ├── pieces/[id]/join/             # Accept a friend invite via a piece
@@ -173,6 +179,7 @@ src/components/
 ├── admin/         # AdminDashboard, StatCard, RiffStatusBar
 ├── leaderboard/   # LeaderboardPage
 ├── whats-new/     # WhatsNewPage (release notes)
+├── wrapped/       # ClubWrappedStory, slides, ClubWrappedBanner, wrapped-audio, share-card, wrapped.css
 └── (top level)    # PrimaryButton, SecondaryButton, CTAButton, DestructiveButton, IconButton, TextInput,
                    # BackButton, CloseButton, NoiseBackground, Tagline, LandingClientPage, LandingNavBar, WelcomeNote
 ```
@@ -203,6 +210,7 @@ src/lib/
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
 ├── reactions.ts               # The five emoji reactions; groups them by passage for stickers and the margin
+├── wrapped.ts                 # Club Wrapped: getClubWrapped() stats, clubsWithWrapped(), the Dec–Jan window
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
 ├── comment-notifications.ts   # Daily comment digest job
