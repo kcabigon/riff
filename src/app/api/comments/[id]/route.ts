@@ -59,15 +59,36 @@ export async function PATCH(
       // A plain-text edit keeps the mentions it didn't touch and adds none.
       mentions = editedMentions(previous.text, content, previous.mentions);
     } else {
-      // The mention composer sends the full list. People already mentioned
-      // stay as they were; anyone new must be someone the author can mention
-      // on this piece right now, under their current name.
+      // The mention composer sends the full list. A mention already on the
+      // comment stays exactly as it was stored. Anything else (a new person,
+      // or someone already mentioned who has since changed their name) must be
+      // someone the author can mention on this piece right now, under their
+      // current name.
       const selected: Mention[] = submitted;
-      const labels = new Map(previous.mentions.map((m) => [m.id, m.label]));
-      const newIds = [
-        ...new Set(selected.map((m) => m.id).filter((id) => !labels.has(id))),
+      const pair = (m: { id: string; label: string }) => `${m.id}\n${m.label}`;
+      const allowed = new Set(previous.mentions.map(pair));
+      const already = new Set(previous.mentions.map((m) => m.id));
+      const toVerify = [
+        ...new Set(
+          selected.filter((m) => !allowed.has(pair(m))).map((m) => m.id)
+        ),
       ];
-      if (newIds.length) {
+      if (toVerify.length) {
+        // Same rule as posting: the read page can only open a top-level
+        // comment or a direct reply, so a mention any deeper would send a
+        // bell that leads nowhere.
+        if (comment.parentId) {
+          const parent = await prisma.comment.findUnique({
+            where: { id: comment.parentId },
+            select: { parentId: true },
+          });
+          if (parent?.parentId) {
+            return NextResponse.json(
+              { error: "Mentions aren't supported in nested replies" },
+              { status: 400 }
+            );
+          }
+        }
         const audience = await mentionAudience(
           comment.pieceId,
           comment.riffId,
@@ -75,18 +96,18 @@ export async function PATCH(
         );
         if (audience && audience.clubId === comment.clubId) {
           const people = await prisma.user.findMany({
-            where: { AND: [audience.candidates, { id: { in: newIds } }] },
+            where: { AND: [audience.candidates, { id: { in: toVerify } }] },
             select: { id: true, firstName: true, name: true, username: true },
           });
           for (const p of people) {
-            labels.set(p.id, firstNameOf(p));
-            addedIds.push(p.id);
+            allowed.add(pair({ id: p.id, label: firstNameOf(p) }));
           }
         }
       }
-      mentions = selected.filter((m) => labels.get(m.id) === m.label);
-      const kept = new Set(mentions.map((m) => m.id));
-      addedIds = addedIds.filter((id) => kept.has(id));
+      mentions = selected.filter((m) => allowed.has(pair(m)));
+      addedIds = [
+        ...new Set(mentions.map((m) => m.id).filter((id) => !already.has(id))),
+      ];
     }
     // Update comment
     const updatedComment = await prisma.comment.update({
@@ -113,18 +134,40 @@ export async function PATCH(
     // again is not notified twice.
     if (addedIds.length) {
       try {
-        await prisma.notification.createMany({
-          data: addedIds.map((recipientId) => ({
-            id: mentionEventId(commentId, recipientId),
-            type: "NEW_COMMENT" as const,
-            recipientId,
-            actorId: user.id,
-            pieceId: comment.pieceId,
-            clubId: comment.clubId,
-            riffId: comment.riffId,
-            commentId,
-          })),
-          skipDuplicates: true,
+        await prisma.$transaction(async (tx) => {
+          const existing = await tx.notification.findMany({
+            where: {
+              id: { in: addedIds.map((id) => mentionEventId(commentId, id)) },
+            },
+            select: { recipientId: true },
+          });
+          const notified = new Set(existing.map((n) => n.recipientId));
+          const fresh = addedIds.filter((id) => !notified.has(id));
+          if (!fresh.length) return;
+          // Someone still holding an unread "replied to your comment" bell
+          // for this same reply gets the mention in its place, not a second
+          // bell. Posting a reply that mentions them does the same.
+          await tx.notification.deleteMany({
+            where: {
+              type: "COMMENT_REPLY",
+              commentId,
+              isRead: false,
+              recipientId: { in: fresh },
+            },
+          });
+          await tx.notification.createMany({
+            data: fresh.map((recipientId) => ({
+              id: mentionEventId(commentId, recipientId),
+              type: "NEW_COMMENT" as const,
+              recipientId,
+              actorId: user.id,
+              pieceId: comment.pieceId,
+              clubId: comment.clubId,
+              riffId: comment.riffId,
+              commentId,
+            })),
+            skipDuplicates: true,
+          });
         });
       } catch (error) {
         console.error(
