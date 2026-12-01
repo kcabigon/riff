@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { REACTION_CONTENTS } from "@/lib/reactions";
 import { requireAuth } from "@/lib/auth-utils";
 
 // GET /api/notifications - List notifications for current user
@@ -38,6 +39,7 @@ export async function GET(req: Request) {
       (n) => n.type === "NEW_COMMENT" && n.pieceId && n.commentId
     );
     const commentCountMap = new Map<string, number>();
+    const reactionCountMap = new Map<string, number>();
     if (commentNotifs.length > 0) {
       // Look up each notification's triggering comment to get the exact anchor timestamp
       const anchorCommentIds = commentNotifs.map((n) => n.commentId!);
@@ -54,14 +56,27 @@ export async function GET(req: Request) {
         commentNotifs.map(async (n) => {
           const anchorTime = anchorById.get(n.commentId!);
           if (!anchorTime || !n.pieceId) return;
-          const count = await prisma.comment.count({
-            where: {
-              pieceId: n.pieceId,
-              authorId: { not: userId },
-              createdAt: { gte: anchorTime },
-            },
-          });
-          commentCountMap.set(n.pieceId, count);
+          const since = {
+            pieceId: n.pieceId,
+            authorId: { not: userId },
+            createdAt: { gte: anchorTime },
+          };
+          // Reactions are comments whose whole text is a reaction emoji;
+          // they're counted apart so the bell can say which is which
+          const [comments, reactions] = await Promise.all([
+            prisma.comment.count({
+              where: { ...since, content: { notIn: REACTION_CONTENTS } },
+            }),
+            prisma.comment.count({
+              where: {
+                ...since,
+                parentId: null,
+                content: { in: REACTION_CONTENTS },
+              },
+            }),
+          ]);
+          commentCountMap.set(n.pieceId, comments);
+          reactionCountMap.set(n.pieceId, reactions);
         })
       );
     }
@@ -71,6 +86,10 @@ export async function GET(req: Request) {
       commentCount:
         n.type === "NEW_COMMENT" && n.pieceId
           ? (commentCountMap.get(n.pieceId) ?? 1)
+          : undefined,
+      reactionCount:
+        n.type === "NEW_COMMENT" && n.pieceId
+          ? (reactionCountMap.get(n.pieceId) ?? 0)
           : undefined,
     }));
 

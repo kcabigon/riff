@@ -77,6 +77,7 @@ interface RiffPageLayoutProps {
         coverImage?: string | null;
         updatedAt?: string;
         commentCount?: number;
+        reactionCount?: number;
         preview?: string;
         author?: {
           id: string;
@@ -207,8 +208,10 @@ export default function RiffPageLayout({
   // read at least one piece (for the Read-by strip) — sourcing this from
   // the pieces directly means the heading total can't silently undercount
   // if someone's commentCount ever outpaced their readCount.
+  // The activity feed lists reactions too, so its heading counts them
   const totalComments = riff.pieces.reduce(
-    (sum, p) => sum + (p.piece.commentCount ?? 0),
+    (sum, p) =>
+      sum + (p.piece.commentCount ?? 0) + (p.piece.reactionCount ?? 0),
     0
   );
 
@@ -522,6 +525,7 @@ export default function RiffPageLayout({
                       coverImage: pieceRiff.piece.coverImage,
                       wordCount: pieceRiff.piece.wordCount,
                       commentCount: pieceRiff.piece.commentCount,
+                      reactionCount: pieceRiff.piece.reactionCount,
                       author: pieceRiff.piece.author || {
                         id: pieceRiff.piece.authorId,
                         name: null,

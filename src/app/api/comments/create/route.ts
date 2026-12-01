@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { isFriendOf } from "@/lib/friends";
+import { isReaction } from "@/lib/reactions";
 
 export async function POST(req: Request) {
   try {
@@ -63,12 +64,20 @@ export async function POST(req: Request) {
     if (parentId) {
       const parentComment = await prisma.comment.findUnique({
         where: { id: parentId },
-        select: { authorId: true, pieceId: true },
+        select: { authorId: true, pieceId: true, content: true },
       });
       if (!parentComment || parentComment.pieceId !== pieceId) {
         return NextResponse.json(
           { error: "Parent comment not found" },
           { status: 404 }
+        );
+      }
+      // Reactions take no replies: taking one back deletes it, and a reply
+      // would be deleted with it
+      if (isReaction(parentComment.content)) {
+        return NextResponse.json(
+          { error: "Reactions can't be replied to" },
+          { status: 400 }
         );
       }
       parentAuthorId = parentComment.authorId;

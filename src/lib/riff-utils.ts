@@ -45,6 +45,8 @@ export interface RiffContributor {
   user: { id: string; name: string | null; avatarUrl: string | null };
   readCount: number;
   commentCount: number;
+  // One-tap emoji reactions, counted apart from written comments
+  reactionCount?: number;
   // Submitted pieces minus the contributor's own, if they submitted one —
   // see piecesToRead computation in src/app/riffs/[id]/page.tsx.
   piecesToRead: number;

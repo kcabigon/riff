@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Avatar from "@/components/shared/Avatar";
 import CommentButton from "@/components/read/CommentButton";
 import { relativeTime } from "@/lib/timeAgo";
+import { isReaction } from "@/lib/reactions";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 
 interface ReadPiece {
@@ -124,6 +125,9 @@ export default function ActivityFeed({
         c.piece.id === comment.piece.id ? { ...c, isNew: false } : c
       )
     );
+    // Reactions take no replies, same as on the read page: clicking one
+    // still marks it seen, but opens no reply box
+    if (isReaction(comment.content)) return;
     setReplyingTo(comment.id);
     setReplyText("");
   };
@@ -280,7 +284,8 @@ export default function ActivityFeed({
                   paddingTop: i === 0 ? "0" : "20px",
                   paddingBottom: "20px",
                   borderBottom: "1px solid #E6E6E6",
-                  cursor: "pointer",
+                  // A reaction opens no reply box, so nothing to point at
+                  cursor: isReaction(comment.content) ? "default" : "pointer",
                 }}
               >
                 {/* Author row */}
