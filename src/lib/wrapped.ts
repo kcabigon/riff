@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { isProduction } from "@/lib/env";
 import { firstNameOf } from "@/lib/names";
 import { isReaction } from "@/lib/reactions";
+import { readComment } from "@/lib/comment-mentions";
 import { extractAllImages } from "@/lib/extract-first-image";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
 
@@ -81,6 +82,14 @@ export interface ClubWrapped {
   // Leaderboards, top first
   mostPieces: { personId: string; count: number }[];
   mostWords: { personId: string; count: number }[];
+  // Who left the most comments (reactions don't count), and a few of the top
+  // commenter's comments to show
+  mostComments: { personId: string; count: number }[];
+  topCommentSamples: {
+    text: string;
+    pieceTitle: string;
+    pieceAuthorId: string;
+  }[];
   longestPieces: WrappedPiece[];
   mostDiscussed: (WrappedPiece & {
     comments: number;
@@ -332,6 +341,7 @@ export async function getClubWrapped(
   >();
   let commentTotal = 0;
   let reactionTotal = 0;
+  const commentsBy = new Map<string, number>();
   for (const c of comments) {
     const author = authorOf(c.pieceId);
     if (!author) continue;
@@ -342,6 +352,7 @@ export async function getClubWrapped(
     } else {
       commentTotal++;
       bump(pieceComments, c.pieceId);
+      bump(commentsBy, c.authorId);
     }
     if (c.riffId) bump(riffResponses, c.riffId);
     if (c.authorId === author) continue;
@@ -523,6 +534,37 @@ export async function getClubWrapped(
         (a.wordCount + a.responseCount * 50)
     )[0] ?? null;
 
+  // The top commenter's comments on other people's pieces, sentence-sized,
+  // longest first: a taste of what they had to say
+  const mostComments = topCounts(commentsBy, 3);
+  const topCommenter = mostComments[0]?.personId;
+  const topCommentSamples = topCommenter
+    ? comments
+        .filter((c) => {
+          const author = authorOf(c.pieceId);
+          const text = readComment(c.content).text;
+          return (
+            c.authorId === topCommenter &&
+            author &&
+            author !== topCommenter &&
+            !isReaction(text) &&
+            text.length >= 20 &&
+            text.length <= 140
+          );
+        })
+        .map((c) => ({ c, text: readComment(c.content).text }))
+        .sort((a, b) => b.text.length - a.text.length)
+        .slice(0, 2)
+        .map(({ c, text }) => {
+          const piece = pieceById.get(c.pieceId)!;
+          return {
+            text,
+            pieceTitle: piece.title,
+            pieceAuthorId: piece.authorId,
+          };
+        })
+    : [];
+
   const lateTotal = [...lateBy.values()].reduce((s, n) => s + n, 0);
 
   return {
@@ -545,6 +587,8 @@ export async function getClubWrapped(
     pieces: allPieces.map(stripHtml),
     mostPieces: topCounts(piecesBy, 3),
     mostWords: topCounts(wordsBy, 3),
+    mostComments,
+    topCommentSamples,
     longestPieces: [...allPieces]
       .sort((a, b) => b.wordCount - a.wordCount)
       .slice(0, 3)

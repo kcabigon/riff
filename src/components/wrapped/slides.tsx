@@ -11,6 +11,7 @@ import Avatar from "@/components/shared/Avatar";
 import AvatarStack from "@/components/shared/AvatarStack";
 import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
 import Tagline from "@/components/Tagline";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { WrappedMood } from "./wrapped-audio";
 import {
@@ -280,6 +281,13 @@ function PersonAvatar({
       borderColor={ring ?? WHITE}
     />
   );
+}
+
+// The big portrait on the people slides: 120px, or 64px on narrow phones so
+// the name beside it (or two of them, on Who read whom) still fits
+function HeroAvatar({ person, ring }: { person: WrappedPerson; ring: string }) {
+  const narrow = useMediaQuery("(max-width: 420px)");
+  return <PersonAvatar person={person} size={narrow ? 64 : 120} ring={ring} />;
 }
 
 function PersonChip({
@@ -620,11 +628,18 @@ export function buildSlides(
       content: (
         <>
           <Tag text="Most words" accent={ACCENTS.cyan} />
-          <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 20,
+            }}
+          >
             <div className="wr-pop" style={delay(150)}>
-              <PersonAvatar person={top} size={120} ring={ACCENTS.cyan} />
+              <HeroAvatar person={top} ring={ACCENTS.cyan} />
             </div>
-            <div style={{ minWidth: 0 }}>
+            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
               <Big size="large">{top.name}</Big>
               <p
                 className="wr-rise"
@@ -662,6 +677,102 @@ export function buildSlides(
               Most pieces: {name(topPieces.personId)}, with {topPieces.count}.
             </Caption>
           )}
+        </>
+      ),
+    });
+  }
+
+  // 6b. Most comments dropped: the club's total, and who left the most
+  const topCommenter = w.mostComments[0];
+  if (topCommenter && w.totals.comments > 0) {
+    const top = person(topCommenter.personId);
+    slides.push({
+      key: "most-comments",
+      accent: ACCENTS.green,
+      energy: 0.75,
+      content: (
+        <>
+          <Tag text="Most comments dropped" accent={ACCENTS.green} />
+          <Big color={accentText(ACCENTS.green)}>
+            <CountUp value={w.totals.comments} sound={sound} duration={1300} />
+          </Big>
+          <Caption d={250}>comments left across the club this year.</Caption>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 20,
+              marginTop: 40,
+            }}
+          >
+            <div className="wr-pop" style={delay(1500)}>
+              <HeroAvatar person={top} ring={ACCENTS.green} />
+            </div>
+            <div
+              className="wr-rise"
+              style={{ ...delay(1650), flex: "1 1 160px", minWidth: 0 }}
+            >
+              <Big size="large" d={1650}>
+                {top.name}
+              </Big>
+              <p
+                style={{
+                  margin: "8px 0 0",
+                  fontFamily: "var(--font-dm-sans)",
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  color: accentText(ACCENTS.green),
+                }}
+              >
+                {plural(topCommenter.count, "comment")}
+              </p>
+            </div>
+          </div>
+          {w.topCommentSamples.length > 0 && (
+            <div
+              style={{
+                marginTop: 24,
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+              }}
+            >
+              {w.topCommentSamples.map((sample, i) => (
+                <p
+                  key={sample.text}
+                  className="wr-rise"
+                  style={{
+                    ...delay(1900 + i * 150),
+                    margin: 0,
+                    paddingLeft: 12,
+                    borderLeft: `2px solid ${ACCENTS.green}`,
+                    fontFamily: "var(--font-dm-sans)",
+                    fontWeight: 300,
+                    fontSize: "16px",
+                    lineHeight: 1.5,
+                  }}
+                >
+                  “{sample.text}”{" "}
+                  <Small color={MUTED}>
+                    on {name(sample.pieceAuthorId)}&apos;s{" "}
+                    <em>{sample.pieceTitle}</em>
+                  </Small>
+                </p>
+              ))}
+            </div>
+          )}
+          <ol style={{ listStyle: "none", padding: 0, margin: "24px 0 0" }}>
+            {w.mostComments.slice(1).map((entry, i) => (
+              <RankRow
+                key={entry.personId}
+                rank={i + 2}
+                person={person(entry.personId)}
+                figure={plural(entry.count, "comment")}
+                d={2300 + i * 150}
+              />
+            ))}
+          </ol>
         </>
       ),
     });
@@ -932,11 +1043,7 @@ export function buildSlides(
             }}
           >
             <div className="wr-pop" style={delay(200)}>
-              <PersonAvatar
-                person={person(top.readerId)}
-                size={120}
-                ring={ACCENTS.yellow}
-              />
+              <HeroAvatar person={person(top.readerId)} ring={ACCENTS.yellow} />
             </div>
             <div
               className="wr-rise"
@@ -980,11 +1087,7 @@ export function buildSlides(
               <Small color={MUTED}>comments and reactions</Small>
             </div>
             <div className="wr-pop" style={delay(700)}>
-              <PersonAvatar
-                person={person(top.authorId)}
-                size={120}
-                ring={WHITE}
-              />
+              <HeroAvatar person={person(top.authorId)} ring={WHITE} />
             </div>
           </div>
           <Big size="large" d={850}>
