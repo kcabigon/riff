@@ -62,11 +62,11 @@ export default function PublishConfirmModal({
   // been sitting mounted since before a day boundary.
   const today = todayLocalDate();
   const defaultDate = publishedAt ? toPieceDateInputValue(publishedAt) : today;
+  const maxDate = defaultDate > today ? defaultDate : today;
   const [publishDateOverride, setPublishDateOverride] = useState<string | null>(
     null
   );
-  const publishDate =
-    publishDateOverride ?? (defaultDate > today ? today : defaultDate);
+  const publishDate = publishDateOverride ?? defaultDate;
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [isSavingDate, setIsSavingDate] = useState(false);
   const [dateError, setDateError] = useState<string | null>(null);
@@ -123,13 +123,13 @@ export default function PublishConfirmModal({
                     aria-label="Finished date"
                     type="date"
                     value={publishDate}
-                    max={today}
+                    max={maxDate}
                     required
                     onChange={(e) => {
                       const value = e.target.value;
                       // Never let the field go empty or land in the future.
                       if (!value) return;
-                      setPublishDateOverride(value > today ? today : value);
+                      setPublishDateOverride(value > maxDate ? maxDate : value);
                       if (dateError) setDateError(null);
                     }}
                     style={dateInputStyle}
