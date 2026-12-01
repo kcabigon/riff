@@ -276,14 +276,7 @@ export default async function MyRiffsPage() {
       submittedCursor={submittedPage.nextCursor}
       hasMorePastRiffs={pastRiffsPage.hasMore}
       pastRiffsCursor={pastRiffsPage.nextCursor}
-      wrapped={
-        wrapped
-          ? {
-              year: wrapped.year,
-              clubs: userClubs.filter((c) => wrapped.clubIds.includes(c.id)),
-            }
-          : null
-      }
+      wrapped={wrapped}
     />
   );
 }

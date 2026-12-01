@@ -579,11 +579,14 @@ export async function getClubWrapped(
 }
 
 // Cheap check for the entry points: which of these clubs have a Wrapped right
-// now (enough revealed riffs in this year). Returns the year and the club IDs.
+// now (enough revealed riffs in this year), with what the Home cards show.
 export async function clubsWithWrapped(
   clubIds: string[],
   now: Date = new Date()
-): Promise<{ year: number; clubIds: string[] } | null> {
+): Promise<{
+  year: number;
+  clubs: { id: string; name: string; bannerImage: string | null }[];
+} | null> {
   const year = wrappedYearFor(now);
   if (year === null || clubIds.length === 0) return null;
   const counts = await prisma.riff.groupBy({
@@ -598,5 +601,11 @@ export async function clubsWithWrapped(
   const ready = counts
     .filter((c) => c.clubId && c._count._all >= WRAPPED_MIN_RIFFS)
     .map((c) => c.clubId as string);
-  return ready.length ? { year, clubIds: ready } : null;
+  if (ready.length === 0) return null;
+  const clubs = await prisma.club.findMany({
+    where: { id: { in: ready } },
+    select: { id: true, name: true, bannerImage: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  return { year, clubs };
 }

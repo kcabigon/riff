@@ -157,7 +157,10 @@ interface MyRiffsClientProps {
   hasMorePastRiffs: boolean;
   pastRiffsCursor: string | null;
   // Clubs with a Wrapped to show right now (December and January)
-  wrapped: { year: number; clubs: Array<{ id: string; name: string }> } | null;
+  wrapped: {
+    year: number;
+    clubs: Array<{ id: string; name: string; bannerImage: string | null }>;
+  } | null;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -797,8 +800,8 @@ export default function MyRiffsClient({
                     key={club.id}
                     clubId={club.id}
                     clubName={club.name}
+                    bannerImage={club.bannerImage}
                     year={wrapped.year}
-                    showClubName
                   />
                 ))}
               </div>
