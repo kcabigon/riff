@@ -11,7 +11,7 @@ import Avatar from "@/components/shared/Avatar";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { ShareCardContent } from "./share-card";
 import type { WrappedMood } from "./wrapped-audio";
-import { CoverArt, ImageMosaic, LibraryWall } from "./walls";
+import { ImageMosaic, LibraryWall, WrappedPieceCard } from "./walls";
 
 // ── Themes: the palette's colors, one per slide ─────────────────────────────
 export const THEMES = {
@@ -433,7 +433,7 @@ export function buildSlides(
       <>
         <Eyebrow>All of that added up to</Eyebrow>
         <Big>{plural(w.totals.pieces, "piece")}</Big>
-        <LibraryWall pieces={w.pieces} name={name} />
+        <LibraryWall pieces={w.pieces} person={person} />
       </>
     ),
     share: {
@@ -595,12 +595,12 @@ export function buildSlides(
       ),
       share: {
         eyebrow: "Our longest piece this year",
-        big: w.longestPieces[0].title,
-        image: w.longestPieces[0].coverImage ?? undefined,
-        caption: `by ${name(w.longestPieces[0].authorId)} · ${plural(
-          w.longestPieces[0].wordCount,
-          "word"
-        )}`,
+        big: plural(w.longestPieces[0].wordCount, "word"),
+        caption: `by ${name(w.longestPieces[0].authorId)}`,
+        cover: {
+          image: w.longestPieces[0].coverImage,
+          title: w.longestPieces[0].title,
+        },
       },
     });
   }
@@ -632,11 +632,12 @@ export function buildSlides(
       ),
       share: {
         eyebrow: "Our most discussed piece this year",
-        big: w.mostDiscussed[0].title,
-        image: w.mostDiscussed[0].coverImage ?? undefined,
-        caption: `by ${name(w.mostDiscussed[0].authorId)} · ${responses(
-          w.mostDiscussed[0]
-        )}`,
+        big: responses(w.mostDiscussed[0]),
+        caption: `by ${name(w.mostDiscussed[0].authorId)}`,
+        cover: {
+          image: w.mostDiscussed[0].coverImage,
+          title: w.mostDiscussed[0].title,
+        },
       },
     });
   }
@@ -1066,24 +1067,15 @@ function TopPieces<T extends WrappedPiece>({
             width: "46%",
             maxWidth: "min(240px, 28vh)",
             flexShrink: 0,
-            aspectRatio: "4 / 5",
-            border: "2px solid #000000",
-            boxShadow: "8px 8px 0 0 #000000",
-            background: "#FFFFFF",
-            overflow: "hidden",
           }}
         >
-          <CoverArt
-            piece={first}
-            authorName={person(first.authorId).name}
-            sizes="240px"
-            titleSize={24}
-          />
+          <WrappedPieceCard piece={first} author={person(first.authorId)} />
           <span
             style={{
               position: "absolute",
               top: 0,
               left: 0,
+              zIndex: 3,
               width: 40,
               height: 40,
               display: "flex",
@@ -1091,8 +1083,7 @@ function TopPieces<T extends WrappedPiece>({
               justifyContent: "center",
               background: "#EECF01",
               color: "#000000",
-              borderRight: "2px solid #000000",
-              borderBottom: "2px solid #000000",
+              border: "1px solid #000000",
               fontFamily: "var(--font-dm-serif-text)",
               fontSize: "24px",
             }}
@@ -1100,32 +1091,21 @@ function TopPieces<T extends WrappedPiece>({
             1
           </span>
         </div>
+        {/* The card already carries the title and avatar; this side is the
+            number and who wrote it */}
         <div className="wr-rise" style={{ ...delay(650), minWidth: 0 }}>
           <div
             style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "24px",
-              lineHeight: 1.2,
-              display: "-webkit-box",
-              WebkitLineClamp: 4,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-            }}
-          >
-            {first.title}
-          </div>
-          <div style={{ marginTop: 12 }}>
-            <PersonChip person={person(first.authorId)} size={32} ink={ink} />
-          </div>
-          <div
-            style={{
-              marginTop: 8,
               fontFamily: "var(--font-dm-sans)",
               fontWeight: 700,
-              fontSize: "16px",
+              fontSize: "28px",
+              lineHeight: 1,
             }}
           >
             {stat(first)}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <PersonChip person={person(first.authorId)} size={32} ink={ink} />
           </div>
         </div>
       </div>

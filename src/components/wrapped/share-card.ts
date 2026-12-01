@@ -7,7 +7,9 @@ export interface ShareCardContent {
   big: string; // the stat or quote
   caption?: string; // a line under it
   quote?: boolean; // set the big text as a quote, smaller
-  image?: string; // a piece's cover, drawn 4:5 above the text
+  // A piece's cover, drawn 4:5 above the text the way the app shows covers:
+  // darkened, with the title centered in white
+  cover?: { image: string | null; title: string };
   background: string;
   ink: string;
 }
@@ -128,19 +130,48 @@ export async function renderShareCard(
   ctx.fillRect(PAD, PAD + 136, W - PAD * 2, 4);
 
   // Cover, if there is one: 4:5 with a black border and hard shadow
-  const cover = content.image ? await loadImage(content.image) : null;
   let top = PAD + 160;
-  if (cover) {
+  const hasCover = Boolean(content.cover);
+  if (content.cover) {
     const cw = 560;
     const ch = 700;
     const cx = PAD;
     const cy = PAD + 200;
     ctx.fillStyle = "#000000";
     ctx.fillRect(cx + 16, cy + 16, cw, ch);
-    drawCover(ctx, cover, cx, cy, cw, ch);
+    const img = content.cover.image
+      ? await loadImage(content.cover.image)
+      : null;
+    if (img) {
+      drawCover(ctx, img, cx, cy, cw, ch);
+    } else {
+      ctx.fillStyle = "#E6E6E6";
+      ctx.fillRect(cx, cy, cw, ch);
+    }
+    // the app's 50% overlay and centered white title
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(cx, cy, cw, ch);
+    const title = fitText(
+      ctx,
+      content.cover.title,
+      serif,
+      [64, 56, 48, 40],
+      cw - 96,
+      5
+    );
+    ctx.font = `400 ${title.size}px ${serif}`;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.textAlign = "center";
+    const lineH = title.size * 1.3;
+    let ty = cy + ch / 2 - (title.lines.length * lineH) / 2 + title.size;
+    title.lines.forEach((line) => {
+      ctx.fillText(line, cx + cw / 2, ty);
+      ty += lineH;
+    });
+    ctx.textAlign = "left";
     ctx.strokeStyle = "#000000";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(cx + 3, cy + 3, cw - 6, ch - 6);
+    ctx.lineWidth = 4;
+    ctx.strokeRect(cx + 2, cy + 2, cw - 4, ch - 4);
     ctx.fillStyle = content.ink;
     top = cy + ch + 40;
   }
@@ -155,8 +186,8 @@ export async function renderShareCard(
     serif,
     content.quote
       ? [88, 76, 64, 56]
-      : cover
-        ? [120, 100, 84, 72, 60]
+      : hasCover
+        ? [160, 130, 110, 90, 72]
         : [260, 220, 180, 140, 110, 90],
     maxWidth,
     content.quote ? 9 : 3

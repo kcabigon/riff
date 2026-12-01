@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { WrappedPiece } from "@/lib/wrapped";
+import PieceCard from "@/components/riffs/PieceCard";
+import type { WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 
 // ── The library: every piece, at its real 4:5 cover shape ───────────────────
 // Up to nine fit as a still grid. Past that, three columns scroll past each
@@ -12,124 +13,39 @@ import type { WrappedPiece } from "@/lib/wrapped";
 const STILL_MAX = 9;
 const SECONDS_PER_TILE = 2.6;
 
-// A piece's cover filling its box, or, with no cover, a plain title card
-// (like a book in a plain jacket). Shared by the library and the top pieces.
-export function CoverArt({
+// A piece's cover exactly as the app draws it (PieceCard): the photo under a
+// dark overlay, the title centered, the writer's avatar at the bottom, and a
+// pastel placeholder when there's no cover
+export function WrappedPieceCard({
   piece,
-  authorName,
-  sizes,
-  titleSize = 16,
+  author,
 }: {
   piece: WrappedPiece;
-  authorName: string;
-  sizes: string;
-  titleSize?: number;
-}) {
-  if (piece.coverImage) {
-    return (
-      <Image
-        src={piece.coverImage}
-        alt={`${piece.title} by ${authorName}`}
-        fill
-        sizes={sizes}
-        style={{ objectFit: "cover" }}
-      />
-    );
-  }
-  return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        padding: 10,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        background: "#FFFFFF",
-        color: "#000000",
-      }}
-    >
-      <span
-        style={{
-          fontFamily: "var(--font-dm-serif-text)",
-          fontSize: `${titleSize}px`,
-          lineHeight: 1.2,
-          overflow: "hidden",
-        }}
-      >
-        {piece.title}
-      </span>
-      <span
-        style={{
-          fontFamily: "var(--font-dm-sans)",
-          fontWeight: 700,
-          fontSize: "11px",
-        }}
-      >
-        {authorName}
-      </span>
-    </div>
-  );
-}
-
-function PieceTile({
-  piece,
-  authorName,
-}: {
-  piece: WrappedPiece;
-  authorName: string;
+  author: WrappedPerson;
 }) {
   return (
-    <div
-      style={{
-        position: "relative",
-        aspectRatio: "4 / 5",
-        border: "2px solid #FFFFFF",
-        background: "#FFFFFF",
-        overflow: "hidden",
+    <PieceCard
+      piece={{
+        id: piece.id,
+        title: piece.title,
+        coverImage: piece.coverImage,
+        author: {
+          id: author.id,
+          name: author.fullName ?? author.name,
+          avatarUrl: author.avatarUrl,
+        },
       }}
-    >
-      <CoverArt piece={piece} authorName={authorName} sizes="180px" />
-      {/* Covers carry their title on a white label along the bottom (title
-          cards already show it) */}
-      {piece.coverImage && (
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            padding: "4px 6px",
-            background: "#FFFFFF",
-            borderTop: "2px solid #000000",
-            color: "#000000",
-          }}
-        >
-          <span
-            style={{
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "12px",
-              lineHeight: 1.2,
-            }}
-          >
-            {piece.title}
-          </span>
-        </div>
-      )}
-    </div>
+      isRead
+    />
   );
 }
 
 export function LibraryWall({
   pieces,
-  name,
+  person,
 }: {
   pieces: WrappedPiece[];
-  name: (id: string) => string;
+  person: (id: string) => WrappedPerson;
 }) {
   if (pieces.length <= STILL_MAX) {
     return (
@@ -147,7 +63,7 @@ export function LibraryWall({
             className="wr-pop"
             style={{ "--d": `${350 + i * 70}ms` } as CSSProperties}
           >
-            <PieceTile piece={p} authorName={name(p.authorId)} />
+            <WrappedPieceCard piece={p} author={person(p.authorId)} />
           </div>
         ))}
       </div>
@@ -195,7 +111,7 @@ export function LibraryWall({
                   aria-hidden={copy === 1}
                   style={{ paddingBottom: 8 }}
                 >
-                  <PieceTile piece={p} authorName={name(p.authorId)} />
+                  <WrappedPieceCard piece={p} author={person(p.authorId)} />
                 </div>
               ))
             )}
