@@ -235,13 +235,13 @@ export default function ClubWrappedStory({
         <StoryArrow direction="right" onClick={() => go(1)} />
       )}
 
-      {/* The navbar's Riff lockup (logo + wordmark), top right */}
+      {/* The navbar's Riff lockup (logo + wordmark), top left */}
       <div
         aria-hidden="true"
         style={{
           position: "absolute",
           top: 28,
-          right: 16,
+          left: 16,
           height: 40,
           display: "flex",
           alignItems: "center",
@@ -271,13 +271,13 @@ export default function ClubWrappedStory({
         </span>
       </div>
 
-      {/* Controls, top left */}
+      {/* Controls, top right */}
       <div
         data-no-tap
         style={{
           position: "absolute",
           top: 28,
-          left: 12,
+          right: 12,
           display: "flex",
           gap: 12,
           zIndex: 2,
