@@ -81,10 +81,13 @@ export default function CommentPopover({
   // Click-outside to dismiss
   useEffect(() => {
     function handlePointerDown(e: PointerEvent) {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Node | null;
+      const targetEl =
+        target instanceof Element ? target : target?.parentElement;
+      if (targetEl?.closest("[data-mention-menu]")) {
+        return;
+      }
+      if (popoverRef.current && !popoverRef.current.contains(target)) {
         onClose();
       }
     }

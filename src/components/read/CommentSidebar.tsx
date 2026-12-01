@@ -688,8 +688,14 @@ export default function CommentSidebar({
   useEffect(() => {
     if (!expandedId) return;
     function handleClickOutside(e: MouseEvent) {
+      const target = e.target as Node | null;
+      const targetEl =
+        target instanceof Element ? target : target?.parentElement;
+      if (targetEl?.closest("[data-mention-menu]")) {
+        return;
+      }
       const el = cardRefs.current[expandedId!];
-      if (el && !el.contains(e.target as Node)) {
+      if (el && !el.contains(target)) {
         setExpandedId(null);
       }
     }

@@ -346,6 +346,7 @@ export default function MentionComposer(props: Props) {
           <div
             ref={menu}
             role="listbox"
+            data-mention-menu="true"
             onPointerDown={(event) => event.stopPropagation()}
             onMouseDown={(event) => event.stopPropagation()}
             id={listId}
@@ -374,6 +375,7 @@ export default function MentionComposer(props: Props) {
                   id={`${listId}-${i}`}
                   tabIndex={-1}
                   onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => {
                     e.stopPropagation();
                     pick(person);
