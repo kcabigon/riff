@@ -1,0 +1,182 @@
+// Draws a Wrapped slide as a 1080×1920 story image (Instagram's size) and
+// hands it to the phone's share sheet, or downloads it on desktop. Drawn on a
+// canvas in the browser, with the fonts the page already loaded.
+
+export interface ShareCardContent {
+  eyebrow: string; // small line above the stat
+  big: string; // the stat or quote
+  caption?: string; // a line under it
+  quote?: boolean; // set the big text as a quote, smaller
+  background: string;
+  ink: string;
+}
+
+const W = 1080;
+const H = 1920;
+const PAD = 96;
+
+function fontFamily(variable: string, fallback: string): string {
+  const value = getComputedStyle(document.body)
+    .getPropertyValue(variable)
+    .trim();
+  return value || fallback;
+}
+
+// Splits text into lines that fit maxWidth at the current ctx.font
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Largest size (from the list) at which the text fits in maxLines
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  family: string,
+  sizes: number[],
+  maxWidth: number,
+  maxLines: number
+) {
+  for (const size of sizes) {
+    ctx.font = `400 ${size}px ${family}`;
+    const lines = wrap(ctx, text, maxWidth);
+    if (lines.length <= maxLines) return { size, lines };
+  }
+  const size = sizes[sizes.length - 1];
+  ctx.font = `400 ${size}px ${family}`;
+  const lines = wrap(ctx, text, maxWidth).slice(0, maxLines);
+  lines[maxLines - 1] = `${lines[maxLines - 1].replace(/[\s.,;:]+$/, "")}…`;
+  return { size, lines };
+}
+
+export async function renderShareCard(
+  content: ShareCardContent,
+  clubName: string,
+  year: number
+): Promise<Blob | null> {
+  await document.fonts.ready;
+  const serif = fontFamily("--font-dm-serif-text", "Georgia, serif");
+  const sans = fontFamily("--font-dm-sans", "Helvetica, Arial, sans-serif");
+  const wordmark = fontFamily("--font-playfair", "Georgia, serif");
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = content.background;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = content.ink;
+  ctx.textBaseline = "alphabetic";
+
+  // Header: club and year
+  ctx.font = `700 40px ${sans}`;
+  ctx.fillText(clubName.toUpperCase(), PAD, PAD + 40);
+  ctx.font = `300 40px ${sans}`;
+  ctx.fillText(`${year} Wrapped`, PAD, PAD + 96);
+  ctx.fillRect(PAD, PAD + 136, W - PAD * 2, 4);
+
+  // Body, vertically centred between header and footer
+  const maxWidth = W - PAD * 2;
+  ctx.font = `300 52px ${sans}`;
+  const eyebrowLines = wrap(ctx, content.eyebrow, maxWidth);
+  const big = fitText(
+    ctx,
+    content.quote ? `“${content.big}”` : content.big,
+    serif,
+    content.quote ? [88, 76, 64, 56] : [260, 220, 180, 140, 110, 90],
+    maxWidth,
+    content.quote ? 9 : 3
+  );
+  ctx.font = `300 52px ${sans}`;
+  const captionLines = content.caption
+    ? wrap(ctx, content.caption, maxWidth)
+    : [];
+
+  const eyebrowH = eyebrowLines.length * 68;
+  const bigLine = big.size * 1.08;
+  const bigH = big.lines.length * bigLine;
+  const captionH = captionLines.length * 68;
+  const gap = 48;
+  const total = eyebrowH + gap + bigH + (captionH ? gap + captionH : 0);
+  const top = PAD + 160;
+  const bottom = H - 360;
+  let y = top + Math.max(0, (bottom - top - total) / 2);
+
+  ctx.font = `300 52px ${sans}`;
+  eyebrowLines.forEach((line) => {
+    y += 68;
+    ctx.fillText(line, PAD, y - 14);
+  });
+  y += gap;
+  ctx.font = `400 ${big.size}px ${serif}`;
+  big.lines.forEach((line) => {
+    y += bigLine;
+    ctx.fillText(line, PAD, y - big.size * 0.18);
+  });
+  if (captionLines.length) {
+    y += gap;
+    ctx.font = `300 52px ${sans}`;
+    captionLines.forEach((line) => {
+      y += 68;
+      ctx.fillText(line, PAD, y - 14);
+    });
+  }
+
+  // Footer: a Neo-Brutalist white tag with the wordmark and a hard shadow
+  const tagW = 420;
+  const tagH = 140;
+  const tagX = PAD;
+  const tagY = H - PAD - tagH;
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(tagX + 16, tagY + 16, tagW, tagH);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(tagX, tagY, tagW, tagH);
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(tagX + 3, tagY + 3, tagW - 6, tagH - 6);
+  ctx.fillStyle = "#000000";
+  ctx.font = `700 76px ${wordmark}`;
+  ctx.fillText("Riff", tagX + 40, tagY + 96);
+  ctx.font = `300 32px ${sans}`;
+  ctx.fillText("letsriff.app", tagX + 210, tagY + 88);
+
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+// Opens the share sheet where the browser can share files (phones), and
+// downloads the image everywhere else
+export async function shareCard(blob: Blob, fileName: string): Promise<void> {
+  const file = new File([blob], fileName, { type: "image/png" });
+  if (
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [file] })
+  ) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (err) {
+      // Closing the share sheet isn't an error worth a download
+      if (err instanceof DOMException && err.name === "AbortError") return;
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -1,0 +1,105 @@
+/* Club Wrapped motion. Elements animate in each time their slide mounts;
+   --d sets a per-element delay so groups arrive one after another. */
+
+.wr-rise {
+  animation: wr-rise 640ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.wr-pop {
+  animation: wr-pop 520ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.wr-drop {
+  animation: wr-drop 560ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.wr-fade {
+  animation: wr-fade 900ms ease-out both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* The intro's "tap to begin" line */
+.wr-blink {
+  animation: wr-blink 1.6s ease-in-out infinite;
+  animation-delay: 1.2s;
+}
+
+/* Progress segments */
+.wr-progress-fill {
+  transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: left center;
+}
+
+@keyframes wr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes wr-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Cards land like they were dropped onto the page, shadow last */
+@keyframes wr-drop {
+  0% {
+    opacity: 0;
+    transform: translate(-8px, -8px);
+    box-shadow: 0 0 0 0 #000000;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 8px 8px 0 0 #000000;
+  }
+}
+
+@keyframes wr-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wr-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-rise,
+  .wr-pop,
+  .wr-drop,
+  .wr-fade,
+  .wr-blink {
+    animation: none;
+  }
+  .wr-drop {
+    box-shadow: 8px 8px 0 0 #000000;
+  }
+}
