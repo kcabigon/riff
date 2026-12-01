@@ -58,6 +58,8 @@ interface ImageUploadFlowProps {
   onSkip?: () => void;
   cropperHeight?: string;
   hideSaveButton?: boolean;
+  /** Longest side of the uploaded image, in pixels (IMAGE_MAX_DIMENSION). */
+  maxDimension?: number;
   onCropStateChange?: (active: boolean) => void;
 }
 
@@ -80,6 +82,7 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
       onSkip,
       cropperHeight,
       hideSaveButton = false,
+      maxDimension,
       onCropStateChange,
     },
     ref
@@ -116,7 +119,10 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
 
     const uploadBlob = async (blob: Blob): Promise<string | null> => {
       try {
-        return await uploadImage(blob, "image/jpeg");
+        return await uploadImage(blob, {
+          contentType: "image/jpeg",
+          maxDimension,
+        });
       } catch (err) {
         alert(
           "Failed to upload image: " +
@@ -136,7 +142,7 @@ const ImageUploadFlow = forwardRef<ImageUploadFlowHandle, ImageUploadFlowProps>(
       if (file.type === "image/gif") {
         setIsUploading(true);
         try {
-          const url = await uploadImage(file);
+          const url = await uploadImage(file, { maxDimension });
           onSelect(url);
           resetCropper();
         } catch (err) {

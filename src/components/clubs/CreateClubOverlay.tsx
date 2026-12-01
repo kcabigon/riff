@@ -18,6 +18,7 @@ import {
   CadenceValue,
 } from "@/lib/cadence";
 import { CLUB_NAME_MAX, DESCRIPTION_MAX } from "@/lib/constants";
+import { IMAGE_MAX_DIMENSION } from "@/lib/compress-image";
 
 const TOTAL_STEPS = 3;
 
@@ -299,6 +300,7 @@ export default function CreateClubOverlay({
                 fontSize={16}
               />
               <ImageUploadFlow
+                maxDimension={IMAGE_MAX_DIMENSION.banner}
                 ref={uploadFlowRef}
                 onSelect={(url) => setBannerImage(url)}
                 currentImage={bannerImage || null}

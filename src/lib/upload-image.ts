@@ -1,3 +1,5 @@
+import { compressImage, IMAGE_MAX_DIMENSION } from "@/lib/compress-image";
+
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
   "image/jpg",
@@ -18,24 +20,41 @@ export function isRiffImageUrl(src: string | null | undefined): boolean {
   return !!src && RIFF_IMAGE_URL.test(src);
 }
 
-// Uploads a file or blob directly to Supabase Storage via a server-issued
-// signed URL, bypassing Vercel's 4.5MB serverless body limit.
+// File names are random and never reused, so browsers and the CDN can keep a
+// copy for a year.
+const CACHE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+
+interface UploadImageOptions {
+  /** Overrides the file's own type (e.g. a cropped canvas Blob). */
+  contentType?: string;
+  /** Longest side in pixels; see IMAGE_MAX_DIMENSION. */
+  maxDimension?: number;
+}
+
+// Shrinks the image in the browser, then uploads it directly to Supabase
+// Storage via a server-issued signed URL, bypassing Vercel's 4.5MB serverless
+// body limit.
 export async function uploadImage(
   file: File | Blob,
-  contentType?: string
+  {
+    contentType,
+    maxDimension = IMAGE_MAX_DIMENSION.default,
+  }: UploadImageOptions = {}
 ): Promise<string> {
-  const type = contentType ?? file.type;
-  const size = file.size;
+  const originalType = contentType ?? file.type;
 
-  if (!ALLOWED_TYPES.has(type)) {
+  if (!ALLOWED_TYPES.has(originalType)) {
     throw new Error(
       "Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed"
     );
   }
 
-  if (size > MAX_SIZE) {
+  if (file.size > MAX_SIZE) {
     throw new Error("File too large — max 10MB");
   }
+
+  const { blob, type } = await compressImage(file, originalType, maxDimension);
+  const size = blob.size;
 
   // Step 1: get a signed upload URL from the server (no file bytes sent)
   const res = await fetch("/api/upload/image", {
@@ -59,8 +78,11 @@ export async function uploadImage(
   // Step 2: upload the file directly to Supabase — never touches Vercel
   const uploadRes = await fetch(signedUrl, {
     method: "PUT",
-    headers: { "Content-Type": type },
-    body: file,
+    headers: {
+      "Content-Type": type,
+      "Cache-Control": `max-age=${CACHE_MAX_AGE_SECONDS}`,
+    },
+    body: blob,
   });
 
   if (!uploadRes.ok) {

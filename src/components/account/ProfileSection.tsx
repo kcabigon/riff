@@ -7,6 +7,7 @@ import PrimaryButton from "@/components/PrimaryButton";
 import TextInput from "@/components/TextInput";
 import ImageUploadModal from "@/components/shared/ImageUploadModal";
 import Toast from "@/components/shared/Toast";
+import { IMAGE_MAX_DIMENSION } from "@/lib/compress-image";
 
 interface ProfileSectionProps {
   user: {
@@ -143,6 +144,7 @@ export default function ProfileSection({ user }: ProfileSectionProps) {
               Edit
             </button>
             <ImageUploadModal
+              maxDimension={IMAGE_MAX_DIMENSION.avatar}
               isOpen={isAvatarModalOpen}
               onClose={() => setIsAvatarModalOpen(false)}
               onSelect={(url) => setAvatarUrl(url)}
