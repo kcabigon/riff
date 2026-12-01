@@ -235,13 +235,49 @@ export default function ClubWrappedStory({
         <StoryArrow direction="right" onClick={() => go(1)} />
       )}
 
-      {/* Controls */}
+      {/* The navbar's Riff lockup (logo + wordmark), top right */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: 28,
+          right: 16,
+          height: 40,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          zIndex: 2,
+          pointerEvents: "none",
+        }}
+      >
+        <Image
+          src="/images/landing/riff_logo.svg"
+          alt=""
+          width={43}
+          height={28}
+          priority
+        />
+        <span
+          style={{
+            fontFamily: "var(--font-playfair)",
+            fontSize: "24px",
+            fontWeight: 900,
+            fontStyle: "italic",
+            color: "#FFFFFF",
+            lineHeight: 1,
+          }}
+        >
+          Riff
+        </span>
+      </div>
+
+      {/* Controls, top left */}
       <div
         data-no-tap
         style={{
           position: "absolute",
           top: 28,
-          right: 12,
+          left: 12,
           display: "flex",
           gap: 12,
           zIndex: 2,
