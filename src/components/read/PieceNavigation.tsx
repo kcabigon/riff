@@ -40,7 +40,9 @@ export default function PieceNavigation({
     >
       {previousPiece ? (
         <button
-          onClick={() => router.push(`/read/${previousPiece.id}?riff=${riffId}`)}
+          onClick={() =>
+            router.push(`/read/${previousPiece.id}?riff=${riffId}`)
+          }
           style={{
             background: "none",
             border: "none",

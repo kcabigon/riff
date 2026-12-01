@@ -89,7 +89,10 @@ export default async function AdminPage() {
   ]);
 
   const riffStatusMap = Object.fromEntries(
-    riffsByStatus.map((r: { status: string; _count: number }) => [r.status, r._count])
+    riffsByStatus.map((r: { status: string; _count: number }) => [
+      r.status,
+      r._count,
+    ])
   );
 
   return (

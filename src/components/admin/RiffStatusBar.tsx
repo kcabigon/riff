@@ -11,10 +11,30 @@ interface RiffStatusBarProps {
 }
 
 const STATUS_CONFIG = [
-  { key: "draft" as const, label: "Draft", color: "#E6E6E6", textColor: "#000000" },
-  { key: "active" as const, label: "Active", color: "#EECF01", textColor: "#000000" },
-  { key: "revealed" as const, label: "Revealed", color: "#01EFFC", textColor: "#000000" },
-  { key: "completed" as const, label: "Completed", color: "#00FF66", textColor: "#000000" },
+  {
+    key: "draft" as const,
+    label: "Draft",
+    color: "#E6E6E6",
+    textColor: "#000000",
+  },
+  {
+    key: "active" as const,
+    label: "Active",
+    color: "#EECF01",
+    textColor: "#000000",
+  },
+  {
+    key: "revealed" as const,
+    label: "Revealed",
+    color: "#01EFFC",
+    textColor: "#000000",
+  },
+  {
+    key: "completed" as const,
+    label: "Completed",
+    color: "#00FF66",
+    textColor: "#000000",
+  },
 ];
 
 export default function RiffStatusBar({ statuses, total }: RiffStatusBarProps) {
@@ -44,9 +64,7 @@ export default function RiffStatusBar({ statuses, total }: RiffStatusBarProps) {
             />
           );
         })}
-        {total === 0 && (
-          <div style={{ flex: 1, backgroundColor: "#F5F5F5" }} />
-        )}
+        {total === 0 && <div style={{ flex: 1, backgroundColor: "#F5F5F5" }} />}
       </div>
 
       {/* Legend */}

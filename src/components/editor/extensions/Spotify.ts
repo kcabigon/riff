@@ -1,11 +1,11 @@
-import { Node, mergeAttributes } from '@tiptap/core';
+import { Node, mergeAttributes } from "@tiptap/core";
 
 export interface SpotifyOptions {
   addPasteHandler: boolean;
   HTMLAttributes: Record<string, any>;
 }
 
-declare module '@tiptap/core' {
+declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     spotify: {
       setSpotifyEmbed: (options: { src: string }) => ReturnType;
@@ -14,9 +14,9 @@ declare module '@tiptap/core' {
 }
 
 export const Spotify = Node.create<SpotifyOptions>({
-  name: 'spotify',
+  name: "spotify",
 
-  group: 'block',
+  group: "block",
 
   atom: true,
 
@@ -38,7 +38,7 @@ export const Spotify = Node.create<SpotifyOptions>({
   parseHTML() {
     return [
       {
-        tag: 'div[data-spotify-embed] iframe',
+        tag: "div[data-spotify-embed] iframe",
       },
     ];
   },
@@ -47,21 +47,22 @@ export const Spotify = Node.create<SpotifyOptions>({
     const embedUrl = HTMLAttributes.src;
 
     return [
-      'div',
-      { 'data-spotify-embed': '', class: 'spotify-embed-wrapper' },
+      "div",
+      { "data-spotify-embed": "", class: "spotify-embed-wrapper" },
       [
-        'iframe',
+        "iframe",
         mergeAttributes(
           this.options.HTMLAttributes,
           {
             src: embedUrl,
-            style: 'border-radius:12px',
-            width: '100%',
-            height: '352',
-            frameborder: '0',
-            allowfullscreen: '',
-            allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture',
-            loading: 'lazy',
+            style: "border-radius:12px",
+            width: "100%",
+            height: "352",
+            frameborder: "0",
+            allowfullscreen: "",
+            allow:
+              "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture",
+            loading: "lazy",
           },
           HTMLAttributes
         ),
@@ -78,9 +79,15 @@ export const Spotify = Node.create<SpotifyOptions>({
           let embedUrl = options.src;
 
           // Handle different Spotify URL formats
-          const trackMatch = options.src.match(/spotify\.com\/track\/([a-zA-Z0-9]+)/);
-          const albumMatch = options.src.match(/spotify\.com\/album\/([a-zA-Z0-9]+)/);
-          const playlistMatch = options.src.match(/spotify\.com\/playlist\/([a-zA-Z0-9]+)/);
+          const trackMatch = options.src.match(
+            /spotify\.com\/track\/([a-zA-Z0-9]+)/
+          );
+          const albumMatch = options.src.match(
+            /spotify\.com\/album\/([a-zA-Z0-9]+)/
+          );
+          const playlistMatch = options.src.match(
+            /spotify\.com\/playlist\/([a-zA-Z0-9]+)/
+          );
 
           if (trackMatch) {
             embedUrl = `https://open.spotify.com/embed/track/${trackMatch[1]}`;

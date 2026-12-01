@@ -2,6 +2,9 @@
 
 import CommentText from "@/components/read/CommentText";
 import type { Mention } from "@/lib/comment-mentions";
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import Avatar from "@/components/shared/Avatar";
@@ -61,12 +64,17 @@ interface CommentSidebarProps {
   riffId: string | null;
   clubId: string | null;
   onDelete: (commentId: string) => void;
-  onUpdate: (commentId: string, newContent: string) => Promise<void>;
+  onUpdate: (
+    commentId: string,
+    newContent: string,
+    mentions: Mention[]
+  ) => Promise<void>;
   onReplyAdded: (commentId: string, reply: ReplyData) => void;
   onReplyUpdated: (
     commentId: string,
     replyId: string,
-    newContent: string
+    newContent: string,
+    mentions: Mention[]
   ) => void;
   onReplyDeleted: (commentId: string, replyId: string) => void;
   disableReplies?: boolean;
@@ -113,12 +121,16 @@ function CommentCard({
   isExpanded: boolean;
   onDelete: () => void;
   onEdit: () => void;
-  onSave: (newContent: string) => Promise<void>;
+  onSave: (newContent: string, mentions: Mention[]) => Promise<void>;
   onCancelEdit: () => void;
   onActivate: () => void;
   onToggleReplies: () => void;
   onReplyAdded: (reply: ReplyData) => void;
-  onReplyUpdated: (replyId: string, newContent: string) => void;
+  onReplyUpdated: (
+    replyId: string,
+    newContent: string,
+    mentions: Mention[]
+  ) => void;
   onReplyDeleted: (replyId: string) => void;
   currentUser: CommentAuthor;
   pieceId: string;
@@ -132,9 +144,9 @@ function CommentCard({
   const [hovered, setHovered] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [editContent, setEditContent] = useState(comment.content);
+  const editDraft = useMentionDraft();
   const [saving, setSaving] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
 
   const MAX_REPLY_AVATARS = 3;
 
@@ -152,15 +164,11 @@ function CommentCard({
   const visibleReplyAuthors = replyAuthors.slice(0, MAX_REPLY_AVATARS);
   const overflowCount = replyAuthors.length - MAX_REPLY_AVATARS;
 
-  // Expand textarea to full content height when edit mode opens
-  // Fix 8: wrap in requestAnimationFrame so layout is complete before measuring
+  // Focus the edit box when it opens. The composer grows with its content
+  // and starts with the cursor after the last word.
   useEffect(() => {
-    if (!isEditing || !textareaRef.current) return;
-    const el = textareaRef.current;
-    requestAnimationFrame(() => {
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    });
+    if (!isEditing) return;
+    requestAnimationFrame(() => textareaRef.current?.focus());
   }, [isEditing]);
 
   const handleDelete = async () => {
@@ -175,11 +183,12 @@ function CommentCard({
   };
 
   const handleSave = async () => {
-    const trimmed = editContent.trim();
-    if (!trimmed) return;
+    // Sent untrimmed: mention positions count from the start of this text,
+    // and the server trims both together.
+    if (!editDraft.text.trim()) return;
     setSaving(true);
     try {
-      await onSave(trimmed);
+      await onSave(editDraft.text, editDraft.mentions);
     } catch (err) {
       console.error("Error updating comment:", err);
     } finally {
@@ -188,8 +197,16 @@ function CommentCard({
   };
 
   const handleCancel = () => {
-    setEditContent(comment.content);
     onCancelEdit();
+  };
+
+  // Every edit starts from the comment as it stands now
+  const startEdit = () => {
+    editDraft.update({
+      text: comment.content,
+      mentions: comment.mentions ?? [],
+    });
+    onEdit();
   };
 
   return (
@@ -261,7 +278,7 @@ function CommentCard({
               variant="light"
               align="right"
               items={[
-                { type: "action", label: "Edit", onClick: onEdit },
+                { type: "action", label: "Edit", onClick: startEdit },
                 {
                   type: "action",
                   label: "Delete",
@@ -277,19 +294,16 @@ function CommentCard({
       {/* Comment content or edit mode */}
       {isEditing ? (
         <div onClick={(e) => e.stopPropagation()}>
-          <textarea
+          <MentionComposer
+            draft={editDraft}
+            pieceId={pieceId}
+            riffId={riffId}
             ref={textareaRef}
-            value={editContent}
-            onChange={(e) => {
-              setEditContent(e.target.value);
-              e.target.style.height = "auto";
-              e.target.style.height = `${e.target.scrollHeight}px`;
-            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSave();
               if (e.key === "Escape") handleCancel();
             }}
-            autoFocus
+            placeholder="Edit comment… Type @ to mention someone"
             rows={3}
             style={{
               width: "100%",
@@ -329,7 +343,7 @@ function CommentCard({
             </button>
             <CommentButton
               onClick={handleSave}
-              disabled={saving || !editContent.trim()}
+              disabled={saving || !editDraft.text.trim()}
               loading={saving}
             >
               Save
@@ -833,8 +847,8 @@ export default function CommentSidebar({
                 isExpanded={expandedId === comment.id}
                 onDelete={() => onDelete(comment.id)}
                 onEdit={() => setEditingId(comment.id)}
-                onSave={async (newContent) => {
-                  await onUpdate(comment.id, newContent);
+                onSave={async (newContent, mentions) => {
+                  await onUpdate(comment.id, newContent, mentions);
                   setEditingId(null);
                 }}
                 onCancelEdit={() => setEditingId(null)}
@@ -843,8 +857,8 @@ export default function CommentSidebar({
                   setExpandedId(expandedId === comment.id ? null : comment.id)
                 }
                 onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
-                onReplyUpdated={(replyId, newContent) =>
-                  onReplyUpdated(comment.id, replyId, newContent)
+                onReplyUpdated={(replyId, newContent, mentions) =>
+                  onReplyUpdated(comment.id, replyId, newContent, mentions)
                 }
                 onReplyDeleted={(replyId) =>
                   onReplyDeleted(comment.id, replyId)
@@ -956,8 +970,8 @@ export default function CommentSidebar({
                         isExpanded={expandedId === comment.id}
                         onDelete={() => onDelete(comment.id)}
                         onEdit={() => setEditingId(comment.id)}
-                        onSave={async (newContent) => {
-                          await onUpdate(comment.id, newContent);
+                        onSave={async (newContent, mentions) => {
+                          await onUpdate(comment.id, newContent, mentions);
                           setEditingId(null);
                         }}
                         onCancelEdit={() => setEditingId(null)}
@@ -970,8 +984,13 @@ export default function CommentSidebar({
                         onReplyAdded={(reply) =>
                           onReplyAdded(comment.id, reply)
                         }
-                        onReplyUpdated={(replyId, newContent) =>
-                          onReplyUpdated(comment.id, replyId, newContent)
+                        onReplyUpdated={(replyId, newContent, mentions) =>
+                          onReplyUpdated(
+                            comment.id,
+                            replyId,
+                            newContent,
+                            mentions
+                          )
                         }
                         onReplyDeleted={(replyId) =>
                           onReplyDeleted(comment.id, replyId)

@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Placeholder from '@tiptap/extension-placeholder';
-import CharacterCount from '@tiptap/extension-character-count';
-import Link from '@tiptap/extension-link';
-import TextAlign from '@tiptap/extension-text-align';
-import ResizableImage from 'tiptap-extension-resize-image';
-import Youtube from '@tiptap/extension-youtube';
-import { Spotify } from './extensions/Spotify';
-import { useEffect, useCallback, useState } from 'react';
-import EditorToolbar from './EditorToolbar';
+import { useEditor, EditorContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import Placeholder from "@tiptap/extension-placeholder";
+import CharacterCount from "@tiptap/extension-character-count";
+import Link from "@tiptap/extension-link";
+import TextAlign from "@tiptap/extension-text-align";
+import ResizableImage from "tiptap-extension-resize-image";
+import Youtube from "@tiptap/extension-youtube";
+import { Spotify } from "./extensions/Spotify";
+import { useEffect, useCallback, useState } from "react";
+import EditorToolbar from "./EditorToolbar";
 
 interface TiptapEditorProps {
   content: string;
@@ -24,12 +24,14 @@ interface TiptapEditorProps {
 export default function TiptapEditor({
   content,
   onUpdate,
-  placeholder = 'Start writing...',
+  placeholder = "Start writing...",
   editable = true,
   autoSave = false,
   autoSaveDelay = 500,
 }: TiptapEditorProps) {
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unsaved">(
+    "saved"
+  );
   const [saveTimeout, setSaveTimeout] = useState<NodeJS.Timeout | null>(null);
 
   const editor = useEditor({
@@ -47,11 +49,11 @@ export default function TiptapEditor({
       Link.configure({
         openOnClick: false,
         HTMLAttributes: {
-          class: 'text-blue-600 underline hover:text-blue-800',
+          class: "text-blue-600 underline hover:text-blue-800",
         },
       }),
       TextAlign.configure({
-        types: ['heading', 'paragraph'],
+        types: ["heading", "paragraph"],
       }),
       ResizableImage.configure({
         inline: true,
@@ -61,7 +63,7 @@ export default function TiptapEditor({
         controls: true,
         nocookie: true,
         HTMLAttributes: {
-          class: 'w-full aspect-video rounded-lg',
+          class: "w-full aspect-video rounded-lg",
         },
       }),
       Spotify,
@@ -78,23 +80,23 @@ export default function TiptapEditor({
         }
 
         // Set status to unsaved
-        setSaveStatus('unsaved');
+        setSaveStatus("unsaved");
 
         // Set new timeout for auto-save
         const timeout = setTimeout(async () => {
-          setSaveStatus('saving');
+          setSaveStatus("saving");
 
           try {
             await onUpdate(html);
-            setSaveStatus('saved');
+            setSaveStatus("saved");
 
             // Auto-hide "Saved" status after 2 seconds
             setTimeout(() => {
-              setSaveStatus('saved');
+              setSaveStatus("saved");
             }, 2000);
           } catch (error) {
-            console.error('Error saving:', error);
-            setSaveStatus('unsaved');
+            console.error("Error saving:", error);
+            setSaveStatus("unsaved");
           }
         }, autoSaveDelay);
 
@@ -105,7 +107,8 @@ export default function TiptapEditor({
     },
     editorProps: {
       attributes: {
-        class: 'prose prose-lg max-w-none focus:outline-none min-h-[500px] px-8 py-6',
+        class:
+          "prose prose-lg max-w-none focus:outline-none min-h-[500px] px-8 py-6",
       },
     },
   });
@@ -127,9 +130,12 @@ export default function TiptapEditor({
   }, [saveTimeout]);
 
   // Update save status from parent
-  const updateSaveStatus = useCallback((status: 'saved' | 'saving' | 'unsaved') => {
-    setSaveStatus(status);
-  }, []);
+  const updateSaveStatus = useCallback(
+    (status: "saved" | "saving" | "unsaved") => {
+      setSaveStatus(status);
+    },
+    []
+  );
 
   // Expose updateSaveStatus to parent via ref (could use forwardRef)
   useEffect(() => {
@@ -158,19 +164,19 @@ export default function TiptapEditor({
 
         {autoSave && (
           <div className="flex items-center gap-2">
-            {saveStatus === 'saving' && (
+            {saveStatus === "saving" && (
               <>
                 <div className="w-2 h-2 bg-yellow-500 rounded-full animate-pulse" />
                 <span>Saving...</span>
               </>
             )}
-            {saveStatus === 'saved' && (
+            {saveStatus === "saved" && (
               <>
                 <div className="w-2 h-2 bg-green-500 rounded-full" />
                 <span>Saved</span>
               </>
             )}
-            {saveStatus === 'unsaved' && (
+            {saveStatus === "unsaved" && (
               <>
                 <div className="w-2 h-2 bg-gray-400 rounded-full" />
                 <span>Unsaved changes</span>

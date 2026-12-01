@@ -5,7 +5,10 @@ interface AdminBadgeProps {
   size?: number;
 }
 
-export default function AdminBadge({ type = "admin", size = 14 }: AdminBadgeProps) {
+export default function AdminBadge({
+  type = "admin",
+  size = 14,
+}: AdminBadgeProps) {
   return (
     <div
       title={type === "admin" ? "Host" : "Moderator"}
