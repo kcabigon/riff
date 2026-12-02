@@ -1460,18 +1460,22 @@ export function buildSlides(
   return slides;
 }
 
-// The longest pieces as bars cut from their own covers, each as long as its
-// word count (relative to the longest), wiping in one after another; the
-// title and writer sit under each bar so a short bar never cuts them off
-// The summary slide's card: a strip of covers, the club and year, its top
-// words beside its numbers, the riff of the year, and where it was made
-const SUMMARY_COVERS = 6;
+// The summary slide's card: two rows of the year's images with the club and
+// year over them, its top words beside its numbers, the riff of the year, and
+// where it was made
+const SUMMARY_COLUMNS = 6;
+const SUMMARY_TILES = SUMMARY_COLUMNS * 2;
 function SummaryCard({ w }: { w: ClubWrapped }) {
-  const covers = [
-    ...new Set(
-      w.pieces.map((p) => p.coverImage).filter((c): c is string => !!c)
-    ),
-  ].slice(0, SUMMARY_COVERS);
+  // Covers first, then images from inside pieces (w.images is in that
+  // order); a club with fewer than two rows' worth repeats them to fill
+  const tiles =
+    w.images.length >= SUMMARY_COLUMNS
+      ? Array.from({ length: SUMMARY_TILES }, (_, i) => {
+          const src = w.images[i % w.images.length];
+          // An image repeated to fill the rows gets its own key
+          return { src, key: `${src}#${Math.floor(i / w.images.length)}` };
+        })
+      : [];
   const words = w.topWords.slice(0, 5);
   const numbers = [
     { value: w.totals.riffs, one: "riff" },
@@ -1509,43 +1513,66 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
         } as CSSProperties
       }
     >
-      {covers.length >= 3 && (
-        <div
-          aria-hidden="true"
-          style={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${SUMMARY_COVERS}, 1fr)`,
-            gap: 4,
-          }}
-        >
-          {covers.map((src) => (
+      {/* The tiles set the height; the title sits over their bottom edge
+          on a fade, and pushes the block taller if it ever needs more room */}
+      <div
+        style={{
+          position: "relative",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          aspectRatio: tiles.length > 0 ? "6 / 2.5" : undefined,
+          padding: tiles.length > 0 ? 12 : 0,
+        }}
+      >
+        {tiles.length > 0 && (
+          <>
             <div
-              key={src}
-              style={{ position: "relative", aspectRatio: "4 / 5" }}
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "grid",
+                gridTemplateColumns: `repeat(${SUMMARY_COLUMNS}, 1fr)`,
+                gridTemplateRows: "1fr 1fr",
+                gap: 4,
+              }}
             >
-              <Image
-                src={src}
-                alt=""
-                fill
-                sizes="80px"
-                style={{ objectFit: "cover" }}
-              />
+              {tiles.map((tile) => (
+                <div key={tile.key} style={{ position: "relative" }}>
+                  <Image
+                    src={tile.src}
+                    alt=""
+                    fill
+                    sizes="96px"
+                    style={{ objectFit: "cover" }}
+                  />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-
-      <div>
-        <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
-        <div
-          style={{
-            fontFamily: "var(--font-dm-serif-text)",
-            fontSize: "clamp(28px, 8vw, 48px)",
-            lineHeight: 1,
-            overflowWrap: "anywhere",
-          }}
-        >
-          {w.club.name}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                background:
+                  "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.8) 100%)",
+              }}
+            />
+          </>
+        )}
+        <div style={{ position: "relative" }}>
+          <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
+          <div
+            style={{
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "clamp(28px, 8vw, 48px)",
+              lineHeight: 1,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {w.club.name}
+          </div>
         </div>
       </div>
 
@@ -1664,6 +1691,9 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
   );
 }
 
+// The longest pieces as bars cut from their own covers, each as long as its
+// word count (relative to the longest), wiping in one after another; the
+// title and writer sit under each bar so a short bar never cuts them off
 function LengthBars({
   pieces,
   person,
