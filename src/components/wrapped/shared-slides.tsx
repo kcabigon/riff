@@ -4,18 +4,24 @@
 // so it doesn't care whose year it is. A maker returns null (or no slides)
 // when there's too little to show. Each Wrapped decides its own order.
 
+import type { CSSProperties } from "react";
 import type { WrappedLine, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
+import Image from "next/image";
+import RiffMark from "@/components/shared/RiffMark";
 import { FittedPassage } from "./passage";
+import SavableCard from "./SavableCard";
 import {
   ACCENTS,
   accentText,
   Big,
   Caption,
+  fmt,
   CountUp,
   LengthBars,
   MUTED,
   PersonAvatar,
   plural,
+  RULE,
   Small,
   Tag,
   wordHash,
@@ -287,4 +293,265 @@ export function lineSlides({
       </>
     ),
   }));
+}
+
+// ── Summary card ────────────────────────────────────────────────────────────
+// The summary slide: the whole year on one 9:16 card, saveable as an image
+// (see SavableCard). Two rows of the year's images with the title and year
+// over them, the top words beside the numbers, one featured line, and where
+// it was made.
+export interface SummaryContent {
+  images: string[]; // covers first, then images from inside pieces
+  title: string; // the club's name, or the person's
+  year: number;
+  topWords: { word: string; count: number }[];
+  numbers: { value: number; one: string }[]; // zeros are left out
+  // One highlighted line under the numbers (riff of the year, deadlines)
+  feature: { label: string; accent: string; text: string } | null;
+}
+
+const SUMMARY_COLUMNS = 6;
+const SUMMARY_TILES = SUMMARY_COLUMNS * 2;
+
+export function summarySlide(
+  content: SummaryContent & { fileName: string }
+): SlideDef {
+  return {
+    key: "summary",
+    energy: 0.7,
+    dim: 0.8,
+    content: (
+      <SavableCard
+        fileName={content.fileName}
+        renderCard={(forImage) => (
+          <SummaryCard {...content} forImage={forImage} />
+        )}
+      />
+    ),
+  };
+}
+
+function SummaryCard({
+  images,
+  title,
+  year,
+  topWords,
+  numbers: allNumbers,
+  feature,
+  forImage = false,
+}: SummaryContent & {
+  // The copy the saved image is made from (see SavableCard): gets a solid
+  // background; on screen the frame's shows through
+  forImage?: boolean;
+}) {
+  // Covers first, then images from inside pieces (the order images come
+  // in); with fewer than two rows' worth they repeat to fill
+  const tiles =
+    images.length >= SUMMARY_COLUMNS
+      ? Array.from({ length: SUMMARY_TILES }, (_, i) => {
+          const src = images[i % images.length];
+          // An image repeated to fill the rows gets its own key
+          return { src, key: `${src}#${Math.floor(i / images.length)}` };
+        })
+      : [];
+  const words = topWords.slice(0, 5);
+  const numbers = allNumbers.filter((n) => n.value > 0);
+
+  const label = (text: string, accent: string) => (
+    <div style={{ marginBottom: 8 }}>
+      <Small bold color={accentText(accent)}>
+        {text.toUpperCase()}
+      </Small>
+    </div>
+  );
+  const rule = { borderTop: `1px solid ${RULE}`, paddingTop: 12 };
+
+  return (
+    <div
+      style={
+        {
+          width: "100%",
+          height: "100%",
+          background: forImage ? "#000000" : undefined,
+          boxSizing: "border-box",
+          padding: 20,
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+        } as CSSProperties
+      }
+    >
+      {/* The tiles take whatever height the card has left; the title sits
+          over their bottom edge on a fade */}
+      <div
+        style={{
+          position: "relative",
+          flex: "1 1 auto",
+          minHeight: tiles.length > 0 ? 112 : undefined,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          padding: tiles.length > 0 ? 12 : 0,
+        }}
+      >
+        {tiles.length > 0 && (
+          <>
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "grid",
+                gridTemplateColumns: `repeat(${SUMMARY_COLUMNS}, 1fr)`,
+                gridTemplateRows: "1fr 1fr",
+                gap: 4,
+              }}
+            >
+              {tiles.map((tile) => (
+                <div key={tile.key} style={{ position: "relative" }}>
+                  <Image
+                    src={tile.src}
+                    alt=""
+                    fill
+                    sizes="96px"
+                    style={{ objectFit: "cover" }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                background:
+                  "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.8) 100%)",
+              }}
+            />
+          </>
+        )}
+        <div style={{ position: "relative" }}>
+          <Tag text={`${year} Wrapped`} accent={ACCENTS.green} gap={10} />
+          <div
+            style={{
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "32px",
+              lineHeight: 1,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {title}
+          </div>
+        </div>
+      </div>
+
+      <div
+        style={{
+          ...rule,
+          display: "grid",
+          gridTemplateColumns: words.length > 0 ? "1fr 1fr" : "1fr",
+          gap: 16,
+        }}
+      >
+        {words.length > 0 && (
+          <div style={{ minWidth: 0 }}>
+            {label("Top words", ACCENTS.cyan)}
+            <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
+              {words.map((entry, i) => (
+                <li
+                  key={entry.word}
+                  style={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    gap: 8,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  <Small color={MUTED}>{i + 1}</Small>
+                  <span
+                    style={{
+                      fontFamily: "var(--font-dm-serif-text)",
+                      fontSize: "20px",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {entry.word}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div style={{ minWidth: 0 }}>
+          {label("By the numbers", ACCENTS.yellow)}
+          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {numbers.map((n) => (
+              <li
+                key={n.one}
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: 6,
+                  lineHeight: 1.4,
+                  fontFamily: "var(--font-dm-sans)",
+                }}
+              >
+                <span style={{ fontSize: "20px", fontWeight: 700 }}>
+                  {fmt(n.value)}
+                </span>
+                <Small color={MUTED}>
+                  {n.value === 1 ? n.one : `${n.one}s`}
+                </Small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {feature && (
+        <div style={rule}>
+          {label(feature.label, feature.accent)}
+          <div
+            style={{
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "24px",
+              lineHeight: 1.2,
+            }}
+          >
+            {feature.text}
+          </div>
+        </div>
+      )}
+
+      <div
+        style={{
+          ...rule,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <RiffMark width={24} />
+          <span
+            style={{
+              fontFamily: "var(--font-playfair)",
+              fontSize: "18px",
+              fontWeight: 900,
+              fontStyle: "italic",
+              lineHeight: 1,
+              paddingRight: 4,
+            }}
+          >
+            Riff
+          </span>
+        </span>
+        <Small color={MUTED}>letsriff.app</Small>
+      </div>
+    </div>
+  );
 }
