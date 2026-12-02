@@ -541,8 +541,8 @@ export function buildSlides(
         <div
           style={{
             display: "flex",
-            flexWrap: "wrap",
-            gap: "32px 48px",
+            flexDirection: "column",
+            gap: 32,
             marginTop: 8,
           }}
         >
@@ -556,7 +556,7 @@ export function buildSlides(
               at: 2100,
             },
           ].map((figure) => (
-            <div key={figure.label} style={{ flex: "1 1 200px" }}>
+            <div key={figure.label}>
               <Big color={accentText(ACCENTS.yellow)} d={figure.d}>
                 <CountUp
                   value={figure.value}
@@ -1030,8 +1030,8 @@ export function buildSlides(
             style={{
               marginTop: 32,
               display: "flex",
-              flexWrap: "wrap",
-              gap: "24px 40px",
+              flexDirection: "column",
+              gap: 24,
             }}
           >
             {[
@@ -1049,7 +1049,12 @@ export function buildSlides(
                 ms: 600,
               },
             ].map((figure, i) => (
-              <div key={figure.label} style={{ flex: "0 1 auto" }}>
+              // Number and label on one baseline, so three stacked figures
+              // still fit under the reveal card
+              <div
+                key={figure.label}
+                style={{ display: "flex", alignItems: "baseline", gap: 12 }}
+              >
                 <Big
                   size="large"
                   color={accentText(ACCENTS.orange)}
@@ -1062,7 +1067,18 @@ export function buildSlides(
                     duration={figure.ms}
                   />
                 </Big>
-                <Caption d={650 + i * 150}>{figure.label}</Caption>
+                <span
+                  className="wr-rise"
+                  style={{
+                    ...delay(650 + i * 150),
+                    fontFamily: "var(--font-dm-sans)",
+                    fontWeight: 300,
+                    fontSize: "20px",
+                    color: MUTED,
+                  }}
+                >
+                  {figure.label}
+                </span>
               </div>
             ))}
           </div>
