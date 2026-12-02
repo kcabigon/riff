@@ -99,6 +99,36 @@ function Tag({
   );
 }
 
+// A name under its face on the Who read whom slide. Longer names get smaller
+// (sized by the longer of the pair, so both match) to leave the arrow room.
+function PairName({
+  children,
+  d,
+  longest,
+}: {
+  children: ReactNode;
+  d: number;
+  longest: number;
+}) {
+  const vw = Math.min(8, 56 / Math.max(1, longest)).toFixed(2);
+  return (
+    <div
+      className="wr-rise"
+      style={{
+        ...delay(d),
+        justifySelf: "center",
+        textAlign: "center",
+        fontFamily: "var(--font-dm-serif-text)",
+        fontSize: `clamp(22px, ${vw}vw, 48px)`,
+        lineHeight: 1,
+        overflowWrap: "anywhere",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 function Big({
   children,
   d = 150,
@@ -933,8 +963,8 @@ export function buildSlides(
   // of their actual comments
   const COMMENT_TAGS = [
     "Most comments dropped",
-    "Second most comments",
-    "Third most comments",
+    "2nd most comments dropped",
+    "3rd most comments dropped",
   ];
   w.mostComments.forEach((entry, rank) => {
     const commenter = person(entry.personId);
@@ -1124,28 +1154,38 @@ export function buildSlides(
   // 16. Who read whom: two faces and the line between them
   if (w.pairs.length > 0) {
     const top = w.pairs[0];
+    const longestName = Math.max(
+      name(top.readerId).length,
+      name(top.authorId).length
+    );
     slides.push({
       key: "pairs",
       energy: 0.8,
       content: (
         <>
           <Tag text="Who read whom" accent={ACCENTS.yellow} />
+          {/* Each name sits under its face; the arrow takes whatever room
+              the names leave, so it grows and shrinks with them */}
           <div
             style={{
-              display: "flex",
+              display: "grid",
+              gridTemplateColumns: "auto minmax(48px, 1fr) auto",
               alignItems: "center",
-              gap: 16,
+              columnGap: 16,
+              rowGap: 12,
               marginTop: 8,
             }}
           >
-            <div className="wr-pop" style={delay(200)}>
+            <div
+              className="wr-pop"
+              style={{ ...delay(200), justifySelf: "center" }}
+            >
               <HeroAvatar person={person(top.readerId)} ring={ACCENTS.yellow} />
             </div>
             <div
               className="wr-rise"
               style={{
                 ...delay(450),
-                flex: 1,
                 textAlign: "center",
                 fontFamily: "var(--font-dm-sans)",
               }}
@@ -1182,13 +1222,20 @@ export function buildSlides(
               </div>
               <Small color={MUTED}>comments and reactions</Small>
             </div>
-            <div className="wr-pop" style={delay(700)}>
+            <div
+              className="wr-pop"
+              style={{ ...delay(700), justifySelf: "center" }}
+            >
               <HeroAvatar person={person(top.authorId)} ring={WHITE} />
             </div>
+            <PairName d={850} longest={longestName}>
+              {name(top.readerId)}
+            </PairName>
+            <div />
+            <PairName d={900} longest={longestName}>
+              {name(top.authorId)}
+            </PairName>
           </div>
-          <Big size="large" d={850}>
-            {name(top.readerId)} → {name(top.authorId)}
-          </Big>
           <Caption d={950}>
             Nobody responded to anyone more than {name(top.readerId)} did to{" "}
             {name(top.authorId)}&apos;s pieces.
