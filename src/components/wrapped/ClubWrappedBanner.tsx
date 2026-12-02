@@ -94,17 +94,6 @@ export default function ClubWrappedBanner({
           >
             {clubName}
           </h2>
-          <p
-            style={{
-              fontFamily: "var(--font-dm-sans)",
-              fontWeight: 300,
-              fontSize: "16px",
-              color: "rgba(255,255,255,0.8)",
-              margin: "4px 0 0",
-            }}
-          >
-            The club&apos;s year of riffs, read back to all of you.
-          </p>
         </div>
       </div>
     </Link>

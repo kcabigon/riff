@@ -424,9 +424,6 @@ export function buildSlides(
       <>
         <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
         <Big>{w.club.name}</Big>
-        <Caption>
-          The club&apos;s year of riffs, read back to all of you.
-        </Caption>
         <div className="wr-rise" style={{ ...delay(550), marginTop: 32 }}>
           <AvatarStack users={memberUsers} size={40} borderColor={WHITE} />
         </div>
@@ -512,7 +509,6 @@ export function buildSlides(
       <>
         <Tag text="The riffs" accent={ACCENTS.cyan} />
         <Big>{plural(w.totals.riffs, "riff")}</Big>
-        <Caption>Together, the club wrote its way through all of them.</Caption>
         <RiffReel riffs={w.riffs} accent={ACCENTS.cyan} />
       </>
     ),
