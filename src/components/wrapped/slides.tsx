@@ -6,7 +6,6 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
-  type Ref,
 } from "react";
 import Image from "next/image";
 import Avatar from "@/components/shared/Avatar";
@@ -18,7 +17,8 @@ import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
 import type { WrappedMood } from "./wrapped-audio";
 import { FittedPassage } from "./passage";
-import { renderCardImage, saveImage } from "./save-image";
+import { imageFileName } from "./save-image";
+import SavableCard from "./SavableCard";
 import {
   avatarUserOf,
   CoverFan,
@@ -1469,117 +1469,23 @@ const SUMMARY_COLUMNS = 6;
 const SUMMARY_TILES = SUMMARY_COLUMNS * 2;
 // Screen height the card leaves for the slide's padding and the Save button
 const SUMMARY_RESERVED = 216;
-// The saved image's layout size (drawn at 3x: 1080×1920)
-const IMAGE_WIDTH = 360;
-const IMAGE_HEIGHT = 640;
 
-// The summary card with a Save button under it (outside the card, so it isn't
-// in the picture). The image is made ahead, once the card has landed: phones
-// only open the share sheet straight after a tap, with no time to draw then.
 function SummarySlide({ w }: { w: ClubWrapped }) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const blobRef = useRef<Blob | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    const timer = window.setTimeout(() => {
-      if (!cardRef.current) return;
-      renderCardImage(cardRef.current)
-        .then((blob) => {
-          if (live) blobRef.current = blob;
-        })
-        // Made again on the tap instead
-        .catch(() => {});
-    }, 1500);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  const fileName = `${
-    w.club.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "club"
-  }-${w.year}-wrapped.png`;
-
-  const onSave = async () => {
-    if (!cardRef.current || saving) return;
-    setSaving(true);
-    setFailed(false);
-    try {
-      const blob = blobRef.current ?? (await renderCardImage(cardRef.current));
-      blobRef.current = blob;
-      await saveImage(blob, fileName);
-    } catch {
-      setFailed(true);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <>
-      <SummaryCard w={w} />
-      {/* Off screen: the copy the image is made from, always laid out at the
-          image's size whatever size the card is on screen */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          top: 0,
-          left: -10000,
-          pointerEvents: "none",
-        }}
-      >
-        <SummaryCard w={w} cardRef={cardRef} forImage />
-      </div>
-      <div
-        data-no-tap
-        className="wr-rise"
-        style={{ ...delay(700), marginTop: 24, textAlign: "center" }}
-      >
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={saving}
-          style={{
-            border: "2px solid #000000",
-            padding: "8px 32px",
-            background: WHITE,
-            boxShadow: `4px 4px 0 0 ${ACCENTS.green}`,
-            fontFamily: "var(--font-dm-sans)",
-            fontSize: "16px",
-            fontWeight: 300,
-            color: "#000000",
-            cursor: saving ? "default" : "pointer",
-          }}
-        >
-          {saving ? "Saving…" : "Save image"}
-        </button>
-        {failed && (
-          <div style={{ marginTop: 16 }}>
-            <Small color={MUTED}>
-              Couldn&apos;t make the image. Try again.
-            </Small>
-          </div>
-        )}
-      </div>
-    </>
+    <SavableCard
+      fileName={imageFileName(w.club.name, w.year)}
+      renderCard={(forImage) => <SummaryCard w={w} forImage={forImage} />}
+    />
   );
 }
+
 function SummaryCard({
   w,
-  cardRef,
   forImage = false,
 }: {
   w: ClubWrapped;
-  cardRef?: Ref<HTMLDivElement>;
-  // The copy the saved image is made from: laid out at exactly 360×640 (a
-  // phone screen at a third of 1080×1920), with no frame, shadow or animation
+  // The copy the saved image is made from (see SavableCard): fills its box,
+  // with no frame, shadow or animation
   forImage?: boolean;
 }) {
   // Covers first, then images from inside pieces (w.images is in that
@@ -1614,17 +1520,11 @@ function SummaryCard({
 
   return (
     <div
-      ref={cardRef}
       className={forImage ? undefined : "wr-drop"}
       style={
         {
           ...(forImage
-            ? {
-                width: IMAGE_WIDTH,
-                height: IMAGE_HEIGHT,
-                background: "#000000",
-                color: WHITE,
-              }
+            ? { width: "100%", height: "100%", background: "#000000" }
             : {
                 ...delay(150),
                 "--shadow": ACCENTS.green,

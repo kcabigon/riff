@@ -1,11 +1,25 @@
-// Turns a Wrapped card on screen into a PNG, and hands it to the phone's
-// share sheet ("Save Image" puts it in Photos) or downloads it on desktop.
+// Turns a Wrapped card into a PNG, and hands it to the phone's share sheet
+// ("Save Image" puts it in Photos) or downloads it on desktop. Used through
+// SavableCard; nothing here is specific to club or personal Wrapped.
 
 import { domToBlob } from "modern-screenshot";
 
-// The card is laid out at 360×640 (see SummaryCard's forImage copy) and
-// drawn at 3x: 1080×1920, a phone screen's shape
-const SCALE = 3;
+// Every saved Wrapped image is laid out at 360×640 (a phone screen) and drawn
+// at 3x: 1080×1920. SavableCard sizes its off-screen copy to this.
+export const IMAGE_WIDTH = 360;
+export const IMAGE_HEIGHT = 640;
+const SCALE = 1080 / IMAGE_WIDTH;
+
+// A safe file name from its parts: imageFileName("Write Club", 2026) is
+// "write-club-2026-wrapped.png"
+export function imageFileName(...parts: (string | number)[]): string {
+  const slug = parts
+    .join("-")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${slug || "riff"}-wrapped.png`;
+}
 
 export async function renderCardImage(node: HTMLElement): Promise<Blob> {
   return domToBlob(node, {
