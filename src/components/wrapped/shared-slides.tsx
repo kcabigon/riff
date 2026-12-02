@@ -355,8 +355,9 @@ function SummaryCard({
           return { src, key: `${src}#${Math.floor(i / images.length)}` };
         })
       : [];
-  const words = topWords.slice(0, 5);
   const numbers = allNumbers.filter((n) => n.value > 0);
+  // As many words as numbers, so the two columns end together
+  const words = topWords.slice(0, numbers.length);
 
   const label = (text: string, accent: string) => (
     <div style={{ marginBottom: 8 }}>
