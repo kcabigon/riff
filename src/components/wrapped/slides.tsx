@@ -389,10 +389,11 @@ function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-function minutesLabel(minutes: number): string {
-  if (minutes < 1) return "seconds";
-  if (minutes < 60) return plural(minutes, "minute");
-  return plural(Math.floor(minutes / 60), "hour");
+// How late a piece came in: minutes, then hours, then days
+function lateLabel(minutes: number): string {
+  if (minutes < 60) return plural(Math.max(1, minutes), "minute");
+  if (minutes < 48 * 60) return plural(Math.floor(minutes / 60), "hour");
+  return plural(Math.floor(minutes / (24 * 60)), "day");
 }
 
 // ── The slides ──────────────────────────────────────────────────────────────
@@ -573,7 +574,6 @@ export function buildSlides(
 
   // 6. Who wrote the most: their face, their covers
   const topWords = w.mostWords[0];
-  const topPieces = w.mostPieces[0];
   if (topWords) {
     const top = person(topWords.personId);
     const theirs = [...piecesBy(top.id)].sort(
@@ -614,10 +614,7 @@ export function buildSlides(
               </p>
             </div>
           </div>
-          <Caption d={400}>
-            across {plural(theirs.length, "piece")}
-            {topPieces?.personId === top.id ? ", the most pieces too." : "."}
-          </Caption>
+          <Caption d={400}>across {plural(theirs.length, "piece")}.</Caption>
           <CoverFan pieces={theirs} author={top} />
           <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
             {w.mostWords.slice(1).map((entry, i) => (
@@ -630,11 +627,6 @@ export function buildSlides(
               />
             ))}
           </ol>
-          {topPieces && topPieces.personId !== top.id && (
-            <Caption d={1400}>
-              Most pieces: {name(topPieces.personId)}, with {topPieces.count}.
-            </Caption>
-          )}
         </>
       ),
     });
@@ -917,6 +909,23 @@ export function buildSlides(
     });
   }
 
+  // 8b. Images: every one, before the Lines of the Year
+  if (w.images.length >= 4) {
+    slides.push({
+      key: "images",
+      accent: ACCENTS.pink,
+      energy: 0.9,
+      dim: 0.9,
+      content: (
+        <>
+          <Tag text="The images" accent={ACCENTS.pink} />
+          <Big>{plural(w.totals.images, "image")}</Big>
+          <ImageMosaic images={w.images} />
+        </>
+      ),
+    });
+  }
+
   // 9. Lines of the Year: one for every writer, each over its own piece's cover
   w.lines.forEach((line) => {
     slides.push({
@@ -970,7 +979,7 @@ export function buildSlides(
     });
   });
 
-  // 10. The riff that hit hardest, as its reveal card
+  // 10. Riff of the year: its reveal card and its numbers, counting up
   if (w.topPrompt && w.riffs.length > 1) {
     const r = w.topPrompt;
     slides.push({
@@ -979,7 +988,7 @@ export function buildSlides(
       energy: 0.65,
       content: (
         <>
-          <Tag text="The riff that hit hardest" accent={ACCENTS.orange} />
+          <Tag text="Riff of the year" accent={ACCENTS.orange} />
           <div
             className="wr-drop-plain"
             style={{ ...delay(200), maxWidth: 360 }}
@@ -1015,34 +1024,45 @@ export function buildSlides(
               ”
             </p>
           )}
+          {/* Hero figures that count up one after another, so their
+              climbing sounds don't overlap */}
           <div
-            className="wr-rise"
             style={{
-              ...delay(r.prompt ? 900 : 600),
               marginTop: 32,
               display: "flex",
-              gap: 32,
               flexWrap: "wrap",
+              gap: "24px 40px",
             }}
           >
             {[
-              [fmt(r.pieceCount), r.pieceCount === 1 ? "piece" : "pieces"],
-              [fmt(r.wordCount), "words"],
-              [fmt(r.responseCount), "responses"],
-            ].map(([value, label]) => (
-              <div key={label}>
-                <div
-                  style={{
-                    fontFamily: "var(--font-dm-sans)",
-                    fontWeight: 700,
-                    fontSize: "28px",
-                    lineHeight: 1,
-                    color: accentText(ACCENTS.orange),
-                  }}
+              { value: r.wordCount, label: "words", at: 700, ms: 1400 },
+              {
+                value: r.responseCount,
+                label: "responses",
+                at: 2300,
+                ms: 1100,
+              },
+              {
+                value: r.pieceCount,
+                label: r.pieceCount === 1 ? "piece" : "pieces",
+                at: 3600,
+                ms: 600,
+              },
+            ].map((figure, i) => (
+              <div key={figure.label} style={{ flex: "0 1 auto" }}>
+                <Big
+                  size="large"
+                  color={accentText(ACCENTS.orange)}
+                  d={500 + i * 150}
                 >
-                  {value}
-                </div>
-                <Small color={MUTED}>{label}</Small>
+                  <CountUp
+                    value={figure.value}
+                    sound={sound}
+                    delayMs={figure.at}
+                    duration={figure.ms}
+                  />
+                </Big>
+                <Caption d={650 + i * 150}>{figure.label}</Caption>
               </div>
             ))}
           </div>
@@ -1212,81 +1232,96 @@ export function buildSlides(
     });
   }
 
-  // 13. Showing up
-  const { neverMissed, closestCalls, late, lateTotal } = w.showingUp;
-  if (neverMissed.length || closestCalls.length || lateTotal) {
-    const closest = closestCalls[0];
-    const closestPiece = closest ? pieceById.get(closest.pieceId) : undefined;
-    let d = 300;
-    const next = () => (d += 250);
+  // 13. Better late than never: who turned pieces in after the deadline,
+  // and the latest of those pieces
+  if (w.late.people.length > 0) {
+    const [first, ...others] = w.late.people;
+    const procrastinator = person(first.personId);
     slides.push({
-      key: "showing-up",
+      key: "late",
       accent: ACCENTS.green,
       energy: 0.6,
       content: (
         <>
-          <Tag text="Showing up" accent={ACCENTS.green} />
-          <Big size="large">Every deadline, more or less</Big>
+          <Tag text="Better late than never" accent={ACCENTS.green} />
           <div
             style={{
-              marginTop: 32,
               display: "flex",
-              flexDirection: "column",
-              gap: 0,
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 20,
             }}
           >
-            {neverMissed.length > 0 && (
-              <Section label="Turned in a piece for every riff" d={next()}>
-                {neverMissed.map((id) => (
-                  <PersonChip key={id} person={person(id)} />
-                ))}
-              </Section>
-            )}
-            {closest && (
-              <Section label="Cutting it close" d={next()}>
-                {closestPiece && (
-                  <div style={{ width: 72, flexShrink: 0 }}>
+            <div className="wr-pop" style={delay(150)}>
+              <HeroAvatar person={procrastinator} ring={ACCENTS.green} />
+            </div>
+            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+              <Big size="large">{procrastinator.name}</Big>
+              <p
+                className="wr-rise"
+                style={{
+                  ...delay(300),
+                  margin: "8px 0 0",
+                  fontFamily: "var(--font-dm-sans)",
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  color: accentText(ACCENTS.green),
+                }}
+              >
+                {plural(first.count, "late piece")}
+              </p>
+            </div>
+          </div>
+          <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
+            {w.late.pieces.map((late, i) => {
+              const piece = pieceById.get(late.pieceId);
+              if (!piece) return null;
+              return (
+                <li
+                  key={late.pieceId}
+                  className="wr-rise"
+                  style={{
+                    ...delay(600 + i * 200),
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 16,
+                    padding: "12px 0",
+                    borderTop: `1px solid ${RULE}`,
+                  }}
+                >
+                  <div style={{ width: 64, flexShrink: 0 }}>
                     <WrappedPieceCard
-                      piece={closestPiece}
-                      author={person(closest.personId)}
+                      piece={piece}
+                      author={person(late.personId)}
                       size="small"
                     />
                   </div>
-                )}
-                <p style={{ ...bodyText, margin: 0, flex: 1, minWidth: 160 }}>
-                  {name(closest.personId)} turned in{" "}
-                  <em>{closest.pieceTitle}</em> with{" "}
-                  {minutesLabel(closest.minutesToSpare)} to spare.
-                </p>
-              </Section>
-            )}
-            {lateTotal > 0 && (
-              <Section label="After the deadline" d={next()}>
-                <p style={{ ...bodyText, margin: 0 }}>
-                  {plural(lateTotal, "piece")} came in late, from{" "}
-                  {listNames(late.map((l) => name(l.personId)))}. Still counts.
-                </p>
-              </Section>
-            )}
-          </div>
-        </>
-      ),
-    });
-  }
-
-  // 14. Images
-  if (w.images.length >= 4) {
-    slides.push({
-      key: "images",
-      accent: ACCENTS.pink,
-      energy: 0.9,
-      dim: 0.9,
-      content: (
-        <>
-          <Tag text="The images" accent={ACCENTS.pink} />
-          <Big>{plural(w.totals.images, "image")}</Big>
-          <Caption>Shared between all of you, all year.</Caption>
-          <ImageMosaic images={w.images} />
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-dm-serif-text)",
+                        fontSize: "20px",
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {piece.title}
+                    </div>
+                    <Small bold>{name(late.personId)}</Small>{" "}
+                    <Small color={MUTED}>
+                      · {lateLabel(late.minutesLate)} after the deadline
+                    </Small>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          {others.length > 0 && (
+            <Caption d={1400}>
+              Also turned pieces in late:{" "}
+              {listNames(others.map((o) => `${name(o.personId)} (${o.count})`))}
+              .
+            </Caption>
+          )}
         </>
       ),
     });
@@ -1381,14 +1416,6 @@ export function buildSlides(
 
   return slides;
 }
-
-const bodyText: CSSProperties = {
-  margin: "8px 0 0",
-  fontFamily: "var(--font-dm-sans)",
-  fontWeight: 300,
-  fontSize: "16px",
-  lineHeight: 1.6,
-};
 
 // The longest pieces as bars cut from their own covers, each as long as its
 // word count (relative to the longest), wiping in one after another; the

@@ -1,7 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import PieceCard from "@/components/riffs/PieceCard";
 import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
 import type { WrappedPerson, WrappedPiece, WrappedRiff } from "@/lib/wrapped";
@@ -134,26 +140,16 @@ export function LibraryWall({
   );
 }
 
-// ── The mosaic: every image, tiled in ────────────────────────────────────────
-// Picks the most columns it needs so all of them fit the space at once, then
-// tiles them in in a scattered order over about two seconds.
+// ── The mosaic: every image, at a size you can see ───────────────────────────
+// Tiles are sized to be looked at (about 110–130px), as many as fill the
+// space. If the club shared more images than that, tiles swap to new ones at
+// staggered moments, working through every image in turn.
 
-const TILE_IN_MS = 1900;
-
-function gapFor(columns: number) {
-  return columns <= 6 ? 6 : columns <= 10 ? 3 : 2;
-}
-
-// Fewest columns (biggest tiles) at which every image fits in width × height
-function fitColumns(count: number, width: number, height: number) {
-  for (let cols = 3; cols <= 40; cols++) {
-    const gap = gapFor(cols);
-    const size = (width - gap * (cols - 1)) / cols;
-    const rows = Math.ceil(count / cols);
-    if (rows * size + gap * (rows - 1) <= height) return cols;
-  }
-  return 40;
-}
+const TILE_IN_MS = 1600;
+const MOSAIC_GAP = 6;
+const SWAP_START_MS = 2400; // after the tiles have arrived
+const SWAP_MIN_MS = 350;
+const SWAP_MAX_MS = 900;
 
 // A stable scatter, so tiles arrive all over the grid instead of row by row
 function scatter(i: number) {
@@ -161,57 +157,134 @@ function scatter(i: number) {
   return x - Math.floor(x);
 }
 
+interface Slot {
+  src: string;
+  prev: string | null; // what it showed before, left underneath as it fades
+}
+
 export function ImageMosaic({ images }: { images: string[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState<number | null>(null);
+  const [grid, setGrid] = useState<{ cols: number; capacity: number } | null>(
+    null
+  );
+  const [slots, setSlots] = useState<Slot[]>([]);
 
+  // Fit the grid to the space: columns from the width, rows from the height
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      const height = Math.min(window.innerHeight * 0.55, 560);
-      setColumns(fitColumns(images.length, el.clientWidth, height));
+      const width = el.clientWidth;
+      const height = Math.min(window.innerHeight * 0.58, 600);
+      const target = width < 500 ? 108 : 140;
+      const cols = Math.max(
+        3,
+        Math.floor((width + MOSAIC_GAP) / (target + MOSAIC_GAP))
+      );
+      const size = (width - MOSAIC_GAP * (cols - 1)) / cols;
+      const rows = Math.max(
+        2,
+        Math.floor((height + MOSAIC_GAP) / (size + MOSAIC_GAP))
+      );
+      const capacity = Math.min(images.length, cols * rows);
+      setGrid({ cols, capacity });
+      setSlots(images.slice(0, capacity).map((src) => ({ src, prev: null })));
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [images.length]);
+  }, [images]);
 
-  const gap = columns ? gapFor(columns) : 0;
-  const small = (columns ?? 0) > 6;
+  // More images than tiles: swap one tile at a time, at uneven intervals,
+  // to the next image not on screen
+  const capacity = grid?.capacity ?? 0;
+  useEffect(() => {
+    if (!capacity || images.length <= capacity) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let next = capacity;
+    let lastSlot = -1;
+    let timer = 0;
+    const swap = () => {
+      setSlots((current) => {
+        const shown = new Set(current.map((s) => s.src));
+        let src = images[next % images.length];
+        for (let tries = 0; shown.has(src) && tries < images.length; tries++) {
+          next++;
+          src = images[next % images.length];
+        }
+        next++;
+        let slot = Math.floor(Math.random() * current.length);
+        if (slot === lastSlot) slot = (slot + 1) % current.length;
+        lastSlot = slot;
+        return current.map((s, i) => (i === slot ? { src, prev: s.src } : s));
+      });
+      timer = window.setTimeout(
+        swap,
+        SWAP_MIN_MS + Math.random() * (SWAP_MAX_MS - SWAP_MIN_MS)
+      );
+    };
+    timer = window.setTimeout(swap, SWAP_START_MS);
+    return () => window.clearTimeout(timer);
+  }, [capacity, images]);
 
   return (
-    <div ref={ref} style={{ marginTop: 32 }}>
-      {columns && (
+    // Wider than the text column (up to 880px) so big tiles still come in
+    // numbers on a laptop; centered on the column
+    <div
+      ref={ref}
+      style={{
+        marginTop: 32,
+        width: "min(calc(100vw - 48px), 880px)",
+        marginLeft: "calc(50% - min(50vw - 24px, 440px))",
+      }}
+    >
+      {grid && (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: `repeat(${columns}, 1fr)`,
-            gap,
+            gridTemplateColumns: `repeat(${grid.cols}, 1fr)`,
+            gap: MOSAIC_GAP,
           }}
         >
-          {images.map((src, i) => (
+          {slots.map((slot, i) => (
             <div
-              key={src}
+              // The slot stays; only the image inside it changes
+              // eslint-disable-next-line react/no-array-index-key
+              key={i}
               className="wr-pop"
               style={
                 {
                   "--d": `${300 + Math.round(scatter(i) * TILE_IN_MS)}ms`,
                   position: "relative",
                   aspectRatio: "1",
-                  border: small ? "1px solid #FFFFFF" : "2px solid #FFFFFF",
+                  border: "2px solid #FFFFFF",
                   overflow: "hidden",
                   background: "#808080",
                 } as CSSProperties
               }
             >
-              <Image
-                src={src}
-                alt=""
-                fill
-                sizes={small ? "64px" : "160px"}
-                style={{ objectFit: "cover" }}
-              />
+              {slot.prev && (
+                <Image
+                  src={slot.prev}
+                  alt=""
+                  fill
+                  sizes="160px"
+                  style={{ objectFit: "cover" }}
+                />
+              )}
+              <div
+                key={slot.src}
+                className={slot.prev ? "wr-swap" : undefined}
+                style={{ position: "absolute", inset: 0 }}
+              >
+                <Image
+                  src={slot.src}
+                  alt=""
+                  fill
+                  sizes="160px"
+                  style={{ objectFit: "cover" }}
+                />
+              </div>
             </div>
           ))}
         </div>

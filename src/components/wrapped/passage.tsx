@@ -157,8 +157,9 @@ export function FittedPassage({
         <span
           style={{
             color: "#FFFFFF",
-            textDecoration: `underline ${accent}`,
-            textDecorationThickness: 3,
+            // A thin, half-strength underline: a hint, not a marker
+            textDecoration: `underline color-mix(in srgb, ${accent} 55%, transparent)`,
+            textDecorationThickness: 1.5,
             textUnderlineOffset: "0.2em",
           }}
         >

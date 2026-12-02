@@ -16,9 +16,6 @@ export const WRAPPED_MIN_RIFFS = 3;
 // The mosaic shows every image up to this many (tiles get tiny past it)
 const MAX_MOSAIC_IMAGES = 400;
 
-// Submitting with less than this left counts as cutting it close
-const CLOSE_CALL_MINUTES = 24 * 60;
-
 // Wrapped shows from December 1 through January 31 and covers the calendar
 // year that's ending. Outside production it's always on, for building it.
 export function wrappedYearFor(now: Date = new Date()): number | null {
@@ -118,16 +115,11 @@ export interface ClubWrapped {
     readEverything: string[]; // people who read every piece they could
   };
   pairs: { readerId: string; authorId: string; responses: number }[];
-  showingUp: {
-    neverMissed: string[]; // submitted to every riff since joining
-    closestCalls: {
-      personId: string;
-      pieceId: string;
-      pieceTitle: string;
-      minutesToSpare: number;
-    }[];
-    late: { personId: string; count: number }[];
-    lateTotal: number;
+  // Better late than never: who turned pieces in after the deadline, most
+  // first, and each late piece, latest first
+  late: {
+    people: { personId: string; count: number }[];
+    pieces: { pieceId: string; personId: string; minutesLate: number }[];
   };
   images: string[]; // every distinct image, covers first, for the mosaic
   soundtrack: { embedUrl: string; pieceTitle: string; authorId: string }[];
@@ -526,42 +518,26 @@ export async function getClubWrapped(
     .filter(([id, n]) => n > 0 && readBy.get(id) === n)
     .map(([id]) => id);
 
-  // Showing up
-  const neverMissed = club.members
-    .map((m) => m.user.id)
-    .filter((id) => {
-      const eligible = riffs.filter(
-        (r) => !r.deadline || (joinedAt.get(id) ?? r.deadline) <= r.deadline
-      );
-      return (
-        eligible.length >= WRAPPED_MIN_RIFFS &&
-        eligible.every((r) => r.pieces.some((p) => p.piece.authorId === id))
-      );
-    });
-  const closestCalls: ClubWrapped["showingUp"]["closestCalls"] = [];
+  // Better late than never: pieces turned in after their riff's deadline
   const lateBy = new Map<string, number>();
+  const latePieces: ClubWrapped["late"]["pieces"] = [];
   for (const r of riffs) {
     if (!r.deadline) continue;
     for (const pr of r.pieces) {
       if (!pr.submittedAt) continue;
-      const minutes = Math.floor(
-        (r.deadline.getTime() - pr.submittedAt.getTime()) / 60000
+      const minutesLate = Math.floor(
+        (pr.submittedAt.getTime() - r.deadline.getTime()) / 60000
       );
-      if (minutes < 0) bump(lateBy, pr.piece.authorId);
-      else
-        closestCalls.push({
-          personId: pr.piece.authorId,
-          pieceId: pr.piece.id,
-          pieceTitle: pr.piece.title || "Untitled",
-          minutesToSpare: minutes,
-        });
+      if (minutesLate <= 0) continue;
+      bump(lateBy, pr.piece.authorId);
+      latePieces.push({
+        pieceId: pr.piece.id,
+        personId: pr.piece.authorId,
+        minutesLate,
+      });
     }
   }
-  closestCalls.sort((a, b) => a.minutesToSpare - b.minutesToSpare);
-  // Only a real close call counts: under a day to spare
-  const realCloseCalls = closestCalls.filter(
-    (c) => c.minutesToSpare < CLOSE_CALL_MINUTES
-  );
+  latePieces.sort((a, b) => b.minutesLate - a.minutesLate);
 
   // Images: covers first, then what's inside the pieces
   const inlineImages = allPieces.flatMap((p) => extractAllImages(p.html));
@@ -715,8 +691,6 @@ export async function getClubWrapped(
     samples: samplesFor(entry.personId),
   }));
 
-  const lateTotal = [...lateBy.values()].reduce((s, n) => s + n, 0);
-
   return {
     year,
     club: { id: club.id, name: club.name, bannerImage: club.bannerImage },
@@ -753,12 +727,7 @@ export async function getClubWrapped(
         const [readerId, authorId] = key.split("|");
         return { readerId, authorId, responses };
       }),
-    showingUp: {
-      neverMissed,
-      closestCalls: realCloseCalls.slice(0, 3),
-      late: topCounts(lateBy, 3),
-      lateTotal,
-    },
+    late: { people: topCounts(lateBy, 3), pieces: latePieces.slice(0, 3) },
     images: images.slice(0, MAX_MOSAIC_IMAGES),
     soundtrack,
     nextRiff: nextRiff
