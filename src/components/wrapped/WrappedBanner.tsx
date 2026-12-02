@@ -7,24 +7,24 @@ import { useIsMobile } from "@/hooks/useMediaQuery";
 import { SwapTile, useTileSwap } from "./walls";
 import "./wrapped.css";
 
-// Home's way into a club's Wrapped: a mosaic of the covers the club wrote
-// that year (or its banner, if it has too few), darkened like the story
-// itself, with the club name over it. The whole card is the link; its shadow
+// Home's way into a Wrapped (a club's, or your own): a mosaic of the year's
+// covers (or a banner, if there are too few), darkened like the story
+// itself, with its name over it. The whole card is the link; its shadow
 // goes from green to cyan on hover, like the app's CTAs (.wr-card).
 
-// A club needs this many covers for the mosaic; with fewer, its banner
+// The mosaic needs this many covers; with fewer, the banner (or plain black)
 const MIN_COVERS = 6;
 const NO_COVERS: string[] = [];
 
-export default function ClubWrappedBanner({
-  clubId,
-  clubName,
+export default function WrappedBanner({
+  href,
+  title,
   bannerImage,
   covers,
   year,
 }: {
-  clubId: string;
-  clubName: string;
+  href: string; // the story's page
+  title: string; // the club's name, or "Your year"
   bannerImage: string | null;
   covers: string[];
   year: number;
@@ -36,7 +36,7 @@ export default function ClubWrappedBanner({
 
   return (
     <Link
-      href={`/clubs/${clubId}/wrapped`}
+      href={href}
       className="wr-card"
       style={{
         position: "relative",
@@ -114,7 +114,7 @@ export default function ClubWrappedBanner({
             margin: "8px 0 0",
           }}
         >
-          {clubName}
+          {title}
         </h2>
       </div>
     </Link>

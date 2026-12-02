@@ -12,6 +12,7 @@ const protectedPrefixes = [
   "/onboarding",
   "/auth/post-login",
   "/admin",
+  "/wrapped",
 ];
 
 function isProtectedRoute(pathname: string): boolean {
