@@ -10,9 +10,11 @@ import {
 import Image from "next/image";
 import Avatar from "@/components/shared/Avatar";
 import AvatarStack from "@/components/shared/AvatarStack";
+import RiffMark from "@/components/shared/RiffMark";
 import Tagline from "@/components/Tagline";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
+import { getRiffDisplayTitle } from "@/lib/riff-utils";
 import type { WrappedMood } from "./wrapped-audio";
 import { FittedPassage } from "./passage";
 import {
@@ -1406,7 +1408,16 @@ export function buildSlides(
     });
   });
 
-  // 19. Close: back to the banner
+  // 19. Summary: the whole year on one screen, framed like a card so a
+  // screenshot of it looks finished. Club-wide figures only, nobody singled out
+  slides.push({
+    key: "summary",
+    energy: 0.7,
+    dim: 0.8,
+    content: <SummaryCard w={w} />,
+  });
+
+  // 20. Close: back to the banner
   slides.push({
     key: "close",
     energy: 0.85,
@@ -1452,6 +1463,207 @@ export function buildSlides(
 // The longest pieces as bars cut from their own covers, each as long as its
 // word count (relative to the longest), wiping in one after another; the
 // title and writer sit under each bar so a short bar never cuts them off
+// The summary slide's card: a strip of covers, the club and year, its top
+// words beside its numbers, the riff of the year, and where it was made
+const SUMMARY_COVERS = 6;
+function SummaryCard({ w }: { w: ClubWrapped }) {
+  const covers = [
+    ...new Set(
+      w.pieces.map((p) => p.coverImage).filter((c): c is string => !!c)
+    ),
+  ].slice(0, SUMMARY_COVERS);
+  const words = w.topWords.slice(0, 5);
+  const numbers = [
+    { value: w.totals.riffs, one: "riff" },
+    { value: w.totals.pieces, one: "piece" },
+    { value: w.totals.words, one: "word" },
+    { value: w.totals.comments + w.totals.reactions, one: "response" },
+    { value: w.totals.images, one: "image" },
+  ].filter((n) => n.value > 0);
+  // Same rule as the Riff of the year slide
+  const topRiff = w.riffs.length > 1 ? w.topPrompt : null;
+
+  const label = (text: string, accent: string) => (
+    <div style={{ marginBottom: 8 }}>
+      <Small bold color={accentText(accent)}>
+        {text.toUpperCase()}
+      </Small>
+    </div>
+  );
+  const rule = { borderTop: `1px solid ${RULE}`, paddingTop: 12 };
+
+  return (
+    <div
+      className="wr-drop"
+      style={
+        {
+          ...delay(150),
+          "--shadow": ACCENTS.green,
+          border: `2px solid ${WHITE}`,
+          boxShadow: `8px 8px 0 0 ${ACCENTS.green}`,
+          background: "rgba(0,0,0,0.45)",
+          padding: 20,
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+        } as CSSProperties
+      }
+    >
+      {covers.length >= 3 && (
+        <div
+          aria-hidden="true"
+          style={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${SUMMARY_COVERS}, 1fr)`,
+            gap: 4,
+          }}
+        >
+          {covers.map((src) => (
+            <div
+              key={src}
+              style={{ position: "relative", aspectRatio: "4 / 5" }}
+            >
+              <Image
+                src={src}
+                alt=""
+                fill
+                sizes="80px"
+                style={{ objectFit: "cover" }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div>
+        <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
+        <div
+          style={{
+            fontFamily: "var(--font-dm-serif-text)",
+            fontSize: "clamp(28px, 8vw, 48px)",
+            lineHeight: 1,
+            overflowWrap: "anywhere",
+          }}
+        >
+          {w.club.name}
+        </div>
+      </div>
+
+      <div
+        style={{
+          ...rule,
+          display: "grid",
+          gridTemplateColumns: words.length > 0 ? "1fr 1fr" : "1fr",
+          gap: 16,
+        }}
+      >
+        {words.length > 0 && (
+          <div style={{ minWidth: 0 }}>
+            {label("Top words", ACCENTS.cyan)}
+            <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
+              {words.map((entry, i) => (
+                <li
+                  key={entry.word}
+                  style={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    gap: 8,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  <Small color={MUTED}>{i + 1}</Small>
+                  <span
+                    style={{
+                      fontFamily: "var(--font-dm-serif-text)",
+                      fontSize: "20px",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {entry.word}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div style={{ minWidth: 0 }}>
+          {label("By the numbers", ACCENTS.yellow)}
+          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {numbers.map((n) => (
+              <li
+                key={n.one}
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: 6,
+                  lineHeight: 1.4,
+                  fontFamily: "var(--font-dm-sans)",
+                }}
+              >
+                <span style={{ fontSize: "20px", fontWeight: 700 }}>
+                  {fmt(n.value)}
+                </span>
+                <Small color={MUTED}>
+                  {n.value === 1 ? n.one : `${n.one}s`}
+                </Small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {topRiff && (
+        <div style={rule}>
+          {label("Riff of the year", ACCENTS.orange)}
+          <div
+            style={{
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "24px",
+              lineHeight: 1.2,
+            }}
+          >
+            {getRiffDisplayTitle({
+              volumeNumber: topRiff.volumeNumber,
+              title: topRiff.rawTitle,
+              status: "REVEALED",
+            })}
+          </div>
+        </div>
+      )}
+
+      <div
+        style={{
+          ...rule,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <RiffMark width={24} />
+          <span
+            style={{
+              fontFamily: "var(--font-playfair)",
+              fontSize: "18px",
+              fontWeight: 900,
+              fontStyle: "italic",
+              lineHeight: 1,
+              paddingRight: 4,
+            }}
+          >
+            Riff
+          </span>
+        </span>
+        <Small color={MUTED}>letsriff.app</Small>
+      </div>
+    </div>
+  );
+}
+
 function LengthBars({
   pieces,
   person,
