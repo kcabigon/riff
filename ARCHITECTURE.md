@@ -72,10 +72,11 @@ A private essay-sharing platform for creative communities. People write together
 - Sends retry when Resend rate-limits them (the daily jobs run side by side). The reminder jobs log only the emails that actually went out
 
 **Club Wrapped**
-- A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button: it makes a 1080×1920 PNG of it and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it). The save flow is reusable for any Wrapped card: `SavableCard` takes a `renderCard(forImage)` and a file name, and `save-image.ts` does the capture (`modern-screenshot`) and sharing, and a link to the current riff
+- A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button, and a link to the current riff. Save image makes a 1080×1920 PNG of the card and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it)
 - Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`ClubWrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
 - The intro opens on a full-screen wall of the club's images that tile in and swap (`FullScreenWall`, sharing `useTileSwap` with the Images slide and the Home card). Every other slide sits on the club's banner, darkened, with one palette accent per slide (its highlighter label, highlights and card shadows); Lines of the Year (one per writer) are paragraphs: each highlight is placed in the paragraph that holds it, the paragraph the most different people responded to wins, and the slide shows as much of it as fits (`passage.tsx`), underlining the most-highlighted part, over the piece's cover. Most discussed ranks pieces by how many different people responded, not how many comments. It reuses the app's own cards: `PieceCard` for covers (with a `size` option) and `CompletedRiffCard` for the year's riffs (with an `interactive={false}` display variant)
-- Stats are worked out live from existing tables in `src/lib/wrapped.ts` (no schema). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap.
+- **Built to be shared by every Wrapped** (club now, personal next). `WrappedStory` is the story player (taps, swipes, progress, music, controls); `kit.tsx` holds the slide building blocks (palette, `Tag`, `Big`, `CountUp`, people, quotes); `shared-slides.tsx` has slides any Wrapped can show (library, words, top words, longest, images, soundtrack, Lines of the Year); `SavableCard` + `save-image.ts` make any card saveable (`modern-screenshot`). Each Wrapped has its own slide list: `club-slides.tsx`, shown by `ClubWrappedStory`
+- Stats are worked out live from existing tables in `src/lib/wrapped/` (no schema): `season.ts` (the Dec 1–Jan 1 window and which riffs count), `text.ts` (paragraphs, top words, Spotify songs), `shared.ts` (people, pieces, Lines of the Year, images, soundtrack, longest pieces, for any set of pieces) and `club.ts` (Club Wrapped). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap.
 
 **Internal**
 - Admin analytics dashboard (`/admin`) — Kyle, Chris, Jarric and Derek; leaderboard (`/leaderboard`) — Kyle only
@@ -183,7 +184,8 @@ src/components/
 ├── admin/         # AdminDashboard, StatCard, RiffStatusBar
 ├── leaderboard/   # LeaderboardPage
 ├── whats-new/     # WhatsNewPage (release notes)
-├── wrapped/       # ClubWrappedStory, slides, ClubWrappedBanner, wrapped-audio, walls, passage, SavableCard, save-image, wrapped.css
+├── wrapped/       # WrappedStory, kit, shared-slides, walls, passage, SavableCard, save-image, wrapped-audio,
+│                  # wrapped.css (shared); ClubWrappedStory, club-slides, ClubWrappedBanner (club)
 └── (top level)    # PrimaryButton, SecondaryButton, CTAButton, DestructiveButton, IconButton, TextInput,
                    # BackButton, CloseButton, NoiseBackground, Tagline, LandingClientPage, LandingNavBar, WelcomeNote
 ```
@@ -216,7 +218,7 @@ src/lib/
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
 ├── reactions.ts               # The five emoji reactions; groups them by passage for stickers, the margin and the riff feed
-├── wrapped.ts                 # Club Wrapped: getClubWrapped() stats, clubsWithWrapped(), the Dec 1–Jan 1 window
+├── wrapped/                   # Wrapped stats: season (Dec 1–Jan 1 window), text, shared, club (getClubWrapped, clubsWithWrapped)
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
 ├── comment-notifications.ts   # Daily comment digest job
