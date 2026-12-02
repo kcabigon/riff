@@ -45,6 +45,8 @@ export interface RiffContributor {
   user: { id: string; name: string | null; avatarUrl: string | null };
   readCount: number;
   commentCount: number;
+  // One-tap emoji reactions, counted apart from written comments
+  reactionCount?: number;
   // Submitted pieces minus the contributor's own, if they submitted one —
   // see piecesToRead computation in src/app/riffs/[id]/page.tsx.
   piecesToRead: number;
@@ -212,6 +214,63 @@ export function toLocalDateInputValue(date: string | Date): string {
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+// Standalone finish dates are stored as calendar days in UTC — older records
+// at UTC midnight (00:00:00.000Z) and newer ones at UTC noon (12:00:00.000Z).
+export function isDateOnlyUtc(date: string | Date): boolean {
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return false;
+  return (
+    d.getUTCMinutes() === 0 &&
+    d.getUTCSeconds() === 0 &&
+    d.getUTCMilliseconds() === 0 &&
+    (d.getUTCHours() === 0 || d.getUTCHours() === 12)
+  );
+}
+
+// Formats a stored piece date for <input type="date">. Preserves the UTC
+// calendar day for date-only values (both legacy UTC-midnight and UTC-noon)
+// so opening and saving never shifts the day in any timezone (e.g. Phoenix
+// UTC-7 or Auckland UTC+13). Falls back to local date for real timestamps.
+export function toPieceDateInputValue(date: string | Date): string {
+  const d = new Date(date);
+  if (isDateOnlyUtc(d)) {
+    const year = d.getUTCFullYear();
+    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  return toLocalDateInputValue(d);
+}
+
+// Parses a YYYY-MM-DD date input for a piece's display date as UTC noon so
+// formatting in any timezone renders the exact calendar day chosen. Rejects
+// invalid calendar dates and future dates.
+export function parsePieceDateInput(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1900) return null;
+
+  const parsed = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  // Allow up to UTC+14 "today" while rejecting future calendar dates.
+  const maxAllowed = Date.now() + 26 * 60 * 60 * 1000;
+  if (parsed.getTime() > maxAllowed) return null;
+
+  return parsed;
 }
 
 // Returns the date to show for a piece — the latest riff submission, or

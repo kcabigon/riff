@@ -13,6 +13,7 @@ interface PieceCardProps {
     coverImage?: string | null;
     wordCount?: number;
     commentCount?: number;
+    reactionCount?: number;
     author?: {
       id: string;
       name: string | null;
@@ -24,7 +25,18 @@ interface PieceCardProps {
   isOwnPiece?: boolean;
   label?: string;
   onClick?: () => void;
+  /** Page onClick opens, so it can start loading on hover. */
+  prefetchHref?: string;
+  /** Smaller title, avatar and padding for cards shown below their usual
+   * width (Club Wrapped's library and top pieces). Default is unchanged. */
+  size?: "default" | "medium" | "small";
 }
+
+const SIZES = {
+  default: { title: 20, avatar: 32, padding: 24, bottom: 16 },
+  medium: { title: 16, avatar: 24, padding: 16, bottom: 12 },
+  small: { title: 12, avatar: 24, padding: 8, bottom: 6 },
+} as const;
 
 // Placeholder colors for pieces without images. Intentional pastel rotation.
 /* eslint-disable riff/no-non-palette-colors */
@@ -45,10 +57,15 @@ export default function PieceCard({
   isOwnPiece = false,
   label,
   onClick,
+  prefetchHref,
+  size = "default",
 }: PieceCardProps) {
+  const scale = SIZES[size];
+  const commentCount = piece.commentCount ?? 0;
+  const reactionCount = piece.reactionCount ?? 0;
   const [isHovered, setIsHovered] = useState(false);
   const { isPressed, isPending, triggerPending, pointerHandlers } =
-    useTapFeedback();
+    useTapFeedback({ prefetchHref: onClick ? prefetchHref : undefined });
   const isInteractive = Boolean(onClick);
   const showPressed = isInteractive && (isPressed || isPending);
 
@@ -110,10 +127,16 @@ export default function PieceCard({
       />
 
       {/* Own piece — comment count top-right */}
-      {isOwnPiece && (piece.commentCount ?? 0) > 0 && (
+      {isOwnPiece && commentCount + reactionCount > 0 && (
         <Badge variant="yellow" style={{ zIndex: 2 }}>
-          {piece.commentCount}{" "}
-          {piece.commentCount === 1 ? "comment" : "comments"}
+          {[
+            commentCount > 0 &&
+              `${commentCount} ${commentCount === 1 ? "comment" : "comments"}`,
+            reactionCount > 0 &&
+              `${reactionCount} ${reactionCount === 1 ? "reaction" : "reactions"}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Badge>
       )}
 
@@ -140,17 +163,14 @@ export default function PieceCard({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          paddingTop: "24px",
-          paddingRight: "24px",
-          paddingBottom: "24px",
-          paddingLeft: "24px",
+          padding: `${scale.padding}px`,
           zIndex: 1,
         }}
       >
         <h4
           style={{
             fontFamily: "var(--font-dm-serif-text)",
-            fontSize: "20px",
+            fontSize: `${scale.title}px`,
             fontWeight: 400,
             color: "#FFFFFF",
             margin: 0,
@@ -194,7 +214,7 @@ export default function PieceCard({
         <div
           style={{
             position: "absolute",
-            bottom: "16px",
+            bottom: `${scale.bottom}px`,
             left: 0,
             right: 0,
             display: "flex",
@@ -209,7 +229,7 @@ export default function PieceCard({
               username: null,
               avatarUrl: piece.author.avatarUrl,
             }}
-            size={32}
+            size={scale.avatar}
             borderColor="#FFFFFF"
           />
         </div>

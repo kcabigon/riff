@@ -18,10 +18,13 @@ import SectionHeading from "@/components/shared/SectionHeading";
 import { EyeOffIcon } from "@/components/shared/icons";
 import type { DropdownItem } from "@/components/shared/Dropdown";
 import DeletePieceModal from "@/components/profile/DeletePieceModal";
+import EditPieceDateModal from "@/components/profile/EditPieceDateModal";
 import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
+import ClubWrappedBanner from "@/components/wrapped/ClubWrappedBanner";
+import type { WrappedCard } from "@/lib/wrapped";
 import {
   getSubmittedPieces,
   hasUnreadPieces,
@@ -155,6 +158,8 @@ interface MyRiffsClientProps {
   submittedCursor: string | null;
   hasMorePastRiffs: boolean;
   pastRiffsCursor: string | null;
+  // Clubs with a Wrapped to show right now (December 1 to January 1)
+  wrapped: { year: number; clubs: WrappedCard[] } | null;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -274,6 +279,7 @@ export default function MyRiffsClient({
   submittedCursor,
   hasMorePastRiffs,
   pastRiffsCursor,
+  wrapped,
 }: MyRiffsClientProps) {
   const router = useRouter();
   const [allPieces, setAllPieces] = useState(pieces);
@@ -285,6 +291,11 @@ export default function MyRiffsClient({
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
     title: string;
+  } | null>(null);
+  const [editDateTarget, setEditDateTarget] = useState<{
+    id: string;
+    title: string;
+    displayDate: string | null;
   } | null>(null);
   const [shareTarget, setShareTarget] = useState<string | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -540,6 +551,15 @@ export default function MyRiffsClient({
     );
   };
 
+  const handleDateSaved = (pieceId: string, newIsoDate: string) => {
+    setAllPieces((prev) =>
+      prev.map((p) =>
+        p.id === pieceId ? { ...p, publishedAt: newIsoDate } : p
+      )
+    );
+    router.refresh();
+  };
+
   const renderPieceGrid = (
     list: WritingPiece[],
     variant: "draft" | "piece",
@@ -547,6 +567,15 @@ export default function MyRiffsClient({
   ) => (
     <div className={expanded ? "card-grid-expanded" : "card-grid-collapsed"}>
       {list.map((piece) => {
+        const label = pieceLabel(piece, predictedVolumeByClub);
+        const dateLabel = getPieceDisplayDate(
+          piece.publishedAt,
+          piece.riffs.map((r) => r.submittedAt)
+        );
+        const pieceHref = isPieceRevealed(piece)
+          ? `/read/${piece.id}`
+          : `/write/${piece.id}`;
+
         const menuItems: DropdownItem[] = [
           ...(isPieceRevealed(piece)
             ? [
@@ -562,6 +591,22 @@ export default function MyRiffsClient({
             label: "Edit",
             onClick: () => router.push(`/write/${piece.id}`),
           },
+          ...(variant === "piece" &&
+          piece.publishedAt !== null &&
+          piece.riffs.length === 0
+            ? [
+                {
+                  type: "action" as const,
+                  label: "Edit date",
+                  onClick: () =>
+                    setEditDateTarget({
+                      id: piece.id,
+                      title: piece.title,
+                      displayDate: dateLabel,
+                    }),
+                },
+              ]
+            : []),
           ...(piece.riffs.length > 0 && !isPieceRevealed(piece)
             ? [
                 {
@@ -591,12 +636,6 @@ export default function MyRiffsClient({
               setDeleteTarget({ id: piece.id, title: piece.title }),
           },
         ];
-
-        const label = pieceLabel(piece, predictedVolumeByClub);
-        const dateLabel = getPieceDisplayDate(
-          piece.publishedAt,
-          piece.riffs.map((r) => r.submittedAt)
-        );
 
         return (
           <div key={piece.id} style={{ minWidth: 0 }}>
@@ -667,13 +706,8 @@ export default function MyRiffsClient({
                   }}
                   isRead={true}
                   label={dateLabel ? formatSubmittedDate(dateLabel) : undefined}
-                  onClick={() =>
-                    router.push(
-                      isPieceRevealed(piece)
-                        ? `/read/${piece.id}`
-                        : `/write/${piece.id}`
-                    )
-                  }
+                  onClick={() => router.push(pieceHref)}
+                  prefetchHref={pieceHref}
                 />
               )}
             </div>
@@ -734,6 +768,18 @@ export default function MyRiffsClient({
         />
       )}
 
+      {editDateTarget && (
+        <EditPieceDateModal
+          pieceId={editDateTarget.id}
+          pieceTitle={editDateTarget.title}
+          currentDate={editDateTarget.displayDate}
+          onClose={() => setEditDateTarget(null)}
+          onSaved={(newIsoDate) =>
+            handleDateSaved(editDateTarget.id, newIsoDate)
+          }
+        />
+      )}
+
       {shareTarget &&
         (() => {
           const piece = allPieces.find((p) => p.id === shareTarget);
@@ -781,6 +827,29 @@ export default function MyRiffsClient({
             padding: "32px 0 64px",
           }}
         >
+          {wrapped && (
+            <SectionColumn maxWidth={FEED_WIDTH}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "20px",
+                }}
+              >
+                {wrapped.clubs.map((club) => (
+                  <ClubWrappedBanner
+                    key={club.id}
+                    clubId={club.id}
+                    clubName={club.name}
+                    bannerImage={club.bannerImage}
+                    covers={club.covers}
+                    year={wrapped.year}
+                  />
+                ))}
+              </div>
+            </SectionColumn>
+          )}
+
           {/* Friends — anyone you've shared a club or riff with, plus the
               "+" tile to invite someone new via a piece. Shown once there's
               either an existing friend to display or a revealed piece to

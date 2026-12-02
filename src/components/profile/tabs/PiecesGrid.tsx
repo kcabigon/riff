@@ -15,6 +15,7 @@ export interface Piece {
   viewerHasAccess: boolean;
   isPublic: boolean;
   publicShareId: string | null;
+  canEditDate: boolean;
   displayDate: string | null;
 }
 
@@ -59,6 +60,7 @@ export default function PiecesGrid({
   onDelete,
   onShare,
   onHide,
+  onEditDate,
 }: {
   pieces: Piece[];
   isOwnProfile: boolean;
@@ -66,6 +68,11 @@ export default function PiecesGrid({
   onDelete: (id: string, title: string | null) => void;
   onShare: (pieceId: string) => void;
   onHide: (pieceId: string) => void;
+  onEditDate: (piece: {
+    id: string;
+    title: string | null;
+    displayDate: string | null;
+  }) => void;
 }) {
   const router = useRouter();
 
@@ -84,6 +91,20 @@ export default function PiecesGrid({
       label: "Edit",
       onClick: () => router.push(`/write/${piece.id}`),
     },
+    ...(piece.canEditDate && piece.displayDate
+      ? [
+          {
+            type: "action" as const,
+            label: "Edit date",
+            onClick: () =>
+              onEditDate({
+                id: piece.id,
+                title: piece.title,
+                displayDate: piece.displayDate,
+              }),
+          },
+        ]
+      : []),
     {
       type: "action",
       label: "Hide",
@@ -117,20 +138,18 @@ export default function PiecesGrid({
       <div className="pieces-grid">
         {pieces.map((piece) => {
           const isLocked = !piece.isRevealed && !piece.isPublic;
-          const handleClick = !piece.isRevealed
+          const href = !piece.isRevealed
             ? isOwnProfile
-              ? () => router.push(`/write/${piece.id}`)
+              ? `/write/${piece.id}`
               : piece.isPublic
-                ? () => router.push(`/p/${piece.id}`)
+                ? `/p/${piece.id}`
                 : undefined
             : isOwnProfile || piece.viewerHasAccess
-              ? () =>
-                  router.push(
-                    `/read/${piece.id}?from=profile&userId=${profileUserId}`
-                  )
+              ? `/read/${piece.id}?from=profile&userId=${profileUserId}`
               : piece.isPublic
-                ? () => router.push(`/p/${piece.id}`)
+                ? `/p/${piece.id}`
                 : undefined;
+          const handleClick = href ? () => router.push(href) : undefined;
 
           return (
             <div key={piece.id} style={{ position: "relative" }}>
@@ -168,6 +187,7 @@ export default function PiecesGrid({
                     : undefined
                 }
                 onClick={handleClick}
+                prefetchHref={href}
               />
             </div>
           );

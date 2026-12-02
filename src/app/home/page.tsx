@@ -9,6 +9,7 @@ import {
   serializeRiff,
 } from "@/lib/home-data";
 import MyRiffsClient from "./MyRiffsClient";
+import { clubsWithWrapped } from "@/lib/wrapped";
 
 // Matches MyRiffsClient's DRAFTS_CAP/PIECES_CAP/PAST_RIFFS_CAP — only this
 // many of each are fetched up front; "View all" fetches the rest from
@@ -36,6 +37,7 @@ export default async function MyRiffsPage() {
     standaloneDraftCount,
     revealedPiece,
     joinableRiffs,
+    wrapped,
   ] = await Promise.all([
     // ACTIVE + REVEALED only — this set stays naturally small (people tend
     // to read soon after reveal), so it's fetched in full. COMPLETED riffs
@@ -113,6 +115,8 @@ export default async function MyRiffsPage() {
       },
       include: RIFF_INCLUDE,
     }),
+    // Clubs with a Wrapped to show right now (December 1 to January 1)
+    clubsWithWrapped(userId),
   ]);
 
   if (!user) redirect("/login");
@@ -161,7 +165,9 @@ export default async function MyRiffsPage() {
           where: {
             userId,
             riffId: { in: riffIds },
-            ...(ownPieceIds.length > 0 && { pieceId: { notIn: ownPieceIds } }),
+            ...(ownPieceIds.length > 0 && {
+              pieceId: { notIn: ownPieceIds },
+            }),
           },
           select: { riffId: true, pieceId: true },
         })
@@ -271,6 +277,7 @@ export default async function MyRiffsPage() {
       submittedCursor={submittedPage.nextCursor}
       hasMorePastRiffs={pastRiffsPage.hasMore}
       pastRiffsCursor={pastRiffsPage.nextCursor}
+      wrapped={wrapped}
     />
   );
 }

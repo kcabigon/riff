@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
 import { friendOfWhere } from "@/lib/friends";
+import { parsePieceDateInput } from "@/lib/riff-utils";
 
 // GET /api/pieces/[id] - Get piece details
 export async function GET(
@@ -74,11 +75,17 @@ export async function PATCH(
   try {
     const user = await requireAuth();
     const { id: pieceId } = await params;
-    const { title, content, excerpt } = await req.json();
+    const { title, content, excerpt, displayDate } = await req.json();
 
     // Check if user is the author
     const piece = await prisma.piece.findUnique({
       where: { id: pieceId },
+      include: {
+        riffs: {
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
 
     if (!piece) {
@@ -107,6 +114,28 @@ export async function PATCH(
       );
     }
 
+    let parsedDisplayDate: Date | undefined;
+    if (displayDate !== undefined) {
+      const parsed = parsePieceDateInput(displayDate);
+      if (!parsed) {
+        return NextResponse.json(
+          { error: "Please choose a valid date in the past or today" },
+          { status: 400 }
+        );
+      }
+      // Preserve riff submission timestamps (used for reading order and riff
+      // history) — only standalone finished pieces can edit publishedAt here.
+      if (piece.riffs.length > 0 || piece.publishedAt === null) {
+        return NextResponse.json(
+          {
+            error: "Only standalone finished pieces can have their date edited",
+          },
+          { status: 400 }
+        );
+      }
+      parsedDisplayDate = parsed;
+    }
+
     // Update piece
     const updatedPiece = await prisma.piece.update({
       where: { id: pieceId },
@@ -116,6 +145,7 @@ export async function PATCH(
         ...(excerpt !== undefined && {
           currentExcerpt: excerpt?.trim() || null,
         }),
+        ...(parsedDisplayDate && { publishedAt: parsedDisplayDate }),
       },
       include: {
         author: {
@@ -132,6 +162,9 @@ export async function PATCH(
     return NextResponse.json({
       success: true,
       piece: updatedPiece,
+      ...(parsedDisplayDate && {
+        displayDate: parsedDisplayDate.toISOString(),
+      }),
     });
   } catch (error: any) {
     if (error.message === "Unauthorized") {

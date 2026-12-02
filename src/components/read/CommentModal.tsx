@@ -1,10 +1,20 @@
 "use client";
 
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "@/components/shared/Avatar";
 import ReplyThread, { ReplyData, ReplyThreadHandle } from "./ReplyThread";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
 import CommentButton from "./CommentButton";
+import ReactionRow from "./ReactionRow";
+import { passageKey } from "@/lib/reactions";
+import { ReactionAnchor } from "@/hooks/useCommentReactions";
 import DestructiveButton from "@/components/DestructiveButton";
 import { timeAgo } from "@/lib/timeAgo";
 import { CommentAuthor } from "@/types";
@@ -12,6 +22,7 @@ import { CommentAuthor } from "@/types";
 interface CommentData {
   id: string;
   content: string;
+  mentions?: Mention[];
   selectionStart: number | null;
   selectionEnd: number | null;
   selectedText: string;
@@ -32,14 +43,23 @@ interface CommentModalProps {
   authorColorMap: Record<string, string>;
   onClose: () => void;
   onDelete: (commentId: string) => void;
-  onUpdate: (commentId: string, newContent: string) => Promise<void>;
+  onUpdate: (
+    commentId: string,
+    newContent: string,
+    mentions: Mention[]
+  ) => Promise<void>;
   onReplyAdded: (commentId: string, reply: ReplyData) => void;
   onReplyUpdated: (
     commentId: string,
     replyId: string,
-    newContent: string
+    newContent: string,
+    mentions: Mention[]
   ) => void;
   onReplyDeleted: (commentId: string, replyId: string) => void;
+  // Reaction groups keyed by their lead comment's id (see lib/reactions)
+  reactionGroups?: Record<string, CommentData[]>;
+  onReact?: (anchor: ReactionAnchor, emoji: string) => void;
+  onUnreact?: (removeIds: string[], remainingIds: string[]) => void;
 }
 
 export default function CommentModal({
@@ -56,13 +76,18 @@ export default function CommentModal({
   onReplyAdded,
   onReplyUpdated,
   onReplyDeleted,
+  reactionGroups = {},
+  onReact,
+  onUnreact,
 }: CommentModalProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
-  const [editContent, setEditContent] = useState("");
+  const editDraft = useMentionDraft();
+  const { clear: clearEdit } = editDraft;
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [replyText, setReplyText] = useState("");
+  const mentionDraft = useMentionDraft();
+  const { text: replyText, clear: clearDraft } = mentionDraft;
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
   const [isEditingReply, setIsEditingReply] = useState(false);
@@ -83,10 +108,11 @@ export default function CommentModal({
   });
   const scrollRef = useRef<HTMLDivElement>(null);
   const keyboardTriggerRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const replyTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
+  const replyTextareaRef = useRef<HTMLElement>(null);
   const replyAbortRef = useRef<AbortController | null>(null);
   const replyThreadRef = useRef<ReplyThreadHandle>(null);
+  const comment = comments[currentIndex] ?? null;
   const trimmedReplyText = replyText.trim();
 
   useEffect(() => {
@@ -119,7 +145,7 @@ export default function CommentModal({
   // Re-check when content changes (replies added/deleted, navigation)
   useEffect(() => {
     requestAnimationFrame(checkOverflow);
-  }, [comments[currentIndex]?.replies, currentIndex, checkOverflow]);
+  }, [comment?.replies, currentIndex, checkOverflow]);
 
   // When a reply textarea is focused or a reply is being edited, iOS fires a
   // scroll-to-focus on the page even though the textarea is inside a
@@ -187,34 +213,32 @@ export default function CommentModal({
     };
   }, [isEditing, replyFocused, isEditingReply]);
 
-  // Expand textarea to full content height when edit mode opens, then
-  // transfer focus from the hidden keyboard trigger input to the textarea
+  // When edit mode opens, transfer focus from the hidden keyboard trigger
+  // input to the edit box (it grows with its content on its own)
   useEffect(() => {
-    if (!isEditing || !textareaRef.current) return;
-    const el = textareaRef.current;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-    setTimeout(() => {
-      el.focus({ preventScroll: true });
+    if (!isEditing) return;
+    const timer = setTimeout(() => {
+      textareaRef.current?.focus({ preventScroll: true });
     }, 100);
+    return () => clearTimeout(timer);
   }, [isEditing]);
 
   const isOpen = comments.length > 0;
-  const comment = comments[currentIndex] ?? null;
   const hasMultiple = comments.length > 1;
+  const reactionMembers = comment ? reactionGroups[comment.id] : undefined;
 
   // Reset per-card state when navigating between comments
   useEffect(() => {
     setIsEditing(false);
-    setEditContent(comment?.content ?? "");
+    clearEdit();
     setConfirmingDelete(false);
     setIsEditingReply(false);
     setIsConfirmingReplyDelete(false);
-    setReplyText("");
+    clearDraft();
     if (replyTextareaRef.current)
       replyTextareaRef.current.style.height = "auto";
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [currentIndex, comment?.id]);
+  }, [currentIndex, comment?.id, clearDraft, clearEdit]);
 
   // Fix 3: only reset index when which parent comments are shown changes,
   // not when reply data within them changes (e.g. reply added/edited/deleted)
@@ -241,7 +265,8 @@ export default function CommentModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: trimmedReplyText,
+          content: replyText,
+          mentions: mentionDraft.mentions,
           pieceId,
           riffId,
           clubId,
@@ -254,12 +279,13 @@ export default function CommentModal({
         onReplyAdded(comment.id, {
           id: created.id,
           content: created.content,
+          mentions: created.mentions,
           authorId: created.authorId,
           createdAt: created.createdAt,
           updatedAt: created.updatedAt,
           author: created.author,
         });
-        setReplyText("");
+        clearDraft();
         if (replyTextareaRef.current)
           replyTextareaRef.current.style.height = "auto";
       }
@@ -274,11 +300,12 @@ export default function CommentModal({
 
   const handleSave = async () => {
     if (!comment) return;
-    const trimmed = editContent.trim();
-    if (!trimmed) return;
+    // Sent untrimmed: mention positions count from the start of this text,
+    // and the server trims both together.
+    if (!editDraft.text.trim()) return;
     setSaving(true);
     try {
-      await onUpdate(comment.id, trimmed);
+      await onUpdate(comment.id, editDraft.text, editDraft.mentions);
       setIsEditing(false);
     } finally {
       setSaving(false);
@@ -358,168 +385,196 @@ export default function CommentModal({
               minHeight: 0,
             }}
           >
-            {comment && (
-              <>
-                {/* Header */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    marginBottom: "12px",
-                  }}
-                >
-                  <Avatar user={comment.author} size={32} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <span
-                      style={{
-                        fontFamily: "var(--font-dm-sans)",
-                        fontSize: "13px",
-                        fontWeight: 500,
-                        color: "#000000",
-                      }}
-                    >
-                      {comment.author.name ||
-                        comment.author.username ||
-                        "Unknown"}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: "var(--font-dm-sans)",
-                        fontSize: "11px",
-                        fontWeight: 300,
-                        color: "#808080",
-                        marginLeft: "8px",
-                      }}
-                    >
-                      {timeAgo(comment.createdAt)}
-                    </span>
-                  </div>
-                  {comment.authorId === currentUserId && !isEditing && (
-                    <ThreeDotButton
-                      variant="light"
-                      align="right"
-                      size="sm"
-                      items={[
-                        {
-                          type: "action",
-                          label: "Edit",
-                          onClick: () => {
-                            keyboardTriggerRef.current?.focus();
-                            setEditContent(comment.content);
-                            setIsEditing(true);
-                          },
-                        },
-                        {
-                          type: "action",
-                          label: "Delete",
-                          color: "#DC2626",
-                          onClick: () => setConfirmingDelete(true),
-                        },
-                      ]}
-                    />
-                  )}
-                </div>
-
-                <p
-                  style={{
-                    fontFamily: "var(--font-playfair)",
-                    fontSize: "13px",
-                    color: "#808080",
-                    margin: "0 0 8px 0",
-                    fontStyle: "italic",
-                    borderLeft: `2px solid ${authorColorMap[comment.authorId] ?? "#01EFFC"}`,
-                    paddingLeft: "8px",
-                    overflowWrap: "break-word",
-                  }}
-                >
-                  {comment.selectedText}
-                </p>
-
-                {isEditing ? (
-                  <textarea
-                    value={editContent}
-                    onChange={(e) => {
-                      setEditContent(e.target.value);
-                      e.target.style.height = "auto";
-                      e.target.style.height = `${e.target.scrollHeight}px`;
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
-                        handleSave();
-                      if (e.key === "Escape") {
-                        setEditContent(comment.content);
-                        setIsEditing(false);
-                      }
-                    }}
-                    ref={textareaRef}
-                    rows={3}
+            {comment && reactionMembers ? (
+              <ReactionRow
+                // By passage, not the lead reaction's id: taking back the
+                // first reaction hands the lead to the next one, and keying
+                // by id would replay the row's opening motion
+                key={passageKey(comment.selectionStart, comment.selectedText)}
+                variant="modal"
+                members={reactionMembers}
+                currentUserId={currentUserId}
+                onReact={(emoji) => onReact?.(comment, emoji)}
+                onUnreact={(removeIds, remainingIds) =>
+                  onUnreact?.(removeIds, remainingIds)
+                }
+                color={authorColorMap[comment.authorId] ?? "#01EFFC"}
+                quote={comment.selectedText}
+              />
+            ) : (
+              comment && (
+                <>
+                  {/* Header */}
+                  <div
                     style={{
-                      width: "100%",
-                      resize: "none",
-                      overflow: "hidden",
-                      border: "1px solid #E6E6E6",
-                      padding: "6px 8px",
-                      fontFamily: "var(--font-dm-sans)",
-                      fontSize: "16px", // must stay 16px — iOS zooms on inputs < 16px
-                      lineHeight: 1.6,
-                      outline: "none",
-                      boxSizing: "border-box",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      marginBottom: "12px",
                     }}
-                  />
-                ) : (
+                  >
+                    <Avatar user={comment.author} size={32} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <span
+                        style={{
+                          fontFamily: "var(--font-dm-sans)",
+                          fontSize: "13px",
+                          fontWeight: 500,
+                          color: "#000000",
+                        }}
+                      >
+                        {comment.author.name ||
+                          comment.author.username ||
+                          "Unknown"}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: "var(--font-dm-sans)",
+                          fontSize: "11px",
+                          fontWeight: 300,
+                          color: "#808080",
+                          marginLeft: "8px",
+                        }}
+                      >
+                        {timeAgo(comment.createdAt)}
+                      </span>
+                    </div>
+                    {comment.authorId === currentUserId && !isEditing && (
+                      <ThreeDotButton
+                        variant="light"
+                        align="right"
+                        size="sm"
+                        items={[
+                          {
+                            type: "action",
+                            label: "Edit",
+                            onClick: () => {
+                              keyboardTriggerRef.current?.focus();
+                              editDraft.update({
+                                text: comment.content,
+                                mentions: comment.mentions ?? [],
+                              });
+                              setIsEditing(true);
+                            },
+                          },
+                          {
+                            type: "action",
+                            label: "Delete",
+                            color: "#DC2626",
+                            onClick: () => setConfirmingDelete(true),
+                          },
+                        ]}
+                      />
+                    )}
+                  </div>
+
                   <p
                     style={{
-                      fontFamily: "var(--font-dm-sans)",
+                      fontFamily: "var(--font-playfair)",
                       fontSize: "13px",
-                      fontWeight: 300,
-                      color: "#000000",
-                      margin: 0,
-                      lineHeight: 1.6,
-                      whiteSpace: "pre-wrap",
+                      color: "#808080",
+                      margin: "0 0 8px 0",
+                      fontStyle: "italic",
+                      borderLeft: `2px solid ${authorColorMap[comment.authorId] ?? "#01EFFC"}`,
+                      paddingLeft: "8px",
                       overflowWrap: "break-word",
                     }}
                   >
-                    {comment.content}
+                    {comment.selectedText}
                   </p>
-                )}
 
-                {/* Replies list — compose input is pinned below the scroll area */}
-                {comment.replies.length > 0 && (
-                  <div
-                    style={{
-                      marginTop: "12px",
-                      borderTop: "1px solid #E6E6E6",
-                      paddingTop: "12px",
-                    }}
-                  >
-                    <ReplyThread
-                      ref={replyThreadRef}
-                      replies={comment.replies}
-                      parentId={comment.id}
+                  {isEditing ? (
+                    <MentionComposer
+                      draft={editDraft}
                       pieceId={pieceId}
                       riffId={riffId}
-                      clubId={clubId}
-                      currentUser={currentUser}
-                      onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
-                      onReplyUpdated={(replyId, newContent) =>
-                        onReplyUpdated(comment.id, replyId, newContent)
-                      }
-                      onReplyDeleted={(replyId) =>
-                        onReplyDeleted(comment.id, replyId)
-                      }
-                      onReplyEditStart={() => setIsEditingReply(true)}
-                      onReplyEditEnd={() => setIsEditingReply(false)}
-                      onReplyDeleteStart={() =>
-                        setIsConfirmingReplyDelete(true)
-                      }
-                      onReplyDeleteEnd={() => setIsConfirmingReplyDelete(false)}
-                      hideCompose
-                      isComposing={!!trimmedReplyText}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
+                          handleSave();
+                        if (e.key === "Escape") setIsEditing(false);
+                      }}
+                      ref={textareaRef}
+                      placeholder="Edit comment… Type @ to mention someone"
+                      rows={3}
+                      style={{
+                        width: "100%",
+                        resize: "none",
+                        overflow: "hidden",
+                        border: "1px solid #E6E6E6",
+                        padding: "6px 8px",
+                        fontFamily: "var(--font-dm-sans)",
+                        fontSize: "16px", // must stay 16px — iOS zooms on inputs < 16px
+                        lineHeight: 1.6,
+                        outline: "none",
+                        boxSizing: "border-box",
+                      }}
                     />
-                  </div>
-                )}
-              </>
+                  ) : (
+                    <p
+                      style={{
+                        fontFamily: "var(--font-dm-sans)",
+                        fontSize: "13px",
+                        fontWeight: 300,
+                        color: "#000000",
+                        margin: 0,
+                        lineHeight: 1.6,
+                        whiteSpace: "pre-wrap",
+                        overflowWrap: "break-word",
+                      }}
+                    >
+                      <CommentText
+                        text={comment.content}
+                        mentions={comment.mentions}
+                      />
+                    </p>
+                  )}
+
+                  {/* Replies list — compose input is pinned below the scroll area */}
+                  {comment.replies.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: "12px",
+                        borderTop: "1px solid #E6E6E6",
+                        paddingTop: "12px",
+                      }}
+                    >
+                      <ReplyThread
+                        ref={replyThreadRef}
+                        replies={comment.replies}
+                        parentId={comment.id}
+                        pieceId={pieceId}
+                        riffId={riffId}
+                        clubId={clubId}
+                        currentUser={currentUser}
+                        onReplyAdded={(reply) =>
+                          onReplyAdded(comment.id, reply)
+                        }
+                        onReplyUpdated={(replyId, newContent, mentions) =>
+                          onReplyUpdated(
+                            comment.id,
+                            replyId,
+                            newContent,
+                            mentions
+                          )
+                        }
+                        onReplyDeleted={(replyId) =>
+                          onReplyDeleted(comment.id, replyId)
+                        }
+                        onReplyEditStart={() => setIsEditingReply(true)}
+                        onReplyEditEnd={() => setIsEditingReply(false)}
+                        onReplyDeleteStart={() =>
+                          setIsConfirmingReplyDelete(true)
+                        }
+                        onReplyDeleteEnd={() =>
+                          setIsConfirmingReplyDelete(false)
+                        }
+                        hideCompose
+                        isComposing={!!trimmedReplyText}
+                      />
+                    </div>
+                  )}
+                </>
+              )
             )}
           </div>
 
@@ -548,6 +603,7 @@ export default function CommentModal({
 
         {/* Sticky compose — hidden during parent/reply editing or delete confirmation */}
         {comment &&
+          !reactionMembers &&
           !isEditing &&
           !isEditingReply &&
           !isConfirmingReplyDelete && (
@@ -568,28 +624,18 @@ export default function CommentModal({
               >
                 <Avatar user={currentUser} size={32} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <textarea
+                  <MentionComposer
+                    draft={mentionDraft}
+                    pieceId={pieceId}
+                    riffId={riffId}
                     ref={replyTextareaRef}
-                    value={replyText}
                     onFocus={() => setReplyFocused(true)}
                     onBlur={() => setReplyFocused(false)}
-                    onChange={(e) => {
-                      setReplyText(e.target.value);
-                      const MAX_H = 156; // 6 lines × 16px × 1.5 + 12px padding
-                      e.target.style.overflow =
-                        e.target.scrollHeight > MAX_H ? "auto" : "hidden";
-                      e.target.style.height = `${Math.min(e.target.scrollHeight, MAX_H)}px`;
-                      requestAnimationFrame(() => {
-                        if (scrollRef.current)
-                          scrollRef.current.scrollTop =
-                            scrollRef.current.scrollHeight;
-                      });
-                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                         handleReplySubmit();
                     }}
-                    placeholder="Reply..."
+                    placeholder="Reply… Type @ to mention someone"
                     rows={1}
                     style={{
                       width: "100%",
@@ -616,7 +662,7 @@ export default function CommentModal({
                     >
                       <button
                         onClick={() => {
-                          setReplyText("");
+                          clearDraft();
                           if (replyTextareaRef.current)
                             replyTextareaRef.current.style.height = "auto";
                           onClose();
@@ -758,10 +804,7 @@ export default function CommentModal({
             {isEditing ? (
               <>
                 <button
-                  onClick={() => {
-                    setEditContent(comment.content);
-                    setIsEditing(false);
-                  }}
+                  onClick={() => setIsEditing(false)}
                   style={{
                     background: "none",
                     border: "none",
@@ -776,7 +819,7 @@ export default function CommentModal({
                 </button>
                 <CommentButton
                   onClick={handleSave}
-                  disabled={saving || !editContent.trim()}
+                  disabled={saving || !editDraft.text.trim()}
                   loading={saving}
                 >
                   Save

@@ -1,10 +1,24 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "@/components/shared/Avatar";
+import AvatarStack from "@/components/shared/AvatarStack";
 import CommentButton from "@/components/read/CommentButton";
 import { relativeTime } from "@/lib/timeAgo";
+import {
+  groupReactions,
+  isReaction,
+  reactorNames,
+  summarizeReactions,
+} from "@/lib/reactions";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 
 interface ReadPiece {
@@ -16,6 +30,7 @@ interface ReadPiece {
 interface FeedReply {
   id: string;
   content: string;
+  mentions?: Mention[];
   createdAt: string;
   author: { id: string; name: string | null; avatarUrl: string | null };
 }
@@ -23,8 +38,10 @@ interface FeedReply {
 interface FeedComment {
   id: string;
   content: string;
+  mentions?: Mention[];
   createdAt: string;
   selectedText: string | null;
+  selectionStart: number | null;
   isNew: boolean;
   isOwnPiece: boolean;
   author: { id: string; name: string | null; avatarUrl: string | null };
@@ -37,6 +54,62 @@ interface CurrentUser {
   name: string | null;
   username?: string | null;
   avatarUrl: string | null;
+}
+
+// One card in the feed: a comment, or every reaction left on one passage.
+// `reactions` is set (earliest first) only when a passage has two or more.
+interface FeedItem {
+  comment: FeedComment;
+  reactions?: FeedComment[];
+}
+
+// The most reactors a grouped card shows as avatars; the names list everyone
+const MAX_REACTOR_AVATARS = 3;
+
+function itemActivity(item: FeedItem): number {
+  if (!item.reactions) return latestActivity(item.comment);
+  return Math.max(
+    ...item.reactions.map((r) => new Date(r.createdAt).getTime())
+  );
+}
+
+// Folds the reactions on one passage into a single card, the way the read page
+// shows them as one sticker. The card sits where the newest of them would.
+// Grouped per piece: two pieces can share a passage position and wording.
+function toFeedItems(comments: FeedComment[]): FeedItem[] {
+  const byPiece = new Map<string, FeedComment[]>();
+  for (const c of comments) {
+    const list = byPiece.get(c.piece.id) ?? [];
+    list.push(c);
+    byPiece.set(c.piece.id, list);
+  }
+
+  const grouped = new Map<string, FeedComment[]>();
+  const folded = new Set<string>();
+  for (const list of byPiece.values()) {
+    // Only reactions that still know where they sit. Editing a piece clears
+    // the position of a comment whose quote no longer appears exactly once,
+    // so two reactions on separate "Again."s would otherwise look like one
+    // passage. Those stay as their own cards.
+    const { groups } = groupReactions(
+      list
+        .filter((c) => c.selectionStart !== null)
+        .map((c) => ({ ...c, selectedText: c.selectedText ?? "" }))
+    );
+    for (const [leadId, members] of Object.entries(groups)) {
+      if (members.length < 2) continue;
+      grouped.set(
+        leadId,
+        members.map((m) => list.find((c) => c.id === m.id)!)
+      );
+      for (const m of members.slice(1)) folded.add(m.id);
+    }
+  }
+
+  return comments
+    .filter((c) => !folded.has(c.id))
+    .map((c) => ({ comment: c, reactions: grouped.get(c.id) }))
+    .sort((a, b) => itemActivity(b) - itemActivity(a));
 }
 
 function latestActivity(comment: FeedComment): number {
@@ -69,10 +142,11 @@ export default function ActivityFeed({
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [replyText, setReplyText] = useState("");
+  const mentionDraft = useMentionDraft();
+  const { text: replyText } = mentionDraft;
   const [replyError, setReplyError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     fetch(`/api/riffs/${riffId}/comments`)
@@ -124,13 +198,16 @@ export default function ActivityFeed({
         c.piece.id === comment.piece.id ? { ...c, isNew: false } : c
       )
     );
+    // Reactions take no replies, same as on the read page: clicking one
+    // still marks it seen, but opens no reply box
+    if (isReaction(comment.content)) return;
     setReplyingTo(comment.id);
-    setReplyText("");
+    mentionDraft.clear();
   };
 
   const closeReply = () => {
     setReplyingTo(null);
-    setReplyText("");
+    mentionDraft.clear();
     setReplyError(null);
   };
 
@@ -143,7 +220,8 @@ export default function ActivityFeed({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: trimmed,
+          content: replyText,
+          mentions: mentionDraft.mentions,
           pieceId: comment.piece.id,
           riffId,
           clubId,
@@ -155,6 +233,7 @@ export default function ActivityFeed({
         const reply: FeedReply = {
           id: newReply.id,
           content: newReply.content,
+          mentions: newReply.mentions,
           createdAt: newReply.createdAt,
           author: newReply.author,
         };
@@ -177,6 +256,9 @@ export default function ActivityFeed({
       setSubmitting(false);
     }
   };
+
+  const items = useMemo(() => toFeedItems(comments), [comments]);
+  const viewerId = currentUser?.id ?? "";
 
   const subLabel =
     !loading && !fetchError && comments.length === 0
@@ -260,11 +342,40 @@ export default function ActivityFeed({
       {/* Comment list */}
       {!loading && comments.length > 0 && (
         <>
-          {comments.map((comment, i) => {
+          {items.map((item, i) => {
+            const { comment, reactions } = item;
             const firstName = comment.author.name?.split(" ")[0] ?? "Someone";
             const pieceTitle = comment.piece.title || "Untitled";
             const isReplying = replyingTo === comment.id;
-            const { isNew, isOwnPiece } = comment;
+            const { isOwnPiece } = comment;
+            const isNew = reactions
+              ? reactions.some((r) => r.isNew)
+              : comment.isNew;
+            // For a grouped card: one entry per emoji, and everyone who
+            // reacted for the avatars and the names
+            const summaries = reactions
+              ? summarizeReactions(
+                  reactions.map((r) => ({
+                    id: r.id,
+                    content: r.content,
+                    authorId: r.author.id,
+                    author: { ...r.author, username: null },
+                  })),
+                  viewerId
+                )
+              : [];
+            const reactors = reactions
+              ? reactions
+                  .map((r) => ({ ...r.author, username: null }))
+                  .filter(
+                    (a, idx, all) => all.findIndex((b) => b.id === a.id) === idx
+                  )
+                  // The viewer first, matching the "You, …" in the names
+                  .sort(
+                    (a, b) =>
+                      Number(b.id === viewerId) - Number(a.id === viewerId)
+                  )
+              : [];
             const dotColor = isNew ? "#00FF66" : isOwnPiece ? "#EECF01" : null;
             const borderColor = isNew
               ? "#00FF66"
@@ -280,7 +391,8 @@ export default function ActivityFeed({
                   paddingTop: i === 0 ? "0" : "20px",
                   paddingBottom: "20px",
                   borderBottom: "1px solid #E6E6E6",
-                  cursor: "pointer",
+                  // A reaction opens no reply box, so nothing to point at
+                  cursor: isReaction(comment.content) ? "default" : "pointer",
                 }}
               >
                 {/* Author row */}
@@ -297,18 +409,28 @@ export default function ActivityFeed({
                       display: "flex",
                       alignItems: "center",
                       gap: "8px",
+                      // Lets a long list of reactors wrap, not push the time out
+                      minWidth: 0,
                     }}
                   >
-                    <Avatar
-                      user={{
-                        id: comment.author.id,
-                        name: comment.author.name,
-                        username: null,
-                        avatarUrl: comment.author.avatarUrl,
-                      }}
-                      size={32}
-                      borderColor="#000000"
-                    />
+                    {reactions ? (
+                      <AvatarStack
+                        users={reactors.slice(0, MAX_REACTOR_AVATARS)}
+                        size={32}
+                        style={{ flexShrink: 0 }}
+                      />
+                    ) : (
+                      <Avatar
+                        user={{
+                          id: comment.author.id,
+                          name: comment.author.name,
+                          username: null,
+                          avatarUrl: comment.author.avatarUrl,
+                        }}
+                        size={32}
+                        borderColor="#000000"
+                      />
+                    )}
                     <span
                       style={{
                         fontFamily: "var(--font-dm-sans)",
@@ -317,7 +439,7 @@ export default function ActivityFeed({
                         color: "#000000",
                       }}
                     >
-                      {firstName}
+                      {reactions ? reactorNames(reactors, viewerId) : firstName}
                     </span>
                     {dotColor && (
                       <span
@@ -338,9 +460,16 @@ export default function ActivityFeed({
                       fontSize: "12px",
                       fontWeight: 300,
                       color: "#808080",
+                      flexShrink: 0,
+                      marginLeft: "8px",
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    {relativeTime(comment.createdAt)}
+                    {relativeTime(
+                      reactions
+                        ? new Date(itemActivity(item)).toISOString()
+                        : comment.createdAt
+                    )}
                   </span>
                 </div>
 
@@ -393,21 +522,71 @@ export default function ActivityFeed({
                   )}
                 </div>
 
-                {/* Comment text */}
-                <p
-                  style={{
-                    fontFamily: "var(--font-dm-sans)",
-                    fontSize: "14px",
-                    fontWeight: 300,
-                    color: "#000000",
-                    margin: "0 0 0 0",
-                    lineHeight: 1.6,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-word",
-                  }}
-                >
-                  {comment.content}
-                </p>
+                {/* Comment text, or the passage's reactions on one line */}
+                {reactions ? (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "baseline",
+                      columnGap: "16px",
+                      rowGap: "4px",
+                    }}
+                  >
+                    {summaries.map((s) => (
+                      <span
+                        key={s.emoji}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "baseline",
+                          gap: "8px",
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: "14px",
+                            lineHeight: 1.6,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {s.emoji}
+                        </span>
+                        {/* With one emoji, or one person, the names above
+                            already say who */}
+                        {summaries.length > 1 && reactors.length > 1 && (
+                          <span
+                            style={{
+                              fontFamily: "var(--font-dm-sans)",
+                              fontSize: "12px",
+                              fontWeight: 300,
+                              color: "#808080",
+                            }}
+                          >
+                            {reactorNames(s.authors, viewerId)}
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p
+                    style={{
+                      fontFamily: "var(--font-dm-sans)",
+                      fontSize: "14px",
+                      fontWeight: 300,
+                      color: "#000000",
+                      margin: "0 0 0 0",
+                      lineHeight: 1.6,
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    <CommentText
+                      text={comment.content}
+                      mentions={comment.mentions}
+                    />
+                  </p>
+                )}
 
                 {/* Threaded replies */}
                 {comment.replies.length > 0 && (
@@ -486,7 +665,10 @@ export default function ActivityFeed({
                               wordBreak: "break-word",
                             }}
                           >
-                            {reply.content}
+                            <CommentText
+                              text={reply.content}
+                              mentions={reply.mentions}
+                            />
                           </p>
                         </div>
                       );
@@ -516,20 +698,17 @@ export default function ActivityFeed({
                       borderColor="#000000"
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <textarea
+                      <MentionComposer
+                        draft={mentionDraft}
+                        pieceId={comment.piece.id}
+                        riffId={riffId}
                         ref={textareaRef}
-                        value={replyText}
-                        onChange={(e) => {
-                          setReplyText(e.target.value);
-                          e.target.style.height = "auto";
-                          e.target.style.height = `${e.target.scrollHeight}px`;
-                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                             handleSubmitReply(comment);
                           if (e.key === "Escape") closeReply();
                         }}
-                        placeholder="Reply..."
+                        placeholder="Reply… Type @ to mention someone"
                         rows={1}
                         style={{
                           width: "100%",

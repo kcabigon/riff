@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
+import { parsePieceDateInput } from "@/lib/riff-utils";
 
 // PATCH /api/pieces/[id]/publish - Publish a riff-less draft (set publishedAt)
 export async function PATCH(
@@ -15,14 +16,28 @@ export async function PATCH(
 
     let publishDate = new Date();
     if (publishedAt) {
-      const parsed = new Date(publishedAt);
-      if (isNaN(parsed.getTime())) {
-        return NextResponse.json(
-          { error: "Invalid publish date" },
-          { status: 400 }
-        );
+      if (
+        typeof publishedAt === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(publishedAt.trim())
+      ) {
+        const dateOnly = parsePieceDateInput(publishedAt);
+        if (!dateOnly) {
+          return NextResponse.json(
+            { error: "Invalid publish date" },
+            { status: 400 }
+          );
+        }
+        publishDate = dateOnly;
+      } else {
+        const parsed = new Date(publishedAt);
+        if (isNaN(parsed.getTime())) {
+          return NextResponse.json(
+            { error: "Invalid publish date" },
+            { status: 400 }
+          );
+        }
+        publishDate = parsed;
       }
-      publishDate = parsed;
     }
 
     const piece = await prisma.piece.findUnique({

@@ -14,12 +14,18 @@ interface DraftCardProps {
     dueDate: string | null;
   };
   onClick: () => void;
+  /** Page onClick opens, so it can start loading on hover. */
+  prefetchHref?: string;
 }
 
-export default function DraftCard({ piece, onClick }: DraftCardProps) {
+export default function DraftCard({
+  piece,
+  onClick,
+  prefetchHref,
+}: DraftCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const { isPressed, isPending, triggerPending, pointerHandlers } =
-    useTapFeedback();
+    useTapFeedback({ prefetchHref });
   const showPressed = isPressed || isPending;
 
   return (

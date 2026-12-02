@@ -110,6 +110,9 @@ export default async function ProfilePageRoute({
             riff: { select: { status: true } },
           },
         },
+        _count: {
+          select: { riffs: true },
+        },
         newShares: {
           where: { shareType: "PUBLIC" },
           select: { id: true },
@@ -143,6 +146,7 @@ export default async function ProfilePageRoute({
     viewerHasAccess,
     isPublic: p.newShares.length > 0,
     publicShareId: p.newShares[0]?.id ?? null,
+    canEditDate: p.publishedAt !== null && p._count.riffs === 0,
     displayDate: getPieceDisplayDate(
       p.publishedAt,
       p.riffs.map((r) => r.submittedAt)
