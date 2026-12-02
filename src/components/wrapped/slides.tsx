@@ -862,10 +862,13 @@ export function buildSlides(
               </div>
               <Small color={MUTED}>responded · {counts(first)}</Small>
               <div style={{ marginTop: 12 }}>
+                {/* Wraps to a second row on phones, where the column
+                    beside the cover is too narrow for everyone */}
                 <AvatarStack
                   users={responders(first.responderIds)}
                   size={32}
                   borderColor={WHITE}
+                  style={{ flexWrap: "wrap", rowGap: 4 }}
                 />
               </div>
             </div>
