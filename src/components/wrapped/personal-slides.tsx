@@ -205,7 +205,7 @@ export function buildPersonalSlides(
                   >
                     {s.name}
                   </span>
-                  <Small color={mine ? MUTED : DIMMED}>{s.range}</Small>
+                  {mine && <Small color={MUTED}>{s.range}</Small>}
                 </li>
               );
             })}
