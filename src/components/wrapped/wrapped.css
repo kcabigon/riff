@@ -250,3 +250,92 @@
     box-shadow: 8px 8px 0 0 var(--shadow, #000000);
   }
 }
+
+/* The club page's Wrapped band: holds each palette color, then wipes in the next
+   from the right (green, cyan, yellow, orange, pink, purple, around
+   again). The strip is seven band-widths wide, the first color repeated at
+   the end so the loop is seamless; text turns white on pink and purple. */
+.wr-band {
+  color: #000000;
+  background-color: #00ff66;
+  background-image: linear-gradient(
+    90deg,
+    #00ff66 0% 14.29%,
+    #01effc 14.29% 28.57%,
+    #eecf01 28.57% 42.86%,
+    #ff6b35 42.86% 57.14%,
+    #c01582 57.14% 71.43%,
+    #955cb5 71.43% 85.71%,
+    #00ff66 85.71% 100%
+  );
+  background-size: 700% 100%;
+  animation: wr-band 12s linear infinite;
+}
+.wr-band:hover {
+  animation-play-state: paused;
+  background-image: none;
+  background-color: #000000;
+  color: #00ff66;
+}
+
+@keyframes wr-band {
+  0% {
+    background-position: 0% 0;
+    color: #000000;
+  }
+  12.5% {
+    background-position: 0% 0;
+    color: #000000;
+  }
+  16.67% {
+    background-position: 16.67% 0;
+    color: #000000;
+  }
+  29.17% {
+    background-position: 16.67% 0;
+    color: #000000;
+  }
+  33.33% {
+    background-position: 33.33% 0;
+    color: #000000;
+  }
+  45.83% {
+    background-position: 33.33% 0;
+    color: #000000;
+  }
+  50% {
+    background-position: 50% 0;
+    color: #000000;
+  }
+  62.5% {
+    background-position: 50% 0;
+    color: #000000;
+  }
+  66.67% {
+    background-position: 66.67% 0;
+    color: #ffffff;
+  }
+  79.17% {
+    background-position: 66.67% 0;
+    color: #ffffff;
+  }
+  83.33% {
+    background-position: 83.33% 0;
+    color: #ffffff;
+  }
+  95.83% {
+    background-position: 83.33% 0;
+    color: #ffffff;
+  }
+  100% {
+    background-position: 100% 0;
+    color: #000000;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-band {
+    animation: none;
+    background-image: none;
+  }
+}

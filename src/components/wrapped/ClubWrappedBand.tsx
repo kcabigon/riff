@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import "./wrapped.css";
 
-// The club page's way into Wrapped: a slim full-width green band right under
-// the club header, like the old Jams band. EQ bars nod to the soundtrack;
-// hover flips it to black.
+// The club page's way into Wrapped: a slim full-width band right under the
+// club header, like the old Jams band, wiping through the Riff palette (the
+// colors and text color live in .wr-band). EQ bars nod to the soundtrack;
+// hover holds it on black.
 export default function ClubWrappedBand({
   clubId,
   year,
@@ -16,24 +17,18 @@ export default function ClubWrappedBand({
   year: number;
   style?: CSSProperties;
 }) {
-  const [hovered, setHovered] = useState(false);
-  const ink = hovered ? "#00FF66" : "#000000";
-
   return (
     <Link
       href={`/clubs/${clubId}/wrapped`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      className="wr-band"
       style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         gap: 10,
         height: 40,
-        background: hovered ? "#000000" : "#00FF66",
         borderBottom: "2px solid #000000",
         textDecoration: "none",
-        transition: "background 150ms ease",
         ...style,
       }}
     >
@@ -45,7 +40,7 @@ export default function ClubWrappedBand({
           <span
             key={bar}
             className="wr-eq"
-            style={{ width: 2, height: 12, background: ink }}
+            style={{ width: 2, height: 12, background: "currentColor" }}
           />
         ))}
       </span>
@@ -53,7 +48,6 @@ export default function ClubWrappedBand({
         style={{
           fontFamily: "var(--font-dm-serif-text)",
           fontSize: "16px",
-          color: ink,
           whiteSpace: "nowrap",
         }}
       >
@@ -64,7 +58,6 @@ export default function ClubWrappedBand({
         style={{
           fontFamily: "var(--font-dm-sans)",
           fontSize: "16px",
-          color: ink,
         }}
       >
         →
