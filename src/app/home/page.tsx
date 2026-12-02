@@ -115,7 +115,7 @@ export default async function MyRiffsPage() {
       },
       include: RIFF_INCLUDE,
     }),
-    // Clubs with a Wrapped to show right now (December and January)
+    // Clubs with a Wrapped to show right now (December 1 to January 1)
     clubsWithWrapped(userId),
   ]);
 

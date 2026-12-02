@@ -18,7 +18,7 @@ const WRAPPED_MIN_RIFFS = 3;
 // half second or so, nobody sees past this many)
 const MAX_MOSAIC_IMAGES = 150;
 
-// Wrapped shows from December 1 through January 31 and covers the calendar
+// Wrapped shows from December 1 through January 1 and covers the calendar
 // year that's ending. Outside production it's always on, for building it.
 // Riff's dates are Pacific time, so the season and the year are too (servers
 // run in UTC, where a Dec 31 evening deadline is already January)
@@ -26,14 +26,16 @@ const PACIFIC = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
   year: "numeric",
   month: "numeric",
+  day: "numeric",
 });
 
 function wrappedYearFor(now: Date = new Date()): number | null {
   const parts = PACIFIC.formatToParts(now);
   const year = Number(parts.find((p) => p.type === "year")!.value);
   const month = Number(parts.find((p) => p.type === "month")!.value); // 1–12
+  const day = Number(parts.find((p) => p.type === "day")!.value);
   if (month === 12) return year;
-  if (month === 1) return year - 1;
+  if (month === 1 && day === 1) return year - 1;
   if (!isProduction()) return year;
   return null;
 }

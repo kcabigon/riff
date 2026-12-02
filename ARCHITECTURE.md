@@ -73,7 +73,7 @@ A private essay-sharing platform for creative communities. People write together
 
 **Club Wrapped**
 - A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) of the year's riffs, pieces, totals, the words the club used most, top writers, most comments dropped, longest and most-discussed pieces, Lines of the Year, riff of the year, reading, who read whom, better late than never (late submissions), images, Spotify songs from pieces, and a link to the current riff
-- Shows December 1 – January 31 for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`ClubWrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
+- Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`ClubWrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
 - The intro opens on a full-screen wall of the club's images that tile in and swap (`FullScreenWall`, sharing `useTileSwap` with the Images slide and the Home card). Every other slide sits on the club's banner, darkened, with one palette accent per slide (its highlighter label, highlights and card shadows); Lines of the Year (one per writer) are paragraphs: each highlight is placed in the paragraph that holds it, the paragraph the most different people responded to wins, and the slide shows as much of it as fits (`passage.tsx`), underlining the most-highlighted part, over the piece's cover. Most discussed ranks pieces by how many different people responded, not how many comments. It reuses the app's own cards: `PieceCard` for covers (with a `size` option) and `CompletedRiffCard` for the year's riffs (with an `interactive={false}` display variant)
 - Stats are worked out live from existing tables in `src/lib/wrapped.ts` (no schema). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap.
 
@@ -216,7 +216,7 @@ src/lib/
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
 ├── reactions.ts               # The five emoji reactions; groups them by passage for stickers, the margin and the riff feed
-├── wrapped.ts                 # Club Wrapped: getClubWrapped() stats, clubsWithWrapped(), the Dec–Jan window
+├── wrapped.ts                 # Club Wrapped: getClubWrapped() stats, clubsWithWrapped(), the Dec 1–Jan 1 window
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
 ├── comment-notifications.ts   # Daily comment digest job

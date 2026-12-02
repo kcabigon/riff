@@ -158,7 +158,7 @@ interface MyRiffsClientProps {
   submittedCursor: string | null;
   hasMorePastRiffs: boolean;
   pastRiffsCursor: string | null;
-  // Clubs with a Wrapped to show right now (December and January)
+  // Clubs with a Wrapped to show right now (December 1 to January 1)
   wrapped: { year: number; clubs: WrappedCard[] } | null;
 }
 
