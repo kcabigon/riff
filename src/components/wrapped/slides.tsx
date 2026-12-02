@@ -82,13 +82,15 @@ function Tag({
   text,
   accent,
   d = 0,
+  gap = 16,
 }: {
   text: string;
   accent: string;
   d?: number;
+  gap?: number; // space below the tag
 }) {
   return (
-    <div className="wr-rise" style={{ ...delay(d), marginBottom: 16 }}>
+    <div className="wr-rise" style={{ ...delay(d), marginBottom: gap }}>
       <Tagline
         text={text.toUpperCase()}
         color={accent}
@@ -1596,7 +1598,7 @@ function SummaryCard({
           </>
         )}
         <div style={{ position: "relative" }}>
-          <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
+          <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} gap={10} />
           <div
             style={{
               fontFamily: "var(--font-dm-serif-text)",
