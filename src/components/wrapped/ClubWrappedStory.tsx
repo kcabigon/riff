@@ -12,6 +12,23 @@ import { createWrappedAudio, type WrappedAudio } from "./wrapped-audio";
 import "./wrapped.css";
 
 const MUTE_KEY = "riff-wrapped-muted";
+
+// The mute choice persists in localStorage, which can throw when a browser
+// blocks site storage; then it just isn't remembered
+function readMuted(): boolean {
+  try {
+    return window.localStorage.getItem(MUTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveMuted(muted: boolean) {
+  try {
+    window.localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+  } catch {
+    // not remembered; fine
+  }
+}
 // Taps in this share of the width (from the left) go back
 const BACK_ZONE = 0.3;
 // How far a finger has to travel sideways to count as a swipe
@@ -36,7 +53,7 @@ export default function ClubWrappedStory({
   const audioRef = useRef<WrappedAudio | null>(null);
 
   useEffect(() => {
-    setMuted(window.localStorage.getItem(MUTE_KEY) === "1");
+    setMuted(readMuted());
   }, []);
 
   const sound = useMemo<SlideSound>(
@@ -86,13 +103,13 @@ export default function ClubWrappedStory({
   const go = useCallback(
     (delta: number) => {
       ensureAudio();
-      setIndex((i) => {
-        const next = Math.max(0, Math.min(slides.length - 1, i + delta));
-        if (next !== i) audioRef.current?.slideChange();
-        return next;
-      });
+      // Worked out here, not in a state updater (React may run those twice)
+      const next = Math.max(0, Math.min(slides.length - 1, index + delta));
+      if (next === index) return;
+      audioRef.current?.slideChange();
+      setIndex(next);
     },
-    [ensureAudio, slides.length]
+    [ensureAudio, slides.length, index]
   );
 
   useEffect(() => {
@@ -155,7 +172,7 @@ export default function ClubWrappedStory({
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
-    window.localStorage.setItem(MUTE_KEY, next ? "1" : "0");
+    saveMuted(next);
     if (!next && !audioRef.current) {
       audioRef.current = createWrappedAudio();
       audioRef.current?.setScene(slide.energy, slide.mood);

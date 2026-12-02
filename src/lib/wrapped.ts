@@ -20,13 +20,26 @@ const MAX_MOSAIC_IMAGES = 150;
 
 // Wrapped shows from December 1 through January 31 and covers the calendar
 // year that's ending. Outside production it's always on, for building it.
+// Riff's dates are Pacific time, so the season and the year are too (servers
+// run in UTC, where a Dec 31 evening deadline is already January)
+const PACIFIC = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles",
+  year: "numeric",
+  month: "numeric",
+});
+
 function wrappedYearFor(now: Date = new Date()): number | null {
-  const month = now.getMonth(); // 0 = January
-  if (month === 11) return now.getFullYear();
-  if (month === 0) return now.getFullYear() - 1;
-  if (!isProduction()) return now.getFullYear();
+  const parts = PACIFIC.formatToParts(now);
+  const year = Number(parts.find((p) => p.type === "year")!.value);
+  const month = Number(parts.find((p) => p.type === "month")!.value); // 1–12
+  if (month === 12) return year;
+  if (month === 1) return year - 1;
+  if (!isProduction()) return year;
   return null;
 }
+
+// Midnight on January 1 in Pacific time (always PST, UTC−8, in January)
+const pacificNewYear = (year: number) => new Date(Date.UTC(year, 0, 1, 8));
 
 // The riffs a year's Wrapped counts: revealed (or completed), with their
 // deadline in that year. One definition, so Home's card and the story can
@@ -34,7 +47,7 @@ function wrappedYearFor(now: Date = new Date()): number | null {
 function wrappedRiffWhere(year: number): Prisma.RiffWhereInput {
   return {
     status: { in: ["REVEALED", "COMPLETED"] },
-    deadline: { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) },
+    deadline: { gte: pacificNewYear(year), lt: pacificNewYear(year + 1) },
   };
 }
 
@@ -394,6 +407,15 @@ export async function getClubWrapped(
           parentId: true,
           selectedText: true,
           selectionStart: true,
+          author: {
+            select: {
+              id: true,
+              name: true,
+              firstName: true,
+              username: true,
+              avatarUrl: true,
+            },
+          },
         },
       }),
       prisma.pieceRead.findMany({
@@ -431,6 +453,9 @@ export async function getClubWrapped(
   };
   club.members.forEach((m) => addPerson(m.user));
   riffs.forEach((r) => r.pieces.forEach((p) => addPerson(p.piece.author)));
+  // Commenters too: a friend of a writer, or someone who has since left the
+  // club, can still top Most comments or Who read whom
+  comments.forEach((c) => addPerson(c.author));
 
   // Pieces, once each, in riff order. Their HTML is kept apart, since only
   // the server reads it.
@@ -493,7 +518,9 @@ export async function getClubWrapped(
     } else {
       commentTotal++;
       bump(pieceComments, c.pieceId);
-      bump(commentsBy, c.authorId);
+      // Writers replying on their own pieces don't count toward Most
+      // comments (their samples are from other people's pieces too)
+      if (c.authorId !== author) bump(commentsBy, c.authorId);
     }
     if (c.riffId) bump(riffResponses, c.riffId);
     if (c.authorId === author) continue;
@@ -587,14 +614,16 @@ export async function getClubWrapped(
   // Better late than never: pieces turned in after their riff's deadline
   const lateBy = new Map<string, number>();
   const latePieces: ClubWrapped["late"]["pieces"] = [];
+  const lateSeen = new Set<string>();
   for (const r of riffs) {
     if (!r.deadline) continue;
     for (const pr of r.pieces) {
-      if (!pr.submittedAt) continue;
+      if (!pr.submittedAt || lateSeen.has(pr.piece.id)) continue;
       const minutesLate = Math.floor(
         (pr.submittedAt.getTime() - r.deadline.getTime()) / 60000
       );
       if (minutesLate <= 0) continue;
+      lateSeen.add(pr.piece.id);
       bump(lateBy, pr.piece.authorId);
       latePieces.push({
         pieceId: pr.piece.id,

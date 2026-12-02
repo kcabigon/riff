@@ -246,6 +246,14 @@ export function createWrappedAudio(): WrappedAudio | null {
 
   const schedule = () => {
     if (ctx.state === "closed") return;
+    // Background tabs throttle this timer to about once a second (or less).
+    // Skip the notes that time passed by rather than playing them all at once
+    // on the way back.
+    if (nextTime < ctx.currentTime) {
+      const behind = Math.ceil((ctx.currentTime - nextTime) / SIXTEENTH);
+      nextTime += behind * SIXTEENTH;
+      step += behind;
+    }
     while (nextTime < ctx.currentTime + 0.15) {
       const s = step % 16;
       const t = nextTime;

@@ -229,6 +229,13 @@ export function useTileSwap(
     );
   }, [images, capacity]);
 
+  // The latest slots, so a swap can be worked out outside the state updater
+  // (React may run updaters twice, which would skip images)
+  const slotsRef = useRef(slots);
+  useEffect(() => {
+    slotsRef.current = slots;
+  }, [slots]);
+
   useEffect(() => {
     if (!capacity || images.length <= capacity) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -236,25 +243,23 @@ export function useTileSwap(
     let lastSlot = -1;
     let timer = 0;
     const swap = () => {
-      if (!document.hidden) {
-        setSlots((current) => {
-          if (!current.length) return current;
-          const shown = new Set(current.map((s) => s.src));
-          let src = images[next % images.length];
-          for (
-            let tries = 0;
-            shown.has(src) && tries < images.length;
-            tries++
-          ) {
-            next++;
-            src = images[next % images.length];
-          }
+      const current = slotsRef.current;
+      if (!document.hidden && current.length) {
+        const shown = new Set(current.map((s) => s.src));
+        let src = images[next % images.length];
+        for (let tries = 0; shown.has(src) && tries < images.length; tries++) {
           next++;
-          let slot = Math.floor(Math.random() * current.length);
-          if (slot === lastSlot) slot = (slot + 1) % current.length;
-          lastSlot = slot;
-          return current.map((s, i) => (i === slot ? { src, prev: s.src } : s));
-        });
+          src = images[next % images.length];
+        }
+        next++;
+        let slot = Math.floor(Math.random() * current.length);
+        if (slot === lastSlot) slot = (slot + 1) % current.length;
+        lastSlot = slot;
+        const updated = current.map((s, i) =>
+          i === slot ? { src, prev: s.src } : s
+        );
+        slotsRef.current = updated;
+        setSlots(updated);
       }
       timer = window.setTimeout(
         swap,
