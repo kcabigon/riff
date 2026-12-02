@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import Tagline from "@/components/Tagline";
 
-// Home's way into a club's Wrapped (the only one): the club's own banner,
-// darkened like the story itself, with a "Riff Wrapped" lockup up top and the
-// year and club name below. The whole card is the link; its
+// Home's way into a club's Wrapped: the club's own banner, darkened like the
+// story itself, with the club name over it. The whole card is the link; its
 // shadow goes from green to cyan on hover, like the app's CTAs.
 export default function ClubWrappedBanner({
   clubId,
@@ -67,39 +66,14 @@ export default function ClubWrappedBanner({
           inset: 0,
           padding: 24,
           display: "flex",
-          flexDirection: "column",
+          alignItems: "flex-end",
           justifyContent: "space-between",
           gap: 16,
         }}
       >
-        {/* "Riff Wrapped": the Riff wordmark (its palette-stacked shadow,
-            white-outlined for dark backgrounds) and the word Wrapped */}
-        <div
-          aria-label="Riff Wrapped"
-          style={{ display: "flex", alignItems: "flex-end", gap: 10 }}
-        >
-          <Image
-            src="/images/riff_wordmark_white_outline.svg"
-            alt=""
-            width={76}
-            height={50}
-          />
-          <span
-            aria-hidden="true"
-            style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "32px",
-              lineHeight: 1,
-              color: "#FFFFFF",
-              paddingBottom: 14,
-            }}
-          >
-            Wrapped
-          </span>
-        </div>
         <div style={{ minWidth: 0 }}>
           <Tagline
-            text={`${year}`}
+            text={`${year} WRAPPED`}
             color="#00FF66"
             textColor="#000000"
             width="fit"
