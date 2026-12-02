@@ -820,8 +820,8 @@ export async function getClubWrapped(
   };
 }
 
-// The most covers a Home card shows
-const CARD_COVERS = 24;
+// The most covers a Home card cycles through
+const CARD_COVERS = 60;
 
 // Cheap check for the entry points: which of these clubs have a Wrapped right
 // now (enough revealed riffs in this year), with what the Home cards show.

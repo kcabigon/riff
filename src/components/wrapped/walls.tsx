@@ -157,9 +157,64 @@ function scatter(i: number) {
   return x - Math.floor(x);
 }
 
-interface Slot {
+export interface Slot {
   src: string;
   prev: string | null; // what it showed before, left underneath as it fades
+}
+
+// A grid of `capacity` tiles over a list of images. With fewer images than
+// tiles they repeat to fill it; with more, one tile at a time swaps to the
+// next image not on screen, at uneven intervals, working through them all.
+// Shared by the Images slide and Home's Wrapped card.
+export function useTileSwap(
+  images: string[],
+  capacity: number,
+  startMs = SWAP_START_MS
+): Slot[] {
+  const [slots, setSlots] = useState<Slot[]>([]);
+
+  useEffect(() => {
+    setSlots(
+      images.length && capacity
+        ? Array.from({ length: capacity }, (_, i) => ({
+            src: images[i % images.length],
+            prev: null,
+          }))
+        : []
+    );
+  }, [images, capacity]);
+
+  useEffect(() => {
+    if (!capacity || images.length <= capacity) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let next = capacity;
+    let lastSlot = -1;
+    let timer = 0;
+    const swap = () => {
+      setSlots((current) => {
+        if (!current.length) return current;
+        const shown = new Set(current.map((s) => s.src));
+        let src = images[next % images.length];
+        for (let tries = 0; shown.has(src) && tries < images.length; tries++) {
+          next++;
+          src = images[next % images.length];
+        }
+        next++;
+        let slot = Math.floor(Math.random() * current.length);
+        if (slot === lastSlot) slot = (slot + 1) % current.length;
+        lastSlot = slot;
+        return current.map((s, i) => (i === slot ? { src, prev: s.src } : s));
+      });
+      timer = window.setTimeout(
+        swap,
+        SWAP_MIN_MS + Math.random() * (SWAP_MAX_MS - SWAP_MIN_MS)
+      );
+    };
+    timer = window.setTimeout(swap, startMs);
+    return () => window.clearTimeout(timer);
+  }, [capacity, images, startMs]);
+
+  return slots;
 }
 
 export function ImageMosaic({ images }: { images: string[] }) {
@@ -167,7 +222,6 @@ export function ImageMosaic({ images }: { images: string[] }) {
   const [grid, setGrid] = useState<{ cols: number; capacity: number } | null>(
     null
   );
-  const [slots, setSlots] = useState<Slot[]>([]);
 
   // Fit the grid to the space: columns from the width, rows from the height
   useLayoutEffect(() => {
@@ -188,44 +242,13 @@ export function ImageMosaic({ images }: { images: string[] }) {
       );
       const capacity = Math.min(images.length, cols * rows);
       setGrid({ cols, capacity });
-      setSlots(images.slice(0, capacity).map((src) => ({ src, prev: null })));
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [images]);
 
-  // More images than tiles: swap one tile at a time, at uneven intervals,
-  // to the next image not on screen
-  const capacity = grid?.capacity ?? 0;
-  useEffect(() => {
-    if (!capacity || images.length <= capacity) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let next = capacity;
-    let lastSlot = -1;
-    let timer = 0;
-    const swap = () => {
-      setSlots((current) => {
-        const shown = new Set(current.map((s) => s.src));
-        let src = images[next % images.length];
-        for (let tries = 0; shown.has(src) && tries < images.length; tries++) {
-          next++;
-          src = images[next % images.length];
-        }
-        next++;
-        let slot = Math.floor(Math.random() * current.length);
-        if (slot === lastSlot) slot = (slot + 1) % current.length;
-        lastSlot = slot;
-        return current.map((s, i) => (i === slot ? { src, prev: s.src } : s));
-      });
-      timer = window.setTimeout(
-        swap,
-        SWAP_MIN_MS + Math.random() * (SWAP_MAX_MS - SWAP_MIN_MS)
-      );
-    };
-    timer = window.setTimeout(swap, SWAP_START_MS);
-    return () => window.clearTimeout(timer);
-  }, [capacity, images]);
+  const slots = useTileSwap(images, grid?.capacity ?? 0);
 
   return (
     // Wider than the text column (up to 880px) so big tiles still come in

@@ -4,6 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import Tagline from "@/components/Tagline";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useTileSwap } from "./walls";
+import "./wrapped.css";
 
 // Home's way into a club's Wrapped: a mosaic of the covers the club wrote
 // that year (or its banner, if it has too few), darkened like the story
@@ -11,8 +14,7 @@ import Tagline from "@/components/Tagline";
 // shadow goes from green to cyan on hover, like the app's CTAs.
 // A club needs this many covers for the mosaic; with fewer, its banner
 const MIN_COVERS = 6;
-// Enough tiles to cover the widest card (two rows of about ten)
-const TILES = 24;
+const NO_COVERS: string[] = [];
 
 export default function ClubWrappedBanner({
   clubId,
@@ -28,6 +30,11 @@ export default function ClubWrappedBanner({
   year: number;
 }) {
   const [hovered, setHovered] = useState(false);
+  const phone = useMediaQuery("(max-width: 767px)");
+  const columns = phone ? 4 : 8;
+  const useMosaic = covers.length >= MIN_COVERS;
+  // Two rows: 16 tiles on desktop, 8 on phones
+  const slots = useTileSwap(useMosaic ? covers : NO_COVERS, columns * 2, 1500);
   const accent = hovered ? "#01EFFC" : "#00FF66";
 
   return (
@@ -38,8 +45,8 @@ export default function ClubWrappedBanner({
       style={{
         position: "relative",
         display: "block",
-        aspectRatio: "3 / 1",
-        minHeight: 160,
+        aspectRatio: useMosaic ? undefined : "3 / 1",
+        minHeight: useMosaic ? undefined : 160,
         overflow: "hidden",
         background: "#000000",
         border: "2px solid #000000",
@@ -48,39 +55,54 @@ export default function ClubWrappedBanner({
         transition: "box-shadow 150ms ease",
       }}
     >
-      {covers.length >= MIN_COVERS ? (
-        // The club's year of covers, tiled at their 4:5 shape (repeated
-        // to fill wide cards), zooming slightly on hover
+      {useMosaic ? (
+        // The club's year of covers at their 4:5 shape, 8 across on desktop
+        // and 4 on phones, two rows; the grid sets the card's height. Tiles
+        // swap to the rest of the covers like the Images slide.
         <div
           aria-hidden="true"
           style={{
-            position: "absolute",
-            inset: 0,
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(72px, 1fr))",
+            gridTemplateColumns: `repeat(${columns}, 1fr)`,
             gap: 2,
             background: "#000000",
             transform: hovered ? "scale(1.04)" : "none",
             transition: "transform 400ms ease",
           }}
         >
-          {Array.from(
-            { length: TILES },
-            (_, i) => covers[i % covers.length]
-          ).map((src, i) => (
+          {slots.map((slot, i) => (
             <div
-              // the same cover can repeat, so the position is the key
+              // The slot stays; only the cover inside it changes
               // eslint-disable-next-line react/no-array-index-key
               key={i}
-              style={{ position: "relative", aspectRatio: "4 / 5" }}
+              style={{
+                position: "relative",
+                aspectRatio: "4 / 5",
+                overflow: "hidden",
+              }}
             >
-              <Image
-                src={src}
-                alt=""
-                fill
-                sizes="96px"
-                style={{ objectFit: "cover" }}
-              />
+              {slot.prev && (
+                <Image
+                  src={slot.prev}
+                  alt=""
+                  fill
+                  sizes="96px"
+                  style={{ objectFit: "cover" }}
+                />
+              )}
+              <div
+                key={slot.src}
+                className={slot.prev ? "wr-swap" : undefined}
+                style={{ position: "absolute", inset: 0 }}
+              >
+                <Image
+                  src={slot.src}
+                  alt=""
+                  fill
+                  sizes="96px"
+                  style={{ objectFit: "cover" }}
+                />
+              </div>
             </div>
           ))}
         </div>
