@@ -243,8 +243,10 @@
   background-size: 700% 100%;
   animation: wr-band 12s linear infinite;
 }
+/* Hover stops the cycle (not pauses it: a paused animation would keep
+   setting the text color, leaving black text on the black hover) */
 .wr-band:hover {
-  animation-play-state: paused;
+  animation: none;
   background-image: none;
   background-color: #000000;
   color: #00ff66;
