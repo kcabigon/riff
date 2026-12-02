@@ -91,7 +91,7 @@ export interface ClubWrapped {
     count: number;
     samples: { text: string; pieceTitle: string; pieceAuthorId: string }[];
   }[];
-  longestPieces: (WrappedPiece & { opening: string })[]; // opening: its first lines
+  longestPieces: WrappedPiece[];
   mostDiscussed: (WrappedPiece & {
     people: number; // different people who commented or reacted
     responderIds: string[];
@@ -208,21 +208,6 @@ function findParagraph(
 function clip(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max).replace(/\s+\S*$/, "")}…`;
-}
-
-// A piece's first sentence or two (about 180 characters), for quoting
-function openingOf(html: string): string {
-  const first = paragraphsOf(html).find((p) => p.text.trim().length > 0);
-  if (!first) return "";
-  const sentences = first.text.trim().match(/[^.!?…]+[.!?…]+["”’)]*\s*/g) ?? [
-    first.text.trim(),
-  ];
-  let opening = "";
-  for (const sentence of sentences) {
-    if (opening && (opening + sentence).length > 180) break;
-    opening += sentence;
-  }
-  return clip(opening.trim(), 220);
 }
 
 function topCounts(
@@ -756,7 +741,7 @@ export async function getClubWrapped(
     longestPieces: [...allPieces]
       .sort((a, b) => b.wordCount - a.wordCount)
       .slice(0, 3)
-      .map((p) => ({ ...stripHtml(p), opening: openingOf(p.html) })),
+      .map(stripHtml),
     mostDiscussed: discussed,
     lines,
     topPrompt,

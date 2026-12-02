@@ -729,9 +729,8 @@ export function buildSlides(
   });
 
   // 7. Longest pieces: each one a bar cut from its own cover, as long as its
-  // word count, and the opening lines of the longest
+  // word count
   if (w.longestPieces.length > 0) {
-    const first = w.longestPieces[0];
     slides.push({
       key: "longest",
       accent: ACCENTS.orange,
@@ -745,31 +744,6 @@ export function buildSlides(
             person={person}
             accent={ACCENTS.orange}
           />
-          {first.opening && (
-            <div
-              className="wr-rise"
-              style={{
-                ...delay(1500),
-                marginTop: 32,
-                paddingLeft: 16,
-                borderLeft: `2px solid ${ACCENTS.orange}`,
-              }}
-            >
-              <Small bold color={MUTED}>
-                HOW {first.title.toUpperCase()} OPENS
-              </Small>
-              <p
-                style={{
-                  margin: "8px 0 0",
-                  fontFamily: "var(--font-dm-serif-text)",
-                  fontSize: "20px",
-                  lineHeight: 1.4,
-                }}
-              >
-                “{first.opening}”
-              </p>
-            </div>
-          )}
         </>
       ),
     });
@@ -1449,7 +1423,7 @@ function LengthBars({
                   "--d": `${300 + i * 250}ms`,
                   position: "relative",
                   width: `${Math.max(38, (p.wordCount / longest) * 100)}%`,
-                  height: i === 0 ? 72 : 56,
+                  height: i === 0 ? 120 : 96,
                   border: "2px solid #000000",
                   boxShadow: `6px 6px 0 0 ${accent}`,
                   background: "#808080",
