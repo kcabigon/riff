@@ -384,6 +384,14 @@ function Section({
   );
 }
 
+// A small stable number per word, for mixing the cloud's order
+function wordHash(word: string): number {
+  let h = 7;
+  for (let i = 0; i < word.length; i++)
+    h = (h * 31 + word.charCodeAt(i)) % 9973;
+  return h;
+}
+
 function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -571,6 +579,62 @@ export function buildSlides(
       </>
     ),
   });
+
+  // 5b. The words you all used most: right after the word count, the words
+  // themselves. The top one big, the rest as a cloud sized by use.
+  if (w.topWords.length >= 5) {
+    const [lead, ...ranked] = w.topWords;
+    // Mixed (the same way every time) so big and small words share lines,
+    // like a cloud rather than a ranked list
+    const cloud = [...ranked].sort(
+      (a, b) => wordHash(a.word) - wordHash(b.word)
+    );
+    const most = ranked[0]?.count ?? 1;
+    const least = ranked[ranked.length - 1]?.count ?? 1;
+    slides.push({
+      key: "top-words",
+      accent: ACCENTS.pink,
+      energy: 0.7,
+      content: (
+        <>
+          <Tag text="Most used words" accent={ACCENTS.pink} />
+          <Big>{lead.word}</Big>
+          <Caption d={250}>came up {plural(lead.count, "time")}.</Caption>
+          <div
+            style={{
+              marginTop: 32,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              gap: "4px 18px",
+            }}
+          >
+            {cloud.map((entry, i) => {
+              // 16px for the least used up to 40px for the most
+              const weight =
+                most === least ? 1 : (entry.count - least) / (most - least);
+              return (
+                <span
+                  key={entry.word}
+                  className="wr-pop"
+                  title={plural(entry.count, "time")}
+                  style={{
+                    ...delay(500 + ((i * 7) % cloud.length) * 60),
+                    fontFamily: "var(--font-dm-serif-text)",
+                    fontSize: `${Math.round(16 + weight * 24)}px`,
+                    lineHeight: 1.2,
+                    color: `rgba(255,255,255,${0.55 + weight * 0.45})`,
+                  }}
+                >
+                  {entry.word}
+                </span>
+              );
+            })}
+          </div>
+        </>
+      ),
+    });
+  }
 
   // 6. Who wrote the most: their face, their covers
   const topWords = w.mostWords[0];

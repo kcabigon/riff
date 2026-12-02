@@ -81,6 +81,9 @@ export interface ClubWrapped {
   // Leaderboards, top first
   mostPieces: { personId: string; count: number }[];
   mostWords: { personId: string; count: number }[];
+  // The words the club used most across every piece, most first (only words
+  // that turned up in at least two pieces, so one piece can't dominate)
+  topWords: { word: string; count: number }[];
   // Who left the most comments (reactions don't count), each with a few of
   // their comments to show
   mostComments: {
@@ -200,6 +203,82 @@ function findParagraph(
 function clip(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max).replace(/\s+\S*$/, "")}…`;
+}
+
+// Everyday words that would crowd out the interesting ones
+const STOP_WORDS = new Set(
+  (
+    "a about above after again against all almost also although am an and any " +
+    "are around as at back be because been before being below between both but " +
+    "by came can could did do does doing done down during each even ever every " +
+    "few for from further get gets getting go goes going gone got had has have " +
+    "having he her here hers herself him himself his how however i if in into is " +
+    "it its itself just know knew like made make makes many may me might more most " +
+    "much must my myself never new no nor not now of off often on once one only or " +
+    "other our ours ourselves out over own really said same say says see seemed " +
+    "she should since so some something still such than that the their theirs " +
+    "them themselves then there these they thing things this those though through " +
+    "to too took under until up upon us very was way we well went were what when " +
+    "where which while who whom whose why will with without would yet you your " +
+    "yours yourself yourselves im ive id ill youre youve dont didnt doesnt isnt " +
+    "wasnt arent werent cant couldnt wouldnt shouldnt wont thats theres whats " +
+    "lets let theyre weve wed two three first last gotten time times year " +
+    "day hour minute week month high low full right left place always " +
+    "everything anything nothing feel felt long big little good great best " +
+    "better specific provides another next around away bit lot lots part " +
+    "kind sure maybe yes yeah ever whole enough end start started across " +
+    "come comes coming"
+  ).split(" ")
+);
+
+function topWordsOf(
+  pieces: { id: string; html: string }[]
+): { word: string; count: number }[] {
+  const counts = new Map<string, number>();
+  const piecesWith = new Map<string, Set<string>>();
+  for (const piece of pieces) {
+    const text = paragraphsOf(piece.html)
+      .map((p) => p.text)
+      .join(" ")
+      .toLowerCase()
+      .replace(/[’‘]/g, "'");
+    for (const raw of text.match(/[a-z][a-z']*[a-z]/g) ?? []) {
+      // "dad's" counts as "dad"; "don't" becomes "dont" (a stop word)
+      const word = raw.replace(/'s$/, "").replace(/'/g, "");
+      if (
+        word.length < 3 ||
+        STOP_WORDS.has(word) ||
+        (word.endsWith("s") && STOP_WORDS.has(word.slice(0, -1)))
+      )
+        continue;
+      counts.set(word, (counts.get(word) ?? 0) + 1);
+      const seen = piecesWith.get(word) ?? new Set<string>();
+      seen.add(piece.id);
+      piecesWith.set(word, seen);
+    }
+  }
+  // A word and its plural count together, shown in whichever form the club
+  // used more ("kids" over "kid", "Dodgers" over "Dodger")
+  const shown = new Map<string, string>();
+  for (const [word, n] of [...counts.entries()]) {
+    const singular = word.endsWith("s") ? word.slice(0, -1) : null;
+    if (singular && counts.has(singular)) {
+      const singularCount = counts.get(singular)!;
+      shown.set(singular, n > singularCount ? word : singular);
+      counts.set(singular, singularCount + n);
+      counts.delete(word);
+      const into = piecesWith.get(singular)!;
+      piecesWith.get(word)?.forEach((id) => into.add(id));
+    }
+  }
+  return [...counts.entries()]
+    .filter(
+      ([word]) =>
+        !STOP_WORDS.has(word) && (piecesWith.get(word)?.size ?? 0) >= 2
+    )
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 25)
+    .map(([word, count]) => ({ word: shown.get(word) ?? word, count }));
 }
 
 function topCounts(
@@ -711,6 +790,7 @@ export async function getClubWrapped(
     pieces: allPieces.map(stripHtml),
     mostPieces: topCounts(piecesBy, 3),
     mostWords: topCounts(wordsBy, 3),
+    topWords: topWordsOf(allPieces),
     mostComments,
     longestPieces: [...allPieces]
       .sort((a, b) => b.wordCount - a.wordCount)
