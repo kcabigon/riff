@@ -16,6 +16,7 @@ import {
   soundtrackOf,
   toWrappedLine,
   toWrappedPerson,
+  topThreadOf,
   topCounts,
   type LineCandidate,
   type WrappedLine,
@@ -384,28 +385,12 @@ export async function getClubWrapped(
     ]);
   }
 
-  // A piece's biggest conversation: the top-level comment (by someone other
-  // than the writer) with the most replies, longer first on a tie
-  const topThreadOf = (pieceId: string) => {
-    const writer = authorOf(pieceId);
-    const best = (writtenByPiece.get(pieceId) ?? [])
-      .filter(({ c }) => !c.parentId && c.authorId !== writer)
-      .map(({ c, text }) => ({
-        c,
-        text,
-        replies: replyCounts.get(c.id) ?? 0,
-      }))
-      .filter((t) => t.text.length >= 12)
-      .sort(
-        (a, b) => b.replies - a.replies || b.text.length - a.text.length
-      )[0];
-    if (!best) return null;
-    return {
-      text: clip(best.text, 200),
-      authorId: best.c.authorId,
-      replies: best.replies,
-    };
-  };
+  const topThread = (pieceId: string) =>
+    topThreadOf(
+      writtenByPiece.get(pieceId) ?? [],
+      authorOf(pieceId)!,
+      replyCounts
+    );
 
   const discussed = allPieces
     .map((p) => ({
@@ -423,7 +408,7 @@ export async function getClubWrapped(
         b.comments + b.reactions - (a.comments + a.reactions)
     )
     .slice(0, 3)
-    .map((p) => ({ ...p, topThread: topThreadOf(p.id) }));
+    .map((p) => ({ ...p, topThread: topThread(p.id) }));
 
   // Lines of the Year: one per writer, their best passage
   const linesByWriter = new Map<string, LineCandidate[]>();

@@ -3,7 +3,7 @@
 // pieces: Lines of the Year, images, the soundtrack, the longest pieces.
 import { firstNameOf } from "@/lib/names";
 import { extractAllImages } from "@/lib/extract-first-image";
-import { findParagraph, spotifyEmbeds, type Paragraph } from "./text";
+import { clip, findParagraph, spotifyEmbeds, type Paragraph } from "./text";
 
 export interface WrappedPerson {
   id: string;
@@ -216,5 +216,34 @@ export function toWrappedLine(
     reactions: [...l.emoji.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([e]) => e),
+  };
+}
+
+export interface WrappedThread {
+  text: string;
+  authorId: string;
+  replies: number;
+}
+
+// A piece's biggest conversation: the top-level written comment (by someone
+// other than the writer) with the most replies, longer first on a tie
+export function topThreadOf(
+  written: {
+    c: { id: string; authorId: string; parentId: string | null };
+    text: string;
+  }[],
+  writerId: string,
+  replyCounts: Map<string, number>
+): WrappedThread | null {
+  const best = written
+    .filter(({ c }) => !c.parentId && c.authorId !== writerId)
+    .map(({ c, text }) => ({ c, text, replies: replyCounts.get(c.id) ?? 0 }))
+    .filter((t) => t.text.length >= 12)
+    .sort((a, b) => b.replies - a.replies || b.text.length - a.text.length)[0];
+  if (!best) return null;
+  return {
+    text: clip(best.text, 200),
+    authorId: best.c.authorId,
+    replies: best.replies,
   };
 }
