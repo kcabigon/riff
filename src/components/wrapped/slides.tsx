@@ -487,6 +487,10 @@ export function buildSlides(
   const memberUsers = w.members.map(avatarUserOf);
   const slides: SlideDef[] = [];
 
+  // The story follows the life of a riff: the prompts, the writing, the
+  // deadline, the reading, the responses, then what stuck. Keep new slides in
+  // the stage they belong to.
+
   // 1. Intro: the banner, barely dimmed
   slides.push({
     key: "intro",
@@ -600,47 +604,23 @@ export function buildSlides(
     ),
   });
 
-  // 5. By the numbers: two figures, equal weight
-  const responses = w.totals.comments + w.totals.reactions;
+  // 5. Words written, opening the writing half (comments get their own
+  // slide once the reading starts)
   slides.push({
-    key: "totals",
+    key: "words",
     energy: 0.85,
     content: (
       <>
         <Tag text="By the numbers" accent={ACCENTS.yellow} />
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 32,
-            marginTop: 8,
-          }}
-        >
-          {inSequence(
-            [
-              { value: w.totals.words, label: "words written", d: 150 },
-              { value: responses, label: "comments and reactions", d: 400 },
-            ],
-            350
-          ).map((figure) => (
-            <div key={figure.label}>
-              <Big color={accentText(ACCENTS.yellow)} d={figure.d}>
-                <CountUp
-                  value={figure.value}
-                  sound={sound}
-                  delayMs={figure.at}
-                  duration={figure.ms}
-                />
-              </Big>
-              <Caption d={figure.d + 150}>{figure.label}</Caption>
-            </div>
-          ))}
-        </div>
+        <Big color={accentText(ACCENTS.yellow)} d={150}>
+          <CountUp value={w.totals.words} sound={sound} />
+        </Big>
+        <Caption d={300}>words written</Caption>
       </>
     ),
   });
 
-  // 5b. The words you all used most: right after the word count, the words
+  // 6. The words you all used most: right after the word count, the words
   // themselves. The top one big, the rest as a cloud sized by use.
   if (w.topWords.length >= 5) {
     const [lead, ...ranked] = w.topWords;
@@ -695,7 +675,7 @@ export function buildSlides(
     });
   }
 
-  // 6. Who wrote the most: their face, their covers
+  // 7. Who wrote the most: their face, their covers
   const topWords = w.mostWords[0];
   if (topWords) {
     const top = person(topWords.personId);
@@ -731,7 +711,326 @@ export function buildSlides(
     });
   }
 
-  // 6b. Most comments dropped: one slide each for the top three, with a few
+  // 8. Longest pieces: each one a bar cut from its own cover, as long as its
+  // word count
+  if (w.longestPieces.length > 0) {
+    slides.push({
+      key: "longest",
+      energy: 0.5,
+      content: (
+        <>
+          <Tag text="The long reads" accent={ACCENTS.orange} />
+          <Big size="large">Longest pieces</Big>
+          <LengthBars
+            pieces={w.longestPieces}
+            person={person}
+            accent={ACCENTS.orange}
+          />
+        </>
+      ),
+    });
+  }
+
+  // 9. Images: every one
+  if (w.images.length >= 4) {
+    slides.push({
+      key: "images",
+      energy: 0.9,
+      dim: 0.9,
+      content: (
+        <>
+          <Tag text="The images" accent={ACCENTS.pink} />
+          <Big>{plural(w.totals.images, "image")}</Big>
+          <ImageMosaic images={w.images} />
+        </>
+      ),
+    });
+  }
+
+  // 10. Soundtrack: the music steps back so the tracks can play
+  if (w.soundtrack.length > 0) {
+    slides.push({
+      key: "soundtrack",
+      energy: 0.2,
+      mood: "duck",
+      content: (
+        <>
+          <Tag text="The soundtrack" accent={ACCENTS.green} />
+          <Big size="large">The songs in the club&apos;s pieces</Big>
+          <div
+            data-no-tap
+            style={{
+              marginTop: 32,
+              display: "flex",
+              flexDirection: "column",
+              gap: 16,
+            }}
+          >
+            {w.soundtrack.slice(0, 5).map((track, i) => (
+              <div
+                key={track.embedUrl}
+                className="wr-rise"
+                style={delay(300 + i * 120)}
+              >
+                <iframe
+                  src={track.embedUrl}
+                  title={`Song from ${track.pieceTitle}`}
+                  width="100%"
+                  height="80"
+                  loading="lazy"
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  style={{ border: 0, display: "block" }}
+                />
+                <Small color={MUTED}>
+                  {name(track.authorId)}, in <em>{track.pieceTitle}</em>
+                </Small>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    });
+  }
+
+  // 11. Better late than never: who turned pieces in after the deadline,
+  // and the latest of those pieces
+  if (w.late.people.length > 0) {
+    const [first, ...others] = w.late.people;
+    const procrastinator = person(first.personId);
+    slides.push({
+      key: "late",
+      energy: 0.6,
+      content: (
+        <>
+          <Tag text="Better late than never" accent={ACCENTS.green} />
+          <HeroPerson
+            person={procrastinator}
+            accent={ACCENTS.green}
+            figure={plural(first.count, "late piece")}
+          />
+          <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
+            {w.late.pieces.map((late, i) => {
+              const piece = pieceById.get(late.pieceId);
+              if (!piece) return null;
+              return (
+                <li
+                  key={late.pieceId}
+                  className="wr-rise"
+                  style={{
+                    ...delay(600 + i * 200),
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 16,
+                    padding: "12px 0",
+                    borderTop: `1px solid ${RULE}`,
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-dm-serif-text)",
+                        fontSize: "20px",
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {piece.title}
+                    </div>
+                    <Small bold>{name(late.personId)}</Small>{" "}
+                    <Small color={MUTED}>
+                      · {lateLabel(late.minutesLate)} after the deadline
+                    </Small>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          {others.length > 0 && (
+            <Caption d={1400}>
+              Also turned pieces in late:{" "}
+              {listNames(others.map((o) => `${name(o.personId)} (${o.count})`))}
+              .
+            </Caption>
+          )}
+        </>
+      ),
+    });
+  }
+
+  // 12. Reading
+  if (w.totals.reads > 0) {
+    const pct = Math.round(w.reading.rate * 100);
+    slides.push({
+      key: "reading",
+      energy: 0.7,
+      content: (
+        <>
+          <Tag text="Reading" accent={ACCENTS.purple} />
+          <Big>
+            <CountUp
+              value={pct}
+              sound={sound}
+              duration={1200}
+              format={(n) => `${n}%`}
+            />
+          </Big>
+          <Caption d={250}>
+            As a club, you all read that much of each other&apos;s pieces.
+          </Caption>
+          {/* A hard-edged bar that fills to the figure */}
+          <div
+            className="wr-rise"
+            style={{
+              ...delay(400),
+              marginTop: 32,
+              height: 24,
+              border: `2px solid ${WHITE}`,
+              position: "relative",
+            }}
+          >
+            <div
+              className="wr-fill"
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                right: `${100 - pct}%`,
+                background: ACCENTS.purple,
+              }}
+            />
+          </div>
+          {w.reading.readEverything.length > 0 && (
+            <Section label="Read every single piece" d={1700}>
+              {w.reading.readEverything.map((id) => (
+                <PersonChip key={id} person={person(id)} />
+              ))}
+            </Section>
+          )}
+        </>
+      ),
+    });
+  }
+
+  // 13. Who read whom: two faces and the line between them
+  if (w.pairs.length > 0) {
+    const top = w.pairs[0];
+    slides.push({
+      key: "pairs",
+      energy: 0.8,
+      content: (
+        <>
+          <Tag text="Who read whom" accent={ACCENTS.yellow} />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 16,
+              marginTop: 8,
+            }}
+          >
+            <div className="wr-pop" style={delay(200)}>
+              <HeroAvatar person={person(top.readerId)} ring={ACCENTS.yellow} />
+            </div>
+            <div
+              className="wr-rise"
+              style={{
+                ...delay(450),
+                flex: 1,
+                textAlign: "center",
+                fontFamily: "var(--font-dm-sans)",
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  lineHeight: 1,
+                  color: accentText(ACCENTS.yellow),
+                }}
+              >
+                {fmt(top.responses)}
+              </div>
+              <div
+                aria-hidden="true"
+                style={{
+                  height: 2,
+                  background: ACCENTS.yellow,
+                  margin: "8px 0",
+                  position: "relative",
+                }}
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    right: -2,
+                    top: -5,
+                    borderLeft: `10px solid ${ACCENTS.yellow}`,
+                    borderTop: "6px solid transparent",
+                    borderBottom: "6px solid transparent",
+                  }}
+                />
+              </div>
+              <Small color={MUTED}>comments and reactions</Small>
+            </div>
+            <div className="wr-pop" style={delay(700)}>
+              <HeroAvatar person={person(top.authorId)} ring={WHITE} />
+            </div>
+          </div>
+          <Big size="large" d={850}>
+            {name(top.readerId)} → {name(top.authorId)}
+          </Big>
+          <Caption d={950}>
+            Nobody responded to anyone more than {name(top.readerId)} did to{" "}
+            {name(top.authorId)}&apos;s pieces.
+          </Caption>
+          <ol style={{ listStyle: "none", padding: 0, margin: "24px 0 0" }}>
+            {w.pairs.slice(1).map((pair, i) => (
+              <li
+                key={`${pair.readerId}-${pair.authorId}`}
+                className="wr-rise"
+                style={{
+                  ...delay(1200 + i * 150),
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  padding: "12px 0",
+                  borderTop: `1px solid ${RULE}`,
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <PersonChip person={person(pair.readerId)} />
+                  <span aria-label="responded to">→</span>
+                  <PersonChip person={person(pair.authorId)} />
+                </span>
+                <Small color={MUTED}>{fmt(pair.responses)}</Small>
+              </li>
+            ))}
+          </ol>
+        </>
+      ),
+    });
+  }
+
+  // 14. Comments and reactions, opening the responses
+  slides.push({
+    key: "responses",
+    energy: 0.85,
+    content: (
+      <>
+        <Tag text="By the numbers" accent={ACCENTS.yellow} />
+        <Big color={accentText(ACCENTS.yellow)} d={150}>
+          <CountUp
+            value={w.totals.comments + w.totals.reactions}
+            sound={sound}
+          />
+        </Big>
+        <Caption d={300}>comments and reactions</Caption>
+      </>
+    ),
+  });
+
+  // 15. Most comments dropped: one slide each for the top three, with a few
   // of their actual comments
   const COMMENT_TAGS = [
     "Most comments dropped",
@@ -778,27 +1077,7 @@ export function buildSlides(
     });
   });
 
-  // 7. Longest pieces: each one a bar cut from its own cover, as long as its
-  // word count
-  if (w.longestPieces.length > 0) {
-    slides.push({
-      key: "longest",
-      energy: 0.5,
-      content: (
-        <>
-          <Tag text="The long reads" accent={ACCENTS.orange} />
-          <Big size="large">Longest pieces</Big>
-          <LengthBars
-            pieces={w.longestPieces}
-            person={person}
-            accent={ACCENTS.orange}
-          />
-        </>
-      ),
-    });
-  }
-
-  // 8. Most discussed: the covers, the faces of everyone who responded, and
+  // 16. Most discussed: the covers, the faces of everyone who responded, and
   // the comment that started the biggest conversation
   if (w.mostDiscussed.length > 0) {
     const [first, ...rest] = w.mostDiscussed;
@@ -943,75 +1222,7 @@ export function buildSlides(
     });
   }
 
-  // 8b. Images: every one, before the Lines of the Year
-  if (w.images.length >= 4) {
-    slides.push({
-      key: "images",
-      energy: 0.9,
-      dim: 0.9,
-      content: (
-        <>
-          <Tag text="The images" accent={ACCENTS.pink} />
-          <Big>{plural(w.totals.images, "image")}</Big>
-          <ImageMosaic images={w.images} />
-        </>
-      ),
-    });
-  }
-
-  // 9. Lines of the Year: one for every writer, each over its own piece's cover
-  w.lines.forEach((line) => {
-    slides.push({
-      key: `line-${line.pieceId}`,
-      energy: 0.15,
-      mood: "quiet",
-      backdrop: line.coverImage,
-      dim: 0.78,
-      content: (
-        <>
-          <Tag text="Lines of the year" accent={ACCENTS.yellow} />
-          <div className="wr-fade" style={{ ...delay(250), marginTop: 8 }}>
-            <FittedPassage
-              text={line.text}
-              highlight={line.highlight}
-              accent={ACCENTS.yellow}
-            />
-          </div>
-          <div
-            className="wr-rise"
-            style={{
-              ...delay(900),
-              marginTop: 32,
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-            }}
-          >
-            <PersonAvatar person={person(line.authorId)} size={40} />
-            <div>
-              <div
-                style={{
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "16px",
-                }}
-              >
-                {name(line.authorId)}
-              </div>
-              <Small color={MUTED}>
-                from <em>{line.pieceTitle}</em> ·{" "}
-                {plural(line.responses, "person", "people")} responded to this
-                passage
-                {line.reactions.length > 0 && ` ${line.reactions.join(" ")}`}
-              </Small>
-            </div>
-          </div>
-        </>
-      ),
-    });
-  });
-
-  // 10. Riff of the year: its reveal card and its numbers, counting up
+  // 17. Riff of the year: its reveal card and its numbers, counting up
   if (w.topPrompt && w.riffs.length > 1) {
     const r = w.topPrompt;
     slides.push({
@@ -1096,272 +1307,59 @@ export function buildSlides(
     });
   }
 
-  // 11. Reading
-  if (w.totals.reads > 0) {
-    const pct = Math.round(w.reading.rate * 100);
+  // 18. Lines of the Year: one for every writer, each over its own piece's cover
+  w.lines.forEach((line) => {
     slides.push({
-      key: "reading",
-      energy: 0.7,
+      key: `line-${line.pieceId}`,
+      energy: 0.15,
+      mood: "quiet",
+      backdrop: line.coverImage,
+      dim: 0.78,
       content: (
         <>
-          <Tag text="Reading" accent={ACCENTS.purple} />
-          <Big>
-            <CountUp
-              value={pct}
-              sound={sound}
-              duration={1200}
-              format={(n) => `${n}%`}
+          <Tag text="Lines of the year" accent={ACCENTS.yellow} />
+          <div className="wr-fade" style={{ ...delay(250), marginTop: 8 }}>
+            <FittedPassage
+              text={line.text}
+              highlight={line.highlight}
+              accent={ACCENTS.yellow}
             />
-          </Big>
-          <Caption d={250}>
-            As a club, you all read that much of each other&apos;s pieces.
-          </Caption>
-          {/* A hard-edged bar that fills to the figure */}
+          </div>
           <div
             className="wr-rise"
             style={{
-              ...delay(400),
+              ...delay(900),
               marginTop: 32,
-              height: 24,
-              border: `2px solid ${WHITE}`,
-              position: "relative",
-            }}
-          >
-            <div
-              className="wr-fill"
-              style={{
-                position: "absolute",
-                top: 0,
-                bottom: 0,
-                left: 0,
-                right: `${100 - pct}%`,
-                background: ACCENTS.purple,
-              }}
-            />
-          </div>
-          {w.reading.readEverything.length > 0 && (
-            <Section label="Read every single piece" d={1700}>
-              {w.reading.readEverything.map((id) => (
-                <PersonChip key={id} person={person(id)} />
-              ))}
-            </Section>
-          )}
-        </>
-      ),
-    });
-  }
-
-  // 12. Who read whom: two faces and the line between them
-  if (w.pairs.length > 0) {
-    const top = w.pairs[0];
-    slides.push({
-      key: "pairs",
-      energy: 0.8,
-      content: (
-        <>
-          <Tag text="Who read whom" accent={ACCENTS.yellow} />
-          <div
-            style={{
               display: "flex",
               alignItems: "center",
-              gap: 16,
-              marginTop: 8,
+              gap: 12,
             }}
           >
-            <div className="wr-pop" style={delay(200)}>
-              <HeroAvatar person={person(top.readerId)} ring={ACCENTS.yellow} />
-            </div>
-            <div
-              className="wr-rise"
-              style={{
-                ...delay(450),
-                flex: 1,
-                textAlign: "center",
-                fontFamily: "var(--font-dm-sans)",
-              }}
-            >
+            <PersonAvatar person={person(line.authorId)} size={40} />
+            <div>
               <div
                 style={{
+                  fontFamily: "var(--font-dm-sans)",
                   fontWeight: 700,
-                  fontSize: "28px",
-                  lineHeight: 1,
-                  color: accentText(ACCENTS.yellow),
+                  fontSize: "16px",
                 }}
               >
-                {fmt(top.responses)}
+                {name(line.authorId)}
               </div>
-              <div
-                aria-hidden="true"
-                style={{
-                  height: 2,
-                  background: ACCENTS.yellow,
-                  margin: "8px 0",
-                  position: "relative",
-                }}
-              >
-                <span
-                  style={{
-                    position: "absolute",
-                    right: -2,
-                    top: -5,
-                    borderLeft: `10px solid ${ACCENTS.yellow}`,
-                    borderTop: "6px solid transparent",
-                    borderBottom: "6px solid transparent",
-                  }}
-                />
-              </div>
-              <Small color={MUTED}>comments and reactions</Small>
-            </div>
-            <div className="wr-pop" style={delay(700)}>
-              <HeroAvatar person={person(top.authorId)} ring={WHITE} />
+              <Small color={MUTED}>
+                from <em>{line.pieceTitle}</em> ·{" "}
+                {plural(line.responses, "person", "people")} responded to this
+                passage
+                {line.reactions.length > 0 && ` ${line.reactions.join(" ")}`}
+              </Small>
             </div>
           </div>
-          <Big size="large" d={850}>
-            {name(top.readerId)} → {name(top.authorId)}
-          </Big>
-          <Caption d={950}>
-            Nobody responded to anyone more than {name(top.readerId)} did to{" "}
-            {name(top.authorId)}&apos;s pieces.
-          </Caption>
-          <ol style={{ listStyle: "none", padding: 0, margin: "24px 0 0" }}>
-            {w.pairs.slice(1).map((pair, i) => (
-              <li
-                key={`${pair.readerId}-${pair.authorId}`}
-                className="wr-rise"
-                style={{
-                  ...delay(1200 + i * 150),
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  padding: "12px 0",
-                  borderTop: `1px solid ${RULE}`,
-                }}
-              >
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <PersonChip person={person(pair.readerId)} />
-                  <span aria-label="responded to">→</span>
-                  <PersonChip person={person(pair.authorId)} />
-                </span>
-                <Small color={MUTED}>{fmt(pair.responses)}</Small>
-              </li>
-            ))}
-          </ol>
         </>
       ),
     });
-  }
+  });
 
-  // 13. Better late than never: who turned pieces in after the deadline,
-  // and the latest of those pieces
-  if (w.late.people.length > 0) {
-    const [first, ...others] = w.late.people;
-    const procrastinator = person(first.personId);
-    slides.push({
-      key: "late",
-      energy: 0.6,
-      content: (
-        <>
-          <Tag text="Better late than never" accent={ACCENTS.green} />
-          <HeroPerson
-            person={procrastinator}
-            accent={ACCENTS.green}
-            figure={plural(first.count, "late piece")}
-          />
-          <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
-            {w.late.pieces.map((late, i) => {
-              const piece = pieceById.get(late.pieceId);
-              if (!piece) return null;
-              return (
-                <li
-                  key={late.pieceId}
-                  className="wr-rise"
-                  style={{
-                    ...delay(600 + i * 200),
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 16,
-                    padding: "12px 0",
-                    borderTop: `1px solid ${RULE}`,
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontFamily: "var(--font-dm-serif-text)",
-                        fontSize: "20px",
-                        lineHeight: 1.2,
-                      }}
-                    >
-                      {piece.title}
-                    </div>
-                    <Small bold>{name(late.personId)}</Small>{" "}
-                    <Small color={MUTED}>
-                      · {lateLabel(late.minutesLate)} after the deadline
-                    </Small>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          {others.length > 0 && (
-            <Caption d={1400}>
-              Also turned pieces in late:{" "}
-              {listNames(others.map((o) => `${name(o.personId)} (${o.count})`))}
-              .
-            </Caption>
-          )}
-        </>
-      ),
-    });
-  }
-
-  // 15. Soundtrack: the music steps back so the tracks can play
-  if (w.soundtrack.length > 0) {
-    slides.push({
-      key: "soundtrack",
-      energy: 0.2,
-      mood: "duck",
-      content: (
-        <>
-          <Tag text="The soundtrack" accent={ACCENTS.green} />
-          <Big size="large">The songs in the club&apos;s pieces</Big>
-          <div
-            data-no-tap
-            style={{
-              marginTop: 32,
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-            }}
-          >
-            {w.soundtrack.slice(0, 5).map((track, i) => (
-              <div
-                key={track.embedUrl}
-                className="wr-rise"
-                style={delay(300 + i * 120)}
-              >
-                <iframe
-                  src={track.embedUrl}
-                  title={`Song from ${track.pieceTitle}`}
-                  width="100%"
-                  height="80"
-                  loading="lazy"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  style={{ border: 0, display: "block" }}
-                />
-                <Small color={MUTED}>
-                  {name(track.authorId)}, in <em>{track.pieceTitle}</em>
-                </Small>
-              </div>
-            ))}
-          </div>
-        </>
-      ),
-    });
-  }
-
-  // 16. Close: back to the banner
+  // 19. Close: back to the banner
   slides.push({
     key: "close",
     energy: 0.85,
