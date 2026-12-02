@@ -911,108 +911,7 @@ export function buildSlides(
     });
   }
 
-  // 13. Who read whom: two faces and the line between them
-  if (w.pairs.length > 0) {
-    const top = w.pairs[0];
-    slides.push({
-      key: "pairs",
-      energy: 0.8,
-      content: (
-        <>
-          <Tag text="Who read whom" accent={ACCENTS.yellow} />
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 16,
-              marginTop: 8,
-            }}
-          >
-            <div className="wr-pop" style={delay(200)}>
-              <HeroAvatar person={person(top.readerId)} ring={ACCENTS.yellow} />
-            </div>
-            <div
-              className="wr-rise"
-              style={{
-                ...delay(450),
-                flex: 1,
-                textAlign: "center",
-                fontFamily: "var(--font-dm-sans)",
-              }}
-            >
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  lineHeight: 1,
-                  color: accentText(ACCENTS.yellow),
-                }}
-              >
-                {fmt(top.responses)}
-              </div>
-              <div
-                aria-hidden="true"
-                style={{
-                  height: 2,
-                  background: ACCENTS.yellow,
-                  margin: "8px 0",
-                  position: "relative",
-                }}
-              >
-                <span
-                  style={{
-                    position: "absolute",
-                    right: -2,
-                    top: -5,
-                    borderLeft: `10px solid ${ACCENTS.yellow}`,
-                    borderTop: "6px solid transparent",
-                    borderBottom: "6px solid transparent",
-                  }}
-                />
-              </div>
-              <Small color={MUTED}>comments and reactions</Small>
-            </div>
-            <div className="wr-pop" style={delay(700)}>
-              <HeroAvatar person={person(top.authorId)} ring={WHITE} />
-            </div>
-          </div>
-          <Big size="large" d={850}>
-            {name(top.readerId)} → {name(top.authorId)}
-          </Big>
-          <Caption d={950}>
-            Nobody responded to anyone more than {name(top.readerId)} did to{" "}
-            {name(top.authorId)}&apos;s pieces.
-          </Caption>
-          <ol style={{ listStyle: "none", padding: 0, margin: "24px 0 0" }}>
-            {w.pairs.slice(1).map((pair, i) => (
-              <li
-                key={`${pair.readerId}-${pair.authorId}`}
-                className="wr-rise"
-                style={{
-                  ...delay(1200 + i * 150),
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  padding: "12px 0",
-                  borderTop: `1px solid ${RULE}`,
-                }}
-              >
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <PersonChip person={person(pair.readerId)} />
-                  <span aria-label="responded to">→</span>
-                  <PersonChip person={person(pair.authorId)} />
-                </span>
-                <Small color={MUTED}>{fmt(pair.responses)}</Small>
-              </li>
-            ))}
-          </ol>
-        </>
-      ),
-    });
-  }
-
-  // 14. Comments and reactions, opening the responses
+  // 13. Comments and reactions, opening the responses
   slides.push({
     key: "responses",
     energy: 0.85,
@@ -1030,7 +929,7 @@ export function buildSlides(
     ),
   });
 
-  // 15. Most comments dropped: one slide each for the top three, with a few
+  // 14. Most comments dropped: one slide each for the top three, with a few
   // of their actual comments
   const COMMENT_TAGS = [
     "Most comments dropped",
@@ -1077,7 +976,7 @@ export function buildSlides(
     });
   });
 
-  // 16. Most discussed: the covers, the faces of everyone who responded, and
+  // 15. Most discussed: the covers, the faces of everyone who responded, and
   // the comment that started the biggest conversation
   if (w.mostDiscussed.length > 0) {
     const [first, ...rest] = w.mostDiscussed;
@@ -1217,6 +1116,107 @@ export function buildSlides(
               ))}
             </ol>
           )}
+        </>
+      ),
+    });
+  }
+
+  // 16. Who read whom: two faces and the line between them
+  if (w.pairs.length > 0) {
+    const top = w.pairs[0];
+    slides.push({
+      key: "pairs",
+      energy: 0.8,
+      content: (
+        <>
+          <Tag text="Who read whom" accent={ACCENTS.yellow} />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 16,
+              marginTop: 8,
+            }}
+          >
+            <div className="wr-pop" style={delay(200)}>
+              <HeroAvatar person={person(top.readerId)} ring={ACCENTS.yellow} />
+            </div>
+            <div
+              className="wr-rise"
+              style={{
+                ...delay(450),
+                flex: 1,
+                textAlign: "center",
+                fontFamily: "var(--font-dm-sans)",
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  lineHeight: 1,
+                  color: accentText(ACCENTS.yellow),
+                }}
+              >
+                {fmt(top.responses)}
+              </div>
+              <div
+                aria-hidden="true"
+                style={{
+                  height: 2,
+                  background: ACCENTS.yellow,
+                  margin: "8px 0",
+                  position: "relative",
+                }}
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    right: -2,
+                    top: -5,
+                    borderLeft: `10px solid ${ACCENTS.yellow}`,
+                    borderTop: "6px solid transparent",
+                    borderBottom: "6px solid transparent",
+                  }}
+                />
+              </div>
+              <Small color={MUTED}>comments and reactions</Small>
+            </div>
+            <div className="wr-pop" style={delay(700)}>
+              <HeroAvatar person={person(top.authorId)} ring={WHITE} />
+            </div>
+          </div>
+          <Big size="large" d={850}>
+            {name(top.readerId)} → {name(top.authorId)}
+          </Big>
+          <Caption d={950}>
+            Nobody responded to anyone more than {name(top.readerId)} did to{" "}
+            {name(top.authorId)}&apos;s pieces.
+          </Caption>
+          <ol style={{ listStyle: "none", padding: 0, margin: "24px 0 0" }}>
+            {w.pairs.slice(1).map((pair, i) => (
+              <li
+                key={`${pair.readerId}-${pair.authorId}`}
+                className="wr-rise"
+                style={{
+                  ...delay(1200 + i * 150),
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  padding: "12px 0",
+                  borderTop: `1px solid ${RULE}`,
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <PersonChip person={person(pair.readerId)} />
+                  <span aria-label="responded to">→</span>
+                  <PersonChip person={person(pair.authorId)} />
+                </span>
+                <Small color={MUTED}>{fmt(pair.responses)}</Small>
+              </li>
+            ))}
+          </ol>
         </>
       ),
     });
