@@ -74,7 +74,9 @@ export function createWrappedAudio(): WrappedAudio | null {
     return null;
   }
   void ctx.resume();
-  const releaseSession = claimPlaybackSession();
+  // Held while sound is on: muting hands the phone's audio back (someone's
+  // own music resumes), unmuting (a tap) claims it again
+  let releaseSession: (() => void) | null = claimPlaybackSession();
 
   // master → compressor (glues the drums) → speakers
   const comp = ctx.createDynamicsCompressor();
@@ -332,9 +334,13 @@ export function createWrappedAudio(): WrappedAudio | null {
         // nobody hears
         fadeMaster(0, 0.25);
         window.setTimeout(() => {
-          if (muted) void ctx.suspend();
+          if (!muted) return;
+          void ctx.suspend();
+          releaseSession?.();
+          releaseSession = null;
         }, 300);
       } else {
+        releaseSession ??= claimPlaybackSession();
         void ctx.resume().then(() => fadeMaster(MASTER_LEVEL, 0.6));
       }
     },
@@ -388,7 +394,8 @@ export function createWrappedAudio(): WrappedAudio | null {
       fadeMaster(0, 0.3);
       window.setTimeout(() => {
         void ctx.close();
-        releaseSession();
+        releaseSession?.();
+        releaseSession = null;
       }, 400);
     },
   };
