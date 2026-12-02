@@ -276,6 +276,9 @@ export default function ClubWrappedStory({
             fontStyle: "italic",
             color: "#FFFFFF",
             lineHeight: 1,
+            // The italic f's hook hangs past the text box, and the browser
+            // clips it here (the lockup sits over animated layers)
+            paddingRight: 4,
           }}
         >
           Riff
