@@ -48,7 +48,6 @@ import AssignCoHostModal from "@/components/clubs/AssignCoHostModal";
 import CadenceSettingsModal from "@/components/clubs/CadenceSettingsModal";
 import ClubStatsRow from "@/components/clubs/ClubStatsRow";
 import ClubCadenceLine from "@/components/clubs/ClubCadenceLine";
-import ClubWrappedBand from "@/components/wrapped/ClubWrappedBand";
 import RiffPromptEditor from "@/components/clubs/RiffPromptEditor";
 import {
   isIntervalCadence,
@@ -134,8 +133,6 @@ interface ClubPageLayoutProps {
   newCommentCounts: Record<string, number>;
   commentCounts: Record<string, number>;
   completedRiffs: Riff[];
-  // Set while this club has a Wrapped to show (December and January)
-  wrappedYear?: number | null;
   stats: {
     riffCount: number;
     pieceCount: number;
@@ -228,7 +225,6 @@ export default function ClubPageLayout({
   newCommentCounts,
   commentCounts,
   completedRiffs,
-  wrappedYear,
   stats,
   predictedVolumeNumber,
   hasStandaloneDrafts,
@@ -733,13 +729,6 @@ export default function ClubPageLayout({
         </div>
       )}
 
-      {/* Wrapped band — flush under the banner header. (Mobile clubs with no
-          banner draw their header inside the content column, so the band
-          goes there instead, below.) */}
-      {wrappedYear && (clubBannerImage || !isMobile) && (
-        <ClubWrappedBand clubId={club.id} year={wrappedYear} />
-      )}
-
       {/* Main content — width responsive to club size (680/1000/1240 for 2/3/4+ members), centered */}
       <div
         style={{
@@ -844,15 +833,6 @@ export default function ClubPageLayout({
 
             <ClubStatsRow stats={stats} />
           </div>
-        )}
-        {wrappedYear && !clubBannerImage && isMobile && (
-          // Full-bleed under the black header: undo its bottom margin and
-          // the column's side padding
-          <ClubWrappedBand
-            clubId={club.id}
-            year={wrappedYear}
-            style={{ margin: "-48px -24px 48px" }}
-          />
         )}
 
         {/* Current Riff section — hidden entirely when there's no active riff.

@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useState } from "react";
 import Tagline from "@/components/Tagline";
 
-// Home's way into a club's Wrapped: the club's own banner, darkened like the
-// story itself, with the club name over it. The whole card is the link; its
+// Home's way into a club's Wrapped (the only one): the club's own banner,
+// darkened like the story itself, with the club name over it and the Riff
+// logo in the corner. The whole card is the link; its
 // shadow goes from green to cyan on hover, like the app's CTAs.
 export default function ClubWrappedBanner({
   clubId,
@@ -95,6 +96,37 @@ export default function ClubWrappedBanner({
             {clubName}
           </h2>
         </div>
+      </div>
+      {/* The Riff lockup (logo + wordmark), as in the navbar and the story */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: 20,
+          right: 24,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        <Image
+          src="/images/landing/riff_logo.svg"
+          alt=""
+          width={43}
+          height={28}
+        />
+        <span
+          style={{
+            fontFamily: "var(--font-playfair)",
+            fontSize: "24px",
+            fontWeight: 900,
+            fontStyle: "italic",
+            color: "#FFFFFF",
+            lineHeight: 1,
+          }}
+        >
+          Riff
+        </span>
       </div>
     </Link>
   );
