@@ -14,6 +14,9 @@ export interface WrappedAudio {
   slideChange: () => void;
   countTick: (progress: number) => void;
   land: () => void;
+  // Call from every tap: iOS can suspend the context (another app's audio,
+  // a phone call, locking the screen) and only a tap may resume it
+  wake: () => void;
   dispose: () => void;
 }
 
@@ -71,6 +74,7 @@ export function createWrappedAudio(): WrappedAudio | null {
     return null;
   }
   void ctx.resume();
+  const releaseSession = claimPlaybackSession();
 
   // master → compressor (glues the drums) → speakers
   const comp = ctx.createDynamicsCompressor();
@@ -334,6 +338,11 @@ export function createWrappedAudio(): WrappedAudio | null {
         void ctx.resume().then(() => fadeMaster(MASTER_LEVEL, 0.6));
       }
     },
+    wake() {
+      if (!muted && ctx.state !== "running" && ctx.state !== "closed") {
+        void ctx.resume();
+      }
+    },
     setScene(nextEnergy, mood = "build") {
       energy = Math.max(0, Math.min(1, nextEnergy));
       quiet = mood !== "build";
@@ -379,7 +388,62 @@ export function createWrappedAudio(): WrappedAudio | null {
       fadeMaster(0, 0.3);
       window.setTimeout(() => {
         void ctx.close();
+        releaseSession();
       }, 400);
     },
   };
+}
+
+// iPhones mute Web Audio when the ringer switch is on silent, unless the page
+// asks for media playback. Safari 17+ takes that request directly
+// (navigator.audioSession); older iOS switches over once an <audio> element is
+// playing, so a looping silent clip does it there. Must run inside a tap.
+// Returns a cleanup that hands the session back.
+function claimPlaybackSession(): () => void {
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  if (nav.audioSession) {
+    const previous = nav.audioSession.type;
+    nav.audioSession.type = "playback";
+    return () => {
+      if (nav.audioSession) nav.audioSession.type = previous;
+    };
+  }
+  if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) return () => {};
+
+  const url = URL.createObjectURL(silentWav());
+  const el = new Audio(url);
+  el.loop = true;
+  el.setAttribute("playsinline", "");
+  void el.play().catch(() => {});
+  return () => {
+    el.pause();
+    el.removeAttribute("src");
+    el.load();
+    URL.revokeObjectURL(url);
+  };
+}
+
+// Half a second of 8 kHz mono silence as a WAV file
+function silentWav(): Blob {
+  const rate = 8000;
+  const samples = rate / 2;
+  const buf = new ArrayBuffer(44 + samples);
+  const v = new DataView(buf);
+  const text = (at: number, str: string) =>
+    [...str].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  v.setUint32(4, 36 + samples, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate, true); // byte rate
+  v.setUint16(32, 1, true); // block align
+  v.setUint16(34, 8, true); // 8-bit
+  text(36, "data");
+  v.setUint32(40, samples, true);
+  new Uint8Array(buf, 44).fill(128); // 8-bit silence is the midpoint
+  return new Blob([buf], { type: "audio/wav" });
 }
