@@ -314,8 +314,17 @@ export function createWrappedAudio(): WrappedAudio | null {
   return {
     setMuted(next) {
       muted = next;
-      if (!next) void ctx.resume();
-      fadeMaster(next ? 0 : MASTER_LEVEL, next ? 0.25 : 0.6);
+      if (next) {
+        // Fade out, then suspend: a suspended context's clock stops, so the
+        // sequencer schedules nothing while muted instead of building notes
+        // nobody hears
+        fadeMaster(0, 0.25);
+        window.setTimeout(() => {
+          if (muted) void ctx.suspend();
+        }, 300);
+      } else {
+        void ctx.resume().then(() => fadeMaster(MASTER_LEVEL, 0.6));
+      }
     },
     setScene(nextEnergy, mood = "build") {
       energy = Math.max(0, Math.min(1, nextEnergy));

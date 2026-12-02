@@ -57,7 +57,6 @@ export default function ClubWrappedStory({
     () =>
       buildSlides(wrapped, sound, {
         replay,
-        clubHref,
         nextRiffHref: wrapped.nextRiff
           ? `/riffs/${wrapped.nextRiff.id}`
           : clubHref,
@@ -165,16 +164,8 @@ export default function ClubWrappedStory({
     }
   };
 
-  // Mute and close get the arrows' frosted round treatment
-  const controlStyle: React.CSSProperties = {
-    width: 40,
-    height: 40,
-    padding: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#FFFFFF",
-  };
+  // Mute and close get the arrows' frosted round treatment (.wr-glass)
+  const controlStyle: React.CSSProperties = { width: 40, height: 40 };
 
   return (
     <div
@@ -429,11 +420,6 @@ function StoryArrow({
         zIndex: 2,
         width: 48,
         height: 48,
-        borderRadius: "50%",
-        padding: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
       }}
     >
       <ChevronIcon direction={direction} color="#FFFFFF" size={24} />

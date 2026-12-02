@@ -23,6 +23,7 @@ import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import ClubWrappedBanner from "@/components/wrapped/ClubWrappedBanner";
+import type { WrappedCard } from "@/lib/wrapped";
 import {
   getSubmittedPieces,
   hasUnreadPieces,
@@ -157,15 +158,7 @@ interface MyRiffsClientProps {
   hasMorePastRiffs: boolean;
   pastRiffsCursor: string | null;
   // Clubs with a Wrapped to show right now (December and January)
-  wrapped: {
-    year: number;
-    clubs: Array<{
-      id: string;
-      name: string;
-      bannerImage: string | null;
-      covers: string[];
-    }>;
-  } | null;
+  wrapped: { year: number; clubs: WrappedCard[] } | null;
 }
 
 function isFinished(piece: WritingPiece): boolean {

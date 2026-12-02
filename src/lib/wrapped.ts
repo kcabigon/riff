@@ -9,21 +9,33 @@ import { readComment } from "@/lib/comment-mentions";
 import { extractAllImages } from "@/lib/extract-first-image";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
 import { DomUtils, parseDocument } from "htmlparser2";
+import type { Prisma } from "@prisma/client";
 
-// A club needs more than this many revealed riffs in the year to get one
-export const WRAPPED_MIN_RIFFS = 3;
+// A club needs at least this many revealed riffs in the year to get one
+const WRAPPED_MIN_RIFFS = 3;
 
-// The mosaic shows every image up to this many (tiles get tiny past it)
-const MAX_MOSAIC_IMAGES = 400;
+// The images the mosaic and the intro wall cycle through (at a swap every
+// half second or so, nobody sees past this many)
+const MAX_MOSAIC_IMAGES = 150;
 
 // Wrapped shows from December 1 through January 31 and covers the calendar
 // year that's ending. Outside production it's always on, for building it.
-export function wrappedYearFor(now: Date = new Date()): number | null {
+function wrappedYearFor(now: Date = new Date()): number | null {
   const month = now.getMonth(); // 0 = January
   if (month === 11) return now.getFullYear();
   if (month === 0) return now.getFullYear() - 1;
   if (!isProduction()) return now.getFullYear();
   return null;
+}
+
+// The riffs a year's Wrapped counts: revealed (or completed), with their
+// deadline in that year. One definition, so Home's card and the story can
+// never disagree about which clubs qualify.
+function wrappedRiffWhere(year: number): Prisma.RiffWhereInput {
+  return {
+    status: { in: ["REVEALED", "COMPLETED"] },
+    deadline: { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) },
+  };
 }
 
 export interface WrappedPerson {
@@ -41,12 +53,10 @@ export interface WrappedPiece {
   coverImage: string | null;
   wordCount: number;
   readMinutes: number;
-  riffTitle: string;
 }
 
 export interface WrappedRiff {
   id: string;
-  title: string; // "Volume 3: Summer Stories"
   rawTitle: string | null; // the title as typed, for the reveal card
   volumeNumber: number | null;
   // Its pieces' covers, for the reveal card (the riff's cover strip)
@@ -66,7 +76,7 @@ export interface WrappedRiff {
 export interface ClubWrapped {
   year: number;
   club: { id: string; name: string; bannerImage: string | null };
-  members: (WrappedPerson & { joinedAt: string })[];
+  members: WrappedPerson[];
   totals: {
     riffs: number;
     pieces: number;
@@ -79,7 +89,6 @@ export interface ClubWrapped {
   riffs: WrappedRiff[];
   pieces: WrappedPiece[]; // every piece, in riff order, for the library wall
   // Leaderboards, top first
-  mostPieces: { personId: string; count: number }[];
   mostWords: { personId: string; count: number }[];
   // The words the club used most across every piece, most first (only words
   // that turned up in at least two pieces, so one piece can't dominate)
@@ -93,8 +102,7 @@ export interface ClubWrapped {
   }[];
   longestPieces: WrappedPiece[];
   mostDiscussed: (WrappedPiece & {
-    people: number; // different people who commented or reacted
-    responderIds: string[];
+    responderIds: string[]; // different people who commented or reacted
     comments: number;
     reactions: number;
     // The comment that started its biggest conversation
@@ -232,12 +240,12 @@ const STOP_WORDS = new Set(
 );
 
 function topWordsOf(
-  pieces: { id: string; html: string }[]
+  paragraphsByPiece: Map<string, Paragraph[]>
 ): { word: string; count: number }[] {
   const counts = new Map<string, number>();
   const piecesWith = new Map<string, Set<string>>();
-  for (const piece of pieces) {
-    const text = paragraphsOf(piece.html)
+  for (const [pieceId, paragraphs] of paragraphsByPiece) {
+    const text = paragraphs
       .map((p) => p.text)
       .join(" ")
       .toLowerCase()
@@ -253,7 +261,7 @@ function topWordsOf(
         continue;
       counts.set(word, (counts.get(word) ?? 0) + 1);
       const seen = piecesWith.get(word) ?? new Set<string>();
-      seen.add(piece.id);
+      seen.add(pieceId);
       piecesWith.set(word, seen);
     }
   }
@@ -304,66 +312,27 @@ export async function getClubWrapped(
 ): Promise<ClubWrapped | null> {
   const year = wrappedYearFor(now);
   if (year === null) return null;
-  const yearStart = new Date(year, 0, 1);
-  const yearEnd = new Date(year + 1, 0, 1);
+  const counted = { clubId, ...wrappedRiffWhere(year) };
 
-  const club = await prisma.club.findFirst({
-    where: {
-      id: clubId,
-      isArchived: false,
-      members: { some: { userId: viewerId } },
-    },
-    select: {
-      id: true,
-      name: true,
-      bannerImage: true,
-      members: {
-        select: {
-          joinedAt: true,
-          user: {
-            select: {
-              id: true,
-              name: true,
-              firstName: true,
-              username: true,
-              avatarUrl: true,
-            },
-          },
+  // One round trip: nothing here depends on another query's result. A
+  // non-member or a club without enough riffs costs a wasted fetch, which is
+  // rare; everyone else saves two round trips.
+  const [club, riffs, comments, reads, nextRiff, revealedCount] =
+    await Promise.all([
+      prisma.club.findFirst({
+        where: {
+          id: clubId,
+          isArchived: false,
+          members: { some: { userId: viewerId } },
         },
-        orderBy: { joinedAt: "asc" },
-      },
-    },
-  });
-  if (!club) return null;
-
-  // A riff belongs to the year its deadline fell in
-  const riffs = await prisma.riff.findMany({
-    where: {
-      clubId,
-      status: { in: ["REVEALED", "COMPLETED"] },
-      deadline: { gte: yearStart, lt: yearEnd },
-    },
-    select: {
-      id: true,
-      title: true,
-      prompt: true,
-      status: true,
-      deadline: true,
-      volumeNumber: true,
-      pieces: {
-        where: { submittedAt: { not: null } },
         select: {
-          submittedAt: true,
-          piece: {
+          id: true,
+          name: true,
+          bannerImage: true,
+          members: {
             select: {
-              id: true,
-              title: true,
-              authorId: true,
-              coverImage: true,
-              wordCount: true,
-              readLengthMin: true,
-              currentContent: true,
-              author: {
+              joinedAt: true,
+              user: {
                 select: {
                   id: true,
                   name: true,
@@ -373,42 +342,74 @@ export async function getClubWrapped(
                 },
               },
             },
+            orderBy: { joinedAt: "asc" },
           },
         },
-      },
-    },
-    orderBy: [{ deadline: "asc" }],
-  });
-  if (riffs.length < WRAPPED_MIN_RIFFS) return null;
-
-  const riffIds = riffs.map((r) => r.id);
-  const [comments, reads, nextRiff, revealedCount] = await Promise.all([
-    prisma.comment.findMany({
-      where: { riffId: { in: riffIds } },
-      select: {
-        id: true,
-        content: true,
-        pieceId: true,
-        riffId: true,
-        authorId: true,
-        parentId: true,
-        selectedText: true,
-        selectionStart: true,
-      },
-    }),
-    prisma.pieceRead.findMany({
-      where: { riffId: { in: riffIds } },
-      select: { userId: true, pieceId: true, riffId: true },
-    }),
-    prisma.riff.findFirst({
-      where: { clubId, status: "ACTIVE" },
-      select: { id: true, title: true, status: true, volumeNumber: true },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.riff.count({
-      where: { clubId, status: { in: ["REVEALED", "COMPLETED"] } },
-    }),
-  ]);
+      }),
+      prisma.riff.findMany({
+        where: counted,
+        select: {
+          id: true,
+          title: true,
+          prompt: true,
+          deadline: true,
+          volumeNumber: true,
+          pieces: {
+            where: { submittedAt: { not: null } },
+            select: {
+              submittedAt: true,
+              piece: {
+                select: {
+                  id: true,
+                  title: true,
+                  authorId: true,
+                  coverImage: true,
+                  wordCount: true,
+                  readLengthMin: true,
+                  currentContent: true,
+                  author: {
+                    select: {
+                      id: true,
+                      name: true,
+                      firstName: true,
+                      username: true,
+                      avatarUrl: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ deadline: "asc" }],
+      }),
+      prisma.comment.findMany({
+        where: { riff: counted },
+        select: {
+          id: true,
+          content: true,
+          pieceId: true,
+          riffId: true,
+          authorId: true,
+          parentId: true,
+          selectedText: true,
+          selectionStart: true,
+        },
+      }),
+      prisma.pieceRead.findMany({
+        where: { riff: counted },
+        select: { userId: true, pieceId: true },
+      }),
+      prisma.riff.findFirst({
+        where: { clubId, status: "ACTIVE" },
+        select: { id: true, title: true, status: true, volumeNumber: true },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.riff.count({
+        where: { clubId, status: { in: ["REVEALED", "COMPLETED"] } },
+      }),
+    ]);
+  if (!club || riffs.length < WRAPPED_MIN_RIFFS) return null;
 
   // Everyone who appears: current members plus anyone who wrote that year
   // and has since left
@@ -431,36 +432,32 @@ export async function getClubWrapped(
   club.members.forEach((m) => addPerson(m.user));
   riffs.forEach((r) => r.pieces.forEach((p) => addPerson(p.piece.author)));
 
-  // Pieces, once each, in riff order
-  const pieceById = new Map<string, WrappedPiece & { html: string }>();
-  const pieceRiff = new Map<string, string>();
+  // Pieces, once each, in riff order. Their HTML is kept apart, since only
+  // the server reads it.
+  const pieceById = new Map<string, WrappedPiece>();
+  const htmlById = new Map<string, string>();
+  const deadlineOf = new Map<string, Date | null>();
   for (const r of riffs) {
-    const riffTitle = getRiffDisplayTitle(r);
-    for (const pr of r.pieces) {
-      if (pieceById.has(pr.piece.id)) continue;
-      pieceRiff.set(pr.piece.id, r.id);
-      pieceById.set(pr.piece.id, {
-        id: pr.piece.id,
-        title: pr.piece.title || "Untitled",
-        authorId: pr.piece.authorId,
-        coverImage: pr.piece.coverImage,
-        wordCount: pr.piece.wordCount,
-        readMinutes: pr.piece.readLengthMin,
-        riffTitle,
-        html: pr.piece.currentContent,
+    for (const { piece } of r.pieces) {
+      if (pieceById.has(piece.id)) continue;
+      pieceById.set(piece.id, {
+        id: piece.id,
+        title: piece.title || "Untitled",
+        authorId: piece.authorId,
+        coverImage: piece.coverImage,
+        wordCount: piece.wordCount,
+        readMinutes: piece.readLengthMin,
       });
+      htmlById.set(piece.id, piece.currentContent);
+      deadlineOf.set(piece.id, r.deadline);
     }
   }
   const allPieces = [...pieceById.values()];
-  const stripHtml = (p: WrappedPiece & { html: string }): WrappedPiece => ({
-    id: p.id,
-    title: p.title,
-    authorId: p.authorId,
-    coverImage: p.coverImage,
-    wordCount: p.wordCount,
-    readMinutes: p.readMinutes,
-    riffTitle: p.riffTitle,
-  });
+  // Each piece's HTML is parsed once and shared by Lines of the Year and the
+  // word cloud
+  const paragraphsByPiece = new Map(
+    allPieces.map((p) => [p.id, paragraphsOf(htmlById.get(p.id)!)])
+  );
 
   // Responses: only those on the year's pieces, by someone other than the author
   const authorOf = (pieceId: string) => pieceById.get(pieceId)?.authorId;
@@ -472,9 +469,6 @@ export async function getClubWrapped(
   // paragraph that holds it, so different highlights of the same paragraph
   // add up. A highlight that can't be found (the piece changed since) stands
   // on its own.
-  const paragraphsByPiece = new Map(
-    allPieces.map((p) => [p.id, paragraphsOf(p.html)])
-  );
   const lineMap = new Map<
     string,
     {
@@ -542,18 +536,13 @@ export async function getClubWrapped(
   }
 
   // Writing volume
-  const piecesBy = new Map<string, number>();
   const wordsBy = new Map<string, number>();
-  for (const p of allPieces) {
-    bump(piecesBy, p.authorId);
-    bump(wordsBy, p.authorId, p.wordCount);
-  }
+  for (const p of allPieces) bump(wordsBy, p.authorId, p.wordCount);
 
   const riffSummaries: WrappedRiff[] = riffs.map((r) => {
     const own = r.pieces.map((p) => p.piece);
     return {
       id: r.id,
-      title: getRiffDisplayTitle(r),
       rawTitle: r.title,
       volumeNumber: r.volumeNumber,
       covers: own.map((p) => ({
@@ -578,18 +567,16 @@ export async function getClubWrapped(
   const readBy = new Map<string, number>();
   let possible = 0;
   let done = 0;
-  for (const r of riffs) {
-    for (const pr of r.pieces) {
-      if (pieceRiff.get(pr.piece.id) !== r.id) continue;
-      for (const [memberId, joined] of joinedAt) {
-        if (memberId === pr.piece.authorId) continue;
-        if (r.deadline && joined > r.deadline) continue;
-        possible++;
-        bump(possibleBy, memberId);
-        if (readSet.has(`${memberId}|${pr.piece.id}`)) {
-          done++;
-          bump(readBy, memberId);
-        }
+  for (const piece of allPieces) {
+    const deadline = deadlineOf.get(piece.id);
+    for (const [memberId, joined] of joinedAt) {
+      if (memberId === piece.authorId) continue;
+      if (deadline && joined > deadline) continue;
+      possible++;
+      bump(possibleBy, memberId);
+      if (readSet.has(`${memberId}|${piece.id}`)) {
+        done++;
+        bump(readBy, memberId);
       }
     }
   }
@@ -619,14 +606,16 @@ export async function getClubWrapped(
   latePieces.sort((a, b) => b.minutesLate - a.minutesLate);
 
   // Images: covers first, then what's inside the pieces
-  const inlineImages = allPieces.flatMap((p) => extractAllImages(p.html));
+  const inlineImages = allPieces.flatMap((p) =>
+    extractAllImages(htmlById.get(p.id)!)
+  );
   const covers = allPieces.map((p) => p.coverImage).filter(Boolean) as string[];
   const images = [...new Set([...covers, ...inlineImages])];
 
   const soundtrack = [
     ...new Map(
       allPieces.flatMap((p) =>
-        spotifyEmbeds(p.html).map(
+        spotifyEmbeds(htmlById.get(p.id)!).map(
           (embedUrl) =>
             [
               embedUrl,
@@ -637,23 +626,40 @@ export async function getClubWrapped(
     ).values(),
   ];
 
+  // Written comments (not reactions) with their text read once, grouped by
+  // piece and by author for the threads and the commenter samples below
+  const replyCounts = new Map<string, number>();
+  const writtenByPiece = new Map<
+    string,
+    { c: (typeof comments)[0]; text: string }[]
+  >();
+  const writtenByAuthor = new Map<
+    string,
+    { c: (typeof comments)[0]; text: string }[]
+  >();
+  for (const c of comments) {
+    if (c.parentId) bump(replyCounts, c.parentId);
+    if (!authorOf(c.pieceId) || isReaction(c.content)) continue;
+    const entry = { c, text: readComment(c.content).text };
+    writtenByPiece.set(c.pieceId, [
+      ...(writtenByPiece.get(c.pieceId) ?? []),
+      entry,
+    ]);
+    writtenByAuthor.set(c.authorId, [
+      ...(writtenByAuthor.get(c.authorId) ?? []),
+      entry,
+    ]);
+  }
+
   // A piece's biggest conversation: the top-level comment (by someone other
   // than the writer) with the most replies, longer first on a tie
-  const replyCounts = new Map<string, number>();
-  for (const c of comments) if (c.parentId) bump(replyCounts, c.parentId);
   const topThreadOf = (pieceId: string) => {
     const writer = authorOf(pieceId);
-    const best = comments
-      .filter(
-        (c) =>
-          c.pieceId === pieceId &&
-          !c.parentId &&
-          c.authorId !== writer &&
-          !isReaction(c.content)
-      )
-      .map((c) => ({
+    const best = (writtenByPiece.get(pieceId) ?? [])
+      .filter(({ c }) => !c.parentId && c.authorId !== writer)
+      .map(({ c, text }) => ({
         c,
-        text: readComment(c.content).text,
+        text,
         replies: replyCounts.get(c.id) ?? 0,
       }))
       .filter((t) => t.text.length >= 12)
@@ -670,22 +676,21 @@ export async function getClubWrapped(
 
   const discussed = allPieces
     .map((p) => ({
-      ...stripHtml(p),
-      people: pieceResponders.get(p.id)?.size ?? 0,
+      ...p,
       responderIds: [...(pieceResponders.get(p.id) ?? [])],
-      topThread: topThreadOf(p.id),
       comments: pieceComments.get(p.id) ?? 0,
       reactions: pieceReactions.get(p.id) ?? 0,
     }))
-    .filter((p) => p.people > 0)
+    .filter((p) => p.responderIds.length > 0)
     // How many people a piece reached, not how long one thread ran; the
     // number of comments and reactions only breaks ties
     .sort(
       (a, b) =>
-        b.people - a.people ||
+        b.responderIds.length - a.responderIds.length ||
         b.comments + b.reactions - (a.comments + a.reactions)
     )
-    .slice(0, 3);
+    .slice(0, 3)
+    .map((p) => ({ ...p, topThread: topThreadOf(p.id) }));
 
   // Lines of the Year: one per writer, the paragraph the most different
   // people responded to (more kinds of reaction, then more highlights, break
@@ -700,7 +705,9 @@ export async function getClubWrapped(
   const linesByWriter = new Map<string, LineCandidate[]>();
   for (const line of lineMap.values()) {
     const writer = pieceById.get(line.pieceId)!.authorId;
-    linesByWriter.set(writer, [...(linesByWriter.get(writer) ?? []), line]);
+    const theirs = linesByWriter.get(writer) ?? [];
+    theirs.push(line);
+    linesByWriter.set(writer, theirs);
   }
   const lines = [...linesByWriter.values()]
     .map((candidates) => [...candidates].sort(rankLines)[0])
@@ -724,31 +731,25 @@ export async function getClubWrapped(
       };
     });
 
-  const topPrompt =
-    [...riffSummaries].sort(
-      (a, b) =>
-        b.wordCount +
-        b.responseCount * 50 -
-        (a.wordCount + a.responseCount * 50)
-    )[0] ?? null;
+  const best = [...riffSummaries].sort(
+    (a, b) =>
+      b.wordCount + b.responseCount * 50 - (a.wordCount + a.responseCount * 50)
+  )[0];
+  const topPrompt = best
+    ? { ...best, prompt: best.prompt && clip(best.prompt, 240) }
+    : null;
 
   // The top three commenters, each with up to three of their comments on
   // other people's pieces: sentence-sized, longest first, from different
   // pieces where possible
   const samplesFor = (personId: string) => {
-    const theirs = comments
-      .map((c) => ({ c, text: readComment(c.content).text }))
-      .filter(({ c, text }) => {
-        const author = authorOf(c.pieceId);
-        return (
-          c.authorId === personId &&
-          author &&
-          author !== personId &&
-          !isReaction(text) &&
+    const theirs = (writtenByAuthor.get(personId) ?? [])
+      .filter(
+        ({ c, text }) =>
+          authorOf(c.pieceId) !== personId &&
           text.length >= 20 &&
           text.length <= 160
-        );
-      })
+      )
       .sort((a, b) => b.text.length - a.text.length);
     const picked: typeof theirs = [];
     const seen = new Set<string>();
@@ -773,10 +774,7 @@ export async function getClubWrapped(
   return {
     year,
     club: { id: club.id, name: club.name, bannerImage: club.bannerImage },
-    members: club.members.map((m) => ({
-      ...people[m.user.id],
-      joinedAt: m.joinedAt.toISOString(),
-    })),
+    members: club.members.map((m) => people[m.user.id]),
     totals: {
       riffs: riffs.length,
       pieces: allPieces.length,
@@ -787,15 +785,13 @@ export async function getClubWrapped(
       reads: done,
     },
     riffs: riffSummaries,
-    pieces: allPieces.map(stripHtml),
-    mostPieces: topCounts(piecesBy, 3),
+    pieces: allPieces,
     mostWords: topCounts(wordsBy, 3),
-    topWords: topWordsOf(allPieces),
+    topWords: topWordsOf(paragraphsByPiece),
     mostComments,
     longestPieces: [...allPieces]
       .sort((a, b) => b.wordCount - a.wordCount)
-      .slice(0, 3)
-      .map(stripHtml),
+      .slice(0, 3),
     mostDiscussed: discussed,
     lines,
     topPrompt,
@@ -823,75 +819,72 @@ export async function getClubWrapped(
 // The most covers a Home card cycles through
 const CARD_COVERS = 60;
 
-// Cheap check for the entry points: which of these clubs have a Wrapped right
-// now (enough revealed riffs in this year), with what the Home cards show.
+export interface WrappedCard {
+  id: string;
+  name: string;
+  bannerImage: string | null;
+  covers: string[]; // the year's piece covers, in riff order
+}
+
+// Home's check: which of this person's clubs have a Wrapped right now, with
+// what their cards show. One query, filtered by membership, so Home can run
+// it alongside its other first-round queries.
 export async function clubsWithWrapped(
-  clubIds: string[],
+  userId: string,
   now: Date = new Date()
-): Promise<{
-  year: number;
-  clubs: {
-    id: string;
-    name: string;
-    bannerImage: string | null;
-    covers: string[]; // the year's piece covers, in riff order, for the card
-  }[];
-} | null> {
+): Promise<{ year: number; clubs: WrappedCard[] } | null> {
   const year = wrappedYearFor(now);
-  if (year === null || clubIds.length === 0) return null;
-  const counts = await prisma.riff.groupBy({
-    by: ["clubId"],
+  if (year === null) return null;
+  const riffs = await prisma.riff.findMany({
     where: {
-      clubId: { in: clubIds },
-      status: { in: ["REVEALED", "COMPLETED"] },
-      deadline: { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) },
+      club: { members: { some: { userId } }, isArchived: false },
+      ...wrappedRiffWhere(year),
     },
-    _count: { _all: true },
-  });
-  const ready = counts
-    .filter((c) => c.clubId && c._count._all >= WRAPPED_MIN_RIFFS)
-    .map((c) => c.clubId as string);
-  if (ready.length === 0) return null;
-  const yearRange = {
-    gte: new Date(year, 0, 1),
-    lt: new Date(year + 1, 0, 1),
-  };
-  const [clubs, submissions] = await Promise.all([
-    prisma.club.findMany({
-      where: { id: { in: ready } },
-      select: { id: true, name: true, bannerImage: true },
-      orderBy: { updatedAt: "desc" },
-    }),
-    // Same scope as Wrapped itself: submitted pieces in the year's revealed
-    // riffs, only the ones with a cover
-    prisma.pieceRiff.findMany({
-      where: {
-        submittedAt: { not: null },
-        piece: { coverImage: { not: null } },
-        riff: {
-          clubId: { in: ready },
-          status: { in: ["REVEALED", "COMPLETED"] },
-          deadline: yearRange,
+    select: {
+      club: {
+        select: { id: true, name: true, bannerImage: true, updatedAt: true },
+      },
+      pieces: {
+        where: {
+          submittedAt: { not: null },
+          piece: { coverImage: { not: null } },
         },
+        select: { piece: { select: { coverImage: true } } },
       },
-      select: {
-        piece: { select: { coverImage: true } },
-        riff: { select: { clubId: true } },
+    },
+    orderBy: { deadline: "asc" },
+  });
+
+  const byClub = new Map<
+    string,
+    { card: WrappedCard; riffs: number; updatedAt: Date }
+  >();
+  for (const r of riffs) {
+    if (!r.club) continue;
+    const entry = byClub.get(r.club.id) ?? {
+      card: {
+        id: r.club.id,
+        name: r.club.name,
+        bannerImage: r.club.bannerImage,
+        covers: [],
       },
-      orderBy: { riff: { deadline: "asc" } },
-    }),
-  ]);
-  const coversByClub = new Map<string, string[]>();
-  for (const s of submissions) {
-    const clubId = s.riff.clubId!;
-    const covers = coversByClub.get(clubId) ?? [];
-    const cover = s.piece.coverImage!;
-    if (!covers.includes(cover) && covers.length < CARD_COVERS)
-      covers.push(cover);
-    coversByClub.set(clubId, covers);
+      riffs: 0,
+      updatedAt: r.club.updatedAt,
+    };
+    entry.riffs++;
+    for (const { piece } of r.pieces) {
+      const cover = piece.coverImage!;
+      if (
+        entry.card.covers.length < CARD_COVERS &&
+        !entry.card.covers.includes(cover)
+      )
+        entry.card.covers.push(cover);
+    }
+    byClub.set(r.club.id, entry);
   }
-  return {
-    year,
-    clubs: clubs.map((c) => ({ ...c, covers: coversByClub.get(c.id) ?? [] })),
-  };
+  const clubs = [...byClub.values()]
+    .filter((e) => e.riffs >= WRAPPED_MIN_RIFFS)
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+    .map((e) => e.card);
+  return clubs.length ? { year, clubs } : null;
 }

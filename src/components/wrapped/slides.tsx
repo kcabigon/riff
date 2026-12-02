@@ -10,24 +10,26 @@ import {
 import Image from "next/image";
 import Avatar from "@/components/shared/Avatar";
 import AvatarStack from "@/components/shared/AvatarStack";
-import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
 import Tagline from "@/components/Tagline";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { WrappedMood } from "./wrapped-audio";
 import { FittedPassage } from "./passage";
 import {
+  avatarUserOf,
   CoverFan,
+  delay,
   ImageMosaic,
   LibraryWall,
   RiffReel,
   WrappedPieceCard,
+  WrappedRiffCard,
 } from "./walls";
 
 // Every slide sits on the club's banner, darkened, so each club's Wrapped
 // looks like its own. Each slide has one palette accent: its label, its
 // highlights and its card shadows.
-export const ACCENTS = {
+const ACCENTS = {
   green: "#00FF66",
   cyan: "#01EFFC",
   yellow: "#EECF01",
@@ -35,19 +37,17 @@ export const ACCENTS = {
   pink: "#C01582",
   purple: "#955CB5",
 } as const;
-export type AccentName = keyof typeof ACCENTS;
 
 // Pink and purple are too dark to read as text on black, so text that would
 // be in the accent stays white on those slides
 const DARK_ACCENTS = new Set<string>([ACCENTS.pink, ACCENTS.purple]);
-export const inkOn = (accent: string) =>
+const inkOn = (accent: string) =>
   DARK_ACCENTS.has(accent) ? "#FFFFFF" : "#000000";
 const accentText = (accent: string) =>
   DARK_ACCENTS.has(accent) ? "#FFFFFF" : accent;
 
 export interface SlideDef {
   key: string;
-  accent: string;
   energy: number; // how busy the music is, 0–1
   mood?: WrappedMood;
   // Photo behind the slide (defaults to the club banner) and how dark it is
@@ -68,10 +68,6 @@ export interface SlideSound {
 const fmt = (n: number) => n.toLocaleString("en-US");
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${fmt(n)} ${n === 1 ? one : many}`;
-
-function delay(ms: number): CSSProperties {
-  return { "--d": `${ms}ms` } as CSSProperties;
-}
 
 const WHITE = "#FFFFFF";
 const MUTED = "rgba(255,255,255,0.72)";
@@ -243,12 +239,7 @@ function PersonAvatar({
 }) {
   return (
     <Avatar
-      user={{
-        id: person.id,
-        name: person.fullName ?? person.name,
-        username: person.username,
-        avatarUrl: person.avatarUrl,
-      }}
+      user={avatarUserOf(person)}
       size={size}
       borderColor={ring ?? WHITE}
     />
@@ -262,24 +253,15 @@ function HeroAvatar({ person, ring }: { person: WrappedPerson; ring: string }) {
   return <PersonAvatar person={person} size={narrow ? 64 : 120} ring={ring} />;
 }
 
-function PersonChip({
-  person,
-  size = 32,
-  color = WHITE,
-}: {
-  person: WrappedPerson;
-  size?: 24 | 32 | 40;
-  color?: string;
-}) {
+function PersonChip({ person }: { person: WrappedPerson }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      <PersonAvatar person={person} size={size} />
+      <PersonAvatar person={person} size={32} />
       <span
         style={{
           fontFamily: "var(--font-dm-sans)",
           fontWeight: 700,
           fontSize: "16px",
-          color,
         }}
       >
         {person.name}
@@ -288,17 +270,117 @@ function PersonChip({
   );
 }
 
+// The people slides' lead: a big portrait, the name, and their figure in the
+// slide's accent
+function HeroPerson({
+  person,
+  accent,
+  figure,
+}: {
+  person: WrappedPerson;
+  accent: string;
+  figure: string;
+}) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 20,
+      }}
+    >
+      <div className="wr-pop" style={delay(150)}>
+        <HeroAvatar person={person} ring={accent} />
+      </div>
+      <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+        <Big size="large">{person.name}</Big>
+        <p
+          className="wr-rise"
+          style={{
+            ...delay(300),
+            margin: "8px 0 0",
+            fontFamily: "var(--font-dm-sans)",
+            fontWeight: 700,
+            fontSize: "28px",
+            color: accentText(accent),
+          }}
+        >
+          {figure}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// Something someone wrote, quoted: an accent rule down the left, the words
+// in serif, and who or where it's from underneath
+function Quote({
+  text,
+  accent,
+  d,
+  style,
+  children,
+}: {
+  text: string;
+  accent: string;
+  d: number;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="wr-rise"
+      style={{
+        ...delay(d),
+        paddingLeft: 16,
+        borderLeft: `2px solid ${accent}`,
+        ...style,
+      }}
+    >
+      <p
+        style={{
+          margin: 0,
+          fontFamily: "var(--font-dm-serif-text)",
+          fontSize: "20px",
+          lineHeight: 1.4,
+        }}
+      >
+        “{text}”
+      </p>
+      <div style={{ marginTop: 6 }}>
+        <Small color={MUTED}>{children}</Small>
+      </div>
+    </div>
+  );
+}
+
+// Count-ups run one after another so their climbing sounds never overlap:
+// each starts a beat after the one before it lands
+const COUNT_GAP_MS = 200;
+const DEFAULT_COUNT_MS = 1600;
+function inSequence<T extends object>(
+  figures: (T & { ms?: number })[],
+  firstAt: number
+) {
+  let at = firstAt;
+  return figures.map((figure) => {
+    const ms = figure.ms ?? DEFAULT_COUNT_MS;
+    const timed = { ...figure, at, ms };
+    at += ms + COUNT_GAP_MS;
+    return timed;
+  });
+}
+
 // A ranked line under a #1: number, avatar, name and the figure
 function RankRow({
   rank,
   person,
-  title,
   figure,
   d,
 }: {
   rank: number;
   person: WrappedPerson;
-  title?: string;
   figure: string;
   d: number;
 }) {
@@ -327,20 +409,6 @@ function RankRow({
       </span>
       <PersonAvatar person={person} size={32} />
       <div style={{ minWidth: 0, flex: 1 }}>
-        {title && (
-          <div
-            style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "20px",
-              lineHeight: 1.2,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {title}
-          </div>
-        )}
         <Small bold>{person.name}</Small>
       </div>
       <Small color={MUTED}>{figure}</Small>
@@ -410,24 +478,18 @@ function lateLabel(minutes: number): string {
 export function buildSlides(
   w: ClubWrapped,
   sound: SlideSound,
-  actions: { replay: () => void; nextRiffHref: string; clubHref: string }
+  actions: { replay: () => void; nextRiffHref: string }
 ): SlideDef[] {
   const person = (id: string) => w.people[id];
   const name = (id: string) => person(id)?.name ?? "Someone";
   const piecesBy = (id: string) => w.pieces.filter((p) => p.authorId === id);
   const pieceById = new Map(w.pieces.map((p) => [p.id, p]));
-  const memberUsers = w.members.map((m) => ({
-    id: m.id,
-    name: m.fullName ?? m.name,
-    username: m.username,
-    avatarUrl: m.avatarUrl,
-  }));
+  const memberUsers = w.members.map(avatarUserOf);
   const slides: SlideDef[] = [];
 
   // 1. Intro: the banner, barely dimmed
   slides.push({
     key: "intro",
-    accent: ACCENTS.green,
     // The club's images tiled edge to edge (the banner if there are few)
     wall: w.images.length >= 8 ? w.images : undefined,
     energy: 0.1,
@@ -461,7 +523,6 @@ export function buildSlides(
   // 2. The writers, each with what they wrote
   slides.push({
     key: "members",
-    accent: ACCENTS.yellow,
     energy: 0.35,
     content: (
       <>
@@ -516,7 +577,6 @@ export function buildSlides(
   // 3. The year's riffs, as their reveal cards
   slides.push({
     key: "riffs",
-    accent: ACCENTS.cyan,
     energy: 0.45,
     content: (
       <>
@@ -530,7 +590,6 @@ export function buildSlides(
   // 4. The library
   slides.push({
     key: "library",
-    accent: ACCENTS.green,
     energy: 0.6,
     content: (
       <>
@@ -545,7 +604,6 @@ export function buildSlides(
   const responses = w.totals.comments + w.totals.reactions;
   slides.push({
     key: "totals",
-    accent: ACCENTS.yellow,
     energy: 0.85,
     content: (
       <>
@@ -558,22 +616,20 @@ export function buildSlides(
             marginTop: 8,
           }}
         >
-          {[
-            { value: w.totals.words, label: "words written", d: 150, at: 350 },
-            {
-              value: responses,
-              label: "comments and reactions",
-              d: 400,
-              // Starts as the first one lands, so the two climbs don't overlap
-              at: 2100,
-            },
-          ].map((figure) => (
+          {inSequence(
+            [
+              { value: w.totals.words, label: "words written", d: 150 },
+              { value: responses, label: "comments and reactions", d: 400 },
+            ],
+            350
+          ).map((figure) => (
             <div key={figure.label}>
               <Big color={accentText(ACCENTS.yellow)} d={figure.d}>
                 <CountUp
                   value={figure.value}
                   sound={sound}
                   delayMs={figure.at}
+                  duration={figure.ms}
                 />
               </Big>
               <Caption d={figure.d + 150}>{figure.label}</Caption>
@@ -597,7 +653,6 @@ export function buildSlides(
     const least = ranked[ranked.length - 1]?.count ?? 1;
     slides.push({
       key: "top-words",
-      accent: ACCENTS.pink,
       energy: 0.7,
       content: (
         <>
@@ -649,39 +704,15 @@ export function buildSlides(
     );
     slides.push({
       key: "most-words",
-      accent: ACCENTS.cyan,
       energy: 0.7,
       content: (
         <>
           <Tag text="Most words" accent={ACCENTS.cyan} />
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 20,
-            }}
-          >
-            <div className="wr-pop" style={delay(150)}>
-              <HeroAvatar person={top} ring={ACCENTS.cyan} />
-            </div>
-            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-              <Big size="large">{top.name}</Big>
-              <p
-                className="wr-rise"
-                style={{
-                  ...delay(300),
-                  margin: "8px 0 0",
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  color: accentText(ACCENTS.cyan),
-                }}
-              >
-                {plural(topWords.count, "word")}
-              </p>
-            </div>
-          </div>
+          <HeroPerson
+            person={top}
+            accent={ACCENTS.cyan}
+            figure={plural(topWords.count, "word")}
+          />
           <Caption d={400}>across {plural(theirs.length, "piece")}.</Caption>
           <CoverFan pieces={theirs} author={top} />
           <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
@@ -711,39 +742,15 @@ export function buildSlides(
     const commenter = person(entry.personId);
     slides.push({
       key: `most-comments-${rank}`,
-      accent: ACCENTS.green,
       energy: 0.75 - rank * 0.1,
       content: (
         <>
           <Tag text={COMMENT_TAGS[rank]} accent={ACCENTS.green} />
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 20,
-            }}
-          >
-            <div className="wr-pop" style={delay(150)}>
-              <HeroAvatar person={commenter} ring={ACCENTS.green} />
-            </div>
-            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-              <Big size="large">{commenter.name}</Big>
-              <p
-                className="wr-rise"
-                style={{
-                  ...delay(300),
-                  margin: "8px 0 0",
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  color: accentText(ACCENTS.green),
-                }}
-              >
-                {plural(entry.count, "comment")}
-              </p>
-            </div>
-          </div>
+          <HeroPerson
+            person={commenter}
+            accent={ACCENTS.green}
+            figure={plural(entry.count, "comment")}
+          />
           {entry.samples.length > 0 && (
             <div
               style={{
@@ -754,32 +761,15 @@ export function buildSlides(
               }}
             >
               {entry.samples.map((sample, i) => (
-                <div
+                <Quote
                   key={sample.text}
-                  className="wr-rise"
-                  style={{
-                    ...delay(600 + i * 250),
-                    paddingLeft: 16,
-                    borderLeft: `2px solid ${ACCENTS.green}`,
-                  }}
+                  text={sample.text}
+                  accent={ACCENTS.green}
+                  d={600 + i * 250}
                 >
-                  <p
-                    style={{
-                      margin: 0,
-                      fontFamily: "var(--font-dm-serif-text)",
-                      fontSize: "20px",
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    “{sample.text}”
-                  </p>
-                  <div style={{ marginTop: 6 }}>
-                    <Small color={MUTED}>
-                      on {name(sample.pieceAuthorId)}&apos;s{" "}
-                      <em>{sample.pieceTitle}</em>
-                    </Small>
-                  </div>
-                </div>
+                  on {name(sample.pieceAuthorId)}&apos;s{" "}
+                  <em>{sample.pieceTitle}</em>
+                </Quote>
               ))}
             </div>
           )}
@@ -793,7 +783,6 @@ export function buildSlides(
   if (w.longestPieces.length > 0) {
     slides.push({
       key: "longest",
-      accent: ACCENTS.orange,
       energy: 0.5,
       content: (
         <>
@@ -814,15 +803,7 @@ export function buildSlides(
   if (w.mostDiscussed.length > 0) {
     const [first, ...rest] = w.mostDiscussed;
     const responders = (ids: string[]) =>
-      ids.map((id) => {
-        const p = person(id);
-        return {
-          id: p.id,
-          name: p.fullName ?? p.name,
-          username: p.username,
-          avatarUrl: p.avatarUrl,
-        };
-      });
+      ids.map((id) => avatarUserOf(person(id)));
     const counts = (p: (typeof w.mostDiscussed)[0]) =>
       [
         p.comments ? plural(p.comments, "comment") : "",
@@ -832,7 +813,6 @@ export function buildSlides(
         .join(" · ");
     slides.push({
       key: "discussed",
-      accent: ACCENTS.pink,
       energy: 0.75,
       content: (
         <>
@@ -878,7 +858,7 @@ export function buildSlides(
                   lineHeight: 1.1,
                 }}
               >
-                {plural(first.people, "person", "people")}
+                {plural(first.responderIds.length, "person", "people")}
               </div>
               <Small color={MUTED}>responded · {counts(first)}</Small>
               <div style={{ marginTop: 12 }}>
@@ -891,33 +871,16 @@ export function buildSlides(
             </div>
           </div>
           {first.topThread && (
-            <div
-              className="wr-rise"
-              style={{
-                ...delay(1100),
-                marginTop: 32,
-                paddingLeft: 16,
-                borderLeft: `2px solid ${ACCENTS.pink}`,
-              }}
+            <Quote
+              text={first.topThread.text}
+              accent={ACCENTS.pink}
+              d={1100}
+              style={{ marginTop: 32 }}
             >
-              <p
-                style={{
-                  margin: 0,
-                  fontFamily: "var(--font-dm-serif-text)",
-                  fontSize: "20px",
-                  lineHeight: 1.4,
-                }}
-              >
-                “{first.topThread.text}”
-              </p>
-              <div style={{ marginTop: 6 }}>
-                <Small color={MUTED}>
-                  {first.topThread.replies > 0
-                    ? `${name(first.topThread.authorId)}'s comment drew ${plural(first.topThread.replies, "reply", "replies")}`
-                    : name(first.topThread.authorId)}
-                </Small>
-              </div>
-            </div>
+              {first.topThread.replies > 0
+                ? `${name(first.topThread.authorId)}'s comment drew ${plural(first.topThread.replies, "reply", "replies")}`
+                : name(first.topThread.authorId)}
+            </Quote>
           )}
           {rest.length > 0 && (
             <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
@@ -960,7 +923,7 @@ export function buildSlides(
                     </div>
                     <Small color={MUTED}>
                       by {name(p.authorId)} ·{" "}
-                      {plural(p.people, "person", "people")}
+                      {plural(p.responderIds.length, "person", "people")}
                     </Small>
                   </div>
                   <AvatarStack
@@ -981,7 +944,6 @@ export function buildSlides(
   if (w.images.length >= 4) {
     slides.push({
       key: "images",
-      accent: ACCENTS.pink,
       energy: 0.9,
       dim: 0.9,
       content: (
@@ -998,7 +960,6 @@ export function buildSlides(
   w.lines.forEach((line) => {
     slides.push({
       key: `line-${line.pieceId}`,
-      accent: ACCENTS.yellow,
       energy: 0.15,
       mood: "quiet",
       backdrop: line.coverImage,
@@ -1052,27 +1013,12 @@ export function buildSlides(
     const r = w.topPrompt;
     slides.push({
       key: "prompt",
-      accent: ACCENTS.orange,
       energy: 0.65,
       content: (
         <>
           <Tag text="Riff of the year" accent={ACCENTS.orange} />
-          <div
-            className="wr-drop-plain"
-            style={{ ...delay(200), maxWidth: 360 }}
-          >
-            <CompletedRiffCard
-              riff={{
-                id: r.id,
-                title: r.rawTitle,
-                volumeNumber: r.volumeNumber,
-                status: "REVEALED",
-                createdAt: new Date(r.deadline ?? 0),
-              }}
-              pieces={r.covers}
-              interactive={false}
-              shadowColor={ACCENTS.orange}
-            />
+          <div className="wr-rise" style={{ ...delay(200), maxWidth: 360 }}>
+            <WrappedRiffCard riff={r} accent={ACCENTS.orange} />
           </div>
           {r.prompt && (
             <p
@@ -1085,15 +1031,10 @@ export function buildSlides(
                 lineHeight: 1.4,
               }}
             >
-              “
-              {r.prompt.length > 240
-                ? `${r.prompt.slice(0, 240).trim()}…`
-                : r.prompt}
-              ”
+              “{r.prompt}”
             </p>
           )}
-          {/* Hero figures that count up one after another, so their
-              climbing sounds don't overlap */}
+          {/* Hero figures that count up one after another */}
           <div
             style={{
               marginTop: 32,
@@ -1102,21 +1043,18 @@ export function buildSlides(
               gap: 24,
             }}
           >
-            {[
-              { value: r.wordCount, label: "words", at: 700, ms: 1400 },
-              {
-                value: r.pieceCount,
-                label: r.pieceCount === 1 ? "piece" : "pieces",
-                at: 2300,
-                ms: 600,
-              },
-              {
-                value: r.responseCount,
-                label: "responses",
-                at: 3100,
-                ms: 1100,
-              },
-            ].map((figure, i) => (
+            {inSequence(
+              [
+                { value: r.wordCount, label: "words", ms: 1400 },
+                {
+                  value: r.pieceCount,
+                  label: r.pieceCount === 1 ? "piece" : "pieces",
+                  ms: 600,
+                },
+                { value: r.responseCount, label: "responses", ms: 1100 },
+              ],
+              700
+            ).map((figure, i) => (
               // Number and label on one baseline, so three stacked figures
               // still fit under the reveal card
               <div
@@ -1160,7 +1098,6 @@ export function buildSlides(
     const pct = Math.round(w.reading.rate * 100);
     slides.push({
       key: "reading",
-      accent: ACCENTS.purple,
       energy: 0.7,
       content: (
         <>
@@ -1189,17 +1126,14 @@ export function buildSlides(
           >
             <div
               className="wr-fill"
-              style={
-                {
-                  "--fill": `${pct}%`,
-                  position: "absolute",
-                  top: 0,
-                  bottom: 0,
-                  left: 0,
-                  right: `calc(100% - ${pct}%)`,
-                  background: ACCENTS.purple,
-                } as CSSProperties
-              }
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                right: `${100 - pct}%`,
+                background: ACCENTS.purple,
+              }}
             />
           </div>
           {w.reading.readEverything.length > 0 && (
@@ -1219,7 +1153,6 @@ export function buildSlides(
     const top = w.pairs[0];
     slides.push({
       key: "pairs",
-      accent: ACCENTS.yellow,
       energy: 0.8,
       content: (
         <>
@@ -1323,39 +1256,15 @@ export function buildSlides(
     const procrastinator = person(first.personId);
     slides.push({
       key: "late",
-      accent: ACCENTS.green,
       energy: 0.6,
       content: (
         <>
           <Tag text="Better late than never" accent={ACCENTS.green} />
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 20,
-            }}
-          >
-            <div className="wr-pop" style={delay(150)}>
-              <HeroAvatar person={procrastinator} ring={ACCENTS.green} />
-            </div>
-            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-              <Big size="large">{procrastinator.name}</Big>
-              <p
-                className="wr-rise"
-                style={{
-                  ...delay(300),
-                  margin: "8px 0 0",
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  color: accentText(ACCENTS.green),
-                }}
-              >
-                {plural(first.count, "late piece")}
-              </p>
-            </div>
-          </div>
+          <HeroPerson
+            person={procrastinator}
+            accent={ACCENTS.green}
+            figure={plural(first.count, "late piece")}
+          />
           <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
             {w.late.pieces.map((late, i) => {
               const piece = pieceById.get(late.pieceId);
@@ -1408,7 +1317,6 @@ export function buildSlides(
   if (w.soundtrack.length > 0) {
     slides.push({
       key: "soundtrack",
-      accent: ACCENTS.green,
       energy: 0.2,
       mood: "duck",
       content: (
@@ -1453,7 +1361,6 @@ export function buildSlides(
   // 16. Close: back to the banner
   slides.push({
     key: "close",
-    accent: ACCENTS.cyan,
     energy: 0.85,
     dim: 0.55,
     content: (
