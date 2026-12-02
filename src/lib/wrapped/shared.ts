@@ -1,0 +1,220 @@
+// The pieces every Wrapped (club and personal) is made of: the people and
+// pieces it shows, and the stats worked out the same way for any set of
+// pieces: Lines of the Year, images, the soundtrack, the longest pieces.
+import { firstNameOf } from "@/lib/names";
+import { extractAllImages } from "@/lib/extract-first-image";
+import { findParagraph, spotifyEmbeds, type Paragraph } from "./text";
+
+export interface WrappedPerson {
+  id: string;
+  name: string; // first name
+  fullName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
+}
+
+export interface WrappedPiece {
+  id: string;
+  title: string;
+  authorId: string;
+  coverImage: string | null;
+  wordCount: number;
+  readMinutes: number;
+}
+
+export interface WrappedRiff {
+  id: string;
+  rawTitle: string | null; // the title as typed, for the reveal card
+  volumeNumber: number | null;
+  // Its pieces' covers, for the reveal card (the riff's cover strip)
+  covers: {
+    id: string;
+    title: string;
+    coverImage: string | null;
+    wordCount: number;
+  }[];
+  prompt: string | null;
+  deadline: string | null;
+  pieceCount: number;
+  wordCount: number;
+  responseCount: number; // comments + reactions
+}
+
+// A passage readers responded to, for Lines of the Year
+export interface WrappedLine {
+  text: string; // the whole paragraph
+  // The part readers highlighted most, as offsets into text
+  highlight: { start: number; end: number };
+  pieceId: string;
+  pieceTitle: string;
+  coverImage: string | null; // the line's piece, shown behind it
+  authorId: string;
+  responses: number;
+  reactions: string[]; // the emoji left on it, most used first
+}
+
+export interface WrappedTrack {
+  embedUrl: string;
+  pieceTitle: string;
+  authorId: string;
+}
+
+// A user row as Wrapped shows them
+export function toWrappedPerson(u: {
+  id: string;
+  name: string | null;
+  firstName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
+}): WrappedPerson {
+  return {
+    id: u.id,
+    name: firstNameOf(u),
+    fullName: u.name,
+    username: u.username,
+    avatarUrl: u.avatarUrl,
+  };
+}
+
+export function topCounts(
+  counts: Map<string, number>,
+  limit: number
+): { personId: string; count: number }[] {
+  return [...counts.entries()]
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([personId, count]) => ({ personId, count }));
+}
+
+export const bump = (map: Map<string, number>, key: string, by = 1) =>
+  map.set(key, (map.get(key) ?? 0) + by);
+
+// Every distinct image: covers first, then what's inside the pieces
+export function imagesOf(
+  pieces: WrappedPiece[],
+  htmlById: Map<string, string>
+): string[] {
+  const covers = pieces.map((p) => p.coverImage).filter(Boolean) as string[];
+  const inline = pieces.flatMap((p) => extractAllImages(htmlById.get(p.id)!));
+  return [...new Set([...covers, ...inline])];
+}
+
+// The Spotify songs in the pieces, each once
+export function soundtrackOf(
+  pieces: WrappedPiece[],
+  htmlById: Map<string, string>
+): WrappedTrack[] {
+  return [
+    ...new Map(
+      pieces.flatMap((p) =>
+        spotifyEmbeds(htmlById.get(p.id)!).map(
+          (embedUrl) =>
+            [
+              embedUrl,
+              { embedUrl, pieceTitle: p.title, authorId: p.authorId },
+            ] as const
+        )
+      )
+    ).values(),
+  ];
+}
+
+export function longestOf(pieces: WrappedPiece[], limit = 3): WrappedPiece[] {
+  return [...pieces].sort((a, b) => b.wordCount - a.wordCount).slice(0, limit);
+}
+
+// Lines of the Year are paragraphs: every highlight is placed in the
+// paragraph that holds it, so different highlights of the same paragraph add
+// up. A highlight that can't be found (the piece changed since) stands on its
+// own.
+export interface LineCandidate {
+  text: string;
+  pieceId: string;
+  people: Set<string>;
+  emoji: Map<string, number>;
+  highlights: Map<string, { start: number; end: number; count: number }>;
+}
+
+// Gathers the passages readers highlighted. Add each comment or reaction on a
+// counted piece by someone other than its writer.
+export function createLineCollector(
+  paragraphsByPiece: Map<string, Paragraph[]>
+) {
+  const lineMap = new Map<string, LineCandidate>();
+  return {
+    add(
+      c: {
+        pieceId: string;
+        authorId: string;
+        parentId: string | null;
+        content: string;
+        selectedText: string | null;
+        selectionStart: number | null;
+      },
+      reaction: boolean
+    ) {
+      const selected = c.selectedText?.trim();
+      if (c.parentId || !selected || selected === "[Image]") return;
+      const found = findParagraph(
+        paragraphsByPiece.get(c.pieceId) ?? [],
+        selected,
+        c.selectionStart
+      );
+      const text = found ? found.paragraph.text : selected;
+      if (text.length < 25) return;
+      const key = found
+        ? `${c.pieceId}|p${found.index}`
+        : `${c.pieceId}|${selected}`;
+      const line = lineMap.get(key) ?? {
+        text,
+        pieceId: c.pieceId,
+        people: new Set<string>(),
+        emoji: new Map<string, number>(),
+        highlights: new Map(),
+      };
+      line.people.add(c.authorId);
+      if (reaction) bump(line.emoji, c.content.trim());
+      const at = found ? found.at : 0;
+      const spot = line.highlights.get(selected) ?? {
+        start: at,
+        end: at + selected.length,
+        count: 0,
+      };
+      spot.count++;
+      line.highlights.set(selected, spot);
+      lineMap.set(key, line);
+    },
+    candidates: () => [...lineMap.values()],
+  };
+}
+
+// The paragraph the most different people responded to wins (more kinds of
+// reaction, then more highlights, break ties)
+const highlightCount = (l: LineCandidate) =>
+  [...l.highlights.values()].reduce((n, h) => n + h.count, 0);
+export const rankLines = (a: LineCandidate, b: LineCandidate) =>
+  b.people.size - a.people.size ||
+  b.emoji.size - a.emoji.size ||
+  highlightCount(b) - highlightCount(a);
+
+export function toWrappedLine(
+  l: LineCandidate,
+  piece: WrappedPiece
+): WrappedLine {
+  const top = [...l.highlights.values()].sort(
+    (a, b) => b.count - a.count || b.end - b.start - (a.end - a.start)
+  )[0];
+  return {
+    text: l.text,
+    highlight: { start: top.start, end: top.end },
+    pieceId: l.pieceId,
+    pieceTitle: piece.title,
+    coverImage: piece.coverImage,
+    authorId: piece.authorId,
+    responses: l.people.size,
+    reactions: [...l.emoji.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([e]) => e),
+  };
+}
