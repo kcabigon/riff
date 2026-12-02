@@ -6,8 +6,8 @@ import { useState } from "react";
 import Tagline from "@/components/Tagline";
 
 // Home's way into a club's Wrapped (the only one): the club's own banner,
-// darkened like the story itself, with the club name over it and the Riff
-// logo in the corner. The whole card is the link; its
+// darkened like the story itself, with a "Riff Wrapped" lockup up top and the
+// year and club name below. The whole card is the link; its
 // shadow goes from green to cyan on hover, like the app's CTAs.
 export default function ClubWrappedBanner({
   clubId,
@@ -67,14 +67,39 @@ export default function ClubWrappedBanner({
           inset: 0,
           padding: 24,
           display: "flex",
-          alignItems: "flex-end",
+          flexDirection: "column",
           justifyContent: "space-between",
           gap: 16,
         }}
       >
+        {/* "Riff Wrapped": the Riff wordmark (its palette-stacked shadow,
+            white-outlined for dark backgrounds) and the word Wrapped */}
+        <div
+          aria-label="Riff Wrapped"
+          style={{ display: "flex", alignItems: "flex-end", gap: 10 }}
+        >
+          <Image
+            src="/images/riff_wordmark_white_outline.svg"
+            alt=""
+            width={76}
+            height={50}
+          />
+          <span
+            aria-hidden="true"
+            style={{
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "32px",
+              lineHeight: 1,
+              color: "#FFFFFF",
+              paddingBottom: 14,
+            }}
+          >
+            Wrapped
+          </span>
+        </div>
         <div style={{ minWidth: 0 }}>
           <Tagline
-            text={`${year} WRAPPED`}
+            text={`${year}`}
             color="#00FF66"
             textColor="#000000"
             width="fit"
@@ -96,37 +121,6 @@ export default function ClubWrappedBanner({
             {clubName}
           </h2>
         </div>
-      </div>
-      {/* The Riff lockup (logo + wordmark), as in the navbar and the story */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          top: 20,
-          right: 24,
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-        }}
-      >
-        <Image
-          src="/images/landing/riff_logo.svg"
-          alt=""
-          width={43}
-          height={28}
-        />
-        <span
-          style={{
-            fontFamily: "var(--font-playfair)",
-            fontSize: "24px",
-            fontWeight: 900,
-            fontStyle: "italic",
-            color: "#FFFFFF",
-            lineHeight: 1,
-          }}
-        >
-          Riff
-        </span>
       </div>
     </Link>
   );
