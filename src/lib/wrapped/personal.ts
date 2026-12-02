@@ -57,7 +57,7 @@ const PIECE_SELECT = {
 } as const;
 
 // How someone meets deadlines, from their average gap to them
-export type DeadlineStyle = "early" | "close" | "late";
+export type DeadlineStyle = "early" | "ontime" | "close" | "late";
 
 export interface PersonalWrapped {
   year: number;
@@ -105,9 +105,12 @@ export interface PersonalWrapped {
   people: Record<string, WrappedPerson>;
 }
 
-// More than a day early on average is early; within the last day is close
+// On average: a week or more early is early, two days to a week is on time,
+// under two days is close, and after the deadline is late
+const DAY = 24 * 60;
 export function deadlineStyleOf(averageMinutes: number): DeadlineStyle {
-  if (averageMinutes <= -24 * 60) return "early";
+  if (averageMinutes <= -7 * DAY) return "early";
+  if (averageMinutes <= -2 * DAY) return "ontime";
   if (averageMinutes <= 0) return "close";
   return "late";
 }

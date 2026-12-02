@@ -45,6 +45,7 @@ const DEADLINE_STYLES: Record<
   { name: string; accent: string; side: string }
 > = {
   early: { name: "Early Bird", accent: ACCENTS.green, side: "before" },
+  ontime: { name: "Right on Time", accent: ACCENTS.cyan, side: "before" },
   close: { name: "Buzzer Beater", accent: ACCENTS.yellow, side: "before" },
   late: { name: "Fashionably Late", accent: ACCENTS.orange, side: "after" },
 };
