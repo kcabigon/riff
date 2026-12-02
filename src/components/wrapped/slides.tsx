@@ -1463,8 +1463,8 @@ export function buildSlides(
 // The longest pieces as bars cut from their own covers, each as long as its
 // word count (relative to the longest), wiping in one after another; the
 // title and writer sit under each bar so a short bar never cuts them off
-// The summary slide's card: a strip of covers, the club and year, its top
-// words beside its numbers, the riff of the year, and where it was made
+// The summary slide's card: a strip of covers, the club and year, its
+// numbers, its top word beside the riff of the year, and where it was made
 const SUMMARY_COVERS = 6;
 function SummaryCard({ w }: { w: ClubWrapped }) {
   const covers = [
@@ -1472,7 +1472,7 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
       w.pieces.map((p) => p.coverImage).filter((c): c is string => !!c)
     ),
   ].slice(0, SUMMARY_COVERS);
-  const words = w.topWords.slice(0, 5);
+  const topWord = w.topWords[0];
   const numbers = [
     { value: w.totals.riffs, one: "riff" },
     { value: w.totals.pieces, one: "piece" },
@@ -1491,6 +1491,12 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
     </div>
   );
   const rule = { borderTop: `1px solid ${RULE}`, paddingTop: 12 };
+  const featureText: CSSProperties = {
+    fontFamily: "var(--font-dm-serif-text)",
+    fontSize: "24px",
+    lineHeight: 1.2,
+    overflowWrap: "anywhere",
+  };
 
   return (
     <div
@@ -1549,88 +1555,64 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
         </div>
       </div>
 
-      <div
-        style={{
-          ...rule,
-          display: "grid",
-          gridTemplateColumns: words.length > 0 ? "1fr 1fr" : "1fr",
-          gap: 16,
-        }}
-      >
-        {words.length > 0 && (
-          <div style={{ minWidth: 0 }}>
-            {label("Top words", ACCENTS.cyan)}
-            <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              {words.map((entry, i) => (
-                <li
-                  key={entry.word}
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: 8,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  <Small color={MUTED}>{i + 1}</Small>
-                  <span
-                    style={{
-                      fontFamily: "var(--font-dm-serif-text)",
-                      fontSize: "20px",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {entry.word}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <div style={{ minWidth: 0 }}>
-          {label("By the numbers", ACCENTS.yellow)}
-          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {numbers.map((n) => (
-              <li
-                key={n.one}
+      <div style={rule}>
+        {label("By the numbers", ACCENTS.yellow)}
+        <ul
+          style={{
+            listStyle: "none",
+            padding: 0,
+            margin: 0,
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "12px 16px",
+          }}
+        >
+          {numbers.map((n) => (
+            <li key={n.one} style={{ minWidth: 0 }}>
+              <div
                 style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "baseline",
-                  columnGap: 6,
-                  lineHeight: 1.4,
                   fontFamily: "var(--font-dm-sans)",
+                  fontSize: "28px",
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  color: accentText(ACCENTS.yellow),
                 }}
               >
-                <span style={{ fontSize: "20px", fontWeight: 700 }}>
-                  {fmt(n.value)}
-                </span>
-                <Small color={MUTED}>
-                  {n.value === 1 ? n.one : `${n.one}s`}
-                </Small>
-              </li>
-            ))}
-          </ul>
-        </div>
+                {fmt(n.value)}
+              </div>
+              <Small color={MUTED}>{n.value === 1 ? n.one : `${n.one}s`}</Small>
+            </li>
+          ))}
+        </ul>
       </div>
 
-      {topRiff && (
-        <div style={rule}>
-          {label("Riff of the year", ACCENTS.orange)}
-          <div
-            style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "24px",
-              lineHeight: 1.2,
-            }}
-          >
-            {getRiffDisplayTitle({
-              volumeNumber: topRiff.volumeNumber,
-              title: topRiff.rawTitle,
-              status: "REVEALED",
-            })}
-          </div>
+      {(topWord || topRiff) && (
+        <div
+          style={{
+            ...rule,
+            display: "grid",
+            gridTemplateColumns: topWord && topRiff ? "1fr 1fr" : "1fr",
+            gap: 16,
+          }}
+        >
+          {topWord && (
+            <div style={{ minWidth: 0 }}>
+              {label("Top word", ACCENTS.cyan)}
+              <div style={featureText}>{topWord.word}</div>
+            </div>
+          )}
+          {topRiff && (
+            <div style={{ minWidth: 0 }}>
+              {label("Riff of the year", ACCENTS.orange)}
+              <div style={featureText}>
+                {getRiffDisplayTitle({
+                  volumeNumber: topRiff.volumeNumber,
+                  title: topRiff.rawTitle,
+                  status: "REVEALED",
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
