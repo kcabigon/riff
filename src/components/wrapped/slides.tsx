@@ -769,7 +769,7 @@ export function buildSlides(
       content: (
         <>
           <Tag text="Most discussed" accent={ACCENTS.pink} />
-          <Big size="large">Everyone had something to say</Big>
+          <Big size="large">Talk of the club</Big>
           <div
             style={{
               display: "flex",
