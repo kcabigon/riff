@@ -34,6 +34,7 @@ const BACK_ZONE = 0.3;
 const SWIPE_PX = 50;
 // How dark the banner sits behind a slide unless the slide says otherwise
 const DEFAULT_DIM = 0.84;
+const EMPTY_SLIDE: SlideDef = { key: "empty", energy: 0, content: null };
 
 // The full-screen story every Wrapped plays in (club and personal): tap the
 // right of the screen (or swipe left) to go forward, the left third (or swipe
@@ -58,7 +59,7 @@ export default function WrappedStory({
   ) => SlideDef[];
 }) {
   const router = useRouter();
-  const [index, setIndex] = useState(0);
+  const [storedIndex, setIndex] = useState(0);
   // Bumped on replay so every slide's animations run again
   const [round, setRound] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -85,7 +86,10 @@ export default function WrappedStory({
     () => makeSlides(sound, { replay }),
     [makeSlides, sound, replay]
   );
-  const slide = slides[index];
+  // Kept within the slides there are, in case a rebuild returns fewer; with
+  // none at all the story shows an empty slide rather than crashing
+  const index = Math.min(storedIndex, Math.max(0, slides.length - 1));
+  const slide = slides[index] ?? EMPTY_SLIDE;
   // The default photo (a club's banner) sits behind every slide unless a
   // slide brings its own (a line over its piece's cover); with none it's black
   const backdrop =

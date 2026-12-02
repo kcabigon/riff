@@ -21,9 +21,9 @@ import type { WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import type { WrappedMood } from "./wrapped-audio";
 import { avatarUserOf, delay } from "./walls";
 
-// Every slide sits on the club's banner, darkened, so each club's Wrapped
-// looks like its own. Each slide has one palette accent: its label, its
-// highlights and its card shadows.
+// Every slide sits on its story's backdrop, darkened (a club's banner, or
+// plain black with none), unless the slide brings its own photo. Each slide
+// has one palette accent: its label, its highlights and its card shadows.
 export const ACCENTS = {
   green: "#00FF66",
   cyan: "#01EFFC",
