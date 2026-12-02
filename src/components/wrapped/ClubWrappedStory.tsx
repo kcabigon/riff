@@ -89,8 +89,9 @@ export default function ClubWrappedStory({
 
   // Start the score inside a tap (the only time browsers allow it)
   const ensureAudio = useCallback(() => {
-    if (audioRef.current || muted) return;
-    audioRef.current = createWrappedAudio();
+    if (muted) return;
+    if (audioRef.current) audioRef.current.wake();
+    else audioRef.current = createWrappedAudio();
   }, [muted]);
 
   useEffect(() => () => audioRef.current?.dispose(), []);
