@@ -238,9 +238,12 @@ export default function MentionComposer(props: Props) {
   });
   useLayoutEffect(() => {
     const initial = latest.current.props;
+    // An edit opens on the existing comment with the cursor after its last word.
+    const doc = docOf(initial.draft);
     const editor = new EditorView(host.current, {
       state: EditorState.create({
-        doc: docOf(initial.draft),
+        doc,
+        selection: TextSelection.atEnd(doc),
         plugins: [
           history(),
           keymap({ "Mod-z": undo, "Shift-Mod-z": redo, "Mod-y": redo }),

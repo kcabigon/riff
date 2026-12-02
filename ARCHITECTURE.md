@@ -14,13 +14,14 @@ A private essay-sharing platform for creative communities. People write together
 
 ---
 
-## Current State (September 15, 2026)
+## Current State (November 30, 2026)
 
 ### What's Working
 
 **Home & navigation**
 - `/home` (formerly `/my-riffs`) — unified feed: current riffs, joinable club riffs, ready-to-reveal, drafts, pieces, past riffs, friends row
 - Global Create dropdown (New draft / New riff / New club), redesigned navbar, empty state for new users
+- Skeleton loading screens (`loading.tsx` + `shared/Skeleton`) on Home, club, riff, read, write, profile and account pages; cards show a pressed state the moment they're tapped (`useTapFeedback`), and on desktop a card's page starts loading on hover
 - **Creating a riff or club** opens a full-screen, multi-step overlay (`CreateRiffOverlay`, `CreateClubOverlay`, built on `HeroCardOverlay`). It's opened from the Create menu, the club switcher and the Home empty state, and `useCreationOverlay` sends you to the new riff or club when it's done. Riff creation offers one **Quick start** prompt (`TemplatePicker` + `src/lib/riff-quick-start.ts`): deliberately a single open-ended prompt, not a menu of topics, because topics put riffs in a box
 - The navbar and its menus (`NavBar`, `CreateDropdown`, `ClubDropdown`, `AvatarDropdown`) live in `src/components/clubs/` for historical reasons, but they're app-wide
 - Landing page (detects logged-in users), About page (founder's note with fake comment highlights), Terms page
@@ -36,13 +37,15 @@ A private essay-sharing platform for creative communities. People write together
 - Lifecycle: DRAFT → ACTIVE → REVEALED → COMPLETED (reveal celebration)
 - Reveal: clubs on any cadence but Freestyle reveal automatically at the deadline (Paused included), so hosts get no Reveal button. Freestyle hosts and open-riff hosts get it after the deadline, or before it once everyone has submitted (every club member for club riffs). "Reveal now" in the 3-dot menu reveals any time there's a submission. The reveal modal groups the club into Submitted / Still writing / Haven't started
 - **Open (clubless) riffs** — created with no club, joined via invite link (`/riffs/[id]/join`)
-- Riff page is one scrolling activity view: progress cards (locked until reveal), activity/comment feed, Read-by strip with progress rings
+- Riff page is one scrolling activity view: progress cards (locked until reveal), activity/comment feed, Read-by strip with progress rings. In the feed, every reaction on one passage shares a single card (`toFeedItems` in `ActivityFeed`), placed where the newest of them would sit; reactions take no replies there either (the comment create route refuses them, and a reaction that already has replies stays its own card and can't be taken back)
 - Mandatory deadlines with a live countdown (days, then hours and minutes in the last 24 hours; auto-reveal clubs count to the sweep run — see Crons & Email); editing a riff never silently moves the deadline
 - Unified draft experience across riff + club pages (new draft vs attach existing draft)
 
 **Writing & publishing**
 - Write page: white canvas, floating/bubble toolbar, subtitle, keyboard-aware mobile toolbar, font picker
 - Autosave (content, title, subtitle, cover), HEIC support, resizable images, YouTube/Spotify embeds, paste-to-insert
+- Images are resized and compressed in the browser before upload (`compress-image.ts`): longest side 2000px for piece images and covers, 2400px for club banners, 512px for avatars; JPEG at 0.85, PNGs stay PNG, GIFs untouched. Originals up to 25MB are accepted; the compressed file must be under 10MB
+- Images are deleted from storage once nothing links to them (`delete-unused-images.ts`) — see Images under Multi-Developer Notes
 - Submit to a riff ("Cover + Submit"), or **publish riff-less** with an editable publish date ("Finish")
 
 **Reading & comments**
@@ -80,7 +83,6 @@ A private essay-sharing platform for creative communities. People write together
 
 ### Known Gaps / In Progress
 - **Daily cron is a stopgap**: `/api/cron/daily-notifications` runs the comment digest, riff reminders, reading reminders and the club cadence sweep side by side (`?only=` and `?dryRun=1` for safe manual runs). The unified digest engine in `NOTIFICATIONS-PRD.md` is not started.
-- **Reactions in the riff activity feed**: the feed shows each reaction as its own card. Like the read page, reactions take no replies (the comment create route refuses them, and a reaction that already has replies can't be taken back). Grouping them into one line per passage is the planned follow-up.
 - **Stacked images share an image comment's anchor**: an image comment stores the length of the text before the image, so two images with no text between them get the same position, and comments and reactions on the second land on the first.
 - **Unused schema**: `Collection`, `CollectionPiece`, `CollectionCollaborator`, `Jam`, `JamRead`, and `ClubInvite` exist in the schema but no code queries them. `PieceVisibilitySettings` is reused for one thing only: a `PRIVATE` row means the author hid that piece from their profile (display only, access is unchanged). Club joins use the link itself, not `ClubInvite` tokens.
 
@@ -134,12 +136,13 @@ src/app/api/
 │   └── [id]/send, send-candidates # Email a piece to chosen friends
 │   └── [id]/shares/[shareId]     # DELETE revokes a share (Share modal)
 │   └── [id]/profile-visibility   # Hide or show a piece on your profile (PieceVisibilitySettings)
+│   └── [id]/release-images       # Author only: delete images removed from the piece, sent on leaving the editor
 ├── comments/                     # list, create, [id]
 ├── notifications/                # list, [id] mark read, unread-count
 ├── cron/daily-notifications      # Vercel Cron (13:00 UTC): comment digest + riff/reading reminders + cadence sweep
 ├── users/me/                     # current user, update, delete, export, email-preferences, admin-clubs
 ├── users/[id]/                   # public profile data
-├── upload/image/                 # Image upload (auth required, 5MB max)
+├── upload/image/                 # Signed upload URL for Supabase Storage (auth required, 10MB max after compression)
 ├── admin/stats, leaderboard      # Admin stats: Kyle, Chris, Jarric, Derek; leaderboard: Kyle only
 └── dev/set-user                  # Dev-only user switching
 ```
@@ -151,7 +154,7 @@ src/components/
 │                  # BackLink, SectionHeading, Toast, ShareLinkOptions, SendToFriendsModal, InvitePieceModal,
 │                  # MobileCardCarousel, HorizontalScrollRow, RiffMark, EnvironmentBadge, ActionRow,
 │                  # FullScreenOverlay, HeroCardOverlay, OverlayStepHeader, BrushWordHero (creation flows),
-│                  # ImageUploadModal/Flow, ImageDropZone, icons
+│                  # ImageUploadModal/Flow, ImageDropZone, Skeleton (loading screens), icons
 ├── home/          # MyRiffsEmptyState
 ├── clubs/         # ClubPageLayout, NavBar, ClubDropdown, AvatarDropdown, CreateDropdown, CreatePillButton,
 │                  # ClubSettingsModal, JoinClubClient, AssignCoHostModal, TransferHostModal,
@@ -196,7 +199,9 @@ src/hooks/
 ├── useTextSelection.ts        # Text selection detection
 ├── useThemeColor.ts           # Update iOS Safari status bar color
 ├── useScrollDirection.ts      # Hide-on-scroll for auto-hiding nav bars
-└── useCommentReactions.ts     # Add/remove an emoji reaction instantly, saving in the background
+├── useCommentReactions.ts     # Add/remove an emoji reaction instantly, saving in the background
+├── useTapFeedback.ts          # Pressed state on tap; prefetches a card's page on mouse hover
+└── useReleaseRemovedImages.ts # Write page: on leaving, release images removed from the piece this session
 
 src/lib/
 ├── prisma.ts                  # Prisma singleton
@@ -210,7 +215,7 @@ src/lib/
 ├── friends.ts                 # friendOfWhere() / isFriendOf() — the Friends access relation
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
-├── reactions.ts               # The five emoji reactions; groups them by passage for stickers and the margin
+├── reactions.ts               # The five emoji reactions; groups them by passage for stickers, the margin and the riff feed
 ├── wrapped.ts                 # Club Wrapped: getClubWrapped() stats, clubsWithWrapped(), the Dec–Jan window
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
@@ -225,6 +230,9 @@ src/lib/
 ├── resend.ts                  # All transactional emails (build + send) + opt-out checks
 ├── email-excerpt.ts           # A piece's opening for email — paragraphs, breaks, bold, italic only
 ├── supabase.ts, upload-image.ts, convert-heic.ts, crop-image.ts, extract-first-image.ts
+├── compress-image.ts          # Browser-side resize + re-encode before upload (size caps per image kind)
+├── image-urls.ts              # extractImageNames()/extractImageUrls(): exact Riff image links in URLs or HTML
+├── delete-unused-images.ts    # deleteImagesIfUnused(): removes storage files no column links to, after the response
 ├── tiptap-to-docx.ts          # Tiptap JSON → .docx (export)
 ├── timeAgo.ts                 # Relative time formatting
 └── constants.ts               # Shared constants (length limits, etc.)
@@ -326,7 +334,12 @@ feature/* or fix/*  →  develop  →  staging  →  main
 - Keep docs changes (including this file) flowing through `develop`, not straight to `main`, so promotes don't conflict
 
 ### Images
-Stored in Supabase Storage (persistent across deploys).
+- Stored in the public `images` bucket in Supabase Storage, under random UUID file names, with a one-year cache header (names are never reused).
+- **Compressed before upload** in the browser (`src/lib/compress-image.ts`), so new files are small. Re-encoding also strips photo metadata, including GPS location.
+- **Deleted once unused.** Replacing an avatar, banner, riff prompt or comment, or deleting a piece, riff, comment or account, calls `deleteImagesIfUnused()` in `after()`, so it never slows down or fails the request. It checks every column that can link an image — `User.avatarUrl`, `Club.bannerImage`, `Piece.coverImage` and `currentContent`, `PieceVersion.content`, `Riff.prompt`, `Comment.content` — and only deletes files none of them use. In the editor, images are released on a real exit (tab close or leaving the write page), not while editing, so cut-and-paste and undo keep working.
+- **If you add a column that can hold an image link** (rich text, a URL field), add it to `findStillUsed()` in `delete-unused-images.ts` *and* to `scripts/recompress-images.ts`, or its images will be treated as unused and deleted. Bios, club and collection descriptions, and Jams aren't checked today because they never hold images.
+- **Known leaks**, cleared by rerunning the script below: uploads that are never saved, a release request lost when the browser crashes, and an image cut from one piece and pasted into another.
+- **`scripts/recompress-images.ts`** (`npm run images:recompress:dev` / `:prod`) shrinks images still in use to the upload limits and, with `--delete-orphans`, removes files nothing links to (skipping the last hour's uploads). Dry run by default; `--apply` backs up every changed or deleted file to `~/riff-image-backups/<project>-<time>/` first. Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` for the same project. Run on dev/staging (217 MB → 46 MB) and on production on Nov 30, 2026 (445 MB → 69 MB).
 
 ---
 

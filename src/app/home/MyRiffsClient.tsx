@@ -18,6 +18,7 @@ import SectionHeading from "@/components/shared/SectionHeading";
 import { EyeOffIcon } from "@/components/shared/icons";
 import type { DropdownItem } from "@/components/shared/Dropdown";
 import DeletePieceModal from "@/components/profile/DeletePieceModal";
+import EditPieceDateModal from "@/components/profile/EditPieceDateModal";
 import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
@@ -291,6 +292,11 @@ export default function MyRiffsClient({
     id: string;
     title: string;
   } | null>(null);
+  const [editDateTarget, setEditDateTarget] = useState<{
+    id: string;
+    title: string;
+    displayDate: string | null;
+  } | null>(null);
   const [shareTarget, setShareTarget] = useState<string | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [draftsExpanded, setDraftsExpanded] = useState(false);
@@ -545,6 +551,15 @@ export default function MyRiffsClient({
     );
   };
 
+  const handleDateSaved = (pieceId: string, newIsoDate: string) => {
+    setAllPieces((prev) =>
+      prev.map((p) =>
+        p.id === pieceId ? { ...p, publishedAt: newIsoDate } : p
+      )
+    );
+    router.refresh();
+  };
+
   const renderPieceGrid = (
     list: WritingPiece[],
     variant: "draft" | "piece",
@@ -552,6 +567,15 @@ export default function MyRiffsClient({
   ) => (
     <div className={expanded ? "card-grid-expanded" : "card-grid-collapsed"}>
       {list.map((piece) => {
+        const label = pieceLabel(piece, predictedVolumeByClub);
+        const dateLabel = getPieceDisplayDate(
+          piece.publishedAt,
+          piece.riffs.map((r) => r.submittedAt)
+        );
+        const pieceHref = isPieceRevealed(piece)
+          ? `/read/${piece.id}`
+          : `/write/${piece.id}`;
+
         const menuItems: DropdownItem[] = [
           ...(isPieceRevealed(piece)
             ? [
@@ -567,6 +591,22 @@ export default function MyRiffsClient({
             label: "Edit",
             onClick: () => router.push(`/write/${piece.id}`),
           },
+          ...(variant === "piece" &&
+          piece.publishedAt !== null &&
+          piece.riffs.length === 0
+            ? [
+                {
+                  type: "action" as const,
+                  label: "Edit date",
+                  onClick: () =>
+                    setEditDateTarget({
+                      id: piece.id,
+                      title: piece.title,
+                      displayDate: dateLabel,
+                    }),
+                },
+              ]
+            : []),
           ...(piece.riffs.length > 0 && !isPieceRevealed(piece)
             ? [
                 {
@@ -596,15 +636,6 @@ export default function MyRiffsClient({
               setDeleteTarget({ id: piece.id, title: piece.title }),
           },
         ];
-
-        const label = pieceLabel(piece, predictedVolumeByClub);
-        const dateLabel = getPieceDisplayDate(
-          piece.publishedAt,
-          piece.riffs.map((r) => r.submittedAt)
-        );
-        const pieceHref = isPieceRevealed(piece)
-          ? `/read/${piece.id}`
-          : `/write/${piece.id}`;
 
         return (
           <div key={piece.id} style={{ minWidth: 0 }}>
@@ -734,6 +765,18 @@ export default function MyRiffsClient({
           pieceTitle={deleteTarget.title}
           onClose={() => setDeleteTarget(null)}
           onDeleted={() => handleDeleted(deleteTarget.id)}
+        />
+      )}
+
+      {editDateTarget && (
+        <EditPieceDateModal
+          pieceId={editDateTarget.id}
+          pieceTitle={editDateTarget.title}
+          currentDate={editDateTarget.displayDate}
+          onClose={() => setEditDateTarget(null)}
+          onSaved={(newIsoDate) =>
+            handleDateSaved(editDateTarget.id, newIsoDate)
+          }
         />
       )}
 
