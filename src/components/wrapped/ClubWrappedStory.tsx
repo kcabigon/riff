@@ -89,8 +89,9 @@ export default function ClubWrappedStory({
 
   // Start the score inside a tap (the only time browsers allow it)
   const ensureAudio = useCallback(() => {
-    if (audioRef.current || muted) return;
-    audioRef.current = createWrappedAudio();
+    if (muted) return;
+    if (audioRef.current) audioRef.current.wake();
+    else audioRef.current = createWrappedAudio();
   }, [muted]);
 
   useEffect(() => () => audioRef.current?.dispose(), []);
@@ -275,6 +276,9 @@ export default function ClubWrappedStory({
             fontStyle: "italic",
             color: "#FFFFFF",
             lineHeight: 1,
+            // The italic f's hook hangs past the text box, and the browser
+            // clips it here (the lockup sits over animated layers)
+            paddingRight: 4,
           }}
         >
           Riff
