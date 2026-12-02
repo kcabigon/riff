@@ -7,6 +7,7 @@ import { ChevronIcon } from "@/components/shared/icons";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ClubWrapped } from "@/lib/wrapped";
 import { buildSlides, type SlideSound } from "./slides";
+import { FullScreenWall } from "./walls";
 import { createWrappedAudio, type WrappedAudio } from "./wrapped-audio";
 import "./wrapped.css";
 
@@ -313,24 +314,31 @@ export default function ClubWrappedStory({
 
       {/* Backdrop: keyed by the photo, so it only fades and settles when
           the photo changes; the darkness eases between slides */}
-      {backdrop && (
-        <div
-          key={backdrop}
-          className="wr-fade"
-          aria-hidden="true"
-          style={{ position: "absolute", inset: 0, overflow: "hidden" }}
-        >
-          <div className="wr-settle" style={{ position: "absolute", inset: 0 }}>
-            <Image
-              src={backdrop}
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              style={{ objectFit: "cover" }}
-            />
+      {slide.wall ? (
+        <FullScreenWall key={`${round}-wall`} images={slide.wall} />
+      ) : (
+        backdrop && (
+          <div
+            key={backdrop}
+            className="wr-fade"
+            aria-hidden="true"
+            style={{ position: "absolute", inset: 0, overflow: "hidden" }}
+          >
+            <div
+              className="wr-settle"
+              style={{ position: "absolute", inset: 0 }}
+            >
+              <Image
+                src={backdrop}
+                alt=""
+                fill
+                priority
+                sizes="100vw"
+                style={{ objectFit: "cover" }}
+              />
+            </div>
           </div>
-        </div>
+        )
       )}
       <div
         aria-hidden="true"

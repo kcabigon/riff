@@ -487,3 +487,90 @@ export function CoverFan({
     </div>
   );
 }
+
+// ── Full-screen wall: the intro's backdrop ───────────────────────────────────
+// The club's images at 4:5, edge to edge, sized so a laptop shows about seven
+// across and a phone four. They tile in when the story opens, then swap like
+// the Images slide.
+
+const WALL_TILE_DESKTOP = 180;
+const WALL_TILE_PHONE = 110;
+
+export function FullScreenWall({ images }: { images: string[] }) {
+  const [grid, setGrid] = useState<{ cols: number; capacity: number } | null>(
+    null
+  );
+  useLayoutEffect(() => {
+    const measure = () => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const target = width < 768 ? WALL_TILE_PHONE : WALL_TILE_DESKTOP;
+      const cols = Math.max(3, Math.round(width / target));
+      const tileHeight = (width / cols) * 1.25;
+      const rows = Math.ceil(height / tileHeight);
+      setGrid({ cols, capacity: cols * rows });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  const slots = useTileSwap(images, grid?.capacity ?? 0, 2200);
+
+  if (!grid) return null;
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        overflow: "hidden",
+        display: "grid",
+        gridTemplateColumns: `repeat(${grid.cols}, 1fr)`,
+        alignContent: "start",
+        gap: 2,
+        background: "#000000",
+      }}
+    >
+      {slots.map((slot, i) => (
+        <div
+          // The slot stays; only the image inside it changes
+          // eslint-disable-next-line react/no-array-index-key
+          key={i}
+          className="wr-pop"
+          style={
+            {
+              "--d": `${Math.round(scatter(i) * 1400)}ms`,
+              position: "relative",
+              aspectRatio: "4 / 5",
+              overflow: "hidden",
+              background: "#000000",
+            } as CSSProperties
+          }
+        >
+          {slot.prev && (
+            <Image
+              src={slot.prev}
+              alt=""
+              fill
+              sizes="200px"
+              style={{ objectFit: "cover" }}
+            />
+          )}
+          <div
+            key={slot.src}
+            className={slot.prev ? "wr-swap" : undefined}
+            style={{ position: "absolute", inset: 0 }}
+          >
+            <Image
+              src={slot.src}
+              alt=""
+              fill
+              sizes="200px"
+              style={{ objectFit: "cover" }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

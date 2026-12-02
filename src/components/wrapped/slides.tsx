@@ -52,6 +52,8 @@ export interface SlideDef {
   mood?: WrappedMood;
   // Photo behind the slide (defaults to the club banner) and how dark it is
   backdrop?: string | null;
+  // Or a full-screen wall of swapping images in its place
+  wall?: string[];
   dim?: number;
   content: ReactNode;
 }
@@ -426,9 +428,11 @@ export function buildSlides(
   slides.push({
     key: "intro",
     accent: ACCENTS.green,
+    // The club's images tiled edge to edge (the banner if there are few)
+    wall: w.images.length >= 8 ? w.images : undefined,
     energy: 0.1,
     mood: "quiet",
-    dim: 0.5,
+    dim: 0.62,
     content: (
       <>
         <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
