@@ -6,8 +6,8 @@ import "./wrapped.css";
 
 // The club page's way into Wrapped: a slim full-width band right under the
 // club header, like the old Jams band, wiping through the Riff palette (the
-// colors and text color live in .wr-band), with the craft reaction twinkling
-// in the middle. Hover holds it on black.
+// colors and text color live in .wr-band), ending on the craft reaction
+// twinkling. Hover holds it on black.
 const TEXT: CSSProperties = {
   fontFamily: "var(--font-dm-serif-text)",
   fontSize: "16px",
@@ -38,13 +38,12 @@ export default function ClubWrappedBand({
         ...style,
       }}
     >
-      <span style={TEXT}>{year} Club Wrapped</span>
+      <span style={TEXT}>Your {year} Club Wrapped</span>
       {/* The craft reaction (✨✍️), twinkling on a loop */}
       <span aria-hidden="true" className="wr-twinkle">
         <span className="wr-twinkle-sparkle">✨</span>
         <span className="wr-twinkle-hand">✍️</span>
       </span>
-      <span style={TEXT}>Check it out</span>
     </Link>
   );
 }
