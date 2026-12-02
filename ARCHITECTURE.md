@@ -71,6 +71,12 @@ A private essay-sharing platform for creative communities. People write together
 - Email dates are formatted in Pacific time; all text people typed is HTML-escaped by the shared email frame
 - Sends retry when Resend rate-limits them (the daily jobs run side by side). The reminder jobs log only the emails that actually went out
 
+**Riff magazine**
+- A revealed riff as a magazine issue at `/riffs/[id]/magazine` (same audience as the riff page; redirects to the riff until it's revealed). Entry: "Read as magazine" on a revealed riff with pieces
+- One scrolling issue (`MagazineIssue`): a full-screen cover (club name as masthead, sized to fit its longest word; the first piece cover as the photo), a contents page, then every piece in submission order as a feature article, and a colophon. A piece with a cover opens on a full-width photo; one without opens on a block of its accent color. The writing is rendered with the read page's extensions and laid out by `magazine.css`: a reading column with photos running wider, a drop cap, and the writer's quotes as pull quotes
+- Its own editorial look on purpose: Riff's fonts and palette, but white space and full-bleed photos instead of borders and hard shadows
+- Reading only: each piece links to the read page for comments and reactions. **Not yet:** reading here doesn't mark a piece as read, and computers get the same scroll as phones (page-turning spreads are planned)
+
 **Club Wrapped**
 - A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button, and a link to the current riff. Save image makes a 1080×1920 PNG of the card and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it)
 - Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`ClubWrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
@@ -107,6 +113,7 @@ src/app/
 ├── clubs/[id]/wrapped/           # Club Wrapped: the year in review story (members only)
 ├── riffs/[id]/                   # Riff page (activity view)
 ├── riffs/[id]/join/              # Join riff by link (public; open riffs)
+├── riffs/[id]/magazine/          # A revealed riff as a magazine issue
 ├── pieces/[id]/join/             # Accept a friend invite via a piece
 ├── pieces/[id]/accept/           # Magic-link landing for piece invites (route handler, not a page)
 ├── read/[pieceId]/               # Reading page (access-gated, see Access Model)
@@ -184,6 +191,7 @@ src/components/
 ├── admin/         # AdminDashboard, StatCard, RiffStatusBar
 ├── leaderboard/   # LeaderboardPage
 ├── whats-new/     # WhatsNewPage (release notes)
+├── magazine/      # MagazineIssue (cover, contents, articles), magazine.css
 ├── wrapped/       # WrappedStory, kit, shared-slides, walls, passage, SavableCard, save-image, wrapped-audio,
 │                  # wrapped.css (shared); ClubWrappedStory, club-slides, ClubWrappedBanner (club)
 └── (top level)    # PrimaryButton, SecondaryButton, CTAButton, DestructiveButton, IconButton, TextInput,
