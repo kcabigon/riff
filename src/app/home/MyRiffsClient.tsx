@@ -159,7 +159,12 @@ interface MyRiffsClientProps {
   // Clubs with a Wrapped to show right now (December and January)
   wrapped: {
     year: number;
-    clubs: Array<{ id: string; name: string; bannerImage: string | null }>;
+    clubs: Array<{
+      id: string;
+      name: string;
+      bannerImage: string | null;
+      covers: string[];
+    }>;
   } | null;
 }
 
@@ -801,6 +806,7 @@ export default function MyRiffsClient({
                     clubId={club.id}
                     clubName={club.name}
                     bannerImage={club.bannerImage}
+                    covers={club.covers}
                     year={wrapped.year}
                   />
                 ))}

@@ -5,18 +5,26 @@ import Link from "next/link";
 import { useState } from "react";
 import Tagline from "@/components/Tagline";
 
-// Home's way into a club's Wrapped: the club's own banner, darkened like the
-// story itself, with the club name over it. The whole card is the link; its
+// Home's way into a club's Wrapped: a mosaic of the covers the club wrote
+// that year (or its banner, if it has too few), darkened like the story
+// itself, with the club name over it. The whole card is the link; its
 // shadow goes from green to cyan on hover, like the app's CTAs.
+// A club needs this many covers for the mosaic; with fewer, its banner
+const MIN_COVERS = 6;
+// Enough tiles to cover the widest card (two rows of about ten)
+const TILES = 24;
+
 export default function ClubWrappedBanner({
   clubId,
   clubName,
   bannerImage,
+  covers,
   year,
 }: {
   clubId: string;
   clubName: string;
   bannerImage: string | null;
+  covers: string[];
   year: number;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -40,18 +48,56 @@ export default function ClubWrappedBanner({
         transition: "box-shadow 150ms ease",
       }}
     >
-      {bannerImage && (
-        <Image
-          src={bannerImage}
-          alt=""
-          fill
-          sizes="(max-width: 767px) 100vw, 680px"
+      {covers.length >= MIN_COVERS ? (
+        // The club's year of covers, tiled at their 4:5 shape (repeated
+        // to fill wide cards), zooming slightly on hover
+        <div
+          aria-hidden="true"
           style={{
-            objectFit: "cover",
+            position: "absolute",
+            inset: 0,
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(72px, 1fr))",
+            gap: 2,
+            background: "#000000",
             transform: hovered ? "scale(1.04)" : "none",
             transition: "transform 400ms ease",
           }}
-        />
+        >
+          {Array.from(
+            { length: TILES },
+            (_, i) => covers[i % covers.length]
+          ).map((src, i) => (
+            <div
+              // the same cover can repeat, so the position is the key
+              // eslint-disable-next-line react/no-array-index-key
+              key={i}
+              style={{ position: "relative", aspectRatio: "4 / 5" }}
+            >
+              <Image
+                src={src}
+                alt=""
+                fill
+                sizes="96px"
+                style={{ objectFit: "cover" }}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        bannerImage && (
+          <Image
+            src={bannerImage}
+            alt=""
+            fill
+            sizes="(max-width: 767px) 100vw, 680px"
+            style={{
+              objectFit: "cover",
+              transform: hovered ? "scale(1.04)" : "none",
+              transition: "transform 400ms ease",
+            }}
+          />
+        )
       )}
       <div
         style={{

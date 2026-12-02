@@ -820,6 +820,9 @@ export async function getClubWrapped(
   };
 }
 
+// The most covers a Home card shows
+const CARD_COVERS = 24;
+
 // Cheap check for the entry points: which of these clubs have a Wrapped right
 // now (enough revealed riffs in this year), with what the Home cards show.
 export async function clubsWithWrapped(
@@ -827,7 +830,12 @@ export async function clubsWithWrapped(
   now: Date = new Date()
 ): Promise<{
   year: number;
-  clubs: { id: string; name: string; bannerImage: string | null }[];
+  clubs: {
+    id: string;
+    name: string;
+    bannerImage: string | null;
+    covers: string[]; // the year's piece covers, in riff order, for the card
+  }[];
 } | null> {
   const year = wrappedYearFor(now);
   if (year === null || clubIds.length === 0) return null;
@@ -844,10 +852,46 @@ export async function clubsWithWrapped(
     .filter((c) => c.clubId && c._count._all >= WRAPPED_MIN_RIFFS)
     .map((c) => c.clubId as string);
   if (ready.length === 0) return null;
-  const clubs = await prisma.club.findMany({
-    where: { id: { in: ready } },
-    select: { id: true, name: true, bannerImage: true },
-    orderBy: { updatedAt: "desc" },
-  });
-  return { year, clubs };
+  const yearRange = {
+    gte: new Date(year, 0, 1),
+    lt: new Date(year + 1, 0, 1),
+  };
+  const [clubs, submissions] = await Promise.all([
+    prisma.club.findMany({
+      where: { id: { in: ready } },
+      select: { id: true, name: true, bannerImage: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+    // Same scope as Wrapped itself: submitted pieces in the year's revealed
+    // riffs, only the ones with a cover
+    prisma.pieceRiff.findMany({
+      where: {
+        submittedAt: { not: null },
+        piece: { coverImage: { not: null } },
+        riff: {
+          clubId: { in: ready },
+          status: { in: ["REVEALED", "COMPLETED"] },
+          deadline: yearRange,
+        },
+      },
+      select: {
+        piece: { select: { coverImage: true } },
+        riff: { select: { clubId: true } },
+      },
+      orderBy: { riff: { deadline: "asc" } },
+    }),
+  ]);
+  const coversByClub = new Map<string, string[]>();
+  for (const s of submissions) {
+    const clubId = s.riff.clubId!;
+    const covers = coversByClub.get(clubId) ?? [];
+    const cover = s.piece.coverImage!;
+    if (!covers.includes(cover) && covers.length < CARD_COVERS)
+      covers.push(cover);
+    coversByClub.set(clubId, covers);
+  }
+  return {
+    year,
+    clubs: clubs.map((c) => ({ ...c, covers: coversByClub.get(c.id) ?? [] })),
+  };
 }
