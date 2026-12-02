@@ -1037,16 +1037,16 @@ export function buildSlides(
             {[
               { value: r.wordCount, label: "words", at: 700, ms: 1400 },
               {
-                value: r.responseCount,
-                label: "responses",
-                at: 2300,
-                ms: 1100,
-              },
-              {
                 value: r.pieceCount,
                 label: r.pieceCount === 1 ? "piece" : "pieces",
-                at: 3600,
+                at: 2300,
                 ms: 600,
+              },
+              {
+                value: r.responseCount,
+                label: "responses",
+                at: 3100,
+                ms: 1100,
               },
             ].map((figure, i) => (
               // Number and label on one baseline, so three stacked figures
@@ -1305,13 +1305,6 @@ export function buildSlides(
                     borderTop: `1px solid ${RULE}`,
                   }}
                 >
-                  <div style={{ width: 64, flexShrink: 0 }}>
-                    <WrappedPieceCard
-                      piece={piece}
-                      author={person(late.personId)}
-                      size="small"
-                    />
-                  </div>
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{

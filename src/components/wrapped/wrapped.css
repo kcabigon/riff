@@ -87,6 +87,21 @@
   animation: wr-swap 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Frosted round buttons over the story (arrows, mute, close): the same
+   glass as HorizontalScrollRow's arrows */
+.wr-glass {
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.wr-glass:hover {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
 /* Progress segments */
 .wr-progress-fill {
   transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);

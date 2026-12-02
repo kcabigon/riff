@@ -164,17 +164,15 @@ export default function ClubWrappedStory({
     }
   };
 
+  // Mute and close get the arrows' frosted round treatment
   const controlStyle: React.CSSProperties = {
     width: 40,
     height: 40,
+    padding: 0,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    background: "#FFFFFF",
-    color: "#000000",
-    border: "2px solid #000000",
-    boxShadow: "2px 2px 0 0 #000000",
-    cursor: "pointer",
+    color: "#FFFFFF",
   };
 
   return (
@@ -291,6 +289,7 @@ export default function ClubWrappedStory({
           onClick={toggleMute}
           aria-label={muted ? "Turn sound on" : "Mute"}
           aria-pressed={muted}
+          className="wr-glass"
           style={controlStyle}
         >
           <SpeakerIcon muted={muted} />
@@ -299,6 +298,7 @@ export default function ClubWrappedStory({
           type="button"
           onClick={() => router.push(clubHref)}
           aria-label="Close"
+          className="wr-glass"
           style={controlStyle}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -398,7 +398,8 @@ function SpeakerIcon({ muted }: { muted: boolean }) {
 }
 
 // Same frosted glass as HorizontalScrollRow's arrows (20% white, blur, white
-// chevron), one of the round overlays the design system allows over imagery
+// chevron), one of the round overlays the design system allows over imagery;
+// the look lives in .wr-glass, shared with mute and close
 function StoryArrow({
   direction,
   onClick,
@@ -406,14 +407,12 @@ function StoryArrow({
   direction: "left" | "right";
   onClick: () => void;
 }) {
-  const [hovered, setHovered] = useState(false);
   return (
     <button
       type="button"
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
       aria-label={direction === "left" ? "Previous slide" : "Next slide"}
+      className="wr-glass"
       style={{
         position: "absolute",
         top: "50%",
@@ -427,14 +426,6 @@ function StoryArrow({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: hovered
-          ? "rgba(255, 255, 255, 0.4)"
-          : "rgba(255, 255, 255, 0.2)",
-        border: "1px solid rgba(255, 255, 255, 0.5)",
-        backdropFilter: "blur(8px)",
-        WebkitBackdropFilter: "blur(8px)",
-        cursor: "pointer",
-        transition: "background-color 0.15s ease",
       }}
     >
       <ChevronIcon direction={direction} color="#FFFFFF" size={24} />
