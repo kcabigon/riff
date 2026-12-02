@@ -6,6 +6,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type Ref,
 } from "react";
 import Image from "next/image";
 import Avatar from "@/components/shared/Avatar";
@@ -17,6 +18,7 @@ import type { ClubWrapped, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
 import type { WrappedMood } from "./wrapped-audio";
 import { FittedPassage } from "./passage";
+import { renderCardImage, saveImage } from "./save-image";
 import {
   avatarUserOf,
   CoverFan,
@@ -1414,7 +1416,7 @@ export function buildSlides(
     key: "summary",
     energy: 0.7,
     dim: 0.8,
-    content: <SummaryCard w={w} />,
+    content: <SummarySlide w={w} />,
   });
 
   // 20. Close: back to the banner
@@ -1465,7 +1467,121 @@ export function buildSlides(
 // where it was made
 const SUMMARY_COLUMNS = 6;
 const SUMMARY_TILES = SUMMARY_COLUMNS * 2;
-function SummaryCard({ w }: { w: ClubWrapped }) {
+// Screen height the card leaves for the slide's padding and the Save button
+const SUMMARY_RESERVED = 216;
+// The saved image's layout size (drawn at 3x: 1080×1920)
+const IMAGE_WIDTH = 360;
+const IMAGE_HEIGHT = 640;
+
+// The summary card with a Save button under it (outside the card, so it isn't
+// in the picture). The image is made ahead, once the card has landed: phones
+// only open the share sheet straight after a tap, with no time to draw then.
+function SummarySlide({ w }: { w: ClubWrapped }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const blobRef = useRef<Blob | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    const timer = window.setTimeout(() => {
+      if (!cardRef.current) return;
+      renderCardImage(cardRef.current)
+        .then((blob) => {
+          if (live) blobRef.current = blob;
+        })
+        // Made again on the tap instead
+        .catch(() => {});
+    }, 1500);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const fileName = `${
+    w.club.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "club"
+  }-${w.year}-wrapped.png`;
+
+  const onSave = async () => {
+    if (!cardRef.current || saving) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      const blob = blobRef.current ?? (await renderCardImage(cardRef.current));
+      blobRef.current = blob;
+      await saveImage(blob, fileName);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <SummaryCard w={w} />
+      {/* Off screen: the copy the image is made from, always laid out at the
+          image's size whatever size the card is on screen */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          top: 0,
+          left: -10000,
+          pointerEvents: "none",
+        }}
+      >
+        <SummaryCard w={w} cardRef={cardRef} forImage />
+      </div>
+      <div
+        data-no-tap
+        className="wr-rise"
+        style={{ ...delay(700), marginTop: 24, textAlign: "center" }}
+      >
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={saving}
+          style={{
+            border: "2px solid #000000",
+            padding: "8px 32px",
+            background: WHITE,
+            boxShadow: `4px 4px 0 0 ${ACCENTS.green}`,
+            fontFamily: "var(--font-dm-sans)",
+            fontSize: "16px",
+            fontWeight: 300,
+            color: "#000000",
+            cursor: saving ? "default" : "pointer",
+          }}
+        >
+          {saving ? "Saving…" : "Save image"}
+        </button>
+        {failed && (
+          <div style={{ marginTop: 16 }}>
+            <Small color={MUTED}>
+              Couldn&apos;t make the image. Try again.
+            </Small>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+function SummaryCard({
+  w,
+  cardRef,
+  forImage = false,
+}: {
+  w: ClubWrapped;
+  cardRef?: Ref<HTMLDivElement>;
+  // The copy the saved image is made from: laid out at exactly 360×640 (a
+  // phone screen at a third of 1080×1920), with no frame, shadow or animation
+  forImage?: boolean;
+}) {
   // Covers first, then images from inside pieces (w.images is in that
   // order); a club with fewer than two rows' worth repeats them to fill
   const tiles =
@@ -1498,14 +1614,30 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
 
   return (
     <div
-      className="wr-drop"
+      ref={cardRef}
+      className={forImage ? undefined : "wr-drop"}
       style={
         {
-          ...delay(150),
-          "--shadow": ACCENTS.green,
-          border: `2px solid ${WHITE}`,
-          boxShadow: `8px 8px 0 0 ${ACCENTS.green}`,
-          background: "rgba(0,0,0,0.45)",
+          ...(forImage
+            ? {
+                width: IMAGE_WIDTH,
+                height: IMAGE_HEIGHT,
+                background: "#000000",
+                color: WHITE,
+              }
+            : {
+                ...delay(150),
+                "--shadow": ACCENTS.green,
+                // A phone screen's shape, as large as fits above the Save
+                // button
+                width: `min(100%, calc((100dvh - ${SUMMARY_RESERVED}px) * 9 / 16))`,
+                aspectRatio: "9 / 16",
+                margin: "0 auto",
+                border: `2px solid ${WHITE}`,
+                boxShadow: `8px 8px 0 0 ${ACCENTS.green}`,
+                background: "rgba(0,0,0,0.45)",
+              }),
+          boxSizing: "border-box",
           padding: 20,
           display: "flex",
           flexDirection: "column",
@@ -1513,15 +1645,16 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
         } as CSSProperties
       }
     >
-      {/* The tiles set the height; the title sits over their bottom edge
-          on a fade, and pushes the block taller if it ever needs more room */}
+      {/* The tiles take whatever height the card has left; the title sits
+          over their bottom edge on a fade */}
       <div
         style={{
           position: "relative",
+          flex: "1 1 auto",
+          minHeight: tiles.length > 0 ? 112 : undefined,
           display: "flex",
           flexDirection: "column",
           justifyContent: "flex-end",
-          aspectRatio: tiles.length > 0 ? "6 / 2.5" : undefined,
           padding: tiles.length > 0 ? 12 : 0,
         }}
       >
@@ -1566,7 +1699,7 @@ function SummaryCard({ w }: { w: ClubWrapped }) {
           <div
             style={{
               fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "clamp(28px, 8vw, 48px)",
+              fontSize: "32px",
               lineHeight: 1,
               overflowWrap: "anywhere",
             }}
