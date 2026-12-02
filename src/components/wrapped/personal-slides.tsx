@@ -42,13 +42,37 @@ import AvatarStack from "@/components/shared/AvatarStack";
 // The name each way of meeting deadlines gets, and its color
 const DEADLINE_STYLES: Record<
   DeadlineStyle,
-  { name: string; accent: string; side: string }
+  { name: string; accent: string; side: string; range: string }
 > = {
-  early: { name: "Early Bird", accent: ACCENTS.green, side: "before" },
-  ontime: { name: "Right on Time", accent: ACCENTS.cyan, side: "before" },
-  close: { name: "Buzzer Beater", accent: ACCENTS.yellow, side: "before" },
-  late: { name: "Fashionably Late", accent: ACCENTS.orange, side: "after" },
+  early: {
+    name: "Early Bird",
+    accent: ACCENTS.green,
+    side: "before",
+    range: "7+ days early",
+  },
+  ontime: {
+    name: "Right on Time",
+    accent: ACCENTS.cyan,
+    side: "before",
+    range: "2–7 days early",
+  },
+  close: {
+    name: "Buzzer Beater",
+    accent: ACCENTS.yellow,
+    side: "before",
+    range: "Under 2 days early",
+  },
+  late: {
+    name: "Fashionably Late",
+    accent: ACCENTS.orange,
+    side: "after",
+    range: "After the deadline",
+  },
 };
+// The names you didn't land on, on the deadline slide
+const DIMMED = "rgba(255,255,255,0.4)";
+// Earliest to latest, as the slide lists them
+const DEADLINE_ORDER: DeadlineStyle[] = ["early", "ontime", "close", "late"];
 
 // A gap to the deadline in words: days (to one decimal) from a day up, hours
 // under that
@@ -150,12 +174,47 @@ export function buildPersonalSlides(
       content: (
         <>
           <Tag text="Deadlines" accent={deadline.accent} />
-          <Big>{deadline.name}</Big>
+          {/* All four, earliest to latest, so you can see where you land:
+              yours big and in its color, the rest small and dimmed */}
+          <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {DEADLINE_ORDER.map((style, i) => {
+              const s = DEADLINE_STYLES[style];
+              const mine = style === deadline.style;
+              return (
+                <li
+                  key={style}
+                  className={mine ? "wr-pop" : "wr-rise"}
+                  style={{
+                    ...delay(mine ? 700 : 200 + i * 120),
+                    display: "flex",
+                    alignItems: "baseline",
+                    flexWrap: "wrap",
+                    columnGap: 12,
+                    padding: mine ? "8px 0 8px 12px" : "6px 0 6px 12px",
+                    borderLeft: `4px solid ${mine ? s.accent : "transparent"}`,
+                  }}
+                >
+                  <span
+                    style={{
+                      fontFamily: "var(--font-dm-serif-text)",
+                      fontSize: mine ? "clamp(40px, 11vw, 64px)" : "20px",
+                      lineHeight: 1,
+                      // Dimmed by color: the entrance animation owns opacity
+                      color: mine ? accentText(s.accent) : DIMMED,
+                    }}
+                  >
+                    {s.name}
+                  </span>
+                  <Small color={mine ? MUTED : DIMMED}>{s.range}</Small>
+                </li>
+              );
+            })}
+          </ol>
           <p
             className="wr-rise"
             style={{
-              ...delay(350),
-              margin: "16px 0 0",
+              ...delay(1000),
+              margin: "24px 0 0",
               fontFamily: "var(--font-dm-sans)",
               fontWeight: 700,
               fontSize: "28px",
@@ -165,7 +224,7 @@ export function buildPersonalSlides(
             {sign}
             {gapLabel(deadline.averageMinutes)}
           </p>
-          <Caption d={550}>
+          <Caption d={1150}>
             On average, you turned pieces in {gapLabel(deadline.averageMinutes)}{" "}
             {deadline.side} the deadline, across{" "}
             {plural(deadline.count, "riff")}.
