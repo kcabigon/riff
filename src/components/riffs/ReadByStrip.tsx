@@ -3,13 +3,15 @@
 import Avatar from "@/components/shared/Avatar";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import type { RiffContributor } from "@/lib/riff-utils";
+import { describeCounts } from "@/lib/reactions";
 
 function ProgressRingAvatar({ member }: { member: RiffContributor }) {
   const firstName = member.user.name?.split(" ")[0] ?? "Someone";
+  const reactionCount = member.reactionCount ?? 0;
   const tooltipText =
-    member.commentCount === 0
+    member.commentCount === 0 && reactionCount === 0
       ? firstName
-      : `${firstName} · ${member.commentCount === 1 ? "1 comment" : `${member.commentCount} comments`}`;
+      : `${firstName} · ${describeCounts(member.commentCount, reactionCount)}`;
   const progress =
     member.piecesToRead === 0
       ? 1

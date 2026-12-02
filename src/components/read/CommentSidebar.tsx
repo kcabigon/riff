@@ -1,8 +1,16 @@
 "use client";
 
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import Avatar from "@/components/shared/Avatar";
 import CommentPopover from "./CommentPopover";
+import ReactionRow from "./ReactionRow";
+import { ReactionAnchor } from "@/hooks/useCommentReactions";
 import ReplyThread, { ReplyData } from "./ReplyThread";
 import AvatarStack from "@/components/shared/AvatarStack";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
@@ -15,6 +23,7 @@ import { CommentAuthor } from "@/types";
 interface CommentData {
   id: string;
   content: string;
+  mentions?: Mention[];
   selectionStart: number | null;
   selectionEnd: number | null;
   selectedText: string;
@@ -41,10 +50,12 @@ interface PendingCommentProps {
   onSubmit: (
     comment: Omit<CommentData, "replies"> & { replies?: ReplyData[] }
   ) => void;
+  onReact: (emoji: string) => void;
   onClose: () => void;
 }
 
 interface CommentSidebarProps {
+  initialExpandedId?: string;
   comments: CommentData[];
   activeHighlightIds: string[];
   currentUserId: string;
@@ -53,12 +64,17 @@ interface CommentSidebarProps {
   riffId: string | null;
   clubId: string | null;
   onDelete: (commentId: string) => void;
-  onUpdate: (commentId: string, newContent: string) => Promise<void>;
+  onUpdate: (
+    commentId: string,
+    newContent: string,
+    mentions: Mention[]
+  ) => Promise<void>;
   onReplyAdded: (commentId: string, reply: ReplyData) => void;
   onReplyUpdated: (
     commentId: string,
     replyId: string,
-    newContent: string
+    newContent: string,
+    mentions: Mention[]
   ) => void;
   onReplyDeleted: (commentId: string, replyId: string) => void;
   disableReplies?: boolean;
@@ -66,6 +82,12 @@ interface CommentSidebarProps {
   contentColumnRef: React.RefObject<HTMLDivElement | null>;
   pendingSelection?: PendingSelection | null;
   pendingCommentProps?: PendingCommentProps | null;
+  // Reaction groups keyed by their lead comment's id (see lib/reactions)
+  reactionGroups?: Record<string, CommentData[]>;
+  // Reacted passages whose sticker is on the page (see placedComments)
+  stickeredIds?: string[];
+  onReact?: (anchor: ReactionAnchor, emoji: string) => void;
+  onUnreact?: (removeIds: string[], remainingIds: string[]) => void;
 }
 
 function CommentCard({
@@ -99,12 +121,16 @@ function CommentCard({
   isExpanded: boolean;
   onDelete: () => void;
   onEdit: () => void;
-  onSave: (newContent: string) => Promise<void>;
+  onSave: (newContent: string, mentions: Mention[]) => Promise<void>;
   onCancelEdit: () => void;
   onActivate: () => void;
   onToggleReplies: () => void;
   onReplyAdded: (reply: ReplyData) => void;
-  onReplyUpdated: (replyId: string, newContent: string) => void;
+  onReplyUpdated: (
+    replyId: string,
+    newContent: string,
+    mentions: Mention[]
+  ) => void;
   onReplyDeleted: (replyId: string) => void;
   currentUser: CommentAuthor;
   pieceId: string;
@@ -118,9 +144,9 @@ function CommentCard({
   const [hovered, setHovered] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [editContent, setEditContent] = useState(comment.content);
+  const editDraft = useMentionDraft();
   const [saving, setSaving] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLElement>(null);
 
   const MAX_REPLY_AVATARS = 3;
 
@@ -138,15 +164,11 @@ function CommentCard({
   const visibleReplyAuthors = replyAuthors.slice(0, MAX_REPLY_AVATARS);
   const overflowCount = replyAuthors.length - MAX_REPLY_AVATARS;
 
-  // Expand textarea to full content height when edit mode opens
-  // Fix 8: wrap in requestAnimationFrame so layout is complete before measuring
+  // Focus the edit box when it opens. The composer grows with its content
+  // and starts with the cursor after the last word.
   useEffect(() => {
-    if (!isEditing || !textareaRef.current) return;
-    const el = textareaRef.current;
-    requestAnimationFrame(() => {
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    });
+    if (!isEditing) return;
+    requestAnimationFrame(() => textareaRef.current?.focus());
   }, [isEditing]);
 
   const handleDelete = async () => {
@@ -161,11 +183,12 @@ function CommentCard({
   };
 
   const handleSave = async () => {
-    const trimmed = editContent.trim();
-    if (!trimmed) return;
+    // Sent untrimmed: mention positions count from the start of this text,
+    // and the server trims both together.
+    if (!editDraft.text.trim()) return;
     setSaving(true);
     try {
-      await onSave(trimmed);
+      await onSave(editDraft.text, editDraft.mentions);
     } catch (err) {
       console.error("Error updating comment:", err);
     } finally {
@@ -174,8 +197,16 @@ function CommentCard({
   };
 
   const handleCancel = () => {
-    setEditContent(comment.content);
     onCancelEdit();
+  };
+
+  // Every edit starts from the comment as it stands now
+  const startEdit = () => {
+    editDraft.update({
+      text: comment.content,
+      mentions: comment.mentions ?? [],
+    });
+    onEdit();
   };
 
   return (
@@ -247,7 +278,7 @@ function CommentCard({
               variant="light"
               align="right"
               items={[
-                { type: "action", label: "Edit", onClick: onEdit },
+                { type: "action", label: "Edit", onClick: startEdit },
                 {
                   type: "action",
                   label: "Delete",
@@ -263,19 +294,16 @@ function CommentCard({
       {/* Comment content or edit mode */}
       {isEditing ? (
         <div onClick={(e) => e.stopPropagation()}>
-          <textarea
+          <MentionComposer
+            draft={editDraft}
+            pieceId={pieceId}
+            riffId={riffId}
             ref={textareaRef}
-            value={editContent}
-            onChange={(e) => {
-              setEditContent(e.target.value);
-              e.target.style.height = "auto";
-              e.target.style.height = `${e.target.scrollHeight}px`;
-            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSave();
               if (e.key === "Escape") handleCancel();
             }}
-            autoFocus
+            placeholder="Edit comment… Type @ to mention someone"
             rows={3}
             style={{
               width: "100%",
@@ -315,7 +343,7 @@ function CommentCard({
             </button>
             <CommentButton
               onClick={handleSave}
-              disabled={saving || !editContent.trim()}
+              disabled={saving || !editDraft.text.trim()}
               loading={saving}
             >
               Save
@@ -352,7 +380,7 @@ function CommentCard({
               whiteSpace: "pre-wrap",
             }}
           >
-            {comment.content}
+            <CommentText text={comment.content} mentions={comment.mentions} />
           </p>
           {confirmingDelete && (
             <div
@@ -474,6 +502,7 @@ function CommentCard({
 }
 
 export default function CommentSidebar({
+  initialExpandedId,
   comments,
   activeHighlightIds,
   currentUserId,
@@ -491,14 +520,35 @@ export default function CommentSidebar({
   contentColumnRef,
   pendingSelection,
   pendingCommentProps,
+  reactionGroups = {},
+  stickeredIds = [],
+  onReact,
+  onUnreact,
 }: CommentSidebarProps) {
   const sidebarRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const authorColors = useMemo(() => buildAuthorColorMap(comments), [comments]);
+  // A reacted passage that wears its sticker on the page (in the text or on
+  // an image) only joins the margin while that passage is selected. One
+  // without a sticker (edited text, a passage that can't be found) always
+  // stays in the margin, so it's still seen.
+  const placedComments = useMemo(
+    () =>
+      comments.filter(
+        (c) =>
+          !reactionGroups[c.id] ||
+          !stickeredIds.includes(c.id) ||
+          c.selectionStart === null ||
+          activeHighlightIds.includes(c.id)
+      ),
+    [comments, reactionGroups, stickeredIds, activeHighlightIds]
+  );
   const [positions, setPositions] = useState<Record<string, number>>({});
   const [minHeight, setMinHeight] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(
+    initialExpandedId ?? null
+  );
   // Measure actual rendered height of a comment card
   const getCardHeight = (id: string) => {
     const el = cardRefs.current[id];
@@ -520,7 +570,7 @@ export default function CommentSidebar({
     // Build items list with mark positions
     const items: { id: string; markTop: number }[] = [];
 
-    for (const comment of comments) {
+    for (const comment of placedComments) {
       // Check both text highlights (mark) and image highlights (img)
       const el = document.querySelector(
         `mark[data-comment-id="${comment.id}"], img[data-comment-id="${comment.id}"]`
@@ -643,7 +693,13 @@ export default function CommentSidebar({
       maxBottom = Math.max(maxBottom, top + getCardHeight(item.id));
     }
     setMinHeight(maxBottom + 40);
-  }, [comments, contentColumnRef, pendingSelection, activeHighlightIds]);
+  }, [
+    comments,
+    placedComments,
+    contentColumnRef,
+    pendingSelection,
+    activeHighlightIds,
+  ]);
 
   // Recalculate on mount, scroll, resize, and when comments change
   useEffect(() => {
@@ -680,8 +736,14 @@ export default function CommentSidebar({
   useEffect(() => {
     if (!expandedId) return;
     function handleClickOutside(e: MouseEvent) {
+      const target = e.target as Node | null;
+      const targetEl =
+        target instanceof Element ? target : target?.parentElement;
+      if (targetEl?.closest("[data-mention-menu]")) {
+        return;
+      }
       const el = cardRefs.current[expandedId!];
-      if (el && !el.contains(e.target as Node)) {
+      if (el && !el.contains(target)) {
         setExpandedId(null);
       }
     }
@@ -703,10 +765,14 @@ export default function CommentSidebar({
       observer.disconnect();
       clearTimeout(timeoutId);
     };
-  }, [comments, updatePositions]);
+  }, [placedComments, updatePositions]);
 
-  const anchoredComments = comments.filter((c) => c.selectionStart !== null);
-  const unanchoredComments = comments.filter((c) => c.selectionStart === null);
+  const anchoredComments = placedComments.filter(
+    (c) => c.selectionStart !== null
+  );
+  const unanchoredComments = placedComments.filter(
+    (c) => c.selectionStart === null
+  );
 
   return (
     <div
@@ -762,35 +828,49 @@ export default function CommentSidebar({
               transition: "top 0.2s ease",
             }}
           >
-            <CommentCard
-              comment={comment}
-              isActive={isActive}
-              isOwn={comment.authorId === currentUserId}
-              isEditing={editingId === comment.id}
-              isExpanded={expandedId === comment.id}
-              onDelete={() => onDelete(comment.id)}
-              onEdit={() => setEditingId(comment.id)}
-              onSave={async (newContent) => {
-                await onUpdate(comment.id, newContent);
-                setEditingId(null);
-              }}
-              onCancelEdit={() => setEditingId(null)}
-              onActivate={() => onCommentClick?.(comment.id)}
-              onToggleReplies={() =>
-                setExpandedId(expandedId === comment.id ? null : comment.id)
-              }
-              onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
-              onReplyUpdated={(replyId, newContent) =>
-                onReplyUpdated(comment.id, replyId, newContent)
-              }
-              onReplyDeleted={(replyId) => onReplyDeleted(comment.id, replyId)}
-              currentUser={currentUser}
-              pieceId={pieceId}
-              riffId={riffId}
-              clubId={clubId}
-              disableReplies={disableReplies}
-              color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
-            />
+            {reactionGroups[comment.id] ? (
+              <ReactionRow
+                members={reactionGroups[comment.id]}
+                currentUserId={currentUserId}
+                onReact={(emoji) => onReact?.(comment, emoji)}
+                onUnreact={(removeIds, remainingIds) =>
+                  onUnreact?.(removeIds, remainingIds)
+                }
+                color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
+              />
+            ) : (
+              <CommentCard
+                comment={comment}
+                isActive={isActive}
+                isOwn={comment.authorId === currentUserId}
+                isEditing={editingId === comment.id}
+                isExpanded={expandedId === comment.id}
+                onDelete={() => onDelete(comment.id)}
+                onEdit={() => setEditingId(comment.id)}
+                onSave={async (newContent, mentions) => {
+                  await onUpdate(comment.id, newContent, mentions);
+                  setEditingId(null);
+                }}
+                onCancelEdit={() => setEditingId(null)}
+                onActivate={() => onCommentClick?.(comment.id)}
+                onToggleReplies={() =>
+                  setExpandedId(expandedId === comment.id ? null : comment.id)
+                }
+                onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
+                onReplyUpdated={(replyId, newContent, mentions) =>
+                  onReplyUpdated(comment.id, replyId, newContent, mentions)
+                }
+                onReplyDeleted={(replyId) =>
+                  onReplyDeleted(comment.id, replyId)
+                }
+                currentUser={currentUser}
+                pieceId={pieceId}
+                riffId={riffId}
+                clubId={clubId}
+                disableReplies={disableReplies}
+                color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
+              />
+            )}
           </div>
         );
       })}
@@ -816,6 +896,7 @@ export default function CommentSidebar({
             riffId={pendingCommentProps.riffId}
             clubId={pendingCommentProps.clubId}
             onSubmit={pendingCommentProps.onSubmit}
+            onReact={pendingCommentProps.onReact}
             onClose={pendingCommentProps.onClose}
           />
         </div>
@@ -867,41 +948,65 @@ export default function CommentSidebar({
                     onClick={() => onCommentClick?.(comment.id)}
                     style={{ cursor: "pointer" }}
                   >
-                    <CommentCard
-                      comment={comment}
-                      isActive={activeHighlightIds.includes(comment.id)}
-                      isOwn={comment.authorId === currentUserId}
-                      isEditing={editingId === comment.id}
-                      isExpanded={expandedId === comment.id}
-                      onDelete={() => onDelete(comment.id)}
-                      onEdit={() => setEditingId(comment.id)}
-                      onSave={async (newContent) => {
-                        await onUpdate(comment.id, newContent);
-                        setEditingId(null);
-                      }}
-                      onCancelEdit={() => setEditingId(null)}
-                      onActivate={() => onCommentClick?.(comment.id)}
-                      onToggleReplies={() =>
-                        setExpandedId(
-                          expandedId === comment.id ? null : comment.id
-                        )
-                      }
-                      onReplyAdded={(reply) => onReplyAdded(comment.id, reply)}
-                      onReplyUpdated={(replyId, newContent) =>
-                        onReplyUpdated(comment.id, replyId, newContent)
-                      }
-                      onReplyDeleted={(replyId) =>
-                        onReplyDeleted(comment.id, replyId)
-                      }
-                      currentUser={currentUser}
-                      pieceId={pieceId}
-                      riffId={riffId}
-                      clubId={clubId}
-                      disableReplies={disableReplies}
-                      color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
-                      showQuote
-                      colorShadow={false}
-                    />
+                    {reactionGroups[comment.id] ? (
+                      <ReactionRow
+                        members={reactionGroups[comment.id]}
+                        currentUserId={currentUserId}
+                        onReact={(emoji) => onReact?.(comment, emoji)}
+                        onUnreact={(removeIds, remainingIds) =>
+                          onUnreact?.(removeIds, remainingIds)
+                        }
+                        color={
+                          authorColors[comment.authorId] || AUTHOR_COLORS[0]
+                        }
+                        quote={comment.selectedText}
+                      />
+                    ) : (
+                      <CommentCard
+                        comment={comment}
+                        isActive={activeHighlightIds.includes(comment.id)}
+                        isOwn={comment.authorId === currentUserId}
+                        isEditing={editingId === comment.id}
+                        isExpanded={expandedId === comment.id}
+                        onDelete={() => onDelete(comment.id)}
+                        onEdit={() => setEditingId(comment.id)}
+                        onSave={async (newContent, mentions) => {
+                          await onUpdate(comment.id, newContent, mentions);
+                          setEditingId(null);
+                        }}
+                        onCancelEdit={() => setEditingId(null)}
+                        onActivate={() => onCommentClick?.(comment.id)}
+                        onToggleReplies={() =>
+                          setExpandedId(
+                            expandedId === comment.id ? null : comment.id
+                          )
+                        }
+                        onReplyAdded={(reply) =>
+                          onReplyAdded(comment.id, reply)
+                        }
+                        onReplyUpdated={(replyId, newContent, mentions) =>
+                          onReplyUpdated(
+                            comment.id,
+                            replyId,
+                            newContent,
+                            mentions
+                          )
+                        }
+                        onReplyDeleted={(replyId) =>
+                          onReplyDeleted(comment.id, replyId)
+                        }
+                        currentUser={currentUser}
+                        pieceId={pieceId}
+                        riffId={riffId}
+                        clubId={clubId}
+                        disableReplies={disableReplies}
+                        color={
+                          authorColors[comment.authorId] || AUTHOR_COLORS[0]
+                        }
+                        showQuote
+                        colorShadow={false}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

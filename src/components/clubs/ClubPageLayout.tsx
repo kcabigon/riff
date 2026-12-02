@@ -1195,6 +1195,7 @@ export default function ClubPageLayout({
                         onClick={() =>
                           router.push(`/read/${piece.id}?riff=${riff.id}`)
                         }
+                        prefetchHref={`/read/${piece.id}?riff=${riff.id}`}
                       />
                     );
                   };
@@ -1315,6 +1316,7 @@ export default function ClubPageLayout({
                       onClick={() =>
                         router.push(`/read/${piece.id}?riff=${riff.id}`)
                       }
+                      prefetchHref={`/read/${piece.id}?riff=${riff.id}`}
                     />
                   );
                 };

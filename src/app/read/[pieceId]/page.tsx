@@ -1,3 +1,4 @@
+import { exposeThread } from "@/lib/comment-mentions";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSession } from "@/lib/auth-utils";
@@ -128,10 +129,15 @@ export default async function ReadPage({
   }
 
   // Prefer the riff named in the link, otherwise any riff the reader can see.
-  const pieceRiff =
-    (riffId && readableRiffs.find((pr) => pr.riffId === riffId)) ||
-    readableRiffs[0] ||
-    null;
+  // A direct link to a standalone discussion must retain that thread even if
+  // this reader can also see the piece through a revealed riff.
+  const standaloneThread =
+    notify === "1" && commentId && !riffId && piece.publishedAt;
+  const pieceRiff = standaloneThread
+    ? null
+    : (riffId && readableRiffs.find((pr) => pr.riffId === riffId)) ||
+      readableRiffs[0] ||
+      null;
   const validRiffId: string | null = pieceRiff?.riffId ?? null;
   const clubId: string | null = pieceRiff?.riff.clubId ?? null;
   const submittedAt: string | null =
@@ -208,9 +214,10 @@ export default async function ReadPage({
   }
 
   // Serialize for client boundary
-  const initialComments = rawComments.map((c) => ({
+  const initialComments = rawComments.map(exposeThread).map((c) => ({
     id: c.id,
     content: c.content,
+    mentions: c.mentions,
     selectionStart: c.selectionStart,
     selectionEnd: c.selectionEnd,
     selectedText: c.selectedText ?? "",
@@ -221,6 +228,7 @@ export default async function ReadPage({
     replies: c.replies.map((r) => ({
       id: r.id,
       content: r.content,
+      mentions: r.mentions,
       authorId: r.authorId,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
@@ -245,6 +253,7 @@ export default async function ReadPage({
 
   return (
     <ReadPageLayout
+      key={JSON.stringify([pieceId, validRiffId, commentId])}
       piece={{
         id: piece.id,
         title: piece.title,

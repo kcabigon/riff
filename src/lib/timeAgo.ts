@@ -1,3 +1,5 @@
+import { isDateOnlyUtc } from "@/lib/riff-utils";
+
 export function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const minutes = Math.floor(diff / 60_000);
@@ -20,6 +22,7 @@ export function formatSubmittedDate(iso: string): string {
     month: "short",
     day: "numeric",
     year: "numeric",
+    ...(isDateOnlyUtc(d) ? { timeZone: "UTC" } : {}),
   });
 }
 

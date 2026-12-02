@@ -1,0 +1,377 @@
+/* Emoji reactions on the read page: the comment box swap, reaction pills,
+   stickers in the text, and each emotion's motion. Loaded by the read
+   components that use them, so only the read page carries these styles. */
+
+/* Comment box: the reaction row and the Post button fade as they swap */
+@keyframes comment-action-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.comment-action-fade {
+  animation: comment-action-fade 150ms ease;
+}
+
+/* Reaction pills: bare at rest. A light fill on hover, only on devices that
+   really hover (so it never sticks after a tap on a phone), and a slight
+   press-in on tap as the only hint that tapping does something. */
+.reaction-pill {
+  background-color: transparent;
+  transition:
+    background-color 0.15s ease,
+    transform 0.1s ease;
+}
+
+@media (hover: hover) {
+  .reaction-pill:hover {
+    background-color: #f5f5f5;
+  }
+}
+
+.reaction-pill:active {
+  transform: scale(0.94);
+}
+
+/* Reaction stickers at the end of a reacted passage, inside its highlight,
+   riff mode only (marks only exist there). Empty spans whose emoji are
+   generated content, so they're never part of the text. Just the emoji on the
+   highlight color: small, raised and tilted a little so it reads as a sticker
+   rather than a word. Each emoji moves like its emotion when the passage is
+   selected (.reaction-motion-*, below). */
+.reaction-sticker {
+  display: inline-block;
+  margin-left: 3px;
+  font-family: var(--font-dm-sans);
+  font-size: 0.7em;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: -1px;
+  color: #808080;
+  vertical-align: 0.45em;
+  transform: rotate(-6deg);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+.reaction-sticker [data-glyph]::after {
+  content: attr(data-glyph);
+}
+
+.sticker-emoji,
+.sticker-more {
+  display: inline-block;
+}
+
+.sticker-emoji + .sticker-emoji,
+.sticker-emoji + .sticker-more {
+  margin-left: 2px;
+}
+
+/* Reaction motion: each emotion moves like itself, once. Each motion's length
+   comes from --motion-ms, set from REACTIONS in lib/reactions.ts. On desktop it plays
+   on the stickers in the text when a passage is selected; in the mobile modal
+   as it opens; and in either margin row or modal on the one you add, with a
+   floating +1. */
+
+/* ✨✍️ Craft: the sparkle twinkles, pulsing bright a few times, while the
+   hand scribbles side to side */
+@keyframes reaction-craft-sparkle {
+  0% {
+    transform: scale(1) rotate(0);
+    filter: brightness(1);
+  }
+  15% {
+    transform: scale(1.45) rotate(-12deg);
+    filter: brightness(1.7);
+  }
+  30% {
+    transform: scale(0.85) rotate(0);
+    filter: brightness(1);
+  }
+  45% {
+    transform: scale(1.35) rotate(10deg);
+    filter: brightness(1.6);
+  }
+  60% {
+    transform: scale(0.9) rotate(0);
+    filter: brightness(1);
+  }
+  75% {
+    transform: scale(1.2) rotate(-6deg);
+    filter: brightness(1.4);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes reaction-craft-hand {
+  0% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-12deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+.craft-sparkle,
+.craft-hand {
+  display: inline-block;
+}
+
+.reaction-motion-craft .craft-sparkle {
+  animation: reaction-craft-sparkle var(--motion-ms) ease-in-out both;
+  animation-delay: var(--motion-delay, 0ms);
+}
+
+.reaction-motion-craft .craft-hand {
+  transform-origin: 30% 90%;
+  /* Settles a little before the sparkle finishes */
+  animation: reaction-craft-hand calc(var(--motion-ms) * 0.8) ease-out both;
+  animation-delay: var(--motion-delay, 0ms);
+}
+
+/* ❤️ Felt: a real heartbeat, three slow lub-dubs with a rest between, each a
+   little softer. About resting pulse (one beat every ~0.75s). */
+@keyframes reaction-motion-felt {
+  0% {
+    transform: scale(1);
+  }
+  /* beat 1 */
+  5% {
+    transform: scale(1.32);
+  }
+  11% {
+    transform: scale(1.05);
+  }
+  16% {
+    transform: scale(1.24);
+  }
+  26%,
+  33% {
+    transform: scale(1);
+  }
+  /* beat 2 */
+  38% {
+    transform: scale(1.26);
+  }
+  44% {
+    transform: scale(1.04);
+  }
+  49% {
+    transform: scale(1.18);
+  }
+  59%,
+  66% {
+    transform: scale(1);
+  }
+  /* beat 3 */
+  71% {
+    transform: scale(1.18);
+  }
+  77% {
+    transform: scale(1.03);
+  }
+  82% {
+    transform: scale(1.12);
+  }
+  92%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 💯 Resonance: stamps down like a rubber stamp, with a hard-shadow flash */
+@keyframes reaction-motion-resonance {
+  0% {
+    transform: translateY(-10px) scale(1.4);
+    filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+  }
+  35% {
+    transform: translateY(0) scale(0.9);
+    filter: drop-shadow(2px 2px 0 #000000);
+  }
+  55% {
+    transform: scale(1.06);
+    filter: drop-shadow(2px 2px 0 #000000);
+  }
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+  }
+}
+
+/* 😮 Surprise: a big jolt up, a jaw-drop tremble while it hangs there, then
+   a slow settle */
+@keyframes reaction-motion-surprise {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  12% {
+    transform: translate(0, -16px) scale(1.5);
+  }
+  20% {
+    transform: translate(-2px, -16px) scale(1.5) rotate(-4deg);
+  }
+  28% {
+    transform: translate(2px, -16px) scale(1.5) rotate(4deg);
+  }
+  36% {
+    transform: translate(-2px, -15px) scale(1.48) rotate(-3deg);
+  }
+  44% {
+    transform: translate(2px, -15px) scale(1.46) rotate(3deg);
+  }
+  55% {
+    transform: translate(0, -14px) scale(1.44) rotate(0);
+  }
+  80% {
+    transform: translate(0, 2px) scale(0.96);
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+/* 😂 Humor: a giggling bounce. Quick little hops that tilt side to side,
+   squashing as it lands, getting smaller like a laugh trailing off. */
+@keyframes reaction-motion-humor {
+  0% {
+    transform: translateY(0) rotate(0) scale(1, 1);
+  }
+  8% {
+    transform: translateY(-8px) rotate(-8deg) scale(0.95, 1.08);
+  }
+  16% {
+    transform: translateY(0) rotate(0) scale(1.1, 0.9);
+  }
+  24% {
+    transform: translateY(-7px) rotate(8deg) scale(0.96, 1.06);
+  }
+  32% {
+    transform: translateY(0) rotate(0) scale(1.08, 0.92);
+  }
+  40% {
+    transform: translateY(-6px) rotate(-7deg) scale(0.97, 1.05);
+  }
+  48% {
+    transform: translateY(0) rotate(0) scale(1.06, 0.94);
+  }
+  56% {
+    transform: translateY(-4px) rotate(6deg) scale(0.98, 1.03);
+  }
+  64% {
+    transform: translateY(0) rotate(0) scale(1.04, 0.96);
+  }
+  72% {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+  80% {
+    transform: translateY(0) rotate(0) scale(1.02, 0.98);
+  }
+  88% {
+    transform: translateY(-1px) rotate(2deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0) scale(1, 1);
+  }
+}
+
+.reaction-motion-felt {
+  animation: reaction-motion-felt var(--motion-ms) ease-in-out both;
+}
+
+.reaction-motion-resonance {
+  animation: reaction-motion-resonance var(--motion-ms)
+    cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+.reaction-motion-surprise {
+  animation: reaction-motion-surprise var(--motion-ms) ease-out both;
+}
+
+.reaction-motion-humor {
+  /* Squashes against the line it lands on */
+  transform-origin: 50% 100%;
+  animation: reaction-motion-humor var(--motion-ms) ease-in-out both;
+}
+
+@keyframes reaction-plus-one {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+.reaction-plus-one {
+  position: absolute;
+  top: -8px;
+  right: -18px;
+  font-family: var(--font-dm-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #000000;
+  pointer-events: none;
+  animation: reaction-plus-one 900ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction-motion-craft .craft-sparkle,
+  .reaction-motion-craft .craft-hand,
+  .reaction-motion-felt,
+  .reaction-motion-resonance,
+  .reaction-motion-surprise,
+  .reaction-motion-humor {
+    animation: none;
+  }
+
+  .reaction-plus-one {
+    display: none;
+  }
+}
+
+/* A reaction sticker on an image: pinned over the image's top-right corner
+   (ReadOnlyEditor places it), on a small chip so it reads on any photo. The
+   chip carries the commenter's highlight tint, like a passage's sticker. */
+.image-reaction-sticker {
+  position: absolute;
+  transform: translate(-75%, -40%) rotate(-6deg);
+  padding: 4px 8px;
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.image-reaction-sticker .reaction-sticker {
+  margin-left: 0;
+  vertical-align: baseline;
+  transform: none;
+}

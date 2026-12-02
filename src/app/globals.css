@@ -193,3 +193,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+.comment-mention-editor > [contenteditable] {
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  position: relative;
+}
+.comment-mention-editor > [contenteditable] p {
+  margin: 0;
+  font: inherit;
+}
+.comment-mention-editor > [data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: #808080;
+  pointer-events: none;
+}

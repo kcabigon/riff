@@ -1,5 +1,12 @@
 "use client";
 
+import CommentText from "@/components/read/CommentText";
+import type { Mention } from "@/lib/comment-mentions";
+
+import MentionComposer, {
+  useMentionDraft,
+} from "@/components/read/MentionComposer";
+
 import {
   useState,
   useRef,
@@ -18,6 +25,7 @@ import { useIsMobile } from "@/hooks/useMediaQuery";
 export interface ReplyData {
   id: string;
   content: string;
+  mentions?: Mention[];
   authorId: string;
   createdAt: string;
   updatedAt: string;
@@ -39,7 +47,11 @@ interface ReplyThreadProps {
   clubId: string | null;
   currentUser: CommentAuthor;
   onReplyAdded: (reply: ReplyData) => void;
-  onReplyUpdated?: (replyId: string, newContent: string) => void;
+  onReplyUpdated?: (
+    replyId: string,
+    newContent: string,
+    mentions: Mention[]
+  ) => void;
   onReplyDeleted?: (replyId: string) => void;
   onReplyEditStart?: () => void;
   onReplyEditEnd?: () => void;
@@ -72,11 +84,12 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
     },
     ref
   ) {
-    const [text, setText] = useState("");
+    const mentionDraft = useMentionDraft();
+    const { text } = mentionDraft;
     const [submitting, setSubmitting] = useState(false);
     const [hoveredReplyId, setHoveredReplyId] = useState<string | null>(null);
     const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
-    const [editContent, setEditContent] = useState("");
+    const editDraft = useMentionDraft();
     const [saving, setSaving] = useState(false);
     const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
       null
@@ -84,8 +97,8 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
     const [deleting, setDeleting] = useState(false);
     const [replyThreeDotOpenUp, setReplyThreeDotOpenUp] = useState(false);
     const abortRef = useRef<AbortController | null>(null);
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const editTextareaRef = useRef<HTMLTextAreaElement>(null);
+    const textareaRef = useRef<HTMLElement>(null);
+    const editTextareaRef = useRef<HTMLElement>(null);
     const isMobile = useIsMobile();
     const textareaFontSize = isMobile ? "16px" : "13px";
     const trimmedText = text.trim();
@@ -94,11 +107,14 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
     // useImperativeHandle's stable closures can read current state without
     // being recreated on every render.
     const editingReplyIdRef = useRef<string | null>(null);
-    const editContentRef = useRef<string>("");
+    const editDraftRef = useRef({ text: "", mentions: [] as Mention[] });
     const onReplyUpdatedRef = useRef(onReplyUpdated);
     const onReplyEditEndRef = useRef(onReplyEditEnd);
     editingReplyIdRef.current = editingReplyId;
-    editContentRef.current = editContent;
+    editDraftRef.current = {
+      text: editDraft.text,
+      mentions: editDraft.mentions,
+    };
     onReplyUpdatedRef.current = onReplyUpdated;
     onReplyEditEndRef.current = onReplyEditEnd;
 
@@ -106,18 +122,11 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
       return () => abortRef.current?.abort();
     }, []);
 
-    // Expand edit textarea and place cursor at the END of the content so the
-    // user sees the last line first (most edits happen near the end).
+    // Focus the edit box when it opens. The composer grows with its content
+    // and starts with the cursor after the last word.
     useEffect(() => {
-      if (!editingReplyId || !editTextareaRef.current) return;
-      const el = editTextareaRef.current;
-      requestAnimationFrame(() => {
-        el.style.height = "auto";
-        el.style.height = `${el.scrollHeight}px`;
-        el.setSelectionRange(0, 0);
-        el.scrollTop = 0;
-        el.focus();
-      });
+      if (!editingReplyId) return;
+      requestAnimationFrame(() => editTextareaRef.current?.focus());
     }, [editingReplyId]);
 
     const clearEditingReply = () => {
@@ -129,17 +138,25 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
     // from CommentModal's strip. Uses refs so the imperative version is never stale.
     const doSaveById = async () => {
       const id = editingReplyIdRef.current;
-      const content = editContentRef.current.trim();
-      if (!id || !content) return;
+      // Sent untrimmed: mention positions count from the start of this text,
+      // and the server trims both together.
+      const { text: content, mentions } = editDraftRef.current;
+      if (!id || !content.trim()) return;
       setSaving(true);
       try {
         const res = await fetch(`/api/comments/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content }),
+          body: JSON.stringify({ content, mentions }),
         });
         if (res.ok) {
-          onReplyUpdatedRef.current?.(id, content);
+          // The server's copy: trimmed, and without any mention it refused.
+          const { comment } = await res.json();
+          onReplyUpdatedRef.current?.(
+            id,
+            comment.content,
+            comment.mentions ?? []
+          );
           setEditingReplyId(null);
           onReplyEditEndRef.current?.();
         }
@@ -189,7 +206,6 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
 
     const handleSubmit = async () => {
       if (!trimmedText || submitting) return;
-      const trimmed = trimmedText;
       setSubmitting(true);
       abortRef.current = new AbortController();
       try {
@@ -197,7 +213,8 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            content: trimmed,
+            content: text,
+            mentions: mentionDraft.mentions,
             pieceId,
             riffId,
             clubId,
@@ -210,12 +227,13 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
           onReplyAdded({
             id: comment.id,
             content: comment.content,
+            mentions: comment.mentions,
             authorId: comment.authorId,
             createdAt: comment.createdAt,
             updatedAt: comment.updatedAt,
             author: comment.author,
           });
-          setText("");
+          mentionDraft.clear();
           if (textareaRef.current) {
             textareaRef.current.style.height = "auto";
           }
@@ -321,7 +339,10 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
                                 label: "Edit",
                                 onClick: () => {
                                   setConfirmingDeleteId(null);
-                                  setEditContent(reply.content);
+                                  editDraft.update({
+                                    text: reply.content,
+                                    mentions: reply.mentions ?? [],
+                                  });
                                   setEditingReplyId(reply.id);
                                   onReplyEditStart?.();
                                 },
@@ -393,18 +414,18 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
                     </div>
                   ) : isEditing ? (
                     <>
-                      <textarea
+                      <MentionComposer
+                        draft={editDraft}
+                        pieceId={pieceId}
+                        riffId={riffId}
                         ref={editTextareaRef}
-                        value={editContent}
-                        onChange={(e) => {
-                          setEditContent(e.target.value);
-                          e.target.style.height = `${e.target.scrollHeight}px`;
-                        }}
+                        onClick={(e) => e.stopPropagation()}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                             doSaveById();
                           if (e.key === "Escape") clearEditingReply();
                         }}
+                        placeholder="Edit reply… Type @ to mention someone"
                         rows={1}
                         style={{
                           width: "100%",
@@ -445,7 +466,7 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
                           </button>
                           <CommentButton
                             onClick={() => doSaveById()}
-                            disabled={saving || !editContent.trim()}
+                            disabled={saving || !editDraft.text.trim()}
                             loading={saving}
                           >
                             Save
@@ -466,7 +487,10 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
                         whiteSpace: "pre-wrap",
                       }}
                     >
-                      {reply.content}
+                      <CommentText
+                        text={reply.content}
+                        mentions={reply.mentions}
+                      />
                     </p>
                   )}
                 </div>
@@ -480,20 +504,17 @@ const ReplyThread = forwardRef<ReplyThreadHandle, ReplyThreadProps>(
           >
             <Avatar user={currentUser} size={32} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <textarea
+              <MentionComposer
+                draft={mentionDraft}
+                pieceId={pieceId}
+                riffId={riffId}
                 ref={textareaRef}
-                value={text}
                 onClick={(e) => e.stopPropagation()}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  e.target.style.height = "auto";
-                  e.target.style.height = `${e.target.scrollHeight}px`;
-                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                     handleSubmit();
                 }}
-                placeholder="Reply..."
+                placeholder="Reply… Type @ to mention someone"
                 rows={1}
                 style={{
                   width: "100%",
