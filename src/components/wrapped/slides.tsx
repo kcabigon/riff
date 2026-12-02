@@ -1548,8 +1548,7 @@ function SummaryCard({
       }
     >
       {/* The tiles take whatever height the card has left; the title sits
-          across the middle, where the two rows meet, on a band of shade that
-          leaves the top and bottom of the images bright */}
+          over their bottom edge on a fade */}
       <div
         style={{
           position: "relative",
@@ -1557,7 +1556,7 @@ function SummaryCard({
           minHeight: tiles.length > 0 ? 112 : undefined,
           display: "flex",
           flexDirection: "column",
-          justifyContent: tiles.length > 0 ? "center" : "flex-end",
+          justifyContent: "flex-end",
           padding: tiles.length > 0 ? 12 : 0,
         }}
       >
@@ -1592,7 +1591,7 @@ function SummaryCard({
                 position: "absolute",
                 inset: 0,
                 background:
-                  "linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.72) 35%, rgba(0,0,0,0.72) 65%, rgba(0,0,0,0.1) 100%)",
+                  "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.8) 100%)",
               }}
             />
           </>
