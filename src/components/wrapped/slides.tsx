@@ -1469,9 +1469,6 @@ export function buildSlides(
 // where it was made
 const SUMMARY_COLUMNS = 6;
 const SUMMARY_TILES = SUMMARY_COLUMNS * 2;
-// Screen height the card leaves for the slide's padding and the Save button
-const SUMMARY_RESERVED = 216;
-
 function SummarySlide({ w }: { w: ClubWrapped }) {
   return (
     <SavableCard
@@ -1486,8 +1483,8 @@ function SummaryCard({
   forImage = false,
 }: {
   w: ClubWrapped;
-  // The copy the saved image is made from (see SavableCard): fills its box,
-  // with no frame, shadow or animation
+  // The copy the saved image is made from (see SavableCard): gets a solid
+  // background; on screen the frame's shows through
   forImage?: boolean;
 }) {
   // Covers first, then images from inside pieces (w.images is in that
@@ -1522,23 +1519,11 @@ function SummaryCard({
 
   return (
     <div
-      className={forImage ? undefined : "wr-drop"}
       style={
         {
-          ...(forImage
-            ? { width: "100%", height: "100%", background: "#000000" }
-            : {
-                ...delay(150),
-                "--shadow": ACCENTS.green,
-                // A phone screen's shape, as large as fits above the Save
-                // button
-                width: `min(100%, calc((100dvh - ${SUMMARY_RESERVED}px) * 9 / 16))`,
-                aspectRatio: "9 / 16",
-                margin: "0 auto",
-                border: `2px solid ${WHITE}`,
-                boxShadow: `8px 8px 0 0 ${ACCENTS.green}`,
-                background: "rgba(0,0,0,0.45)",
-              }),
+          width: "100%",
+          height: "100%",
+          background: forImage ? "#000000" : undefined,
           boxSizing: "border-box",
           padding: 20,
           display: "flex",
