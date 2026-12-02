@@ -311,3 +311,71 @@
     background-image: none;
   }
 }
+
+/* The band's ✨✍️: the craft reaction's motion (the sparkle pops and
+   brightens, the hand wiggles), on a loop with a rest between twinkles */
+.wr-twinkle {
+  display: inline-flex;
+  font-size: 16px;
+  line-height: 1;
+}
+.wr-twinkle-sparkle,
+.wr-twinkle-hand {
+  display: inline-block;
+}
+.wr-twinkle-sparkle {
+  animation: wr-twinkle-sparkle 2.4s ease-in-out infinite;
+}
+.wr-twinkle-hand {
+  transform-origin: 30% 90%;
+  animation: wr-twinkle-hand 2.4s ease-out infinite;
+}
+
+@keyframes wr-twinkle-sparkle {
+  0%,
+  40%,
+  100% {
+    transform: scale(1) rotate(0);
+    filter: brightness(1);
+  }
+  8% {
+    transform: scale(1.4) rotate(-12deg);
+    filter: brightness(1.7);
+  }
+  16% {
+    transform: scale(0.85) rotate(0);
+    filter: brightness(1);
+  }
+  24% {
+    transform: scale(1.3) rotate(10deg);
+    filter: brightness(1.5);
+  }
+  32% {
+    transform: scale(1) rotate(0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes wr-twinkle-hand {
+  0%,
+  36%,
+  100% {
+    transform: rotate(0);
+  }
+  9% {
+    transform: rotate(-12deg);
+  }
+  18% {
+    transform: rotate(10deg);
+  }
+  27% {
+    transform: rotate(-6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-twinkle-sparkle,
+  .wr-twinkle-hand {
+    animation: none;
+  }
+}
