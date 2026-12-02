@@ -43,6 +43,7 @@ export interface WrappedPiece {
   authorId: string;
   coverImage: string | null;
   wordCount: number;
+  readMinutes: number;
   riffTitle: string;
 }
 
@@ -90,11 +91,14 @@ export interface ClubWrapped {
     count: number;
     samples: { text: string; pieceTitle: string; pieceAuthorId: string }[];
   }[];
-  longestPieces: WrappedPiece[];
+  longestPieces: (WrappedPiece & { opening: string })[]; // opening: its first lines
   mostDiscussed: (WrappedPiece & {
     people: number; // different people who commented or reacted
+    responderIds: string[];
     comments: number;
     reactions: number;
+    // The comment that started its biggest conversation
+    topThread: { text: string; authorId: string; replies: number } | null;
   })[];
   // The passages people responded to most
   lines: {
@@ -200,6 +204,27 @@ function findParagraph(
   return best;
 }
 
+// Shortens to about max characters at a word boundary, with an ellipsis
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max).replace(/\s+\S*$/, "")}…`;
+}
+
+// A piece's first sentence or two (about 180 characters), for quoting
+function openingOf(html: string): string {
+  const first = paragraphsOf(html).find((p) => p.text.trim().length > 0);
+  if (!first) return "";
+  const sentences = first.text.trim().match(/[^.!?…]+[.!?…]+["”’)]*\s*/g) ?? [
+    first.text.trim(),
+  ];
+  let opening = "";
+  for (const sentence of sentences) {
+    if (opening && (opening + sentence).length > 180) break;
+    opening += sentence;
+  }
+  return clip(opening.trim(), 220);
+}
+
 function topCounts(
   counts: Map<string, number>,
   limit: number
@@ -280,6 +305,7 @@ export async function getClubWrapped(
               authorId: true,
               coverImage: true,
               wordCount: true,
+              readLengthMin: true,
               currentContent: true,
               author: {
                 select: {
@@ -304,6 +330,7 @@ export async function getClubWrapped(
     prisma.comment.findMany({
       where: { riffId: { in: riffIds } },
       select: {
+        id: true,
         content: true,
         pieceId: true,
         riffId: true,
@@ -362,6 +389,7 @@ export async function getClubWrapped(
         authorId: pr.piece.authorId,
         coverImage: pr.piece.coverImage,
         wordCount: pr.piece.wordCount,
+        readMinutes: pr.piece.readLengthMin,
         riffTitle,
         html: pr.piece.currentContent,
       });
@@ -374,6 +402,7 @@ export async function getClubWrapped(
     authorId: p.authorId,
     coverImage: p.coverImage,
     wordCount: p.wordCount,
+    readMinutes: p.readMinutes,
     riffTitle: p.riffTitle,
   });
 
@@ -568,10 +597,43 @@ export async function getClubWrapped(
     ).values(),
   ];
 
+  // A piece's biggest conversation: the top-level comment (by someone other
+  // than the writer) with the most replies, longer first on a tie
+  const replyCounts = new Map<string, number>();
+  for (const c of comments) if (c.parentId) bump(replyCounts, c.parentId);
+  const topThreadOf = (pieceId: string) => {
+    const writer = authorOf(pieceId);
+    const best = comments
+      .filter(
+        (c) =>
+          c.pieceId === pieceId &&
+          !c.parentId &&
+          c.authorId !== writer &&
+          !isReaction(c.content)
+      )
+      .map((c) => ({
+        c,
+        text: readComment(c.content).text,
+        replies: replyCounts.get(c.id) ?? 0,
+      }))
+      .filter((t) => t.text.length >= 12)
+      .sort(
+        (a, b) => b.replies - a.replies || b.text.length - a.text.length
+      )[0];
+    if (!best) return null;
+    return {
+      text: clip(best.text, 200),
+      authorId: best.c.authorId,
+      replies: best.replies,
+    };
+  };
+
   const discussed = allPieces
     .map((p) => ({
       ...stripHtml(p),
       people: pieceResponders.get(p.id)?.size ?? 0,
+      responderIds: [...(pieceResponders.get(p.id) ?? [])],
+      topThread: topThreadOf(p.id),
       comments: pieceComments.get(p.id) ?? 0,
       reactions: pieceReactions.get(p.id) ?? 0,
     }))
@@ -694,7 +756,7 @@ export async function getClubWrapped(
     longestPieces: [...allPieces]
       .sort((a, b) => b.wordCount - a.wordCount)
       .slice(0, 3)
-      .map(stripHtml),
+      .map((p) => ({ ...stripHtml(p), opening: openingOf(p.html) })),
     mostDiscussed: discussed,
     lines,
     topPrompt,

@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import Image from "next/image";
 import Avatar from "@/components/shared/Avatar";
 import AvatarStack from "@/components/shared/AvatarStack";
 import CompletedRiffCard from "@/components/riffs/CompletedRiffCard";
@@ -731,8 +732,10 @@ export function buildSlides(
     });
   });
 
-  // 7. Longest pieces
+  // 7. Longest pieces: each one a bar cut from its own cover, as long as its
+  // word count, and the opening lines of the longest
   if (w.longestPieces.length > 0) {
+    const first = w.longestPieces[0];
     slides.push({
       key: "longest",
       accent: ACCENTS.orange,
@@ -741,23 +744,57 @@ export function buildSlides(
         <>
           <Tag text="The long reads" accent={ACCENTS.orange} />
           <Big size="large">Longest pieces</Big>
-          <TopPieces
+          <LengthBars
             pieces={w.longestPieces}
-            stat={(p) => plural(p.wordCount, "word")}
             person={person}
             accent={ACCENTS.orange}
           />
+          {first.opening && (
+            <div
+              className="wr-rise"
+              style={{
+                ...delay(1500),
+                marginTop: 32,
+                paddingLeft: 16,
+                borderLeft: `2px solid ${ACCENTS.orange}`,
+              }}
+            >
+              <Small bold color={MUTED}>
+                HOW {first.title.toUpperCase()} OPENS
+              </Small>
+              <p
+                style={{
+                  margin: "8px 0 0",
+                  fontFamily: "var(--font-dm-serif-text)",
+                  fontSize: "20px",
+                  lineHeight: 1.4,
+                }}
+              >
+                “{first.opening}”
+              </p>
+            </div>
+          )}
         </>
       ),
     });
   }
 
-  // 8. Most discussed
+  // 8. Most discussed: the covers, the faces of everyone who responded, and
+  // the comment that started the biggest conversation
   if (w.mostDiscussed.length > 0) {
-    // Led by how many people responded; the comment and reaction counts follow
-    const responses = (p: (typeof w.mostDiscussed)[0]) =>
+    const [first, ...rest] = w.mostDiscussed;
+    const responders = (ids: string[]) =>
+      ids.map((id) => {
+        const p = person(id);
+        return {
+          id: p.id,
+          name: p.fullName ?? p.name,
+          username: p.username,
+          avatarUrl: p.avatarUrl,
+        };
+      });
+    const counts = (p: (typeof w.mostDiscussed)[0]) =>
       [
-        plural(p.people, "person", "people"),
         p.comments ? plural(p.comments, "comment") : "",
         p.reactions ? plural(p.reactions, "reaction") : "",
       ]
@@ -771,12 +808,140 @@ export function buildSlides(
         <>
           <Tag text="Most discussed" accent={ACCENTS.pink} />
           <Big size="large">Everyone had something to say</Big>
-          <TopPieces
-            pieces={w.mostDiscussed}
-            stat={responses}
-            person={person}
-            accent={ACCENTS.pink}
-          />
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 24,
+              alignItems: "flex-end",
+              marginTop: 32,
+            }}
+          >
+            <div
+              className="wr-drop"
+              style={
+                {
+                  ...delay(300),
+                  "--shadow": ACCENTS.pink,
+                  width: "min(200px, 40%)",
+                  minWidth: 140,
+                  flexShrink: 0,
+                  boxShadow: `8px 8px 0 0 ${ACCENTS.pink}`,
+                } as CSSProperties
+              }
+            >
+              <WrappedPieceCard
+                piece={first}
+                author={person(first.authorId)}
+                size="medium"
+              />
+            </div>
+            <div
+              className="wr-rise"
+              style={{ ...delay(650), flex: "1 1 160px", minWidth: 0 }}
+            >
+              <div
+                style={{
+                  fontFamily: "var(--font-dm-sans)",
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  lineHeight: 1.1,
+                }}
+              >
+                {plural(first.people, "person", "people")}
+              </div>
+              <Small color={MUTED}>responded · {counts(first)}</Small>
+              <div style={{ marginTop: 12 }}>
+                <AvatarStack
+                  users={responders(first.responderIds)}
+                  size={32}
+                  borderColor={WHITE}
+                />
+              </div>
+            </div>
+          </div>
+          {first.topThread && (
+            <div
+              className="wr-rise"
+              style={{
+                ...delay(1100),
+                marginTop: 32,
+                paddingLeft: 16,
+                borderLeft: `2px solid ${ACCENTS.pink}`,
+              }}
+            >
+              <p
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--font-dm-serif-text)",
+                  fontSize: "20px",
+                  lineHeight: 1.4,
+                }}
+              >
+                “{first.topThread.text}”
+              </p>
+              <div style={{ marginTop: 6 }}>
+                <Small color={MUTED}>
+                  {first.topThread.replies > 0
+                    ? `${name(first.topThread.authorId)}'s comment drew ${plural(first.topThread.replies, "reply", "replies")}`
+                    : name(first.topThread.authorId)}
+                </Small>
+              </div>
+            </div>
+          )}
+          {rest.length > 0 && (
+            <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
+              {rest.map((p, i) => (
+                <li
+                  key={p.id}
+                  className="wr-rise"
+                  style={{
+                    ...delay(1400 + i * 150),
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: "12px 0",
+                    borderTop: `1px solid ${RULE}`,
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 24,
+                      flexShrink: 0,
+                      fontFamily: "var(--font-dm-serif-text)",
+                      fontSize: "24px",
+                      lineHeight: 1,
+                    }}
+                  >
+                    {i + 2}
+                  </span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-dm-serif-text)",
+                        fontSize: "20px",
+                        lineHeight: 1.2,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {p.title}
+                    </div>
+                    <Small color={MUTED}>
+                      by {name(p.authorId)} ·{" "}
+                      {plural(p.people, "person", "people")}
+                    </Small>
+                  </div>
+                  <AvatarStack
+                    users={responders(p.responderIds)}
+                    size={24}
+                    borderColor={WHITE}
+                  />
+                </li>
+              ))}
+            </ol>
+          )}
         </>
       ),
     });
@@ -1255,94 +1420,110 @@ const bodyText: CSSProperties = {
   lineHeight: 1.6,
 };
 
-// #1 gets the app's cover card, big, with the figure beside it; #2 and #3
-// follow as lines of title, writer and figure
-function TopPieces<T extends WrappedPiece>({
+// The longest pieces as bars cut from their own covers, each as long as its
+// word count (relative to the longest), wiping in one after another; the
+// title and writer sit under each bar so a short bar never cuts them off
+function LengthBars({
   pieces,
-  stat,
   person,
   accent,
 }: {
-  pieces: T[];
-  stat: (p: T) => string;
+  pieces: WrappedPiece[];
   person: (id: string) => WrappedPerson;
   accent: string;
 }) {
-  const [first, ...rest] = pieces;
+  const longest = Math.max(...pieces.map((p) => p.wordCount), 1);
   return (
-    <div style={{ marginTop: 32 }}>
-      <div style={{ display: "flex", gap: 24, alignItems: "flex-end" }}>
-        <div
-          className="wr-drop"
-          style={
-            {
-              ...delay(300),
-              "--shadow": accent,
-              position: "relative",
-              width: "46%",
-              maxWidth: "min(240px, 28vh)",
-              flexShrink: 0,
-              boxShadow: `8px 8px 0 0 ${accent}`,
-            } as CSSProperties
-          }
-        >
-          <WrappedPieceCard
-            piece={first}
-            author={person(first.authorId)}
-            size="medium"
-          />
-          <span
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              zIndex: 3,
-              width: 40,
-              height: 40,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: accent,
-              color: inkOn(accent),
-              border: "1px solid #000000",
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "24px",
-            }}
-          >
-            1
-          </span>
-        </div>
-        <div className="wr-rise" style={{ ...delay(650), minWidth: 0 }}>
-          <div
-            style={{
-              fontFamily: "var(--font-dm-sans)",
-              fontWeight: 700,
-              fontSize: "28px",
-              lineHeight: 1.1,
-              color: accentText(accent),
-            }}
-          >
-            {stat(first)}
+    <div
+      style={{
+        marginTop: 32,
+        display: "flex",
+        flexDirection: "column",
+        gap: 24,
+      }}
+    >
+      {pieces.map((p, i) => {
+        const writer = person(p.authorId);
+        return (
+          <div key={p.id}>
+            <div
+              className="wr-grow"
+              style={
+                {
+                  "--d": `${300 + i * 250}ms`,
+                  position: "relative",
+                  width: `${Math.max(38, (p.wordCount / longest) * 100)}%`,
+                  height: i === 0 ? 72 : 56,
+                  border: "2px solid #000000",
+                  boxShadow: `6px 6px 0 0 ${accent}`,
+                  background: "#808080",
+                  overflow: "hidden",
+                } as CSSProperties
+              }
+            >
+              {p.coverImage && (
+                <Image
+                  src={p.coverImage}
+                  alt=""
+                  fill
+                  sizes="560px"
+                  style={{ objectFit: "cover" }}
+                />
+              )}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  background: "rgba(0,0,0,0.5)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: "0 16px",
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: "var(--font-dm-serif-text)",
+                    fontSize: i === 0 ? "24px" : "20px",
+                    lineHeight: 1,
+                    color: accentText(accent),
+                    flexShrink: 0,
+                  }}
+                >
+                  {i + 1}
+                </span>
+              </div>
+            </div>
+            <div
+              className="wr-rise"
+              style={{
+                ...delay(600 + i * 250),
+                marginTop: 12,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <PersonAvatar person={writer} size={32} />
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontFamily: "var(--font-dm-serif-text)",
+                    fontSize: i === 0 ? "20px" : "16px",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {p.title}
+                </div>
+                <Small bold>{writer.name}</Small>{" "}
+                <Small color={MUTED}>
+                  · {plural(p.wordCount, "word")} · {p.readMinutes} min read
+                </Small>
+              </div>
+            </div>
           </div>
-          <div style={{ marginTop: 12 }}>
-            <PersonChip person={person(first.authorId)} />
-          </div>
-        </div>
-      </div>
-      {rest.length > 0 && (
-        <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
-          {rest.map((p, i) => (
-            <RankRow
-              key={p.id}
-              rank={i + 2}
-              person={person(p.authorId)}
-              title={p.title}
-              figure={stat(p)}
-              d={1000 + i * 150}
-            />
-          ))}
-        </ol>
-      )}
+        );
+      })}
     </div>
   );
 }
