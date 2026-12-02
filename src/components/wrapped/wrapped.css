@@ -57,23 +57,6 @@
   animation-delay: 350ms;
 }
 
-/* The club page band's EQ bars (each bar at its own speed) */
-.wr-eq {
-  transform-origin: bottom;
-  animation: wr-eq 0.8s ease-in-out infinite;
-}
-.wr-eq:nth-child(1) {
-  animation-duration: 0.7s;
-}
-.wr-eq:nth-child(2) {
-  animation-duration: 0.9s;
-  animation-delay: 0.12s;
-}
-.wr-eq:nth-child(3) {
-  animation-duration: 0.65s;
-  animation-delay: 0.22s;
-}
-
 /* The long-reads bars wipe in from the left (a wipe, not a stretch, so the
    titles inside don't squash); the negative insets keep the shadow showing */
 .wr-grow {
@@ -176,16 +159,6 @@
   }
 }
 
-@keyframes wr-eq {
-  0%,
-  100% {
-    transform: scaleY(0.25);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
 @keyframes wr-fill {
   from {
     right: 100%;
@@ -240,7 +213,6 @@
   .wr-blink,
   .wr-ticker,
   .wr-reel,
-  .wr-eq,
   .wr-grow,
   .wr-drop-plain,
   .wr-settle {
