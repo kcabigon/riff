@@ -305,7 +305,8 @@ export interface SummaryContent {
   title: string; // the club's name, or the person's
   year: number;
   topWords: { word: string; count: number }[];
-  numbers: { value: number; one: string }[]; // zeros are left out
+  // Zeros are left out. many is the plural when it isn't one + "s"
+  numbers: { value: number; one: string; many?: string }[];
   // One highlighted line under the numbers (riff of the year, deadlines)
   feature: { label: string; accent: string; text: string } | null;
 }
@@ -503,7 +504,7 @@ function SummaryCard({
                   {fmt(n.value)}
                 </span>
                 <Small color={MUTED}>
-                  {n.value === 1 ? n.one : `${n.one}s`}
+                  {n.value === 1 ? n.one : (n.many ?? `${n.one}s`)}
                 </Small>
               </li>
             ))}

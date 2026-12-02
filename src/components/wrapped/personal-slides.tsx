@@ -386,14 +386,20 @@ export function buildPersonalSlides(
         { value: w.totals.riffs, one: "riff" },
         { value: w.totals.pieces, one: "piece" },
         { value: w.totals.words, one: "word" },
-        { value: w.responsesReceived, one: "response" },
         { value: w.totals.images, one: "image" },
+        { value: w.reading.read, one: "piece read", many: "pieces read" },
+        {
+          value: w.responded.comments,
+          one: "comment given",
+          many: "comments given",
+        },
+        {
+          value: w.responsesReceived,
+          one: "response received",
+          many: "responses received",
+        },
       ],
-      feature: deadline && {
-        label: "Deadlines",
-        accent: deadline.accent,
-        text: deadline.name,
-      },
+      feature: null,
     })
   );
 
