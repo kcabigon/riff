@@ -354,6 +354,8 @@ export default function CommentModal({
           left: position.left,
           transform: position.transform,
           width: "calc(100vw - 48px)",
+          // On a wide screen (the magazine's page-turning view) it stays card-sized
+          maxWidth: "480px",
           maxHeight: position.maxHeight,
           backgroundColor: "#FFFFFF",
           border: "2px solid #000000",
@@ -390,7 +392,11 @@ export default function CommentModal({
                 // By passage, not the lead reaction's id: taking back the
                 // first reaction hands the lead to the next one, and keying
                 // by id would replay the row's opening motion
-                key={passageKey(comment.selectionStart, comment.selectedText)}
+                key={passageKey(
+                  comment.selectionStart,
+                  comment.selectedText,
+                  comment.selectionEnd
+                )}
                 variant="modal"
                 members={reactionMembers}
                 currentUserId={currentUserId}

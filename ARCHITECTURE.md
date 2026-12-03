@@ -71,6 +71,15 @@ A private essay-sharing platform for creative communities. People write together
 - Email dates are formatted in Pacific time; all text people typed is HTML-escaped by the shared email frame
 - Sends retry when Resend rate-limits them (the daily jobs run side by side). The reminder jobs log only the emails that actually went out
 
+**Riff magazine**
+- A revealed riff as a magazine issue at `/riffs/[id]/magazine` (same audience as the riff page; redirects to the riff until it's revealed). **Reachable by link only for now:** there is no button to it while it's being tested on real riffs
+- `MagazineIssue`: a full-screen cover (club name as masthead, sized to fit its longest word, set on a block of color that changes each volume; no photo, piece covers are kept for their own articles), a contents page, then every piece in submission order as a feature article, and a colophon. A piece with a cover opens on a full-width photo; one without opens on a block of its accent color. The writing is rendered with the read page's extensions and laid out by `magazine.css`: a reading column with photos running wider, a drop cap, and the writer's quotes as pull quotes
+- **Phones and tablets scroll; computers get a book** (`(min-width: 1024px) and (pointer: fine)`, `book/MagazineBook`). Two tall facing pages on a dark surface: the cover alone (type on a block of color), a contents and prompt spread, then each piece (opener on a left-hand page: its cover photo full-page, facing a headline page where the text starts, or a color page with the title when it has no cover), then the colophon. A piece that ends on a left-hand page is followed by a color page carrying a pull quote from it (or a look ahead to the next piece). Turns on arrow keys, the edge arrows, a wheel or trackpad swipe; the turn is a 3D rotation of copies of the pages. "Pages" opens a strip of every spread in miniature; the reader's place is remembered in the browser (`localStorage`, by page)
+- **The page-maker** (`book/paginate.ts`) deals each piece's text onto those pages, two columns to a page. It copies the blocks the read-only editor rendered and measures them in a hidden column. Its layout rules are listed at the top of the file: one line grid for everything, indents instead of paragraph gaps, paragraphs and list items break across columns but never under two lines or mid-word, subheads stay with their text, landscape photos and short pull quotes run across both columns as a band where they fall (the text above balanced into two level columns), a photo that doesn't fit opens the next column, a piece's first large portrait photo gets a page to itself, and a piece's last page is balanced. Every block carries where its text starts in the piece (`data-mb-at`)
+- **Comments in the book** use the read page's engine: one `PieceReader` per piece with `renderWriting`, which hands the highlights to `book/BookComments` in place of the read-only editor. `BookComments` draws them as `<mark>`s on the piece's pages and reads selections back, using `data-mb-at` so positions mean the same as on the read page (a comment made in either shows on the same words in the other). Read/Comment switch in the bar; threads and the composer show in the pop-ups
+- Its own editorial look on purpose: Riff's fonts and palette, but white space and full-bleed photos instead of borders and hard shadows
+- Commenting works as on the read page: the bar's Read / Comment switch covers the whole issue, and each article renders the shared `PieceReader` (highlights, reactions, the comment margin on wide screens, pop-ups on phones, replies, mentions). In Comment mode on wide screens photos keep to the text column to make room for the margin, and the page holds its scroll position through the switch. Staying at the end of a piece for 1.5 seconds marks it read (never your own). 
+
 **Club Wrapped**
 - A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button, and a link to the current riff. Save image makes a 1080×1920 PNG of the card and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it)
 - Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`WrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
@@ -85,7 +94,6 @@ A private essay-sharing platform for creative communities. People write together
 
 ### Known Gaps / In Progress
 - **Daily cron is a stopgap**: `/api/cron/daily-notifications` runs the comment digest, riff reminders, reading reminders and the club cadence sweep side by side (`?only=` and `?dryRun=1` for safe manual runs). The unified digest engine in `NOTIFICATIONS-PRD.md` is not started.
-- **Stacked images share an image comment's anchor**: an image comment stores the length of the text before the image, so two images with no text between them get the same position, and comments and reactions on the second land on the first.
 - **Unused schema**: `Collection`, `CollectionPiece`, `CollectionCollaborator`, `Jam`, `JamRead`, and `ClubInvite` exist in the schema but no code queries them. `PieceVisibilitySettings` is reused for one thing only: a `PRIVATE` row means the author hid that piece from their profile (display only, access is unchanged). Club joins use the link itself, not `ClubInvite` tokens.
 
 ---
@@ -109,6 +117,7 @@ src/app/
 ├── wrapped/                      # Personal Wrapped: your own year (only ever yours)
 ├── riffs/[id]/                   # Riff page (activity view)
 ├── riffs/[id]/join/              # Join riff by link (public; open riffs)
+├── riffs/[id]/magazine/          # A revealed riff as a magazine issue
 ├── pieces/[id]/join/             # Accept a friend invite via a piece
 ├── pieces/[id]/accept/           # Magic-link landing for piece invites (route handler, not a page)
 ├── read/[pieceId]/               # Reading page (access-gated, see Access Model)
@@ -169,7 +178,7 @@ src/components/
 │                  # DraftChoiceModal, DraftChoiceTrigger, InviteFriendModal, JoinRiffClient, MosaicCollage,
 │                  # PublicShareIndicator, CreateRiffOverlay, TemplatePicker
 ├── pieces/        # PieceJoinClient
-├── read/          # ReadPageLayout, ReadOnlyEditor, ReadToggle, ReadingProgress, PieceNavigation,
+├── read/          # ReadPageLayout, PieceReader (a piece plus its commenting; shared with the magazine), ReadOnlyEditor, ReadToggle, ReadingProgress, PieceNavigation,
 │                  # CommentAnchor, CommentButton, CommentPopover, CommentSidebar, CommentModal,
 │                  # CommentComposeModal, ReplyThread, ReactionPicker, ReactionRow, reactions.css,
 │                  # MotionExperienceCTA, StrangeCaseExperience
@@ -186,6 +195,7 @@ src/components/
 ├── admin/         # AdminDashboard, StatCard, RiffStatusBar
 ├── leaderboard/   # LeaderboardPage
 ├── whats-new/     # WhatsNewPage (release notes)
+├── magazine/      # MagazineIssue (scrolling issue: cover, contents, articles), magazine.css; book/ = MagazineBook (the book on computers), paginate.ts (the page-maker and its layout rules), BookComments (highlights and selections on book pages), book.css
 ├── wrapped/       # WrappedStory, kit, shared-slides, walls, passage, SavableCard, save-image, wrapped-audio,
 │                  # WrappedBanner, wrapped.css (shared); ClubWrappedStory, club-slides (club);
 │                  # PersonalWrappedStory, personal-slides (personal)
