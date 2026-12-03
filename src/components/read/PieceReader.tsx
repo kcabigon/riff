@@ -27,6 +27,7 @@ import {
   passageKey,
   reactionKey,
   stickerItems,
+  type StickerItem,
 } from "@/lib/reactions";
 import "./reactions.css";
 
@@ -49,6 +50,23 @@ interface PendingSelection {
   start: number;
   end: number;
   rect: DOMRect;
+}
+
+// What the writing's surface is given to show and report: the highlights to
+// draw, and what the reader selects or clicks. ReadOnlyEditor is the usual
+// surface; the magazine's book pages are another.
+export interface WritingSurfaceProps {
+  comments: CommentData[];
+  isRiffMode: boolean;
+  activeHighlightIds: string[];
+  pendingSelection: PendingSelection | null;
+  currentUserId: string;
+  onSelection: (selection: PendingSelection) => void;
+  onHighlightClick: (commentIds: string[]) => void;
+  onClearHighlight: () => void;
+  onImageComment?: (rect: DOMRect, charOffset: number) => void;
+  reactionStickers: Record<string, StickerItem[]>;
+  onStickersDrawn: (ids: string[]) => void;
 }
 
 // Sent when a reader starts a comment on one piece, so that any other piece
@@ -76,6 +94,9 @@ export interface PieceReaderProps {
   // Show comments in the phone pop-ups on every screen, for a layout with no
   // room for the comment margin (the magazine's page-turning view)
   popups?: boolean;
+  // Draws the writing somewhere else (the magazine's book pages) in place of
+  // the read-only editor here
+  renderWriting?: (surface: WritingSurfaceProps) => ReactNode;
   // Attached to a 1px marker after the writing, for read tracking
   endRef?: RefObject<HTMLDivElement | null>;
   // The row holds the writing column and, in riff mode, the comment margin
@@ -105,6 +126,7 @@ export default function PieceReader({
   header,
   footer,
   popups,
+  renderWriting,
   endRef,
   className,
   style,
@@ -445,6 +467,26 @@ export default function PieceReader({
     [shownActiveIds, visibleComments]
   );
 
+  const surface: WritingSurfaceProps = {
+    comments: isRiffMode ? visibleComments : [],
+    isRiffMode,
+    activeHighlightIds: shownActiveIds,
+    pendingSelection,
+    currentUserId: currentUser.id,
+    onSelection: (sel) => {
+      if (disableCommentCompose) return;
+      // Focus hidden input synchronously within the touchend gesture
+      // so iOS opens the keyboard before the compose modal mounts
+      if (isMobile) keyboardTriggerRef.current?.focus();
+      setPendingSelection(sel);
+    },
+    onHighlightClick: handleHighlightClick,
+    onClearHighlight: handleClearHighlight,
+    onImageComment: isMobile ? undefined : handleImageComment,
+    reactionStickers,
+    onStickersDrawn: handleStickersDrawn,
+  };
+
   return (
     <>
       {/* Hidden input — focused synchronously on selection to open the iOS keyboard before the compose modal mounts */}
@@ -477,29 +519,17 @@ export default function PieceReader({
           {header}
 
           {/* Content — Tiptap read-only */}
-          <ReadOnlyEditor
-            content={piece.currentContent}
-            comments={isRiffMode ? visibleComments : []}
-            isRiffMode={isRiffMode}
-            activeHighlightIds={shownActiveIds}
-            pendingSelection={pendingSelection}
-            currentUserId={currentUser.id}
-            onSelection={(sel) => {
-              if (disableCommentCompose) return;
-              // Focus hidden input synchronously within the touchend gesture
-              // so iOS opens the keyboard before the compose modal mounts
-              if (isMobile) keyboardTriggerRef.current?.focus();
-              setPendingSelection(sel);
-            }}
-            onHighlightClick={handleHighlightClick}
-            onClearHighlight={handleClearHighlight}
-            onImageComment={isMobile ? undefined : handleImageComment}
-            onEditorReady={onEditorReady}
-            reactionStickers={reactionStickers}
-            animateStickersOnSelect={!isMobile}
-            celebrate={celebrate}
-            onStickersDrawn={handleStickersDrawn}
-          />
+          {renderWriting ? (
+            renderWriting(surface)
+          ) : (
+            <ReadOnlyEditor
+              {...surface}
+              content={piece.currentContent}
+              onEditorReady={onEditorReady}
+              animateStickersOnSelect={!isMobile}
+              celebrate={celebrate}
+            />
+          )}
 
           {/* End sentinel for read tracking */}
           <div ref={endRef} style={{ height: "1px" }} />

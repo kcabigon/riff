@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -14,8 +15,10 @@ import Link from "next/link";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import Avatar from "@/components/shared/Avatar";
+import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
+import BookComments from "./BookComments";
 import { paginatePiece, type TextPage } from "./paginate";
 import "./book.css";
 
@@ -47,6 +50,8 @@ const WHEEL_COOLDOWN_MS = 900;
 const WHEEL_THRESHOLD = 24;
 // How long a piece's last page must stay open before it counts as read
 const READ_DWELL_MS = 1500;
+// Height of a page in the page strip
+const THUMB_HEIGHT = 132;
 // Give up waiting on a photo's size after this long and lay out without it
 const IMAGE_WAIT_MS = 6000;
 
@@ -139,15 +144,23 @@ function PieceSource({
 function Blocks({
   nodes,
   className,
+  style,
 }: {
   nodes: HTMLElement[];
   className: string;
+  style?: CSSProperties;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    ref.current?.replaceChildren(...nodes);
-  }, [nodes]);
-  return <div ref={ref} className={className} />;
+    const el = ref.current;
+    if (!el) return;
+    // Left alone when nothing changed, so a reader's text selection survives
+    const same =
+      el.childNodes.length === nodes.length &&
+      nodes.every((node, index) => el.childNodes[index] === node);
+    if (!same) el.replaceChildren(...nodes);
+  });
+  return <div ref={ref} className={className} style={style} />;
 }
 
 function Byline({ piece }: { piece: MagazinePiece }) {
@@ -311,8 +324,11 @@ export default function MagazineBook({
       ending.setAttribute("aria-hidden", "true");
       const after = document.createElement("p");
       after.className = "mb-after";
+      // Turns commenting on (handled by the book's click listener); the link
+      // itself goes to the read page, for a reader without scripts
       const link = document.createElement("a");
       link.href = `/read/${piece.id}?riff=${issue.riffId}`;
+      link.dataset.mbComment = "";
       link.textContent = "Comment on this piece";
       after.appendChild(link);
 
@@ -444,6 +460,8 @@ export default function MagazineBook({
     const root = rootRef.current;
     if (!root) return;
     const onWheel = (event: WheelEvent) => {
+      // Only over the book itself: not a comment pop-up or the page strip
+      if (!(event.target as HTMLElement | null)?.closest?.(".mb-stage")) return;
       const amount =
         Math.abs(event.deltaX) > Math.abs(event.deltaY)
           ? event.deltaX
@@ -463,6 +481,17 @@ export default function MagazineBook({
   // turned (old page on its front, the new facing page on its back) rotating
   // about the spine, and the old page on the far side until it's covered.
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const bookRef = useRef<HTMLDivElement>(null);
+  // A still copy of a page, for the turn and the page strip
+  const copyOfPage = useCallback((pageIndex: number): HTMLElement | null => {
+    const el = pageRefs.current[pageIndex];
+    if (!el) return null;
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    copy.querySelectorAll("iframe").forEach((n) => n.removeAttribute("src"));
+    copy.classList.add("mb-page-copy");
+    return copy;
+  }, []);
   const stillRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
@@ -474,13 +503,8 @@ export default function MagazineBook({
       return;
     }
     const copyOf = (pageIndex: number): Node[] => {
-      const el = pageRefs.current[pageIndex];
-      if (!el) return [];
-      const copy = el.cloneNode(true) as HTMLElement;
-      copy.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
-      copy.querySelectorAll("iframe").forEach((n) => n.removeAttribute("src"));
-      copy.classList.add("mb-page-copy");
-      return [copy];
+      const copy = copyOfPage(pageIndex);
+      return copy ? [copy] : [];
     };
     const forward = turn.to > turn.from;
     const left = (s: number) => 2 * s - 1;
@@ -496,7 +520,72 @@ export default function MagazineBook({
     );
     const timer = window.setTimeout(() => setTurn(null), TURN_MS);
     return () => window.clearTimeout(timer);
-  }, [turn]);
+  }, [turn, copyOfPage]);
+
+  // ── Commenting ─────────────────────────────────────────────────────────
+  // Read shows the pages alone; Comment adds highlights, and selecting words
+  // or clicking a photo starts a comment
+  const [riffing, setRiffing] = useState(false);
+  useEffect(() => {
+    const book = bookRef.current;
+    if (!book) return;
+    // "Comment on this piece" at the end of a piece turns commenting on
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as HTMLElement).closest?.("[data-mb-comment]");
+      if (!link || link.closest(".mb-page-copy")) return;
+      event.preventDefault();
+      setRiffing(true);
+    };
+    book.addEventListener("click", onClick);
+    return () => book.removeEventListener("click", onClick);
+  }, [size]);
+
+  // ── Remembering the reader's place ─────────────────────────────────────
+  // Kept in this browser, by page (not by number, which shifts with the
+  // window's size)
+  const placeKey = `riff:magazine:${issue.riffId}:place`;
+  const [placeRestored, setPlaceRestored] = useState(false);
+  useEffect(() => {
+    if (!layouts || placeRestored) return;
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(placeKey);
+    } catch {
+      // Storage can be unavailable (private windows); start at the cover
+    }
+    const at = saved ? pages.findIndex((p) => p.key === saved) : -1;
+    if (at > 0) setSpread(Math.ceil(at / 2));
+    setPlaceRestored(true);
+  }, [layouts, placeRestored, pages, placeKey]);
+  useEffect(() => {
+    if (!placeRestored) return;
+    const page = pages[2 * shown - 1] ?? pages[2 * shown];
+    try {
+      if (shown === 0 || !page) window.localStorage.removeItem(placeKey);
+      else window.localStorage.setItem(placeKey, page.key);
+    } catch {
+      // Nothing to do without storage
+    }
+  }, [placeRestored, pages, shown, placeKey]);
+
+  // ── The page strip ─────────────────────────────────────────────────────
+  const [stripOpen, setStripOpen] = useState(false);
+  const stripRef = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!stripOpen || !strip) return;
+    for (const holder of strip.querySelectorAll<HTMLElement>("[data-spread]")) {
+      const n = Number(holder.dataset.spread);
+      const copies = [2 * n - 1, 2 * n]
+        .map(copyOfPage)
+        .filter((copy): copy is HTMLElement => !!copy);
+      holder.replaceChildren(...copies);
+    }
+    strip
+      .querySelector(".mb-thumb-on")
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+    // Redrawn when the pages are laid out again or comments are toggled
+  }, [stripOpen, copyOfPage, layouts, riffing, spreadCount]);
 
   // ── Read tracking: a piece's last page, left open a moment ─────────────
   const markedRead = useRef(new Set<string>());
@@ -670,6 +759,10 @@ export default function MagazineBook({
           </div>
         );
       case "text":
+        // A photo with the page to itself
+        if (page.text.plate) {
+          return <Blocks nodes={[page.text.plate]} className="mb-plate-page" />;
+        }
         return (
           <div className="mb-text">
             {page.first && page.piece.coverImage && (
@@ -684,13 +777,20 @@ export default function MagazineBook({
                 <Headline piece={page.piece} index={page.index} />
               </div>
             )}
-            {page.text.spanner && (
-              <Blocks nodes={[page.text.spanner]} className="mb-span" />
-            )}
-            <div className="mb-columns">
-              <Blocks nodes={page.text.columns[0]} className="mb-col" />
-              <Blocks nodes={page.text.columns[1]} className="mb-col" />
-            </div>
+            {page.text.sections.map((section, n) => (
+              <Fragment key={section.key}>
+                {section.spanner && (
+                  <Blocks
+                    nodes={[section.spanner]}
+                    className={n > 0 ? "mb-span mb-span-mid" : "mb-span"}
+                  />
+                )}
+                <div className="mb-columns" style={{ height: section.height }}>
+                  <Blocks nodes={section.columns[0]} className="mb-col" />
+                  <Blocks nodes={section.columns[1]} className="mb-col" />
+                </div>
+              </Fragment>
+            ))}
             {folio(pageIndex, page.piece.title || "Untitled")}
           </div>
         );
@@ -735,9 +835,34 @@ export default function MagazineBook({
           {masthead}
           {volume && <span> · {volume}</span>}
         </span>
-        <button type="button" onClick={() => turnTo(1)}>
-          Contents
-        </button>
+        <div className="mb-bar-tools">
+          <button type="button" onClick={() => turnTo(1)}>
+            Contents
+          </button>
+          <button
+            type="button"
+            aria-expanded={stripOpen}
+            onClick={() => setStripOpen((open) => !open)}
+          >
+            Pages
+          </button>
+          <div className="mb-mode" role="group" aria-label="Mode">
+            <button
+              type="button"
+              aria-pressed={!riffing}
+              onClick={() => setRiffing(false)}
+            >
+              Read
+            </button>
+            <button
+              type="button"
+              aria-pressed={riffing}
+              onClick={() => setRiffing(true)}
+            >
+              Comment
+            </button>
+          </div>
+        </div>
       </nav>
 
       {size && (
@@ -754,6 +879,7 @@ export default function MagazineBook({
           )}
 
           <div
+            ref={bookRef}
             className={[
               "mb-book",
               turn ? (forward ? "mb-turning-forward" : "mb-turning-back") : "",
@@ -774,6 +900,9 @@ export default function MagazineBook({
                     on ? "mb-on" : "",
                   ].join(" ")}
                   style={{ "--mb-accent": accentFor(page) } as CSSProperties}
+                  data-piece-id={
+                    page.kind === "text" ? page.piece.id : undefined
+                  }
                   aria-hidden={!on}
                 >
                   {renderPage(page, pageIndex)}
@@ -808,6 +937,62 @@ export default function MagazineBook({
           )}
         </div>
       )}
+
+      {/* Every spread in miniature, to jump around the issue */}
+      {stripOpen && size && (
+        <div className="mb-strip" aria-label="All pages">
+          <ol
+            ref={stripRef}
+            style={
+              { "--mb-thumb": THUMB_HEIGHT / size.height } as CSSProperties
+            }
+          >
+            {Array.from({ length: spreadCount }, (_, n) => (
+              <li key={n}>
+                <button
+                  type="button"
+                  className={n === shown ? "mb-thumb mb-thumb-on" : "mb-thumb"}
+                  aria-label={
+                    n === 0 ? "Cover" : `Pages ${2 * n} and ${2 * n + 1}`
+                  }
+                  aria-current={n === shown ? "true" : undefined}
+                  onClick={() => {
+                    turnTo(n);
+                    setStripOpen(false);
+                  }}
+                >
+                  <span className="mb-thumb-pages" data-spread={n} />
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {/* Commenting: one engine per piece (the same one the read page uses),
+          drawing its highlights on that piece's pages. Its pop-ups show here. */}
+      {layouts &&
+        pieces.map((piece) => (
+          <PieceReader
+            key={piece.id}
+            piece={{ id: piece.id, currentContent: piece.content }}
+            riffId={issue.riffId}
+            clubId={issue.clubId}
+            currentUser={currentUser}
+            initialComments={piece.comments}
+            isRiffMode={riffing}
+            popups
+            style={{ display: "none" }}
+            renderWriting={(surface) => (
+              <BookComments
+                {...surface}
+                pieceId={piece.id}
+                root={bookRef}
+                layoutKey={layouts}
+              />
+            )}
+          />
+        ))}
 
       {/* Unseen: the editors that render each piece, and the columns the
           page-maker measures in */}

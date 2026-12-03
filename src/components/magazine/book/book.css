@@ -268,13 +268,13 @@ html:has(.mb-root) {
   /* Sized so the longest word of the club's name fits the page */
   font-size: clamp(
     28px,
-    calc(var(--mb-pw) * 1.75 / var(--mb-masthead-chars, 8)),
+    calc((var(--mb-pw) - 88px) / (var(--mb-masthead-chars, 8) * 0.56)),
     168px
   );
   font-weight: 400;
   line-height: 0.92;
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mb-cover-foot {
@@ -739,17 +739,15 @@ html:has(.mb-root) {
   gap: 10px;
 }
 
-.mb-col .mb-break::before,
-.mb-col .mb-break::after {
+/* Three small squares */
+.mb-col .mb-break::before {
   content: "";
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   background: #000000;
-}
-
-.mb-col .mb-break::after {
-  box-shadow: -30px 0 0 var(--mb-accent);
-  margin-left: 15px;
+  box-shadow:
+    -14px 0 0 #000000,
+    14px 0 0 #000000;
 }
 
 .mb-col li p {
@@ -1003,4 +1001,151 @@ html:has(.mb-root) {
   50% {
     opacity: 1;
   }
+}
+
+/* ── Bar tools ───────────────────────────────────────────────────────── */
+
+.mb-bar-tools {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+/* The Read / Comment switch, on the dark bar */
+.mb-mode {
+  display: inline-flex;
+  border: 2px solid #ffffff;
+}
+
+.mb-bar .mb-mode button {
+  padding: 6px 16px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #ffffff;
+}
+
+.mb-bar .mb-mode button + button {
+  border-left: 2px solid #ffffff;
+}
+
+.mb-bar .mb-mode button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* ── Bands across the page, and photo pages ──────────────────────────── */
+
+/* A band under text keeps a line of space above it */
+.mb-span-mid {
+  padding-top: var(--mb-line);
+}
+
+/* A short quote the writer marked, set large across both columns */
+.mb-span blockquote.mb-spanner {
+  padding: 14px 0 0;
+  border-top: 4px solid var(--mb-accent);
+}
+
+.mb-span blockquote.mb-spanner p {
+  margin: 0;
+  font-family: var(--font-playfair), serif;
+  font-size: clamp(22px, calc(var(--mb-pw) * 0.052), 34px);
+  font-style: italic;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.mb-plate-page,
+.mb-plate-page > .mb-plate {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.mb-plate-page img {
+  display: block;
+  width: 100%;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+  object-fit: cover;
+  background: #e6e6e6;
+}
+
+.mb-plate-page figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 48px 44px 24px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0));
+  color: #ffffff;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+/* ── The page strip ──────────────────────────────────────────────────── */
+
+.mb-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.92);
+  border-top: 1px solid #333333;
+}
+
+.mb-strip ol {
+  margin: 0;
+  padding: 20px 24px;
+  list-style: none;
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+}
+
+.mb-strip li {
+  flex: none;
+}
+
+.mb-thumb {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.mb-thumb:hover,
+.mb-thumb:focus-visible {
+  border-color: #808080;
+}
+
+.mb-thumb.mb-thumb-on {
+  border-color: #ffffff;
+}
+
+/* Two pages, drawn at full size and scaled down */
+.mb-thumb-pages {
+  position: relative;
+  display: block;
+  width: calc(var(--mb-pw) * 2 * var(--mb-thumb));
+  height: calc(var(--mb-ph) * var(--mb-thumb));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mb-thumb-pages .mb-page-copy {
+  transform: scale(var(--mb-thumb));
+  transform-origin: 0 0;
+}
+
+.mb-thumb-pages .mb-page-copy.mb-right {
+  left: calc(var(--mb-pw) * var(--mb-thumb));
 }

@@ -21,8 +21,11 @@
 //     least two lines of the text it introduces.
 //  6. A break (the writer's divider line) is a small centred mark. It never
 //     opens or closes a column; there, the column break does its job.
-//  7. A landscape photo runs across both columns at the top of a page (the
-//     next page, if this one has started). Other photos sit in a column.
+//  7. A landscape photo and a short pull quote run across both columns, as a
+//     band where they fall: the text above is balanced into two level
+//     columns, and carries on underneath. If there's no room left for the
+//     band and a few lines under it, it opens the next page instead.
+//     Other photos sit in a column.
 //  8. A photo that doesn't fit where it falls opens the next column and the
 //     text carries on beneath it, so no column is left half empty.
 //  9. Space at the top or foot of a column is dropped: nothing starts with a
@@ -31,12 +34,29 @@
 //     space before and after.
 // 11. The last page of a piece is balanced: both columns end level instead
 //     of one full column and a stub.
+// 12. A piece's first large portrait photo gets a page to itself, after the
+//     page it falls on. One per piece.
+//
+// Every block carries where its text starts in the piece (data-mb-at, a
+// count of characters), which is how comments find their words on a page.
 
-export interface TextPage {
-  // A landscape photo across the top of the page, above both columns
+// A band of a page: something across both columns (or nothing), then two
+// columns of text under it
+export interface TextSection {
+  // A landscape photo or pull quote across both columns
   spanner: HTMLElement | null;
   // The blocks in the left and right column
   columns: [HTMLElement[], HTMLElement[]];
+  // Height of those columns: a whole number of lines
+  height: number;
+  // Tells the page's bands apart when they're drawn
+  key: string;
+}
+
+export interface TextPage {
+  sections: TextSection[];
+  // A photo with the whole page to itself (then there are no sections)
+  plate?: HTMLElement;
 }
 
 export interface PaginateOptions {
@@ -70,12 +90,26 @@ const MIN_LINES = 2;
 const SPACING_SHARE = 0.5;
 // A photo is never trimmed below this height to fit the grid
 const MIN_PHOTO_HEIGHT = 60;
+// A quote this short is set large across both columns; a longer one stays
+// in its column
+const PULL_QUOTE_MAX_LENGTH = 180;
+// Fewest lines of text under a band across the page
+const MIN_LINES_UNDER_BAND = 4;
+// A portrait photo at most this wide for its height, and at least this many
+// pixels wide, can take a page to itself
+const PLATE_MAX_ASPECT = 0.85;
+const PLATE_MIN_WIDTH = 1000;
 
 const HEADINGS = new Set(["H1", "H2", "H3"]);
 const isHeading = (block: HTMLElement) => HEADINGS.has(block.tagName);
 const isList = (block: HTMLElement) =>
   block.tagName === "UL" || block.tagName === "OL";
 const isBreak = (block: HTMLElement) => block.classList.contains("mb-break");
+const isPullQuote = (block: HTMLElement) =>
+  block.tagName === "BLOCKQUOTE" &&
+  block.children.length === 1 &&
+  (block.textContent?.trim().length ?? 0) > 0 &&
+  (block.textContent?.trim().length ?? 0) <= PULL_QUOTE_MAX_LENGTH;
 
 function isBlank(block: HTMLElement): boolean {
   return (
@@ -189,8 +223,14 @@ function prepare(
   imageSizes: PaginateOptions["imageSizes"]
 ): HTMLElement[] {
   let blocks: HTMLElement[] = [];
+  // Characters of text before the block, counted as the read page counts
+  // them, so a comment's saved position means the same thing here
+  let at = 0;
   for (const child of source.children) {
     const copy = child.cloneNode(true) as HTMLElement;
+    const startsAt = at;
+    at += child.textContent?.length ?? 0;
+    copy.dataset.mbAt = String(startsAt);
     if (copy.tagName === "HR") {
       const mark = document.createElement("div");
       mark.className = "mb-break";
@@ -201,8 +241,11 @@ function prepare(
     if (isList(copy)) {
       // A list goes in item by item, so a long one can run across columns
       const items = [...copy.children];
+      let itemAt = startsAt;
       items.forEach((item, index) => {
         const one = copy.cloneNode(false) as HTMLElement;
+        one.dataset.mbAt = String(itemAt);
+        itemAt += item.textContent?.length ?? 0;
         if (copy.tagName === "OL") {
           const start = Number(copy.getAttribute("start") ?? 1);
           one.setAttribute("start", String(start + index));
@@ -289,8 +332,17 @@ function splitBlock(block: HTMLElement, lines: number): HTMLElement | null {
   const paragraph = breakableOf(block);
   if (!paragraph) return null;
   const tail = splitAfterLines(paragraph, lines);
-  if (!tail || paragraph === block) return tail;
+  if (!tail) return null;
+  // The rest starts where the kept part's text ends
+  const restAt = String(
+    Number(block.dataset.mbAt ?? 0) + (block.textContent?.length ?? 0)
+  );
+  if (paragraph === block) {
+    tail.dataset.mbAt = restAt;
+    return tail;
+  }
   const list = block.cloneNode(false) as HTMLElement;
+  list.dataset.mbAt = restAt;
   const item = block.children[0].cloneNode(false) as HTMLElement;
   item.appendChild(tail);
   list.appendChild(item);
@@ -360,9 +412,48 @@ export function paginatePiece({
     }
   };
 
+  const lines = (count: number) => count * lineHeight;
+  const blocksOf = (found: TextPage[]) =>
+    found.flatMap((p) =>
+      p.sections.flatMap((s) => [...s.columns[0], ...s.columns[1]])
+    );
+
+  // Height a block takes across both columns, in whole lines
+  const spanHeightOf = (block: HTMLElement): number => {
+    unsnap(block);
+    spanMeasurer.replaceChildren(block);
+    const spanHeight = () => spanMeasurer.getBoundingClientRect().height;
+    snap(block, spanHeight, 0);
+    const taken = Math.round(spanHeight() / lineHeight) * lineHeight;
+    spanMeasurer.replaceChildren();
+    return taken;
+  };
+  const sizeOf = (block: HTMLElement) => {
+    const img = imageOf(block);
+    return img ? imageSizes.get(img.getAttribute("src") ?? "") : undefined;
+  };
+  // Rule 7: what runs across both columns
+  const isSpanning = (block: HTMLElement) => {
+    if (isPullQuote(block)) return true;
+    const size = sizeOf(block);
+    return !!size && size.width / size.height >= SPANNER_MIN_ASPECT;
+  };
+  // Rule 12: what can take a page to itself
+  const isPlate = (block: HTMLElement) => {
+    const size = sizeOf(block);
+    return (
+      !!size &&
+      size.width >= PLATE_MIN_WIDTH &&
+      size.width / size.height <= PLATE_MAX_ASPECT
+    );
+  };
+  let plateUsed = false;
+  let sectionCount = 0;
+
   /**
    * Lays blocks out in columns. `heightOf` gives the column height of each
-   * page; with `spanning` off, landscape photos are treated like any other.
+   * page; with `spanning` off, nothing leaves the columns (no bands across
+   * the page, no photo pages).
    */
   const flow = (
     input: HTMLElement[],
@@ -371,33 +462,66 @@ export function paginatePiece({
   ): TextPage[] => {
     const queue = [...input];
     const pages: TextPage[] = [];
+    // Bands waiting for the top of the next page
     const spanners: HTMLElement[] = [];
     // Rule 8: photos that didn't fit where they fell
     const floats: HTMLElement[] = [];
-    let page: TextPage = { spanner: null, columns: [[], []] };
+    // Rule 12: photos waiting for a page of their own
+    const plates: HTMLElement[] = [];
+    let page: TextPage = { sections: [] };
+    let section: TextSection = {
+      spanner: null,
+      columns: [[], []],
+      height: 0,
+      key: "",
+    };
     let column = 0;
     let height = 0;
 
-    const startPage = () => {
-      page = { spanner: spanners.shift() ?? null, columns: [[], []] };
+    // Starts a band of the page: `avail` is the height left on the page
+    const openSection = (avail: number, spanner: HTMLElement | null) => {
+      // A band under text keeps a line of space above it
+      const gap = page.sections.length > 0 ? lineHeight : 0;
+      const taken = spanner ? spanHeightOf(spanner) + gap : 0;
+      sectionCount += 1;
+      section = {
+        spanner,
+        columns: [[], []],
+        height: avail - taken,
+        key: `band-${sectionCount}`,
+      };
+      page.sections.push(section);
       column = 0;
-      height = heightOf(pages.length);
-      if (page.spanner) {
-        unsnap(page.spanner);
-        spanMeasurer.replaceChildren(page.spanner);
-        const spanHeight = () => spanMeasurer.getBoundingClientRect().height;
-        snap(page.spanner, spanHeight, 0);
-        height -= Math.round(spanHeight() / lineHeight) * lineHeight;
-        spanMeasurer.replaceChildren();
-      }
+      height = section.height;
       columnMeasurer.replaceChildren();
+    };
+    const startPage = () => {
+      page = { sections: [] };
+      const avail = heightOf(pages.length);
+      let spanner = spanners.shift() ?? null;
+      // Under a headline there may be too little room: the band waits a page
+      if (
+        spanner &&
+        pages.length === 0 &&
+        avail - spanHeightOf(spanner) < lines(MIN_LINES_UNDER_BAND)
+      ) {
+        spanners.unshift(spanner);
+        spanner = null;
+      }
+      openSection(avail, spanner);
+    };
+    const pushPage = () => {
+      pages.push(page);
+      while (plates.length) {
+        pages.push({ sections: [], plate: plates.shift() });
+      }
     };
     const nextColumn = () => {
       if (column === 0) {
         column = 1;
         columnMeasurer.replaceChildren();
       } else {
-        pages.push(page);
+        pushPage();
         startPage();
       }
       queue.unshift(...floats.splice(0));
@@ -406,12 +530,50 @@ export function paginatePiece({
     const used = () =>
       measuredHeight() - marginBelow(columnMeasurer.lastElementChild);
     const fits = () => used() <= height + 0.5;
-    const keep = (block: HTMLElement) => page.columns[column].push(block);
+    const keep = (block: HTMLElement) => section.columns[column].push(block);
     const place = (block: HTMLElement) => {
       unsnap(block);
       const before = measuredHeight();
       columnMeasurer.appendChild(block);
       snap(block, measuredHeight, before);
+    };
+
+    // Rule 7: puts a band across the page under the text so far, which is
+    // balanced into two level columns above it. False if there's no room.
+    const band = (block: HTMLElement): boolean => {
+      const content = [...section.columns[0], ...section.columns[1]];
+      if (!content.length) return false;
+      const avail = section.height;
+      const taken = spanHeightOf(block) + lineHeight;
+      const resume = () =>
+        columnMeasurer.replaceChildren(...section.columns[column]);
+
+      columnMeasurer.replaceChildren(...content);
+      const estimate =
+        Math.ceil(measuredHeight() / 2 / lineHeight) * lineHeight + lineHeight;
+      if (avail - estimate - taken < lines(MIN_LINES_UNDER_BAND)) {
+        resume();
+        return false;
+      }
+      const balanced = balance(content, avail);
+      if (
+        balanced.columns &&
+        avail - balanced.height - taken >= lines(MIN_LINES)
+      ) {
+        section.columns = balanced.columns;
+        section.height = balanced.height;
+        queue.unshift(...floats.splice(0));
+        openSection(avail - balanced.height, block);
+        return true;
+      }
+      // It didn't work out: lay the text back out at the full height
+      const again = flow(balanced.pieces, () => avail, false);
+      section.columns = again[0]?.sections[0]?.columns ?? [[], []];
+      const overflow = blocksOf(again.slice(1));
+      queue.unshift(...overflow);
+      column = section.columns[1].length || overflow.length ? 1 : 0;
+      resume();
+      return false;
     };
 
     startPage();
@@ -422,24 +584,47 @@ export function paginatePiece({
         continue;
       }
       const block = queue.shift() as HTMLElement;
-      const columnIsEmpty = page.columns[column].length === 0;
+      const columnIsEmpty = section.columns[column].length === 0;
 
       // No blank line or break at the top of a column
       if ((isBlank(block) || isBreak(block)) && columnIsEmpty) continue;
 
-      // Rule 7: a landscape photo waits for the top of a page
       const img = imageOf(block);
-      if (img && spanning) {
-        const size = imageSizes.get(img.getAttribute("src") ?? "");
-        if (size && size.width / size.height >= SPANNER_MIN_ASPECT) {
-          block.classList.add("mb-spanner");
-          spanners.push(block);
-          // If nothing is on this page yet, it can open this one
-          if (!page.spanner && column === 0 && columnIsEmpty && pages.length) {
-            startPage();
+      if (spanning && !plateUsed && isPlate(block)) {
+        plateUsed = true;
+        block.classList.add("mb-plate");
+        plates.push(block);
+        continue;
+      }
+      if (spanning && isSpanning(block)) {
+        block.classList.add("mb-spanner");
+        const untouched = column === 0 && columnIsEmpty;
+        let placed = false;
+        if (untouched && !section.spanner) {
+          // Nothing in this band of the page yet: it can open it
+          const avail = section.height;
+          const gap = page.sections.length > 1 ? lineHeight : 0;
+          if (
+            avail - spanHeightOf(block) - gap >=
+            lines(MIN_LINES_UNDER_BAND)
+          ) {
+            page.sections.pop();
+            openSection(avail, block);
+            placed = true;
           }
+        } else if (!untouched) {
+          placed = band(block);
+        }
+        if (placed) continue;
+        if (img) {
+          // A photo waits for the top of the next page
+          spanners.push(block);
           continue;
         }
+        // A quote keeps its place in the reading order: it stays in its
+        // column, as a quote there
+        block.classList.remove("mb-spanner");
+        unsnap(block);
       }
 
       place(block);
@@ -450,7 +635,7 @@ export function paginatePiece({
         if (
           needsCompany &&
           queue.length > 0 &&
-          roomBelow < MIN_LINES * lineHeight - 0.5
+          roomBelow < lines(MIN_LINES) - 0.5
         ) {
           columnMeasurer.removeChild(block);
           // A break is simply dropped; the new column is break enough
@@ -505,18 +690,15 @@ export function paginatePiece({
         unsnap(block);
         clipped = true;
         block.classList.add("mb-oversize");
-        block.style.maxHeight = `${height}px`;
+        block.style.maxHeight = `${Math.max(height, lineHeight)}px`;
         keep(block);
         nextColumn();
       } else {
         // A subhead left at the foot of the column goes with its text
-        const stranded = page.columns[column].at(-1);
-        if (
-          stranded &&
-          isHeading(stranded) &&
-          page.columns[column].length > 1
-        ) {
-          page.columns[column].pop();
+        const kept = section.columns[column];
+        const stranded = kept.at(-1);
+        if (stranded && isHeading(stranded) && kept.length > 1) {
+          kept.pop();
           queue.unshift(stranded, block);
         } else {
           queue.unshift(block);
@@ -525,61 +707,73 @@ export function paginatePiece({
       }
     }
 
-    if (page.spanner || page.columns[0].length || page.columns[1].length) {
-      pages.push(page);
-    }
-    // Photos still waiting get pages of their own
+    const hasContent = page.sections.some(
+      (s) => s.spanner || s.columns[0].length || s.columns[1].length
+    );
+    if (hasContent) pushPage();
+    while (plates.length) pages.push({ sections: [], plate: plates.shift() });
+    // Bands still waiting get pages of their own
     while (spanners.length) {
       startPage();
-      pages.push(page);
+      pushPage();
     }
     columnMeasurer.replaceChildren();
     return pages;
   };
 
-  const heightOf = (pageIndex: number) =>
-    pageIndex === 0 ? firstColumnHeight : columnHeight;
-  const pages = flow(blocks, heightOf, true);
-
-  // Rule 11: balance the last page. Find the shortest column height at which
-  // its blocks still fit in two columns.
-  const last = pages.at(-1);
-  if (last && last.columns[0].length) {
-    const content = [...last.columns[0], ...last.columns[1]];
-    columnMeasurer.replaceChildren();
-    let full = heightOf(pages.length - 1);
-    if (last.spanner) {
-      spanMeasurer.replaceChildren(last.spanner);
-      full -=
-        Math.round(spanMeasurer.getBoundingClientRect().height / lineHeight) *
-        lineHeight;
-      spanMeasurer.replaceChildren();
-    }
-    for (const block of content) columnMeasurer.appendChild(block);
+  // Rule 11: the shortest column height, up to `full`, at which the blocks
+  // still fit in two columns. Each try may split paragraphs further; the
+  // pieces stay in order, so the next try lays the same text out again.
+  const balance = (
+    content: HTMLElement[],
+    full: number
+  ): {
+    columns: TextSection["columns"] | null;
+    height: number;
+    pieces: HTMLElement[];
+  } => {
+    columnMeasurer.replaceChildren(...content);
     const total = measuredHeight();
     columnMeasurer.replaceChildren();
-
+    let pieces = content;
     let target = Math.max(
       Math.ceil(total / 2 / lineHeight) * lineHeight,
-      MIN_LINES * lineHeight
+      lines(MIN_LINES)
     );
-    // Each try may split paragraphs further; the pieces stay in order, so
-    // the next try just lays the same text out again
-    let pieces = content;
     for (; target < full; target += lineHeight) {
       clipped = false;
       const attempt = flow(pieces, () => target, false);
+      pieces = blocksOf(attempt);
       if (attempt.length === 1 && !clipped) {
-        last.columns = attempt[0].columns;
-        break;
+        return {
+          columns: attempt[0].sections[0].columns,
+          height: target,
+          pieces,
+        };
       }
-      pieces = attempt.flatMap((p) => [...p.columns[0], ...p.columns[1]]);
     }
-    if (target >= full && pieces !== content) {
+    return { columns: null, height: full, pieces };
+  };
+
+  const pages = flow(
+    blocks,
+    (pageIndex) => (pageIndex === 0 ? firstColumnHeight : columnHeight),
+    true
+  );
+
+  // Rule 11: balance the end of the piece
+  const lastText = pages.findLast((p) => !p.plate);
+  const lastSection = lastText?.sections.at(-1);
+  if (lastText && lastSection && lastSection.columns[0].length) {
+    const content = [...lastSection.columns[0], ...lastSection.columns[1]];
+    const balanced = balance(content, lastSection.height);
+    if (balanced.columns) {
+      lastSection.columns = balanced.columns;
+    } else if (balanced.pieces.length !== content.length) {
       // Nothing shorter worked: lay it out at full height again
-      const again = flow(pieces, () => full, false);
-      last.columns = again[0].columns;
-      for (const extra of again.slice(1)) pages.push(extra);
+      const again = flow(balanced.pieces, () => lastSection.height, false);
+      lastSection.columns = again[0]?.sections[0]?.columns ?? [[], []];
+      pages.splice(pages.indexOf(lastText) + 1, 0, ...again.slice(1));
     }
   }
 

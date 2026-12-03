@@ -38,7 +38,6 @@ import type { DropdownItem } from "@/components/shared/Dropdown";
 import ActivityFeed from "@/components/riffs/ActivityFeed";
 import ReadByStrip from "@/components/riffs/ReadByStrip";
 import PrimaryButton from "@/components/PrimaryButton";
-import SecondaryButton from "@/components/SecondaryButton";
 import CTAButton from "@/components/CTAButton";
 import Avatar from "@/components/shared/Avatar";
 
@@ -469,14 +468,6 @@ export default function RiffPageLayout({
               minWidth: "200px",
             }}
           >
-            {riff.status === "REVEALED" && riff.pieces.length > 0 && (
-              <SecondaryButton
-                onClick={() => router.push(`/riffs/${riff.id}/magazine`)}
-              >
-                Read as magazine
-              </SecondaryButton>
-            )}
-
             {riff.status === "REVEALED" &&
               hasDraft &&
               !hasSubmitted &&
