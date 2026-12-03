@@ -161,7 +161,11 @@ interface MyRiffsClientProps {
   // Clubs with a Wrapped to show right now (December 1 to January 1)
   wrapped: { year: number; clubs: WrappedCard[] } | null;
   // Your own Wrapped, when you wrote enough this year
-  personalWrapped: { year: number; covers: string[] } | null;
+  personalWrapped: {
+    year: number;
+    covers: string[];
+    openings: string[];
+  } | null;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -846,6 +850,7 @@ export default function MyRiffsClient({
                     bannerImage={null}
                     covers={personalWrapped.covers}
                     year={personalWrapped.year}
+                    openings={personalWrapped.openings}
                   />
                 )}
                 {wrapped?.clubs.map((club) => (

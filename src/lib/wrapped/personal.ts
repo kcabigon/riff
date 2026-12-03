@@ -9,7 +9,7 @@ import { isReaction } from "@/lib/reactions";
 import { readComment } from "@/lib/comment-mentions";
 import { extractAllImages } from "@/lib/extract-first-image";
 import { pacificNewYear, wrappedRiffWhere, wrappedYearFor } from "./season";
-import { paragraphsOf, topWordsOf } from "./text";
+import { clip, paragraphsOf, topWordsOf } from "./text";
 import {
   bump,
   createLineCollector,
@@ -623,7 +623,7 @@ export async function getPersonalWrapped(
 export async function personalWrappedCard(
   userId: string,
   now: Date = new Date()
-): Promise<{ year: number; covers: string[] } | null> {
+): Promise<{ year: number; covers: string[]; openings: string[] } | null> {
   const year = wrappedYearFor(now);
   if (year === null) return null;
   const select = { id: true, coverImage: true, currentContent: true } as const;
@@ -649,5 +649,22 @@ export async function personalWrappedCard(
   return {
     year,
     covers: [...new Set([...covers, ...inline])].slice(0, CARD_COVERS),
+    openings: pieces
+      .map((p) => openingOf(p.currentContent))
+      .filter((line): line is string => line !== null),
   };
+}
+
+// The longest an opening line on the Home card gets (about two lines)
+const OPENING_MAX = 90;
+
+// A piece's opening: its first sentence, or as much of its first paragraph
+// as fits. Null for a piece with no text.
+function openingOf(html: string): string | null {
+  const first = paragraphsOf(html)
+    .map((p) => p.text.replace(/\s+/g, " ").trim())
+    .find((t) => t.length > 0);
+  if (!first) return null;
+  const sentence = first.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? first;
+  return clip(sentence, OPENING_MAX);
 }

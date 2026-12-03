@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Tagline from "@/components/Tagline";
 import { useIsMobile } from "@/hooks/useMediaQuery";
+import TypedLines from "./TypedLines";
 import { SwapTile, useTileSwap } from "./walls";
 import "./wrapped.css";
 
@@ -22,13 +23,18 @@ export default function WrappedBanner({
   bannerImage,
   covers,
   year,
+  openings,
 }: {
   href: string; // the story's page
   title: string; // the club's name, or "Your year"
   bannerImage: string | null;
   covers: string[];
   year: number;
+  // Your own card: the title in handwriting, and the opening lines of your
+  // pieces writing themselves out under it
+  openings?: string[];
 }) {
+  const personal = openings !== undefined;
   const columns = useIsMobile() ? 4 : 8;
   const useMosaic = covers.length >= MIN_COVERS;
   // Two rows: 16 tiles on desktop, 8 on phones
@@ -105,17 +111,43 @@ export default function WrappedBanner({
           heightPadding={9}
         />
         <h2
-          style={{
-            fontFamily: "var(--font-dm-serif-text)",
-            fontWeight: 400,
-            fontSize: "32px",
-            lineHeight: 1.2,
-            color: "#FFFFFF",
-            margin: "8px 0 0",
-          }}
+          style={
+            personal
+              ? {
+                  fontFamily: "var(--font-over-the-rainbow)",
+                  fontWeight: 400,
+                  fontSize: "44px",
+                  lineHeight: 1.1,
+                  color: "#FFFFFF",
+                  margin: "10px 0 0",
+                }
+              : {
+                  fontFamily: "var(--font-dm-serif-text)",
+                  fontWeight: 400,
+                  fontSize: "32px",
+                  lineHeight: 1.2,
+                  color: "#FFFFFF",
+                  margin: "8px 0 0",
+                }
+          }
         >
           {title}
         </h2>
+        {personal && openings.length > 0 && (
+          <TypedLines
+            lines={openings}
+            style={{
+              marginTop: 8,
+              // Room for two lines, so the card doesn't jump as they type
+              minHeight: "2.6em",
+              maxWidth: 520,
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "18px",
+              lineHeight: 1.3,
+              color: "rgba(255,255,255,0.85)",
+            }}
+          />
+        )}
       </div>
     </Link>
   );
