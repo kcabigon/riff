@@ -18,6 +18,7 @@ import Avatar from "@/components/shared/Avatar";
 import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
+import { fitToHeight, fitToWidth } from "../fitText";
 import BookComments from "./BookComments";
 import { paginatePiece, type TextPage } from "./paginate";
 import "./book.css";
@@ -50,6 +51,9 @@ const WHEEL_COOLDOWN_MS = 900;
 const WHEEL_THRESHOLD = 24;
 // How long a piece's last page must stay open before it counts as read
 const READ_DWELL_MS = 1500;
+// The contents page: room taken by its heading, and by one piece's row
+const CONTENTS_HEAD = 132;
+const CONTENTS_ROW = 68;
 // Height of a page in the page strip
 const THUMB_HEIGHT = 132;
 // Give up waiting on a photo's size after this long and lay out without it
@@ -76,7 +80,15 @@ function pageSizeFor(windowWidth: number, windowHeight: number): PageSize {
 
 type Page =
   | { kind: "cover"; key: string }
-  | { kind: "contents"; key: string }
+  | {
+      kind: "contents";
+      key: string;
+      // The pieces listed on this page, and where the first sits in the issue
+      items: MagazinePiece[];
+      from: number;
+      // The second of two contents pages (a long issue fills both)
+      continued: boolean;
+    }
   | { kind: "prompt"; key: string }
   | { kind: "colophon"; key: string }
   | {
@@ -356,13 +368,52 @@ export default function MagazineBook({
     issue.riffId,
   ]);
 
+  // How many pieces the contents page lists comfortably at this page size
+  const contentsRows = size
+    ? Math.max(
+        3,
+        Math.floor(
+          (size.height - MARGIN_TOP - MARGIN_BOTTOM - CONTENTS_HEAD) /
+            CONTENTS_ROW
+        )
+      )
+    : Infinity;
+
   // ── The pages, in order. Left-hand pages have odd positions. ───────────
   const pages = useMemo<Page[]>(() => {
-    const list: Page[] = [
-      { kind: "cover", key: "cover" },
-      { kind: "contents", key: "contents" },
-      { kind: "prompt", key: "prompt" },
-    ];
+    const list: Page[] = [{ kind: "cover", key: "cover" }];
+    if (pieces.length > contentsRows) {
+      // A long issue: the contents take both pages of the first spread, half
+      // each. (The prompt is on the cover.)
+      const half = Math.ceil(pieces.length / 2);
+      list.push(
+        {
+          kind: "contents",
+          key: "contents",
+          items: pieces.slice(0, half),
+          from: 0,
+          continued: false,
+        },
+        {
+          kind: "contents",
+          key: "contents-2",
+          items: pieces.slice(half),
+          from: half,
+          continued: true,
+        }
+      );
+    } else {
+      list.push(
+        {
+          kind: "contents",
+          key: "contents",
+          items: pieces,
+          from: 0,
+          continued: false,
+        },
+        { kind: "prompt", key: "prompt" }
+      );
+    }
     if (!layouts) return list;
     pieces.forEach((piece, index) => {
       // Every piece opens on a left-hand page
@@ -393,7 +444,7 @@ export default function MagazineBook({
     });
     list.push({ kind: "colophon", key: "colophon" });
     return list;
-  }, [layouts, pieces]);
+  }, [layouts, pieces, contentsRows]);
 
   // Spread 0 is the cover alone on the right; spread n holds pages 2n - 1
   // (left) and 2n (right)
@@ -521,6 +572,51 @@ export default function MagazineBook({
     const timer = window.setTimeout(() => setTurn(null), TURN_MS);
     return () => window.clearTimeout(timer);
   }, [turn, copyOfPage]);
+
+  // ── Fitting the cover and contents ─────────────────────────────────────
+  // The club's name is made smaller until its longest word fits the cover
+  // and the cover isn't overfull; the contents rows until every piece fits
+  // without scrolling. Measured for real, since letter counts only guess.
+  useLayoutEffect(() => {
+    const book = bookRef.current;
+    if (!book || !size) return;
+    // A page that isn't on screen has no size: show it, unseen, to measure
+    const measured = (el: HTMLElement | null, fit: () => void) => {
+      const page = el?.closest<HTMLElement>(".mb-page");
+      if (!page) return;
+      const { display, visibility } = page.style;
+      if (getComputedStyle(page).display === "none") {
+        page.style.display = "block";
+        page.style.visibility = "hidden";
+      }
+      fit();
+      page.style.display = display;
+      page.style.visibility = visibility;
+    };
+    const own = ".mb-page:not(.mb-page-copy)";
+    const cover = book.querySelector<HTMLElement>(`${own} .mb-cover`);
+    const head = cover?.querySelector<HTMLElement>("h1") ?? null;
+    measured(head, () => {
+      if (!cover || !head) return;
+      fitToWidth(head);
+      fitToHeight(head, cover);
+    });
+    for (const list of book.querySelectorAll<HTMLElement>(
+      `${own} .mb-contents ol`
+    )) {
+      measured(list, () => {
+        list.classList.remove("mb-contents-tight");
+        list.style.setProperty("--fit", "1");
+        if (fitToHeight(list, list, 0.6) <= 0.6) {
+          // Still too long with names under the titles: titles alone
+          list.classList.add("mb-contents-tight");
+          list.style.setProperty("--fit", "1");
+          fitToHeight(list, list, 0.45);
+        }
+      });
+    }
+    // After the fonts are in (the layout waits for them) and on a new size
+  }, [size, layouts, pieces.length, contentsRows]);
 
   // ── Commenting ─────────────────────────────────────────────────────────
   // Read shows the pages alone; Comment adds highlights, and selecting words
@@ -665,11 +761,26 @@ export default function MagazineBook({
         );
       case "contents":
         return (
-          <div className="mb-contents">
-            <p className="mb-kicker">In this issue</p>
-            <h2>Contents</h2>
+          <div
+            className={
+              page.items.length < pieces.length
+                ? "mb-contents mb-contents-spread"
+                : "mb-contents"
+            }
+          >
+            {/* The second page keeps the heading's space, so the two lists
+                start level */}
+            <div
+              className="mb-contents-head"
+              aria-hidden={page.continued}
+              style={page.continued ? { visibility: "hidden" } : undefined}
+            >
+              <p className="mb-kicker">In this issue</p>
+              <h2>Contents</h2>
+            </div>
             <ol>
-              {pieces.map((piece, index) => {
+              {page.items.map((piece, at0) => {
+                const index = page.from + at0;
                 const at = pages.findIndex(
                   (p) => p.kind === "opener" && p.piece.id === piece.id
                 );
