@@ -14,6 +14,19 @@ import "./wrapped.css";
 // itself, with its name over it. The whole card is the link; its shadow
 // goes from green to cyan on hover, like the app's CTAs (.wr-card).
 
+// Your own card's opening lines are up to 150 characters; phones show this
+// many, so they fit in three lines above the name
+const PHONE_OPENING_MAX = 90;
+
+// Shortens to about max characters at a word boundary, with an ellipsis
+function clipLine(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text
+    .slice(0, max)
+    .replace(/\s+\S*$/, "")
+    .replace(/[\s.,;:…]+$/, "")}…`;
+}
+
 // The mosaic needs this many covers; with fewer, the banner (or plain black)
 const MIN_COVERS = 6;
 const NO_COVERS: string[] = [];
@@ -36,14 +49,18 @@ export default function WrappedBanner({
   openings?: { text: string; cover: string | null }[];
 }) {
   const personal = openings !== undefined;
-  const columns = useIsMobile() ? 4 : 8;
+  const mobile = useIsMobile();
+  const columns = mobile ? 4 : 8;
   // Your own card shows one cover at a time instead of the mosaic
   const useMosaic = !personal && covers.length >= MIN_COVERS;
   const [line, setLine] = useState(0);
   const lineCover = openings?.[line]?.cover ?? null;
   const openingTexts = useMemo(
-    () => (openings ?? []).map((o) => o.text),
-    [openings]
+    () =>
+      (openings ?? []).map((o) =>
+        mobile ? clipLine(o.text, PHONE_OPENING_MAX) : o.text
+      ),
+    [openings, mobile]
   );
   // Two rows: 16 tiles on desktop, 8 on phones
   const slots = useTileSwap(useMosaic ? covers : NO_COVERS, columns * 2, 1500);

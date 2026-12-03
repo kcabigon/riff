@@ -664,8 +664,9 @@ export async function personalWrappedCard(
   };
 }
 
-// The longest an opening line on the Home card gets (about two lines)
-const OPENING_MAX = 90;
+// The longest an opening line on the Home card gets: about three lines on
+// desktop (the card trims it to 90 on phones)
+const OPENING_MAX = 150;
 
 // An opening needs this many words, so headings like "Chapter 1" or "Intro"
 // are skipped for the writing under them
