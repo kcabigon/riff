@@ -244,7 +244,7 @@ export function soundtrackSlide({
   name,
 }: {
   tracks: WrappedTrack[];
-  title: string; // e.g. "The songs in the club's pieces"
+  title: string; // short enough for one line on a phone: "Your songs"
   // Who wrote each piece, for club Wrapped; left out for your own
   name?: (id: string) => string;
 }): SlideDef | null {
@@ -264,7 +264,9 @@ export function soundtrackSlide({
             padding: 0,
             margin: "32px 0 0",
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+            // Two across on every phone, three on wider screens; each cover
+            // stops at 140px so two rows fit on a phone
+            gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))",
             gap: "16px 20px",
           }}
         >
@@ -272,7 +274,7 @@ export function soundtrackSlide({
             <li
               key={track.id}
               className="wr-rise"
-              style={{ ...delay(300 + i * 120), minWidth: 0 }}
+              style={{ ...delay(300 + i * 120), minWidth: 0, maxWidth: 140 }}
             >
               <div
                 style={{
@@ -288,7 +290,7 @@ export function soundtrackSlide({
                     src={track.coverUrl}
                     alt=""
                     fill
-                    sizes="(max-width: 420px) 50vw, 200px"
+                    sizes="140px"
                     style={{ objectFit: "cover" }}
                   />
                 )}

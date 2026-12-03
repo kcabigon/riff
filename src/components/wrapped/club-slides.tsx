@@ -229,7 +229,7 @@ export function buildSlides(
   add(
     soundtrackSlide({
       tracks: w.soundtrack,
-      title: "The songs in the club's pieces",
+      title: "The club's songs",
       name,
     })
   );
