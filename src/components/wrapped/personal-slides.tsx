@@ -446,14 +446,6 @@ export function buildPersonalSlides(
               style={{ flexWrap: "wrap", rowGap: 6 }}
             />
           </div>
-          {r.topReaction && (
-            <p
-              className="wr-fade"
-              style={{ ...delay(1300), margin: "32px 0 0" }}
-            >
-              <Small color={MUTED}>Your go-to reaction: {r.topReaction}</Small>
-            </p>
-          )}
         </>
       ),
     });

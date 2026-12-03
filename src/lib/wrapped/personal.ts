@@ -88,7 +88,6 @@ export interface PersonalWrapped {
   responded: {
     comments: number;
     reactions: number;
-    topReaction: string | null; // the emoji they used most
     pieces: number; // different pieces they responded to
     // The writers they responded to, most first, with how often
     writers: { personId: string; count: number }[];
@@ -423,7 +422,6 @@ export async function getPersonalWrapped(
   const read = [...readable].filter((id) => readSet.has(id)).length;
 
   // What they left
-  const myEmoji = new Map<string, number>();
   const writerCounts = new Map<string, number>();
   const pieceCounts = new Map<string, number>();
   const respondedPiece = new Map<string, WrappedPiece>();
@@ -453,7 +451,6 @@ export async function getPersonalWrapped(
     });
     if (isReaction(c.content)) {
       leftReactionCount++;
-      bump(myEmoji, c.content.trim());
       continue;
     }
     leftCommentCount++;
@@ -485,9 +482,6 @@ export async function getPersonalWrapped(
       samplePieces.add(c.pieceId);
     }
   }
-
-  const topReaction =
-    [...myEmoji.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
   // What their pieces drew
   const paragraphsByPiece = new Map(
@@ -578,7 +572,6 @@ export async function getPersonalWrapped(
     responded: {
       comments: leftCommentCount,
       reactions: leftReactionCount,
-      topReaction,
       pieces: respondedPieces.size,
       writers: topCounts(writerCounts, Infinity),
       topPieces: topCounts(pieceCounts, 3).map(
