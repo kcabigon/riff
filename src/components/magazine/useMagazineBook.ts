@@ -41,6 +41,8 @@ export interface PageTurn {
 // Wait this long after a trackpad or wheel turn before taking another, so one
 // swipe turns one spread
 const WHEEL_COOLDOWN_MS = 900;
+// Text columns on a page. Matches the column-count in magazine.css.
+const COLUMNS_PER_PAGE = 2;
 // Smallest wheel movement that counts as a turn
 const WHEEL_THRESHOLD = 24;
 
@@ -147,13 +149,14 @@ export function useMagazineBook({
     [sections, turnTo]
   );
 
-  // Count each piece's text pages: the marker at the very end of its text
-  // sits in the last page-sized column, and columns are half the screen wide
+  // Count each piece's text pages. Its text runs through columns half a page
+  // wide (two to a page), and the marker at the very end of the text sits in
+  // the last column used.
   const measure = useCallback(() => {
     const strip = stripRef.current;
     if (!enabled || !strip) return;
-    const pageWidth = strip.clientWidth / 2;
-    if (pageWidth <= 0) return;
+    const columnWidth = strip.clientWidth / 2 / COLUMNS_PER_PAGE;
+    if (columnWidth <= 0) return;
     const counted: Record<string, number> = {};
     for (const article of strip.querySelectorAll<HTMLElement>(
       "[data-piece-id]"
@@ -163,9 +166,10 @@ export function useMagazineBook({
       if (!body || !end) continue;
       const distance =
         end.getBoundingClientRect().left - body.getBoundingClientRect().left;
+      const columns = Math.floor((distance + 1) / columnWidth) + 1;
       counted[article.dataset.pieceId as string] = Math.max(
         1,
-        Math.floor((distance + 1) / pageWidth) + 1
+        Math.ceil(columns / COLUMNS_PER_PAGE)
       );
     }
     setTextPages((prev) => {
