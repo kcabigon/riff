@@ -161,8 +161,11 @@ export default function ReadPageLayout({
     const leadId = Object.keys(reactionGroups).find((id) => {
       const lead = reactionGroups[id][0];
       return (
-        passageKey(lead.selectionStart, lead.selectedText) ===
-        celebration.passage
+        passageKey(
+          lead.selectionStart,
+          lead.selectedText,
+          lead.selectionEnd
+        ) === celebration.passage
       );
     });
     return leadId
@@ -277,6 +280,7 @@ export default function ReadPageLayout({
           [
             `mark[data-comment-id="${shownThreadId}"]`,
             `img[data-comment-id="${shownThreadId}"]`,
+            `img[data-comment-ids~="${shownThreadId}"]`,
             `[data-sidebar-comment-id="${shownThreadId}"]`,
           ].join(", ")
         )
@@ -319,12 +323,17 @@ export default function ReadPageLayout({
     (emoji: string) => {
       if (!pendingSelection) return;
       // Already yours on this passage: don't save a second one
-      const passage = passageKey(pendingSelection.start, pendingSelection.text);
+      const passage = passageKey(
+        pendingSelection.start,
+        pendingSelection.text,
+        pendingSelection.end
+      );
       const alreadyMine = comments.some(
         (c) =>
           c.authorId === currentUser.id &&
           c.content.trim() === emoji &&
-          passageKey(c.selectionStart, c.selectedText ?? "") === passage
+          passageKey(c.selectionStart, c.selectedText ?? "", c.selectionEnd) ===
+            passage
       );
       if (!alreadyMine) {
         react(
@@ -469,11 +478,11 @@ export default function ReadPageLayout({
 
   // Handle image comment
   const handleImageComment = useCallback(
-    (rect: DOMRect, charOffset: number) => {
+    (rect: DOMRect, start: number, end: number) => {
       setPendingSelection({
         text: "[Image]",
-        start: charOffset,
-        end: charOffset,
+        start,
+        end,
         rect,
       });
     },

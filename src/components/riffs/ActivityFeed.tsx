@@ -42,6 +42,7 @@ interface FeedComment {
   createdAt: string;
   selectedText: string | null;
   selectionStart: number | null;
+  selectionEnd?: number | null;
   isNew: boolean;
   isOwnPiece: boolean;
   author: { id: string; name: string | null; avatarUrl: string | null };
@@ -94,7 +95,11 @@ function toFeedItems(comments: FeedComment[]): FeedItem[] {
     const { groups } = groupReactions(
       list
         .filter((c) => c.selectionStart !== null)
-        .map((c) => ({ ...c, selectedText: c.selectedText ?? "" }))
+        .map((c) => ({
+          ...c,
+          selectedText: c.selectedText ?? "",
+          selectionEnd: c.selectionEnd ?? null,
+        }))
     );
     for (const [leadId, members] of Object.entries(groups)) {
       if (members.length < 2) continue;
