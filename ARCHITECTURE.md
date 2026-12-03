@@ -71,11 +71,22 @@ A private essay-sharing platform for creative communities. People write together
 - Email dates are formatted in Pacific time; all text people typed is HTML-escaped by the shared email frame
 - Sends retry when Resend rate-limits them (the daily jobs run side by side). The reminder jobs log only the emails that actually went out
 
+**Riff magazine**
+- A revealed riff as a magazine issue at `/riffs/[id]/magazine` (same audience as the riff page; redirects to the riff until it's revealed). **Team only for now:** the "Read as magazine" button on a revealed riff shows only for the team (`hasAdminAccess`, the same list as the admin dashboard) while it's being tested on real riffs; the address itself works for anyone who can see the riff
+- `MagazineIssue`: a full-screen cover (club name as masthead, sized to fit its longest word, set on a block of color that changes each volume; no photo, piece covers are kept for their own articles), a contents page, then every piece in submission order as a feature article, and a colophon. A piece with a cover opens on a full-width photo; one without opens on a block of its accent color. The writing is rendered with the read page's extensions and laid out by `magazine.css`: a reading column with photos running wider, a drop cap, and the writer's quotes as pull quotes
+- **Phones and tablets scroll; computers get a book** (`(min-width: 1024px) and (pointer: fine)`, `book/MagazineBook`). Two tall facing pages on a dark surface: the cover alone (type on a block of color), a contents and prompt spread, then each piece (opener on a left-hand page: its cover photo full-page, facing a headline page where the text starts, or a color page with the title when it has no cover), then the colophon. A piece that ends on a left-hand page is followed by a color page carrying a pull quote from it (or a look ahead to the next piece). Turns on arrow keys, the edge arrows, a wheel or trackpad swipe; the turn is a 3D rotation of copies of the pages. "Pages" opens a strip of every spread in miniature; the reader's place is remembered in the browser (`localStorage`, by page)
+- **The page-maker** (`book/paginate.ts`) deals each piece's text onto those pages, two columns to a page. It copies the blocks the read-only editor rendered and measures them in a hidden column. Its layout rules are listed at the top of the file: one line grid for everything, indents instead of paragraph gaps, paragraphs and list items break across columns but never under two lines or mid-word, subheads stay with their text, landscape photos and short pull quotes run across both columns as a band where they fall (the text above balanced into two level columns), a photo that doesn't fit opens the next column, a piece's first large portrait photo gets a page to itself, and a piece's last page is balanced. Every block carries where its text starts in the piece (`data-mb-at`)
+- **Comments in the book** use the read page's engine: one `PieceReader` per piece with `renderWriting`, which hands the highlights to `book/BookComments` in place of the read-only editor. `BookComments` draws them as `<mark>`s on the piece's pages and reads selections back, using `data-mb-at` so positions mean the same as on the read page (a comment made in either shows on the same words in the other). Read/Comment switch in the bar; threads and the composer show in the pop-ups
+- Its own editorial look on purpose: Riff's fonts and palette, but white space and full-bleed photos instead of borders and hard shadows
+- Commenting works as on the read page: the bar's Read / Comment switch covers the whole issue, and each article renders the shared `PieceReader` (highlights, reactions, the comment margin on wide screens, pop-ups on phones, replies, mentions). In Comment mode on wide screens photos keep to the text column to make room for the margin, and the page holds its scroll position through the switch. Staying at the end of a piece for 1.5 seconds marks it read (never your own). 
+
 **Club Wrapped**
-- A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, and a link to the current riff
-- Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`ClubWrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
+- A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button, and a link to the current riff. Save image makes a 1080×1920 PNG of the card and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it)
+- Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`WrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
 - The intro opens on a full-screen wall of the club's images that tile in and swap (`FullScreenWall`, sharing `useTileSwap` with the Images slide and the Home card). Every other slide sits on the club's banner, darkened, with one palette accent per slide (its highlighter label, highlights and card shadows); Lines of the Year (one per writer) are paragraphs: each highlight is placed in the paragraph that holds it, the paragraph the most different people responded to wins, and the slide shows as much of it as fits (`passage.tsx`), underlining the most-highlighted part, over the piece's cover. Most discussed ranks pieces by how many different people responded, not how many comments. It reuses the app's own cards: `PieceCard` for covers (with a `size` option) and `CompletedRiffCard` for the year's riffs (with an `interactive={false}` display variant)
-- Stats are worked out live from existing tables in `src/lib/wrapped.ts` (no schema). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap.
+- **Built to be shared by every Wrapped** (club now, personal next). `WrappedStory` is the story player (taps, swipes, progress, music, controls); `kit.tsx` holds the slide building blocks (palette, `Tag`, `Big`, `CountUp`, people, quotes); `shared-slides.tsx` has the slides and layouts both Wrappeds use (intro, riffs, library, words, top words, longest, images, soundtrack, reading, most discussed, Lines of the Year, the summary card, close, plus `FeaturedPiece` and `PieceRows` for a featured cover with runners-up), so a Wrapped's own file only holds what's unique to it; `SavableCard` + `save-image.ts` make any card saveable (`modern-screenshot`). Each Wrapped has its own slide list: `club-slides.tsx` (shown by `ClubWrappedStory`) and `personal-slides.tsx` (`PersonalWrappedStory`)
+- Stats are worked out live from existing tables in `src/lib/wrapped/` (no schema): `season.ts` (the Dec 1–Jan 1 window and which riffs count), `text.ts` (paragraphs, top words, Spotify songs), `shared.ts` (people, pieces, Lines of the Year, images, soundtrack, longest pieces, most discussed, biggest conversation, for any set of pieces), `club.ts` (Club Wrapped) and `personal.ts` (Personal Wrapped). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap.
+- **Personal Wrapped** at `/wrapped`: your own year, across every club and open riff, visible only to you (share it with the summary card's Save image). It counts your pieces in riffs revealed that year plus pieces you published that year, and shows once you have 3+. Same life-of-a-riff order: your riffs, your writing (library, drafts started vs finished, first word to finished, words (with the average and longest piece), top words, images, soundtrack), deadlines (your average gap to them, named Early Bird (7+ days early) / Right on Time (2–7) / Buzzer Beater (under 2) / Fashionably Late (after), shown as a ladder of all four), reading, your comments (the count, then the pieces you loved: the ones you commented on most), comments in your words (from different writers), your readers, your most discussed piece, your three Lines of the Year (from different pieces), the summary card and close. A slide whose data is too thin to mean anything is left out (minimums at the top of `personal-slides.tsx`; first word to finished hides when most pieces were turned in within an hour of starting, i.e. written elsewhere). Its card sits first among the Home Wrapped cards: "By <first name>", with the opening line of each of your pieces typing itself out over that piece's cover
 
 **Internal**
 - Admin analytics dashboard (`/admin`) — Kyle, Chris, Jarric and Derek; leaderboard (`/leaderboard`) — Kyle only
@@ -83,7 +94,6 @@ A private essay-sharing platform for creative communities. People write together
 
 ### Known Gaps / In Progress
 - **Daily cron is a stopgap**: `/api/cron/daily-notifications` runs the comment digest, riff reminders, reading reminders and the club cadence sweep side by side (`?only=` and `?dryRun=1` for safe manual runs). The unified digest engine in `NOTIFICATIONS-PRD.md` is not started.
-- **Stacked images share an image comment's anchor**: an image comment stores the length of the text before the image, so two images with no text between them get the same position, and comments and reactions on the second land on the first.
 - **Unused schema**: `Collection`, `CollectionPiece`, `CollectionCollaborator`, `Jam`, `JamRead`, and `ClubInvite` exist in the schema but no code queries them. `PieceVisibilitySettings` is reused for one thing only: a `PRIVATE` row means the author hid that piece from their profile (display only, access is unchanged). Club joins use the link itself, not `ClubInvite` tokens.
 
 ---
@@ -104,8 +114,10 @@ src/app/
 ├── clubs/[id]/                   # Club page
 ├── clubs/[id]/join/              # Join club by link (public)
 ├── clubs/[id]/wrapped/           # Club Wrapped: the year in review story (members only)
+├── wrapped/                      # Personal Wrapped: your own year (only ever yours)
 ├── riffs/[id]/                   # Riff page (activity view)
 ├── riffs/[id]/join/              # Join riff by link (public; open riffs)
+├── riffs/[id]/magazine/          # A revealed riff as a magazine issue
 ├── pieces/[id]/join/             # Accept a friend invite via a piece
 ├── pieces/[id]/accept/           # Magic-link landing for piece invites (route handler, not a page)
 ├── read/[pieceId]/               # Reading page (access-gated, see Access Model)
@@ -166,7 +178,7 @@ src/components/
 │                  # DraftChoiceModal, DraftChoiceTrigger, InviteFriendModal, JoinRiffClient, MosaicCollage,
 │                  # PublicShareIndicator, CreateRiffOverlay, TemplatePicker
 ├── pieces/        # PieceJoinClient
-├── read/          # ReadPageLayout, ReadOnlyEditor, ReadToggle, ReadingProgress, PieceNavigation,
+├── read/          # ReadPageLayout, PieceReader (a piece plus its commenting; shared with the magazine), ReadOnlyEditor, ReadToggle, ReadingProgress, PieceNavigation,
 │                  # CommentAnchor, CommentButton, CommentPopover, CommentSidebar, CommentModal,
 │                  # CommentComposeModal, ReplyThread, ReactionPicker, ReactionRow, reactions.css,
 │                  # MotionExperienceCTA, StrangeCaseExperience
@@ -183,7 +195,10 @@ src/components/
 ├── admin/         # AdminDashboard, StatCard, RiffStatusBar
 ├── leaderboard/   # LeaderboardPage
 ├── whats-new/     # WhatsNewPage (release notes)
-├── wrapped/       # ClubWrappedStory, slides, ClubWrappedBanner, wrapped-audio, walls, passage, wrapped.css
+├── magazine/      # MagazineIssue (scrolling issue: cover, contents, articles), magazine.css; book/ = MagazineBook (the book on computers), paginate.ts (the page-maker and its layout rules), BookComments (highlights and selections on book pages), book.css
+├── wrapped/       # WrappedStory, kit, shared-slides, walls, passage, SavableCard, save-image, wrapped-audio,
+│                  # WrappedBanner, wrapped.css (shared); ClubWrappedStory, club-slides (club);
+│                  # PersonalWrappedStory, personal-slides (personal)
 └── (top level)    # PrimaryButton, SecondaryButton, CTAButton, DestructiveButton, IconButton, TextInput,
                    # BackButton, CloseButton, NoiseBackground, Tagline, LandingClientPage, LandingNavBar, WelcomeNote
 ```
@@ -216,7 +231,7 @@ src/lib/
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
 ├── reactions.ts               # The five emoji reactions; groups them by passage for stickers, the margin and the riff feed
-├── wrapped.ts                 # Club Wrapped: getClubWrapped() stats, clubsWithWrapped(), the Dec 1–Jan 1 window
+├── wrapped/                   # Wrapped stats: season (Dec 1–Jan 1 window), text, shared, club (getClubWrapped, clubsWithWrapped), personal (getPersonalWrapped, personalWrappedCard)
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
 ├── comment-notifications.ts   # Daily comment digest job
@@ -296,7 +311,7 @@ Email → magic link → NextAuth verifies token → `/auth/post-login`:
 - Onboarding incomplete at `NAME` → `/onboarding/name`
 - Otherwise → `/home` (`CLUB_CHOICE` / `INVITE` are dead steps from the old club-first onboarding and also route to `/home`)
 
-Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redirect` callback — calling `auth()` inside the callback causes infinite recursion and OOM crashes. `src/middleware.ts` gates staging behind `STAGING_PASSWORD` and requires a session cookie for app routes (`/home`, `/clubs`, `/riffs`, `/write`, `/read`, `/profile`, `/account`, `/onboarding`, `/admin`). `/clubs/[id]/join` and `/riffs/[id]/join` are carved out as public; `/pieces/*` and `/p/*` aren't in the protected list.
+Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redirect` callback — calling `auth()` inside the callback causes infinite recursion and OOM crashes. `src/middleware.ts` gates staging behind `STAGING_PASSWORD` and requires a session cookie for app routes (`/home`, `/clubs`, `/riffs`, `/write`, `/read`, `/profile`, `/account`, `/onboarding`, `/admin`, `/wrapped`). `/clubs/[id]/join` and `/riffs/[id]/join` are carved out as public; `/pieces/*` and `/p/*` aren't in the protected list.
 
 ### Dev sign-in
 `/dev-signin` sets a `dev-user-email` cookie for instant user switching. `getSession()` checks it before NextAuth (dev only, ignored in production).

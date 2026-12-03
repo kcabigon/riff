@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSession } from "@/lib/auth-utils";
+import { hasAdminAccess } from "@/lib/admin-access";
 import { prisma } from "@/lib/prisma";
 import RiffPageLayout from "@/components/riffs/RiffPageLayout";
 import {
@@ -354,6 +355,8 @@ export default async function RiffPage({
       riff={serializedRiff}
       currentUserId={userId}
       isAdmin={isAdmin}
+      // The magazine is being tested: only the team is shown the way in
+      showMagazine={hasAdminAccess(session.user.email)}
       canDeleteRiff={canDeleteRiff}
       isJoined={isJoined}
       hasDraft={hasDraft}

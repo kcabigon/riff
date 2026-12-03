@@ -23,7 +23,7 @@ import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
-import ClubWrappedBanner from "@/components/wrapped/ClubWrappedBanner";
+import WrappedBanner from "@/components/wrapped/WrappedBanner";
 import type { WrappedCard } from "@/lib/wrapped";
 import {
   getSubmittedPieces,
@@ -160,6 +160,12 @@ interface MyRiffsClientProps {
   pastRiffsCursor: string | null;
   // Clubs with a Wrapped to show right now (December 1 to January 1)
   wrapped: { year: number; clubs: WrappedCard[] } | null;
+  // Your own Wrapped, when you wrote enough this year
+  personalWrapped: {
+    year: number;
+    firstName: string;
+    openings: { text: string; cover: string | null }[];
+  } | null;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -280,6 +286,7 @@ export default function MyRiffsClient({
   hasMorePastRiffs,
   pastRiffsCursor,
   wrapped,
+  personalWrapped,
 }: MyRiffsClientProps) {
   const router = useRouter();
   const [allPieces, setAllPieces] = useState(pieces);
@@ -827,7 +834,7 @@ export default function MyRiffsClient({
             padding: "32px 0 64px",
           }}
         >
-          {wrapped && (
+          {(wrapped || personalWrapped) && (
             <SectionColumn maxWidth={FEED_WIDTH}>
               <div
                 style={{
@@ -836,11 +843,21 @@ export default function MyRiffsClient({
                   gap: "20px",
                 }}
               >
-                {wrapped.clubs.map((club) => (
-                  <ClubWrappedBanner
+                {personalWrapped && (
+                  <WrappedBanner
+                    href="/wrapped"
+                    title={`By ${personalWrapped.firstName}`}
+                    bannerImage={null}
+                    covers={[]}
+                    year={personalWrapped.year}
+                    openings={personalWrapped.openings}
+                  />
+                )}
+                {wrapped?.clubs.map((club) => (
+                  <WrappedBanner
                     key={club.id}
-                    clubId={club.id}
-                    clubName={club.name}
+                    href={`/clubs/${club.id}/wrapped`}
+                    title={club.name}
                     bannerImage={club.bannerImage}
                     covers={club.covers}
                     year={wrapped.year}
