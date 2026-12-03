@@ -15,6 +15,7 @@ import {
   CountUp,
   HeroPerson,
   MUTED,
+  inkOn,
   PersonAvatar,
   plural,
   RULE,
@@ -300,22 +301,20 @@ export function buildPersonalSlides(
       content: (
         <>
           <Tag text="Deadlines" accent={deadline.accent} />
-          <h2
-            className="wr-rise"
+          <Big size="large">When did you hit submit?</Big>
+          {/* All four, earliest to latest, so you can see where you land:
+              yours filled in its color like a highlighter, the rest as
+              thin outlines */}
+          <ol
             style={{
-              ...delay(100),
-              margin: "0 0 24px",
-              fontFamily: "var(--font-dm-serif-text)",
-              fontWeight: 400,
-              fontSize: "28px",
-              lineHeight: 1.2,
+              listStyle: "none",
+              padding: 0,
+              margin: "32px 0 0",
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
             }}
           >
-            When did you hit submit?
-          </h2>
-          {/* All four, earliest to latest, so you can see where you land:
-              yours big and in its color, the rest small and dimmed */}
-          <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
             {DEADLINE_ORDER.map((style, i) => {
               const s = DEADLINE_STYLES[style];
               const mine = style === deadline.style;
@@ -324,45 +323,46 @@ export function buildPersonalSlides(
                   key={style}
                   className={mine ? "wr-pop" : "wr-rise"}
                   style={{
-                    ...delay(mine ? 700 : 200 + i * 120),
+                    ...delay(mine ? 900 : 300 + i * 100),
                     display: "flex",
-                    alignItems: "baseline",
-                    flexWrap: "wrap",
-                    columnGap: 12,
-                    padding: mine ? "8px 0 8px 12px" : "6px 0 6px 12px",
-                    borderLeft: `4px solid ${mine ? s.accent : "transparent"}`,
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    padding: mine ? "14px 16px" : "10px 16px",
+                    background: mine ? s.accent : "transparent",
+                    border: `2px solid ${mine ? s.accent : RULE}`,
+                    boxShadow: mine ? `4px 4px 0 0 ${WHITE}` : undefined,
                   }}
                 >
                   <span
                     style={{
                       fontFamily: "var(--font-dm-serif-text)",
-                      fontSize: mine ? "clamp(40px, 11vw, 64px)" : "20px",
-                      lineHeight: 1,
+                      fontSize: mine ? "28px" : "18px",
+                      lineHeight: 1.1,
                       // Dimmed by color: the entrance animation owns opacity
-                      color: mine ? accentText(s.accent) : DIMMED,
+                      color: mine ? inkOn(s.accent) : DIMMED,
                     }}
                   >
                     {s.name}
                   </span>
-                  {mine && <Small color={MUTED}>{s.range}</Small>}
+                  {mine && (
+                    <span
+                      style={{
+                        fontFamily: "var(--font-dm-sans)",
+                        fontWeight: 700,
+                        fontSize: "16px",
+                        color: inkOn(s.accent),
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {sign}
+                      {gapLabel(deadline.averageMinutes)}
+                    </span>
+                  )}
                 </li>
               );
             })}
           </ol>
-          <p
-            className="wr-rise"
-            style={{
-              ...delay(1000),
-              margin: "24px 0 0",
-              fontFamily: "var(--font-dm-sans)",
-              fontWeight: 700,
-              fontSize: "28px",
-              color: accentText(deadline.accent),
-            }}
-          >
-            {sign}
-            {gapLabel(deadline.averageMinutes)}
-          </p>
           <Caption d={1150}>
             On average, you turned pieces in {gapLabel(deadline.averageMinutes)}{" "}
             {deadline.side} the deadline, across{" "}
