@@ -14,7 +14,7 @@ import "./wrapped.css";
 // itself, with its name over it. The whole card is the link; its shadow
 // goes from green to cyan on hover, like the app's CTAs (.wr-card).
 
-// Your own card's opening lines are up to 150 characters; phones show this
+// Your own card's opening lines are up to 125 characters; phones show this
 // many, so they fit in three lines above the name
 const PHONE_OPENING_MAX = 90;
 
@@ -72,9 +72,10 @@ export default function WrappedBanner({
       style={{
         position: "relative",
         display: "block",
-        aspectRatio: useMosaic ? undefined : "3 / 1",
-        // Your own card needs room for the title and two typed lines
-        minHeight: useMosaic ? undefined : personal ? 220 : 160,
+        // The mosaic sets its own height, and your own card copies it (below);
+        // a club with too few covers shows its banner at 3:1
+        aspectRatio: useMosaic || personal ? undefined : "3 / 1",
+        minHeight: useMosaic || personal ? undefined : 160,
         overflow: "hidden",
         background: "#000000",
         border: "2px solid #000000",
@@ -107,26 +108,43 @@ export default function WrappedBanner({
           ))}
         </div>
       ) : personal ? (
-        // The cover of the piece whose opening is being written; each new
-        // one fades in over the last
-        lineCover && (
-          <Image
-            key={lineCover}
-            src={lineCover}
-            alt=""
-            fill
-            sizes="(max-width: 767px) 100vw, 680px"
-            className="wr-card-media wr-fade"
+        <>
+          {/* An empty copy of the club cards' mosaic grid, so this card is
+              always exactly their height */}
+          <div
+            aria-hidden="true"
             style={{
-              objectFit: "cover",
-              // A 4:5 cover in a 3:1 card shows a thin band of it: take it a
-              // touch above the middle, where faces and subjects usually sit, with
-              // the center still in view
-              objectPosition: "50% 40%",
-              animationDuration: "900ms",
+              display: "grid",
+              gridTemplateColumns: `repeat(${columns}, 1fr)`,
+              gap: 2,
             }}
-          />
-        )
+          >
+            {Array.from({ length: columns * 2 }, (_, i) => (
+              // Empty sizing cells that never change
+              <div key={i} style={{ aspectRatio: "4 / 5" }} />
+            ))}
+          </div>
+          {/* The cover of the piece whose opening is being written; each new
+              one fades in over the last */}
+          {lineCover && (
+            <Image
+              key={lineCover}
+              src={lineCover}
+              alt=""
+              fill
+              sizes="(max-width: 767px) 100vw, 680px"
+              className="wr-card-media wr-fade"
+              style={{
+                objectFit: "cover",
+                // A 4:5 cover in a 3:1 card shows a thin band of it: take it a
+                // touch above the middle, where faces and subjects usually sit, with
+                // the center still in view
+                objectPosition: "50% 40%",
+                animationDuration: "900ms",
+              }}
+            />
+          )}
+        </>
       ) : (
         bannerImage && (
           <Image
