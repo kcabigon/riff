@@ -122,16 +122,26 @@ export default function WrappedBanner({
           background: "rgba(0,0,0,0.6)",
         }}
       />
-      {/* Club cards sit their name at the bottom; your own card starts at the
-          top, so its lines type downward without pushing the title around */}
-      <div
-        style={{
-          position: "absolute",
-          left: 24,
-          right: 24,
-          ...(personal ? { top: 24 } : { bottom: 24 }),
-        }}
-      >
+      {/* Your own card: the opening lines type from the top-left, like a
+          blank page, clear of the name below */}
+      {personal && openings.length > 0 && (
+        <TypedLines
+          lines={openingTexts}
+          onLine={setLine}
+          style={{
+            position: "absolute",
+            top: 24,
+            left: 24,
+            right: 24,
+            maxWidth: 520,
+            fontFamily: "var(--font-dm-serif-text)",
+            fontSize: "18px",
+            lineHeight: 1.3,
+            color: "rgba(255,255,255,0.85)",
+          }}
+        />
+      )}
+      <div style={{ position: "absolute", left: 24, right: 24, bottom: 24 }}>
         <Tagline
           text={`${year} WRAPPED`}
           color="#00FF66"
@@ -154,22 +164,6 @@ export default function WrappedBanner({
         >
           {title}
         </h2>
-        {personal && openings.length > 0 && (
-          <TypedLines
-            lines={openingTexts}
-            onLine={setLine}
-            style={{
-              marginTop: 8,
-              // Room for two lines, so the card doesn't jump as they type
-              minHeight: "2.6em",
-              maxWidth: 520,
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "18px",
-              lineHeight: 1.3,
-              color: "rgba(255,255,255,0.85)",
-            }}
-          />
-        )}
       </div>
     </Link>
   );
