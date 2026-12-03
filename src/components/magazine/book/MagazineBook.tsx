@@ -74,7 +74,17 @@ type Page =
   | { kind: "contents"; key: string }
   | { kind: "prompt"; key: string }
   | { kind: "colophon"; key: string }
-  | { kind: "filler"; key: string; index: number }
+  | {
+      // The right-hand page before a piece's opener, when the piece before
+      // it ended on a left-hand page
+      kind: "filler";
+      key: string;
+      index: number;
+      // A line pulled from the piece that just ended, or failing that, a
+      // look ahead to the piece about to open
+      quote: { text: string; piece: MagazinePiece } | null;
+      next: MagazinePiece;
+    }
   | { kind: "opener"; key: string; piece: MagazinePiece; index: number }
   | {
       kind: "text";
@@ -86,6 +96,19 @@ type Page =
       first: boolean;
       last: boolean;
     };
+
+// A pull quote longer than this is too long to set large on a page
+const QUOTE_MAX_LENGTH = 180;
+
+/** The shortest pull quote the writer marked in a piece, if any. */
+function pullQuoteOf(content: string): string | null {
+  const parsed = new DOMParser().parseFromString(content, "text/html");
+  const quotes = [...parsed.querySelectorAll("blockquote")]
+    .map((quote) => quote.textContent?.replace(/\s+/g, " ").trim() ?? "")
+    .filter((text) => text.length > 0 && text.length <= QUOTE_MAX_LENGTH)
+    .sort((a, b) => a.length - b.length);
+  return quotes[0] ?? null;
+}
 
 /** The read-only editor, unseen: the source of a piece's rendered blocks. */
 function PieceSource({
@@ -258,6 +281,8 @@ export default function MagazineBook({
   const columnMeasurer = useRef<HTMLDivElement>(null);
   const spanMeasurer = useRef<HTMLDivElement>(null);
   const headlineMeasurers = useRef<Record<string, HTMLDivElement | null>>({});
+  // Height of each piece's headline block, in whole lines
+  const [headHeights, setHeadHeights] = useState<Record<string, number>>({});
   const [layouts, setLayouts] = useState<Record<string, TextPage[]> | null>(
     null
   );
@@ -267,13 +292,19 @@ export default function MagazineBook({
     const span = spanMeasurer.current;
     if (!size || !imageSizes || !sourcesReady || !column || !span) return;
     const next: Record<string, TextPage[]> = {};
+    const heads: Record<string, number> = {};
     pieces.forEach((piece) => {
       // A piece with a photo carries its headline above its first columns
+      // (rounded up to whole lines, so those columns sit on the line grid)
       const headlineHeight = piece.coverImage
-        ? (headlineMeasurers.current[piece.id]?.offsetHeight ?? 0) + HEADER_GAP
+        ? Math.ceil(
+            ((headlineMeasurers.current[piece.id]?.offsetHeight ?? 0) +
+              HEADER_GAP) /
+              LINE_HEIGHT
+          ) * LINE_HEIGHT
         : 0;
-      const firstColumnHeight =
-        Math.floor((columnHeight - headlineHeight) / LINE_HEIGHT) * LINE_HEIGHT;
+      heads[piece.id] = headlineHeight;
+      const firstColumnHeight = columnHeight - headlineHeight;
 
       const ending = document.createElement("span");
       ending.className = "mb-endmark";
@@ -291,12 +322,14 @@ export default function MagazineBook({
         spanMeasurer: span,
         columnHeight,
         firstColumnHeight,
+        lineHeight: LINE_HEIGHT,
         imageSizes,
         ending,
         after,
       });
     });
     setLayouts(next);
+    setHeadHeights(heads);
   }, [
     size,
     imageSizes,
@@ -318,7 +351,15 @@ export default function MagazineBook({
     pieces.forEach((piece, index) => {
       // Every piece opens on a left-hand page
       if (list.length % 2 === 0) {
-        list.push({ kind: "filler", key: `filler-${piece.id}`, index });
+        const before = pieces[index - 1];
+        const text = before ? pullQuoteOf(before.content) : null;
+        list.push({
+          kind: "filler",
+          key: `filler-${piece.id}`,
+          index: text ? index - 1 : index,
+          quote: text && before ? { text, piece: before } : null,
+          next: piece,
+        });
       }
       list.push({ kind: "opener", key: `opener-${piece.id}`, piece, index });
       const text = layouts[piece.id] ?? [];
@@ -587,7 +628,24 @@ export default function MagazineBook({
       case "filler":
         return (
           <div className="mb-filler">
-            <p className="mb-kicker">{masthead}</p>
+            {page.quote ? (
+              <>
+                <p className="mb-filler-quote">{page.quote.text}</p>
+                <p className="mb-kicker">
+                  {page.quote.piece.author.name}
+                  <span className="mb-dot">·</span>
+                  {page.quote.piece.title || "Untitled"}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mb-kicker">Next</p>
+                <p className="mb-filler-next">
+                  {page.next.title || "Untitled"}
+                </p>
+                <p className="mb-kicker">{page.next.author.name}</p>
+              </>
+            )}
           </div>
         );
       case "opener":
@@ -615,7 +673,16 @@ export default function MagazineBook({
         return (
           <div className="mb-text">
             {page.first && page.piece.coverImage && (
-              <Headline piece={page.piece} index={page.index} />
+              <div
+                className="mb-head"
+                style={
+                  {
+                    "--mb-head-h": `${headHeights[page.piece.id] ?? 0}px`,
+                  } as CSSProperties
+                }
+              >
+                <Headline piece={page.piece} index={page.index} />
+              </div>
             )}
             {page.text.spanner && (
               <Blocks nodes={[page.text.spanner]} className="mb-span" />

@@ -469,6 +469,36 @@ html:has(.mb-root) {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  gap: 24px;
+}
+
+/* A line from the piece that just ended, set large */
+.mb-filler-quote {
+  margin: 0;
+  font-family: var(--font-playfair), serif;
+  font-size: clamp(28px, calc(var(--mb-pw) * 0.075), 52px);
+  font-style: italic;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.mb-filler-quote::before {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 4px;
+  margin-bottom: 24px;
+  background: #000000;
+}
+
+.mb-filler-next {
+  margin: 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: clamp(36px, calc(var(--mb-pw) * 0.1), 72px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .mb-opener-type .mb-kicker {
@@ -500,7 +530,8 @@ html:has(.mb-root) {
 /* ── Text pages ──────────────────────────────────────────────────────── */
 
 .mb-text {
-  height: 100%;
+  /* Exactly the top margin plus a column: a whole number of lines */
+  height: calc(var(--mb-margin-top) + var(--mb-col-h));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -508,19 +539,22 @@ html:has(.mb-root) {
 
 /* Wider margin at the spine than at the outer edge */
 .mb-left .mb-text {
-  padding: var(--mb-margin-top) var(--mb-margin-inner) var(--mb-margin-bottom)
-    var(--mb-margin-outer);
+  padding: var(--mb-margin-top) var(--mb-margin-inner) 0 var(--mb-margin-outer);
 }
 
 .mb-right .mb-text {
-  padding: var(--mb-margin-top) var(--mb-margin-outer) var(--mb-margin-bottom)
-    var(--mb-margin-inner);
+  padding: var(--mb-margin-top) var(--mb-margin-outer) 0 var(--mb-margin-inner);
 }
 
 /* The headline block over a piece's first columns */
-.mb-headline {
+/* The headline block is given a whole number of lines (--mb-head-h, set per
+   piece), so the columns under it start on the line grid */
+.mb-head {
   flex: none;
-  margin-bottom: 28px;
+  height: var(--mb-head-h);
+}
+
+.mb-headline {
   padding-bottom: 20px;
   border-bottom: 2px solid #000000;
 }
@@ -554,7 +588,18 @@ html:has(.mb-root) {
 /* A landscape photo across both columns at the top of a page */
 .mb-span {
   flex: none;
-  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Space between a photo across the page and the columns under it */
+.mb-span > .mb-spanner {
+  flex: none;
+  margin: 0 0 14px;
+}
+
+.mb-span .mb-spanner figcaption {
+  margin-bottom: 0;
 }
 
 .mb-span img {
@@ -573,6 +618,10 @@ html:has(.mb-root) {
 
 .mb-col {
   flex: none;
+  /* A flex column, so the space around blocks adds up instead of collapsing
+     and every block's height can be counted in lines */
+  display: flex;
+  flex-direction: column;
   width: var(--mb-col-w);
   font-family: var(--font-playfair), serif;
   font-size: 13.5px;
@@ -591,8 +640,23 @@ html:has(.mb-root) {
   min-height: var(--mb-line);
 }
 
-.mb-col p + p {
+.mb-col > * {
+  flex: none;
+}
+
+/* Nothing opens a column with a gap */
+.mb-root .mb-col > :first-child,
+.mb-col > img:first-child,
+.mb-col > figure:first-child img {
+  margin-top: 0;
+}
+
+.mb-col p.mb-indent {
   text-indent: 1.4em;
+}
+
+.mb-col strong {
+  font-weight: 700;
 }
 
 .mb-col p.mb-split-tail,
@@ -630,7 +694,8 @@ html:has(.mb-root) {
 }
 
 .mb-col blockquote {
-  margin: var(--mb-line) 0;
+  /* The page-maker adds to the space beneath to keep the line grid */
+  margin: var(--mb-line) 0 calc(var(--mb-line) / 2);
   padding: 10px 0 0;
   border-top: 4px solid var(--mb-accent);
 }
@@ -650,14 +715,55 @@ html:has(.mb-root) {
   padding-left: 18px;
 }
 
+.mb-col .mb-list-first {
+  margin-top: var(--mb-line);
+}
+
+/* The rest of an item that broke across columns carries no number */
+.mb-col .mb-list-rest {
+  list-style: none;
+}
+
+.mb-col .mb-list-last {
+  margin-bottom: var(--mb-line);
+}
+
+/* The writer's divider: a small centred mark with a line of space each side */
+.mb-col .mb-break {
+  height: var(--mb-line);
+  margin: var(--mb-line) 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.mb-col .mb-break::before,
+.mb-col .mb-break::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: #000000;
+}
+
+.mb-col .mb-break::after {
+  box-shadow: -30px 0 0 var(--mb-accent);
+  margin-left: 15px;
+}
+
 .mb-col li p {
   text-indent: 0;
   text-align: left;
 }
 
+.mb-col li p.mb-split-head {
+  text-align-last: auto;
+}
+
 .mb-col img,
 .mb-span img {
   background: #e6e6e6;
+  object-fit: cover;
 }
 
 .mb-col img {
@@ -674,7 +780,7 @@ html:has(.mb-root) {
 
 .mb-col figcaption,
 .mb-span figcaption {
-  margin: 6px 0 var(--mb-line);
+  margin: 6px 0 10px;
   color: #808080;
   font-family: var(--font-dm-sans), sans-serif;
   font-size: 9.5px;
@@ -784,15 +890,6 @@ html:has(.mb-root) {
 .mb-measure .mb-span,
 .mb-measure-headline {
   width: calc(var(--mb-col-w) * 2 + var(--mb-col-gap));
-}
-
-.mb-measure .mb-span {
-  margin-bottom: 0;
-}
-
-/* The headline's own bottom margin is counted by the page-maker */
-.mb-measure-headline .mb-headline {
-  margin-bottom: 0;
 }
 
 /* ── The page turn ───────────────────────────────────────────────────── */
