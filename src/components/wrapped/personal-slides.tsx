@@ -418,7 +418,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 11. You love to riff: how many comments, on how many pieces, and
+  // 11. Your comments: how many, on how many pieces, and
   // the faces of everyone whose pieces they were on
   const r = w.responded;
   if (r.comments + r.reactions > 0) {
@@ -430,7 +430,7 @@ export function buildPersonalSlides(
       energy: 0.85,
       content: (
         <>
-          <Tag text="You love to riff" accent={ACCENTS.yellow} />
+          <Tag text="Your comments" accent={ACCENTS.yellow} />
           <Big color={accentText(ACCENTS.yellow)} d={150}>
             <CountUp value={lead} sound={sound} />
           </Big>
@@ -451,7 +451,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 12. On repeat: the pieces you commented on most, the top one as its cover, the
+  // 12. The pieces you loved: the ones you commented on most, the top one as its cover, the
   // next two as rows
   if (r.topPieces.length > 0) {
     const [first, ...rest] = r.topPieces;
@@ -460,8 +460,8 @@ export function buildPersonalSlides(
       energy: 0.75,
       content: (
         <>
-          <Tag text="On repeat" accent={ACCENTS.yellow} />
-          <Big size="large">Your favorites</Big>
+          <Tag text="Your comments" accent={ACCENTS.yellow} />
+          <Big size="large">The pieces you loved</Big>
           <div
             style={{
               display: "flex",
