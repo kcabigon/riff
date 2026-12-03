@@ -544,6 +544,7 @@ export default function CommentSidebar({
     [comments, reactionGroups, stickeredIds, activeHighlightIds]
   );
   const [positions, setPositions] = useState<Record<string, number>>({});
+  const [unplacedImageIds, setUnplacedImageIds] = useState<string[]>([]);
   const [minHeight, setMinHeight] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(
@@ -569,6 +570,7 @@ export default function CommentSidebar({
 
     // Build items list with mark positions
     const items: { id: string; markTop: number }[] = [];
+    const missingImageIds: string[] = [];
 
     for (const comment of placedComments) {
       // Check both text highlights (mark) and image highlights (img).
@@ -581,38 +583,22 @@ export default function CommentSidebar({
         const elRect = el.getBoundingClientRect();
         const markTop = elRect.top + window.scrollY - sidebarScrollTop;
         items.push({ id: comment.id, markTop });
-      } else if (comment.selectedText === "[Image]") {
-        // Fallback if an image comment wasn't listed on an img element
-        const allCommentedImgs = document.querySelectorAll(
-          "img[data-comment-id]"
-        );
-        let bestImg: Element | null = null;
-        let bestDist = Infinity;
-        for (const img of allCommentedImgs) {
-          const otherCommentId = img.getAttribute("data-comment-id");
-          const otherComment = comments.find((c) => c.id === otherCommentId);
-          if (otherComment) {
-            const startDist = Math.abs(
-              (otherComment.selectionStart ?? 0) - (comment.selectionStart ?? 0)
-            );
-            const endDist = Math.abs(
-              (otherComment.selectionEnd ?? otherComment.selectionStart ?? 0) -
-                (comment.selectionEnd ?? comment.selectionStart ?? 0)
-            );
-            const dist = startDist * 1000 + endDist;
-            if (dist < bestDist) {
-              bestDist = dist;
-              bestImg = img;
-            }
-          }
-        }
-        if (bestImg) {
-          const elRect = bestImg.getBoundingClientRect();
-          const markTop = elRect.top + window.scrollY - sidebarScrollTop;
-          items.push({ id: comment.id, markTop });
-        }
+      } else if (
+        comment.selectedText === "[Image]" &&
+        comment.selectionStart !== null
+      ) {
+        // Photo was removed or its stack index is now out of range — keep the
+        // comment visible in the unanchored section without pinning it to another photo.
+        missingImageIds.push(comment.id);
       }
     }
+
+    setUnplacedImageIds((prev) =>
+      prev.length === missingImageIds.length &&
+      prev.every((id, idx) => id === missingImageIds[idx])
+        ? prev
+        : missingImageIds
+    );
 
     // Add pending selection
     if (pendingSelection && pendingSelection.start >= 0) {
@@ -695,13 +681,7 @@ export default function CommentSidebar({
       maxBottom = Math.max(maxBottom, top + getCardHeight(item.id));
     }
     setMinHeight(maxBottom + 40);
-  }, [
-    comments,
-    placedComments,
-    contentColumnRef,
-    pendingSelection,
-    activeHighlightIds,
-  ]);
+  }, [placedComments, contentColumnRef, pendingSelection, activeHighlightIds]);
 
   // Recalculate on mount, scroll, resize, and when comments change
   useEffect(() => {
@@ -770,10 +750,10 @@ export default function CommentSidebar({
   }, [placedComments, updatePositions]);
 
   const anchoredComments = placedComments.filter(
-    (c) => c.selectionStart !== null
+    (c) => c.selectionStart !== null && !unplacedImageIds.includes(c.id)
   );
   const unanchoredComments = placedComments.filter(
-    (c) => c.selectionStart === null
+    (c) => c.selectionStart === null || unplacedImageIds.includes(c.id)
   );
 
   return (

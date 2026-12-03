@@ -654,8 +654,10 @@ export default function ReadOnlyEditor({
       imageOf.set(highlight.id, img);
     }
 
-    // Highlight images that have comments, matching stacked images by stackIndex
-    const imageGroups = buildImageGroups(proseMirror, textNodes);
+    // Highlight images that have comments, matching stacked images by stackIndex.
+    // Built fresh after applyDecorations() because ProseMirror replaces text
+    // nodes when wrapping highlights in <mark> elements.
+    const imageGroups = buildImageGroups(proseMirror);
 
     for (const highlight of allHighlights) {
       if (highlight.selectedText !== "[Image]") continue;
@@ -669,15 +671,18 @@ export default function ReadOnlyEditor({
           closestGroup = group;
         }
       }
-      if (closestGroup && closestGroup.imgs.length > 0) {
+      if (closestGroup) {
         const stackIdx = imageStackIndex(
           highlight.selectionStart,
           highlight.selectionEnd
         );
-        const targetImg =
-          closestGroup.imgs[Math.min(stackIdx, closestGroup.imgs.length - 1)];
-        outlineImage(targetImg, highlight);
-        imageOf.set(highlight.id, targetImg);
+        // Skip outlining/stickering if the photo at this stack index was
+        // deleted — never move its comments or reactions onto another photo.
+        const targetImg = closestGroup.imgs[stackIdx];
+        if (targetImg) {
+          outlineImage(targetImg, highlight);
+          imageOf.set(highlight.id, targetImg);
+        }
       }
     }
 
