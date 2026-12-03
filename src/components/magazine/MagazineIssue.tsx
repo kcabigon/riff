@@ -17,6 +17,7 @@ import PieceReader, { type CommentData } from "@/components/read/PieceReader";
 import ReadToggle from "@/components/read/ReadToggle";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import PageFlip from "./PageFlip";
+import MagazineBook from "./book/MagazineBook";
 import {
   useMagazineBook,
   spreadsFor,
@@ -231,7 +232,19 @@ function Article({
   );
 }
 
-export default function MagazineIssue({
+/**
+ * A revealed riff as a magazine. Computers get the book (tall facing pages
+ * that turn); phones and tablets get the scrolling issue.
+ */
+export default function MagazineIssue(props: {
+  issue: MagazineIssueData;
+  currentUser: CommentAuthor;
+}) {
+  const asBook = useMediaQuery(PAGE_TURNING);
+  return asBook ? <MagazineBook {...props} /> : <ScrollingIssue {...props} />;
+}
+
+function ScrollingIssue({
   issue,
   currentUser,
 }: {
@@ -244,7 +257,10 @@ export default function MagazineIssue({
   const [scrolledPastCover, setScrolledPastCover] = useState(false);
 
   const stripRef = useRef<HTMLDivElement>(null);
-  const pageTurning = useMediaQuery(PAGE_TURNING);
+  // TODO(magazine-book): the book replaced this view's own page-turning
+  // mode; the code for it below is unused and comes out once the book is
+  // signed off
+  const pageTurning = false;
   const pieceIds = useMemo(() => pieces.map((p) => p.id), [pieces]);
   const book = useMagazineBook({ enabled: pageTurning, stripRef, pieceIds });
   const pastCover = pageTurning ? book.spread > 0 : scrolledPastCover;

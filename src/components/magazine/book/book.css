@@ -1,0 +1,908 @@
+/* The magazine as a book (computers): tall pages in facing pairs on a dark
+   surface, with a spine and a real page turn. MagazineBook sizes the page to
+   the window (--mb-pw, --mb-ph) and paginate.ts deals each piece onto pages.
+   The margins and line height here are mirrored as constants in
+   MagazineBook.tsx. */
+
+html:has(.mb-root) {
+  overflow: hidden;
+}
+
+.mb-root {
+  --mb-accent: #00ff66;
+  --mb-margin-top: 56px;
+  --mb-margin-bottom: 64px;
+  --mb-margin-inner: 56px;
+  --mb-margin-outer: 44px;
+  --mb-col-gap: 24px;
+  --mb-line: 21px;
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  color: #000000;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-weight: 300;
+}
+
+.mb-root a {
+  color: inherit;
+}
+
+.mb-kicker {
+  margin: 0;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.mb-dot {
+  margin: 0 6px;
+}
+
+/* ── Bar ─────────────────────────────────────────────────────────────── */
+
+.mb-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #ffffff;
+}
+
+.mb-bar a,
+.mb-bar button {
+  background: none;
+  border: none;
+  padding: 8px 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mb-bar-title {
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 18px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mb-bar-title span {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 12px;
+  color: #808080;
+}
+
+/* ── Stage and book ──────────────────────────────────────────────────── */
+
+.mb-stage {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.mb-book {
+  position: relative;
+  flex: none;
+  width: calc(var(--mb-pw) * 2);
+  height: var(--mb-ph);
+  perspective: 2800px;
+}
+
+.mb-page {
+  position: absolute;
+  top: 0;
+  width: var(--mb-pw);
+  height: var(--mb-ph);
+  background: #ffffff;
+  overflow: hidden;
+  display: none;
+}
+
+.mb-left {
+  left: 0;
+}
+
+.mb-right {
+  left: var(--mb-pw);
+}
+
+.mb-page.mb-on,
+.mb-page.mb-page-copy {
+  display: block;
+}
+
+/* While a page turns, the old page on the side it lands on is drawn by the
+   turn; the new one underneath waits */
+.mb-turning-forward .mb-page.mb-left.mb-on,
+.mb-turning-back .mb-page.mb-right.mb-on {
+  visibility: hidden;
+}
+
+/* The fold: pages darken a little toward the spine */
+.mb-page::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 56px;
+  pointer-events: none;
+}
+
+.mb-left::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0));
+}
+
+.mb-right::after {
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0));
+}
+
+.mb-arrow {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 2px solid #ffffff;
+  border-radius: 64px;
+  background: #000000;
+  color: #ffffff;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.mb-arrow:hover {
+  background: #00ff66;
+  border-color: #00ff66;
+  color: #000000;
+}
+
+/* Keep the book centered when only one arrow shows */
+.mb-arrow-prev {
+  margin-left: -68px;
+}
+
+.mb-arrow-next {
+  margin-right: -68px;
+}
+
+/* ── Page furniture ──────────────────────────────────────────────────── */
+
+.mb-folio {
+  position: absolute;
+  bottom: 24px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: #808080;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mb-folio strong {
+  color: #000000;
+  font-size: 11px;
+}
+
+/* Page numbers sit at the outer corners */
+.mb-left .mb-folio {
+  left: var(--mb-margin-outer);
+}
+
+.mb-right .mb-folio {
+  right: var(--mb-margin-outer);
+  flex-direction: row-reverse;
+}
+
+.mb-deck {
+  margin: 0;
+  font-family: var(--font-playfair), serif;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.mb-byline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mb-byline p {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mb-byline strong {
+  font-weight: 700;
+}
+
+/* ── Cover ───────────────────────────────────────────────────────────── */
+
+.mb-cover {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 48px 44px 44px;
+  background: var(--mb-accent);
+  display: flex;
+  flex-direction: column;
+}
+
+.mb-cover h1 {
+  margin: 12px 0 0;
+  font-family: var(--font-dm-serif-text), serif;
+  /* Sized so the longest word of the club's name fits the page */
+  font-size: clamp(
+    28px,
+    calc(var(--mb-pw) * 1.75 / var(--mb-masthead-chars, 8)),
+    168px
+  );
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.mb-cover-foot {
+  margin-top: auto;
+}
+
+.mb-cover-title {
+  margin: 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 40px;
+  line-height: 1.05;
+}
+
+.mb-cover .mb-deck {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.mb-cover ul {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-cover li button {
+  width: 100%;
+  padding: 10px 0;
+  border: none;
+  border-top: 2px solid #000000;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.mb-cover li strong {
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.mb-cover li span,
+.mb-cover-more {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mb-cover-more {
+  padding-top: 10px;
+  border-top: 2px solid #000000;
+}
+
+/* ── Contents and prompt ─────────────────────────────────────────────── */
+
+.mb-contents,
+.mb-prompt {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.mb-contents {
+  padding: var(--mb-margin-top) var(--mb-margin-inner) var(--mb-margin-bottom)
+    var(--mb-margin-outer);
+}
+
+.mb-prompt {
+  padding: var(--mb-margin-top) var(--mb-margin-outer) var(--mb-margin-bottom)
+    var(--mb-margin-inner);
+}
+
+.mb-contents h2,
+.mb-prompt h2 {
+  margin: 12px 0 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.mb-contents ol {
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid #000000;
+  overflow-y: auto;
+}
+
+.mb-contents li button {
+  width: 100%;
+  padding: 12px 0;
+  border: none;
+  border-bottom: 1px solid #e6e6e6;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.mb-contents-number {
+  flex: none;
+  width: 36px;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 24px;
+  color: #cccccc;
+  transition: color 0.2s;
+}
+
+.mb-contents li button:hover .mb-contents-number {
+  color: #000000;
+}
+
+.mb-contents-text {
+  min-width: 0;
+}
+
+.mb-contents-text strong {
+  display: block;
+  width: fit-content;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.2;
+  background-image: linear-gradient(var(--mb-accent), var(--mb-accent));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 0.35em;
+  transition: background-size 0.25s;
+}
+
+.mb-contents li button:hover strong {
+  background-size: 100% 0.35em;
+}
+
+.mb-contents-text span {
+  display: block;
+  margin-top: 4px;
+  color: #808080;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mb-prompt-text {
+  margin: 24px 0 0;
+  font-family: var(--font-playfair), serif;
+  font-size: 20px;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.mb-prompt-note {
+  margin: 32px 0 0;
+  padding-top: 16px;
+  border-top: 2px solid #000000;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ── Article opener (left-hand page) ─────────────────────────────────── */
+
+.mb-opener-photo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #e6e6e6;
+}
+
+.mb-opener-type,
+.mb-filler {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 48px 44px;
+  background: var(--mb-accent);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.mb-opener-type .mb-kicker {
+  align-self: flex-start;
+  padding-bottom: 8px;
+  border-bottom: 4px solid #000000;
+}
+
+.mb-opener-type h2 {
+  margin: 20px 0 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: clamp(44px, calc(var(--mb-pw) * 0.13), 96px);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.mb-opener-type .mb-deck {
+  margin-top: 20px;
+  font-size: 20px;
+}
+
+.mb-opener-type .mb-byline {
+  margin-top: 28px;
+}
+
+/* ── Text pages ──────────────────────────────────────────────────────── */
+
+.mb-text {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Wider margin at the spine than at the outer edge */
+.mb-left .mb-text {
+  padding: var(--mb-margin-top) var(--mb-margin-inner) var(--mb-margin-bottom)
+    var(--mb-margin-outer);
+}
+
+.mb-right .mb-text {
+  padding: var(--mb-margin-top) var(--mb-margin-outer) var(--mb-margin-bottom)
+    var(--mb-margin-inner);
+}
+
+/* The headline block over a piece's first columns */
+.mb-headline {
+  flex: none;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid #000000;
+}
+
+.mb-headline .mb-kicker {
+  display: inline-block;
+  padding-bottom: 6px;
+  border-bottom: 4px solid var(--mb-accent);
+}
+
+.mb-headline h2 {
+  margin: 16px 0 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: clamp(36px, calc(var(--mb-pw) * 0.085), 64px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.mb-headline .mb-deck {
+  margin-top: 12px;
+  font-size: 18px;
+}
+
+.mb-headline .mb-byline {
+  margin-top: 16px;
+}
+
+/* A landscape photo across both columns at the top of a page */
+.mb-span {
+  flex: none;
+  margin-bottom: 24px;
+}
+
+.mb-span img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(var(--mb-ph) * 0.42);
+  object-fit: cover;
+}
+
+.mb-columns {
+  flex: none;
+  display: flex;
+  gap: var(--mb-col-gap);
+}
+
+.mb-col {
+  flex: none;
+  width: var(--mb-col-w);
+  font-family: var(--font-playfair), serif;
+  font-size: 13.5px;
+  line-height: var(--mb-line);
+  color: #000000;
+  overflow-wrap: break-word;
+}
+
+/* Magazine paragraphs: justified and hyphenated, an indent instead of a gap.
+   A writer's own alignment still wins. */
+.mb-col p {
+  margin: 0;
+  text-align: justify;
+  hyphens: auto;
+  /* A blank line the writer left keeps one line of space */
+  min-height: var(--mb-line);
+}
+
+.mb-col p + p {
+  text-indent: 1.4em;
+}
+
+.mb-col p.mb-split-tail,
+.mb-col p.mb-lead {
+  text-indent: 0;
+}
+
+/* A paragraph that continues in the next column ends on a full line */
+.mb-col p.mb-split-head {
+  text-align-last: justify;
+}
+
+.mb-col p.mb-lead::first-letter {
+  float: left;
+  margin: 4px 6px 0 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 68px;
+  line-height: 0.82;
+}
+
+.mb-col h1,
+.mb-col h2,
+.mb-col h3 {
+  margin: var(--mb-line) 0 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: var(--mb-line);
+}
+
+.mb-col > h1:first-child,
+.mb-col > h2:first-child,
+.mb-col > h3:first-child {
+  margin-top: 0;
+}
+
+.mb-col blockquote {
+  margin: var(--mb-line) 0;
+  padding: 10px 0 0;
+  border-top: 4px solid var(--mb-accent);
+}
+
+.mb-col blockquote p {
+  font-size: 19px;
+  font-style: italic;
+  line-height: 26px;
+  text-align: left;
+  text-indent: 0;
+  hyphens: manual;
+}
+
+.mb-col ul,
+.mb-col ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.mb-col li p {
+  text-indent: 0;
+  text-align: left;
+}
+
+.mb-col img,
+.mb-span img {
+  background: #e6e6e6;
+}
+
+.mb-col img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 10px 0 11px;
+}
+
+.mb-col figure,
+.mb-span figure {
+  margin: 0;
+}
+
+.mb-col figcaption,
+.mb-span figcaption {
+  margin: 6px 0 var(--mb-line);
+  color: #808080;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 9.5px;
+  font-style: normal;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+.mb-col iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.mb-col div[data-youtube-video] iframe {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.mb-col div[data-youtube-video],
+.mb-col .spotify-embed-wrapper {
+  margin: 10px 0 11px;
+}
+
+.mb-col a {
+  text-decoration: underline;
+  text-decoration-color: var(--mb-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+/* Something taller than a whole column is held to the column */
+.mb-col .mb-oversize {
+  overflow: hidden;
+}
+
+.mb-col img.mb-oversize {
+  object-fit: contain;
+}
+
+/* The mark at the end of a piece */
+.mb-endmark {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-left: 6px;
+  background: var(--mb-accent);
+  border: 1.5px solid #000000;
+  box-sizing: border-box;
+}
+
+.mb-col p.mb-after {
+  margin-top: var(--mb-line);
+  text-indent: 0;
+  text-align: left;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ── Colophon ────────────────────────────────────────────────────────── */
+
+.mb-colophon {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 48px 44px;
+  background: #000000;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+  border: 1px solid #808080;
+}
+
+.mb-colophon-names {
+  margin: 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.mb-colophon a {
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 2px solid #ffffff;
+  padding-bottom: 4px;
+}
+
+/* ── Unseen: sources and measuring ───────────────────────────────────── */
+
+.mb-sources {
+  display: none;
+}
+
+.mb-measure {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mb-measure .mb-span,
+.mb-measure-headline {
+  width: calc(var(--mb-col-w) * 2 + var(--mb-col-gap));
+}
+
+.mb-measure .mb-span {
+  margin-bottom: 0;
+}
+
+/* The headline's own bottom margin is counted by the page-maker */
+.mb-measure-headline .mb-headline {
+  margin-bottom: 0;
+}
+
+/* ── The page turn ───────────────────────────────────────────────────── */
+
+.mb-turn {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+
+.mb-turn-still,
+.mb-leaf {
+  position: absolute;
+  top: 0;
+  width: var(--mb-pw);
+  height: var(--mb-ph);
+}
+
+.mb-turn-forward .mb-turn-still,
+.mb-turn-back .mb-leaf {
+  left: 0;
+}
+
+.mb-turn-back .mb-turn-still,
+.mb-turn-forward .mb-leaf {
+  left: var(--mb-pw);
+}
+
+/* Copies sit at their layer's corner, whichever side the page came from */
+.mb-turn .mb-page-copy {
+  left: 0;
+}
+
+.mb-leaf {
+  transform-style: preserve-3d;
+  animation: 800ms cubic-bezier(0.45, 0.05, 0.25, 1) both;
+}
+
+.mb-turn-forward .mb-leaf {
+  transform-origin: left center;
+  animation-name: mb-turn-forward;
+}
+
+.mb-turn-back .mb-leaf {
+  transform-origin: right center;
+  animation-name: mb-turn-back;
+}
+
+.mb-leaf-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.mb-leaf-back {
+  transform: rotateY(180deg);
+}
+
+/* The paper's curve: each face darkens toward the spine mid-turn */
+.mb-leaf-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  animation: mb-face-shade 800ms ease-in-out both;
+}
+
+.mb-turn-forward .mb-leaf-front::after,
+.mb-turn-back .mb-leaf-back::after {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.4),
+    rgba(0, 0, 0, 0) 60%
+  );
+}
+
+.mb-turn-forward .mb-leaf-back::after,
+.mb-turn-back .mb-leaf-front::after {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.4),
+    rgba(0, 0, 0, 0) 60%
+  );
+}
+
+@keyframes mb-turn-forward {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes mb-turn-back {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes mb-face-shade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
