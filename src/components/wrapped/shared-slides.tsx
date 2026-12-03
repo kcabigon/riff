@@ -4,7 +4,7 @@
 // so it doesn't care whose year it is. A maker returns null (or no slides)
 // when there's too little to show. Each Wrapped decides its own order.
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { WrappedLine, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
 import Image from "next/image";
 import RiffMark from "@/components/shared/RiffMark";
@@ -56,11 +56,39 @@ export function librarySlide({
 // Words written, counting up
 export function wordsSlide({
   words,
+  pieces,
   sound,
 }: {
   words: number;
+  pieces: WrappedPiece[]; // every piece, for the average and the longest
   sound: SlideSound;
 }): SlideDef {
+  // The main count lands first (350ms + 1600ms), then these two
+  const average = pieces.length ? Math.round(words / pieces.length) : 0;
+  const longest = pieces.reduce<WrappedPiece | null>(
+    (best, p) => (!best || p.wordCount > best.wordCount ? p : best),
+    null
+  );
+  const figure = (
+    value: number,
+    label: ReactNode,
+    delayMs: number,
+    d: number
+  ) => (
+    <div className="wr-rise" style={{ ...delay(d), minWidth: 0 }}>
+      <div
+        style={{
+          fontFamily: "var(--font-dm-sans)",
+          fontWeight: 700,
+          fontSize: "28px",
+          lineHeight: 1.1,
+        }}
+      >
+        <CountUp value={value} sound={sound} delayMs={delayMs} duration={900} />
+      </div>
+      <Small color={MUTED}>{label}</Small>
+    </div>
+  );
   return {
     key: "words",
     energy: 0.85,
@@ -71,6 +99,28 @@ export function wordsSlide({
           <CountUp value={words} sound={sound} />
         </Big>
         <Caption d={300}>words written</Caption>
+        {pieces.length >= 2 && longest && (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 24,
+              marginTop: 32,
+              paddingTop: 20,
+              borderTop: `1px solid ${RULE}`,
+            }}
+          >
+            {figure(average, "words per piece, on average", 2100, 1800)}
+            {figure(
+              longest.wordCount,
+              <>
+                in the longest, <em>{longest.title}</em>
+              </>,
+              2400,
+              2100
+            )}
+          </div>
+        )}
       </>
     ),
   };

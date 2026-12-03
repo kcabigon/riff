@@ -177,7 +177,7 @@ export function buildSlides(
 
   // 5. Words written, opening the writing half (comments get their own
   // slide once the reading starts)
-  slides.push(wordsSlide({ words: w.totals.words, sound }));
+  slides.push(wordsSlide({ words: w.totals.words, pieces: w.pieces, sound }));
 
   // 6. The words you all used most: right after the word count, the words
   // themselves
