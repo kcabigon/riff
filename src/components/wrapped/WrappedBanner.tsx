@@ -120,8 +120,9 @@ export default function WrappedBanner({
             style={{
               objectFit: "cover",
               // A 4:5 cover in a 3:1 card shows a thin band of it: take it a
-              // little above the middle, where faces and subjects usually sit
-              objectPosition: "50% 35%",
+              // touch above the middle, where faces and subjects usually sit, with
+              // the center still in view
+              objectPosition: "50% 40%",
               animationDuration: "900ms",
             }}
           />
