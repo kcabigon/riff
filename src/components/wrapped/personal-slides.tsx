@@ -640,7 +640,7 @@ export function buildPersonalSlides(
       content: (
         <>
           <Tag text="Most discussed" accent={ACCENTS.pink} />
-          <Big size="large">Your most talked-about piece</Big>
+          <Big size="large">You sparked conversations</Big>
           <div
             style={{
               display: "flex",
