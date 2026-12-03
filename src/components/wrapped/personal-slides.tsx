@@ -300,6 +300,19 @@ export function buildPersonalSlides(
       content: (
         <>
           <Tag text="Deadlines" accent={deadline.accent} />
+          <h2
+            className="wr-rise"
+            style={{
+              ...delay(100),
+              margin: "0 0 24px",
+              fontFamily: "var(--font-dm-serif-text)",
+              fontWeight: 400,
+              fontSize: "28px",
+              lineHeight: 1.2,
+            }}
+          >
+            When did you hit submit?
+          </h2>
           {/* All four, earliest to latest, so you can see where you land:
               yours big and in its color, the rest small and dimmed */}
           <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
