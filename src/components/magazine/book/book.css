@@ -133,9 +133,10 @@ html:has(.mb-root) {
 }
 
 /* While a page turns, the old page on the side it lands on is drawn by the
-   turn; the new one underneath waits */
-.mb-turning-forward .mb-page.mb-left.mb-on,
-.mb-turning-back .mb-page.mb-right.mb-on {
+   turn; the new one underneath waits. (Not the turn's own copy of the new
+   page, which rides in on the back of the turning page.) */
+.mb-turning-forward .mb-page.mb-left.mb-on:not(.mb-page-copy),
+.mb-turning-back .mb-page.mb-right.mb-on:not(.mb-page-copy) {
   visibility: hidden;
 }
 
