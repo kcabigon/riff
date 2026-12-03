@@ -401,40 +401,118 @@ export function buildPersonalSlides(
     });
   }
 
-  // 11. What you left on other people's pieces
-  if (w.responded.comments + w.responded.reactions > 0) {
+  // 11. Who you showed up for: everyone whose pieces you commented on, and
+  // the one you showed up for most
+  const r = w.responded;
+  if (r.comments + r.reactions > 0) {
+    const [most] = r.writers;
+    const lead = r.comments > 0 ? r.comments : r.reactions;
     slides.push({
-      key: "responded",
+      key: "showed-up",
       energy: 0.85,
       content: (
         <>
-          <Tag text="You responded" accent={ACCENTS.yellow} />
+          <Tag text="You showed up for" accent={ACCENTS.yellow} />
           <Big color={accentText(ACCENTS.yellow)} d={150}>
-            <CountUp value={w.responded.comments} sound={sound} />
+            <CountUp value={lead} sound={sound} />
           </Big>
           <Caption d={300}>
-            {w.responded.comments === 1 ? "comment" : "comments"} on other
-            people&apos;s pieces
-            {w.responded.reactions > 0 &&
-              `, plus ${plural(w.responded.reactions, "reaction")}`}
+            {r.comments > 0
+              ? lead === 1
+                ? "comment"
+                : "comments"
+              : lead === 1
+                ? "reaction"
+                : "reactions"}{" "}
+            on {plural(r.pieces, "piece")} by{" "}
+            {plural(r.writers.length, "writer")}
+            {r.comments > 0 &&
+              r.reactions > 0 &&
+              `, plus ${plural(r.reactions, "reaction")}`}
             .
           </Caption>
-          {w.responded.topReaction && (
-            <div className="wr-rise" style={{ ...delay(900), marginTop: 32 }}>
-              <Small bold color={MUTED}>
-                YOUR GO-TO REACTION
-              </Small>
-              <div style={{ fontSize: "48px", lineHeight: 1.2, marginTop: 8 }}>
-                {w.responded.topReaction}
+          <div className="wr-rise" style={{ ...delay(550), marginTop: 24 }}>
+            <AvatarStack
+              users={r.writers.map((x) => avatarUserOf(person(x.personId)))}
+              size={40}
+              borderColor={WHITE}
+              style={{ flexWrap: "wrap", rowGap: 6 }}
+            />
+          </div>
+          {most && r.writers.length > 1 && (
+            <div
+              className="wr-rise"
+              style={{
+                ...delay(900),
+                marginTop: 32,
+                display: "flex",
+                alignItems: "center",
+                gap: 16,
+              }}
+            >
+              <PersonAvatar
+                person={person(most.personId)}
+                size={64}
+                ring={ACCENTS.yellow}
+              />
+              <div>
+                <Small bold color={MUTED}>
+                  MOST OF ALL FOR
+                </Small>
+                <div
+                  style={{
+                    fontFamily: "var(--font-dm-serif-text)",
+                    fontSize: "32px",
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {name(most.personId)}
+                </div>
+                <Small color={MUTED}>{plural(most.count, "response")}</Small>
               </div>
             </div>
+          )}
+          {r.topReaction && (
+            <p
+              className="wr-fade"
+              style={{ ...delay(1300), margin: "32px 0 0" }}
+            >
+              <Small color={MUTED}>Your go-to reaction: {r.topReaction}</Small>
+            </p>
           )}
         </>
       ),
     });
   }
 
-  // 12. Who read you: the people who responded to your writing most
+  // 12. In your words: a few of the comments you left
+  if (r.samples.length > 0) {
+    slides.push({
+      key: "your-words",
+      energy: 0.5,
+      mood: "quiet",
+      content: (
+        <>
+          <Tag text="In your words" accent={ACCENTS.pink} />
+          {r.samples.map((c, i) => (
+            <Quote
+              key={c.text}
+              text={c.text}
+              accent={ACCENTS.pink}
+              d={300 + i * 450}
+              style={{ marginTop: i === 0 ? 8 : 28 }}
+            >
+              on {c.pieceTitle} by {name(c.pieceAuthorId)}
+              {c.replies > 0 &&
+                ` · drew ${plural(c.replies, "reply", "replies")}`}
+            </Quote>
+          ))}
+        </>
+      ),
+    });
+  }
+
+  // 13. Who read you: the people who responded to your writing most
   if (w.readers.length > 0) {
     const [first, ...rest] = w.readers;
     slides.push({
@@ -467,7 +545,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 13. Your most discussed piece: its cover, everyone who responded, and
+  // 14. Your most discussed piece: its cover, everyone who responded, and
   // the comment that started the biggest conversation
   if (w.mostDiscussed) {
     const p = w.mostDiscussed;
@@ -550,10 +628,10 @@ export function buildPersonalSlides(
     });
   }
 
-  // 14. Lines of the Year: your three most responded-to passages
+  // 15. Lines of the Year: your three most responded-to passages
   slides.push(...lineSlides({ lines: w.lines, person, name }));
 
-  // 15. Summary: your year on one card, saveable as an image
+  // 16. Summary: your year on one card, saveable as an image
   slides.push(
     summarySlide({
       fileName: imageFileName(w.me.name, w.year),
@@ -582,7 +660,7 @@ export function buildPersonalSlides(
     })
   );
 
-  // 16. Close
+  // 17. Close
   slides.push({
     key: "close",
     energy: 0.85,

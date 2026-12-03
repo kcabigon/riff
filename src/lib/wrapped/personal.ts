@@ -91,6 +91,17 @@ export interface PersonalWrapped {
     comments: number;
     reactions: number;
     topReaction: string | null; // the emoji they used most
+    pieces: number; // different pieces they responded to
+    // The writers they responded to, most first, with how often
+    writers: { personId: string; count: number }[];
+    // A few of their comments: sentence-sized, from different pieces,
+    // conversation starters first
+    samples: {
+      text: string;
+      pieceTitle: string;
+      pieceAuthorId: string;
+      replies: number;
+    }[];
   };
   // Who responded to their writing most, with comments and reactions
   readers: { personId: string; count: number }[];
@@ -344,7 +355,12 @@ export async function getPersonalWrapped(
           createdAt: { gte: yearStart, lt: yearEnd },
           piece: { authorId: { not: userId } },
         },
-        select: { content: true },
+        select: {
+          content: true,
+          pieceId: true,
+          piece: { select: { title: true, author: { select: USER_SELECT } } },
+          _count: { select: { replies: true } },
+        },
       }),
       prisma.riff.findMany({
         where: {
@@ -394,13 +410,51 @@ export async function getPersonalWrapped(
 
   // What they left
   const myEmoji = new Map<string, number>();
+  const writerCounts = new Map<string, number>();
+  const respondedPieces = new Set<string>();
+  const written: {
+    text: string;
+    pieceId: string;
+    pieceTitle: string;
+    pieceAuthorId: string;
+    replies: number;
+  }[] = [];
   let leftCommentCount = 0;
   let leftReactionCount = 0;
   for (const c of leftComments) {
+    const writer = c.piece.author;
+    people[writer.id] ??= toWrappedPerson(writer);
+    bump(writerCounts, writer.id);
+    respondedPieces.add(c.pieceId);
     if (isReaction(c.content)) {
       leftReactionCount++;
       bump(myEmoji, c.content.trim());
-    } else leftCommentCount++;
+      continue;
+    }
+    leftCommentCount++;
+    written.push({
+      text: readComment(c.content).text,
+      pieceId: c.pieceId,
+      pieceTitle: c.piece.title || "Untitled",
+      pieceAuthorId: writer.id,
+      replies: c._count.replies,
+    });
+  }
+  // Up to three of their comments: sentence-sized, the ones that started a
+  // conversation first (then longer), from different pieces where possible
+  const candidates = written
+    .filter((c) => c.text.length >= 20 && c.text.length <= 160)
+    .sort((a, b) => b.replies - a.replies || b.text.length - a.text.length);
+  const samples: typeof written = [];
+  const samplePieces = new Set<string>();
+  for (const differentPieces of [true, false]) {
+    for (const c of candidates) {
+      if (samples.length === 3) break;
+      if (samples.includes(c)) continue;
+      if (differentPieces && samplePieces.has(c.pieceId)) continue;
+      samples.push(c);
+      samplePieces.add(c.pieceId);
+    }
   }
   const topReaction =
     [...myEmoji.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
@@ -496,6 +550,14 @@ export async function getPersonalWrapped(
       comments: leftCommentCount,
       reactions: leftReactionCount,
       topReaction,
+      pieces: respondedPieces.size,
+      writers: topCounts(writerCounts, Infinity),
+      samples: samples.map((c) => ({
+        text: c.text,
+        pieceTitle: c.pieceTitle,
+        pieceAuthorId: c.pieceAuthorId,
+        replies: c.replies,
+      })),
     },
     readers: topCounts(readerCounts, 3),
     responsesReceived: receivedComments.length,
