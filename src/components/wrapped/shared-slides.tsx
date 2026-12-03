@@ -13,6 +13,7 @@ import type {
 } from "@/lib/wrapped";
 import Image from "next/image";
 import RiffMark from "@/components/shared/RiffMark";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { FittedPassage } from "./passage";
 import SavableCard from "./SavableCard";
 import {
@@ -256,77 +257,107 @@ export function soundtrackSlide({
       <>
         <Tag text="The soundtrack" accent={ACCENTS.green} />
         <Big size="large">{title}</Big>
-        {/* A wall of album covers, two across on phones and three on
-            wider screens, each with its song and piece underneath */}
-        <ol
-          style={{
-            listStyle: "none",
-            padding: 0,
-            margin: "32px 0 0",
-            display: "grid",
-            // 120px covers: two across on phones (three rows of two), three
-            // on wider screens (two rows of three)
-            gridTemplateColumns: "repeat(auto-fill, 120px)",
-            gap: "16px 20px",
-          }}
-        >
-          {tracks.map((track, i) => (
-            <li
-              key={track.id}
-              className="wr-rise"
-              style={{ ...delay(300 + i * 120), minWidth: 0 }}
-            >
-              <div
-                style={{
-                  position: "relative",
-                  aspectRatio: "1 / 1",
-                  border: `2px solid ${WHITE}`,
-                  boxShadow: `6px 6px 0 0 ${ACCENTS.green}`,
-                  background: "#000000",
-                }}
-              >
-                {track.coverUrl && (
-                  <Image
-                    src={track.coverUrl}
-                    alt=""
-                    fill
-                    sizes="120px"
-                    style={{ objectFit: "cover" }}
-                  />
-                )}
-              </div>
-              <div
-                style={{
-                  marginTop: 10,
-                  fontFamily: "var(--font-dm-serif-text)",
-                  fontSize: "18px",
-                  lineHeight: 1.2,
-                  // One line, then an ellipsis, so two rows fit on a phone
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {track.title}
-              </div>
-              <div
-                style={{
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                <Small color={MUTED}>
-                  from <em>{track.pieceTitle}</em>
-                  {name && ` by ${name(track.authorId)}`}
-                </Small>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <SoundtrackGrid tracks={tracks} name={name} />
       </>
     ),
   };
+}
+
+// Screen height the Soundtrack slide keeps for everything but the covers:
+// the story's padding (152px) and the tag and one-line heading (~150px)
+const SOUNDTRACK_RESERVED = 300;
+// Each song's text under its cover: a gap, up to two lines of title and the
+// "from" line
+const SOUNDTRACK_TEXT = 72;
+const SOUNDTRACK_ROW_GAP = 16;
+const SOUNDTRACK_COLUMN_GAP = 20;
+const SOUNDTRACK_MAX_COVER = 200;
+
+// The covers as a grid sized to fit the screen: as big as the width allows,
+// shrinking when there are more rows to fit in the height. Phones show two
+// across for up to four songs and three across for five or six (bigger
+// covers than three rows of two); wider screens always three across.
+function SoundtrackGrid({
+  tracks,
+  name,
+}: {
+  tracks: WrappedTrack[];
+  name?: (id: string) => string;
+}) {
+  const phone = useMediaQuery("(max-width: 480px)");
+  // Never more columns than songs, so one or two songs get bigger covers
+  const columns = Math.min(phone && tracks.length <= 4 ? 2 : 3, tracks.length);
+  const rows = Math.ceil(tracks.length / columns);
+  const byWidth = `calc((100% - ${(columns - 1) * SOUNDTRACK_COLUMN_GAP}px) / ${columns})`;
+  const byHeight = `calc((100dvh - ${SOUNDTRACK_RESERVED + rows * SOUNDTRACK_TEXT + (rows - 1) * SOUNDTRACK_ROW_GAP}px) / ${rows})`;
+  const cover = `min(${byWidth}, ${byHeight}, ${SOUNDTRACK_MAX_COVER}px)`;
+  return (
+    <ol
+      style={{
+        listStyle: "none",
+        padding: 0,
+        margin: "32px 0 0",
+        display: "grid",
+        gridTemplateColumns: `repeat(${columns}, ${cover})`,
+        gap: `${SOUNDTRACK_ROW_GAP}px ${SOUNDTRACK_COLUMN_GAP}px`,
+      }}
+    >
+      {tracks.map((track, i) => (
+        <li
+          key={track.id}
+          className="wr-rise"
+          style={{ ...delay(300 + i * 120), minWidth: 0 }}
+        >
+          <div
+            style={{
+              position: "relative",
+              aspectRatio: "1 / 1",
+              border: `2px solid ${WHITE}`,
+              boxShadow: `6px 6px 0 0 ${ACCENTS.green}`,
+              background: "#000000",
+            }}
+          >
+            {track.coverUrl && (
+              <Image
+                src={track.coverUrl}
+                alt=""
+                fill
+                sizes="200px"
+                style={{ objectFit: "cover" }}
+              />
+            )}
+          </div>
+          <div
+            style={{
+              marginTop: 10,
+              fontFamily: "var(--font-dm-serif-text)",
+              fontSize: "18px",
+              lineHeight: 1.2,
+              // Up to two lines, then an ellipsis
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {track.title}
+          </div>
+          <div
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <Small color={MUTED}>
+              from <em>{track.pieceTitle}</em>
+              {name && ` by ${name(track.authorId)}`}
+            </Small>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 // Lines of the Year: one slide per line, each over its own piece's cover
