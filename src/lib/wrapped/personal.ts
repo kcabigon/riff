@@ -143,13 +143,11 @@ function myRiffPiecesWhere(userId: string, year: number) {
   };
 }
 function myPublishedWhere(userId: string, year: number) {
-  const inYear = { gte: pacificNewYear(year), lt: pacificNewYear(year + 1) };
+  // By the publish date the writer gave it, which can be edited: a piece
+  // dated into this year counts here, one dated to another year counts there
   return {
     authorId: userId,
-    publishedAt: inYear,
-    // Started that year too: the publish date can be edited, so an old piece
-    // re-dated into this year doesn't count as this year's writing
-    createdAt: inYear,
+    publishedAt: { gte: pacificNewYear(year), lt: pacificNewYear(year + 1) },
   };
 }
 
