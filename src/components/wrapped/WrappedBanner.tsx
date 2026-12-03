@@ -27,12 +27,12 @@ export default function WrappedBanner({
   openings,
 }: {
   href: string; // the story's page
-  title: string; // the club's name, or "Your year"
+  title: string; // the club's name, or "By Jarric"
   bannerImage: string | null;
   covers: string[];
   year: number;
-  // Your own card: the title in handwriting, and the opening lines of your
-  // pieces writing themselves out under it, each over its piece's cover
+  // Your own card: the opening lines of your pieces writing themselves out
+  // under the title, each over its piece's cover
   openings?: { text: string; cover: string | null }[];
 }) {
   const personal = openings !== undefined;
@@ -122,7 +122,16 @@ export default function WrappedBanner({
           background: "rgba(0,0,0,0.6)",
         }}
       />
-      <div style={{ position: "absolute", left: 24, right: 24, bottom: 24 }}>
+      {/* Club cards sit their name at the bottom; your own card starts at the
+          top, so its lines type downward without pushing the title around */}
+      <div
+        style={{
+          position: "absolute",
+          left: 24,
+          right: 24,
+          ...(personal ? { top: 24 } : { bottom: 24 }),
+        }}
+      >
         <Tagline
           text={`${year} WRAPPED`}
           color="#00FF66"
@@ -134,25 +143,14 @@ export default function WrappedBanner({
           heightPadding={9}
         />
         <h2
-          style={
-            personal
-              ? {
-                  fontFamily: "var(--font-over-the-rainbow)",
-                  fontWeight: 400,
-                  fontSize: "44px",
-                  lineHeight: 1.1,
-                  color: "#FFFFFF",
-                  margin: "10px 0 0",
-                }
-              : {
-                  fontFamily: "var(--font-dm-serif-text)",
-                  fontWeight: 400,
-                  fontSize: "32px",
-                  lineHeight: 1.2,
-                  color: "#FFFFFF",
-                  margin: "8px 0 0",
-                }
-          }
+          style={{
+            fontFamily: "var(--font-dm-serif-text)",
+            fontWeight: 400,
+            fontSize: "32px",
+            lineHeight: 1.2,
+            color: "#FFFFFF",
+            margin: "8px 0 0",
+          }}
         >
           {title}
         </h2>

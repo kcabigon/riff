@@ -625,6 +625,7 @@ export async function personalWrappedCard(
   now: Date = new Date()
 ): Promise<{
   year: number;
+  firstName: string; // for the card's "By …"
   covers: string[];
   // Each piece's opening line, with its cover to show behind it
   openings: { text: string; cover: string | null }[];
@@ -632,7 +633,8 @@ export async function personalWrappedCard(
   const year = wrappedYearFor(now);
   if (year === null) return null;
   const select = { id: true, coverImage: true, currentContent: true } as const;
-  const [riffPieces, published] = await Promise.all([
+  const [me, riffPieces, published] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: USER_SELECT }),
     prisma.pieceRiff.findMany({
       where: myRiffPiecesWhere(userId, year),
       select: { piece: { select } },
@@ -647,12 +649,13 @@ export async function personalWrappedCard(
   const byId = new Map<string, (typeof published)[0]>();
   riffPieces.forEach(({ piece }) => byId.set(piece.id, piece));
   published.forEach((p) => byId.set(p.id, p));
-  if (byId.size < PERSONAL_MIN_PIECES) return null;
+  if (!me || byId.size < PERSONAL_MIN_PIECES) return null;
   const pieces = [...byId.values()];
   const covers = pieces.map((p) => p.coverImage).filter(Boolean) as string[];
   const inline = pieces.flatMap((p) => extractAllImages(p.currentContent));
   return {
     year,
+    firstName: toWrappedPerson(me).name,
     covers: [...new Set([...covers, ...inline])].slice(0, CARD_COVERS),
     openings: pieces.flatMap((p) => {
       const text = openingOf(p.currentContent);
@@ -664,13 +667,22 @@ export async function personalWrappedCard(
 // The longest an opening line on the Home card gets (about two lines)
 const OPENING_MAX = 90;
 
-// A piece's opening: its first sentence, or as much of its first paragraph
-// as fits. Null for a piece with no text.
+// An opening needs this many words, so headings like "Chapter 1" or "Intro"
+// are skipped for the writing under them
+const OPENING_MIN_WORDS = 4;
+const wordCount = (text: string) => text.split(" ").filter(Boolean).length;
+
+// A piece's opening: the first sentence of its first real paragraph (one
+// with a few words), or as much of that paragraph as fits when its first
+// sentence is very short. Null for a piece with no such paragraph.
 function openingOf(html: string): string | null {
   const first = paragraphsOf(html)
     .map((p) => p.text.replace(/\s+/g, " ").trim())
-    .find((t) => t.length > 0);
+    .find((t) => wordCount(t) >= OPENING_MIN_WORDS);
   if (!first) return null;
   const sentence = first.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? first;
-  return clip(sentence, OPENING_MAX);
+  return clip(
+    wordCount(sentence) >= OPENING_MIN_WORDS ? sentence : first,
+    OPENING_MAX
+  );
 }
