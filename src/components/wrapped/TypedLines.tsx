@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import RiffMark from "@/components/shared/RiffMark";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
@@ -32,7 +32,9 @@ export default function TypedLines({
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(0);
   const [phase, setPhase] = useState<Phase>("typing");
-  const line = lines[index] ?? "";
+  // By character, not by UTF-16 unit, so an emoji never shows half-typed
+  const current = lines[index] ?? "";
+  const line = useMemo(() => Array.from(current), [current]);
 
   useEffect(() => {
     if (reduced || lines.length === 0) return;
@@ -74,7 +76,7 @@ export default function TypedLines({
   }, [reduced, lines.length, line, shown, phase, index, onLine]);
 
   if (lines.length === 0) return null;
-  const text = reduced ? lines[0] : line.slice(0, shown);
+  const text = reduced ? lines[0] : line.slice(0, shown).join("");
 
   return (
     <p aria-hidden="true" className="wr-typed" style={{ margin: 0, ...style }}>

@@ -164,7 +164,6 @@ interface MyRiffsClientProps {
   personalWrapped: {
     year: number;
     firstName: string;
-    covers: string[];
     openings: { text: string; cover: string | null }[];
   } | null;
 }
@@ -849,7 +848,7 @@ export default function MyRiffsClient({
                     href="/wrapped"
                     title={`By ${personalWrapped.firstName}`}
                     bannerImage={null}
-                    covers={personalWrapped.covers}
+                    covers={[]}
                     year={personalWrapped.year}
                     openings={personalWrapped.openings}
                   />

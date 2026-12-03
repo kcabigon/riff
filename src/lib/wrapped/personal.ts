@@ -7,7 +7,6 @@
 import { prisma } from "@/lib/prisma";
 import { isReaction } from "@/lib/reactions";
 import { readComment } from "@/lib/comment-mentions";
-import { extractAllImages } from "@/lib/extract-first-image";
 import { pacificNewYear, wrappedRiffWhere, wrappedYearFor } from "./season";
 import { clip, paragraphsOf, topWordsOf } from "./text";
 import {
@@ -33,8 +32,6 @@ import {
 const PERSONAL_MIN_PIECES = 3;
 // The images the mosaic and the intro wall cycle through
 const MAX_MOSAIC_IMAGES = 150;
-// The most covers the Home card cycles through
-const CARD_COVERS = 60;
 // Lines of the Year in a personal Wrapped, each from a different piece
 const PERSONAL_LINES = 3;
 
@@ -146,9 +143,13 @@ function myRiffPiecesWhere(userId: string, year: number) {
   };
 }
 function myPublishedWhere(userId: string, year: number) {
+  const inYear = { gte: pacificNewYear(year), lt: pacificNewYear(year + 1) };
   return {
     authorId: userId,
-    publishedAt: { gte: pacificNewYear(year), lt: pacificNewYear(year + 1) },
+    publishedAt: inYear,
+    // Started that year too: the publish date can be edited, so an old piece
+    // re-dated into this year doesn't count as this year's writing
+    createdAt: inYear,
   };
 }
 
@@ -225,7 +226,8 @@ export async function getPersonalWrapped(
     ]);
   if (!me) return null;
 
-  // Their pieces, once each: riff pieces in deadline order, then published
+  // Their pieces, once each, oldest first (by when they were turned in or
+  // published)
   const pieceById = new Map<string, WrappedPiece>();
   const htmlById = new Map<string, string>();
   const addPiece = (p: (typeof published)[0]) => {
@@ -242,11 +244,9 @@ export async function getPersonalWrapped(
   };
   riffEntries.forEach((e) => addPiece(e.piece));
   published.forEach(addPiece);
-  const pieces = [...pieceById.values()];
-  if (pieces.length < PERSONAL_MIN_PIECES) return null;
 
-  // How long each piece took: from starting the draft to the first time it
-  // was turned in (or published, for a piece outside any riff)
+  // When each piece was finished: the first time it was turned in, or its
+  // publish date for a piece outside any riff
   const startedAt = new Map<string, Date>();
   const finishedAt = new Map<string, Date>();
   const finish = (id: string, at: Date | null) => {
@@ -262,17 +262,28 @@ export async function getPersonalWrapped(
     startedAt.set(p.id, p.createdAt);
     finish(p.id, p.publishedAt);
   });
+  const finishTime = (id: string) => finishedAt.get(id)?.getTime() ?? 0;
+  const pieces = [...pieceById.values()].sort(
+    (a, b) => finishTime(a.id) - finishTime(b.id)
+  );
+  if (pieces.length < PERSONAL_MIN_PIECES) return null;
+
+  // How long each piece took, from starting the draft to finishing it. A
+  // publish date edited to before the draft was started says nothing about
+  // how long it took, so that piece isn't timed.
   const timed = pieces
-    .filter((p) => finishedAt.has(p.id) && startedAt.has(p.id))
+    .filter(
+      (p) =>
+        finishedAt.has(p.id) &&
+        startedAt.has(p.id) &&
+        finishedAt.get(p.id)! >= startedAt.get(p.id)!
+    )
     .map((p) => ({
       pieceId: p.id,
       title: p.title,
-      minutes: Math.max(
-        0,
-        Math.round(
-          (finishedAt.get(p.id)!.getTime() - startedAt.get(p.id)!.getTime()) /
-            60000
-        )
+      minutes: Math.round(
+        (finishedAt.get(p.id)!.getTime() - startedAt.get(p.id)!.getTime()) /
+          60000
       ),
     }))
     .sort((a, b) => a.minutes - b.minutes);
@@ -333,9 +344,10 @@ export async function getPersonalWrapped(
 
   const [receivedComments, leftComments, readableRiffs, reads] =
     await Promise.all([
-      // Responses to their pieces, by anyone else
+      // Every comment on their pieces, theirs included (their replies count
+      // in a thread's replies); readers and responders are everyone else
       prisma.comment.findMany({
-        where: { pieceId: { in: pieceIds }, authorId: { not: userId } },
+        where: { pieceId: { in: pieceIds } },
         select: {
           id: true,
           content: true,
@@ -400,7 +412,8 @@ export async function getPersonalWrapped(
   const people: Record<string, WrappedPerson> = {
     [me.id]: toWrappedPerson(me),
   };
-  receivedComments.forEach((c) => {
+  const fromOthers = receivedComments.filter((c) => c.authorId !== userId);
+  fromOthers.forEach((c) => {
     people[c.author.id] ??= toWrappedPerson(c.author);
   });
 
@@ -493,9 +506,11 @@ export async function getPersonalWrapped(
   >();
   for (const c of receivedComments) {
     const reaction = isReaction(c.content);
-    bump(readerCounts, c.authorId);
+    // Counted for everyone, as Club Wrapped counts them
     bump(reaction ? pieceReactions : pieceComments, c.pieceId);
     if (c.parentId) bump(replyCounts, c.parentId);
+    if (c.authorId === userId) continue;
+    bump(readerCounts, c.authorId);
     const responders = pieceResponders.get(c.pieceId) ?? new Set<string>();
     responders.add(c.authorId);
     pieceResponders.set(c.pieceId, responders);
@@ -577,7 +592,7 @@ export async function getPersonalWrapped(
       })),
     },
     readers: topCounts(readerCounts, 3),
-    responsesReceived: receivedComments.length,
+    responsesReceived: fromOthers.length,
     mostDiscussed: discussed,
     lines,
     process,
@@ -590,46 +605,50 @@ export async function getPersonalWrapped(
   };
 }
 
-// Home's check: whether this person has a Wrapped right now, with the
-// images its card shows (covers first, then images inside their pieces, as
-// the story shows them). Light: their own pieces only.
+// Home's check: whether this person has a Wrapped right now, with each
+// piece's opening line and cover for its card. Light: their own pieces only,
+// read just for their openings.
 export async function personalWrappedCard(
   userId: string,
   now: Date = new Date()
 ): Promise<{
   year: number;
   firstName: string; // for the card's "By …"
-  covers: string[];
-  // Each piece's opening line, with its cover to show behind it
+  // Each piece's opening line, with its cover to show behind it, oldest first
   openings: { text: string; cover: string | null }[];
 } | null> {
   const year = wrappedYearFor(now);
   if (year === null) return null;
-  const select = { id: true, coverImage: true, currentContent: true } as const;
+  const select = {
+    id: true,
+    coverImage: true,
+    currentContent: true,
+    publishedAt: true,
+  } as const;
   const [me, riffPieces, published] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: USER_SELECT }),
     prisma.pieceRiff.findMany({
       where: myRiffPiecesWhere(userId, year),
-      select: { piece: { select } },
-      orderBy: { riff: { deadline: "asc" } },
+      select: { submittedAt: true, piece: { select } },
     }),
-    prisma.piece.findMany({
-      where: myPublishedWhere(userId, year),
-      select,
-      orderBy: { publishedAt: "asc" },
-    }),
+    prisma.piece.findMany({ where: myPublishedWhere(userId, year), select }),
   ]);
-  const byId = new Map<string, (typeof published)[0]>();
-  riffPieces.forEach(({ piece }) => byId.set(piece.id, piece));
-  published.forEach((p) => byId.set(p.id, p));
+  // Each piece once, at the first time it was finished
+  const byId = new Map<string, { piece: (typeof published)[0]; at: number }>();
+  const add = (piece: (typeof published)[0], at: Date | null) => {
+    const time = at?.getTime() ?? 0;
+    const was = byId.get(piece.id);
+    if (!was || time < was.at) byId.set(piece.id, { piece, at: time });
+  };
+  riffPieces.forEach((r) => add(r.piece, r.submittedAt));
+  published.forEach((p) => add(p, p.publishedAt));
   if (!me || byId.size < PERSONAL_MIN_PIECES) return null;
-  const pieces = [...byId.values()];
-  const covers = pieces.map((p) => p.coverImage).filter(Boolean) as string[];
-  const inline = pieces.flatMap((p) => extractAllImages(p.currentContent));
+  const pieces = [...byId.values()]
+    .sort((a, b) => a.at - b.at)
+    .map((e) => e.piece);
   return {
     year,
     firstName: toWrappedPerson(me).name,
-    covers: [...new Set([...covers, ...inline])].slice(0, CARD_COVERS),
     openings: pieces.flatMap((p) => {
       const text = openingOf(p.currentContent);
       return text ? [{ text, cover: p.coverImage }] : [];

@@ -334,8 +334,10 @@ export function createWrappedAudio(): WrappedAudio | null {
         // nobody hears
         fadeMaster(0, 0.25);
         window.setTimeout(() => {
-          if (!muted) return;
-          void ctx.suspend();
+          // Muted, or the story closed in the meantime (a closed context
+          // can't be suspended)
+          if (!muted || ctx.state === "closed") return;
+          ctx.suspend().catch(() => {});
           releaseSession?.();
           releaseSession = null;
         }, 300);

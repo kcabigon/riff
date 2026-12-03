@@ -80,15 +80,16 @@ const DIMMED = "rgba(255,255,255,0.4)";
 // Earliest to latest, as the slide lists them
 const DEADLINE_ORDER: DeadlineStyle[] = ["early", "ontime", "close", "late"];
 
-// A gap to the deadline in words: days (to one decimal) from a day up, hours
-// under that
+// A gap to the deadline in words: days (to one decimal) from a day up,
+// hours under that, and "under an hour" for the last hour
 function gapLabel(minutes: number): string {
   const abs = Math.abs(minutes);
   if (abs >= 24 * 60) {
     const days = Number((abs / (24 * 60)).toFixed(1));
     return `${days} ${days === 1 ? "day" : "days"}`;
   }
-  return plural(Math.max(1, Math.round(abs / 60)), "hour");
+  if (abs < 60) return "under an hour";
+  return plural(Math.round(abs / 60), "hour");
 }
 
 // How long a piece took, in words: under an hour, hours under two days,
@@ -266,7 +267,13 @@ export function buildPersonalSlides(
 
   // 9. Deadlines: your average gap to them, and what that makes you
   if (deadline && deadline.count >= MIN_DEADLINE_RIFFS) {
-    const sign = deadline.averageMinutes > 0 ? "+" : "−";
+    // No sign for a gap under an hour: it's about on time either way
+    const sign =
+      Math.abs(deadline.averageMinutes) < 60
+        ? ""
+        : deadline.averageMinutes > 0
+          ? "+"
+          : "−";
     slides.push({
       key: "deadlines",
       energy: 0.75,
