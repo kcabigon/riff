@@ -426,7 +426,9 @@ export function buildPersonalSlides(
   const r = w.responded;
   if (r.comments + r.reactions > 0) {
     const [most] = r.writers;
-    const lead = r.comments > 0 ? r.comments : r.reactions;
+    // Reactions count as comments here (in Riff a reaction is a comment
+    // that's an emoji), so it's one number
+    const lead = r.comments + r.reactions;
     slides.push({
       key: "showed-up",
       energy: 0.85,
@@ -437,19 +439,8 @@ export function buildPersonalSlides(
             <CountUp value={lead} sound={sound} />
           </Big>
           <Caption d={300}>
-            {r.comments > 0
-              ? lead === 1
-                ? "comment"
-                : "comments"
-              : lead === 1
-                ? "reaction"
-                : "reactions"}{" "}
-            on {plural(r.pieces, "piece")} by{" "}
-            {plural(r.writers.length, "writer")}
-            {r.comments > 0 &&
-              r.reactions > 0 &&
-              `, plus ${plural(r.reactions, "reaction")}`}
-            .
+            {lead === 1 ? "comment" : "comments"} on {plural(r.pieces, "piece")}{" "}
+            by {plural(r.writers.length, "writer")}.
           </Caption>
           <div className="wr-rise" style={{ ...delay(550), marginTop: 24 }}>
             <AvatarStack
@@ -669,7 +660,7 @@ export function buildPersonalSlides(
         { value: w.totals.images, one: "image" },
         { value: w.reading.read, one: "piece read", many: "pieces read" },
         {
-          value: w.responded.comments,
+          value: w.responded.comments + w.responded.reactions,
           one: "comment given",
           many: "comments given",
         },
