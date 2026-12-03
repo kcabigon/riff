@@ -20,9 +20,12 @@ type Phase = "typing" | "holding" | "erasing" | "between";
 // just sits there. Decorative: hidden from screen readers.
 export default function TypedLines({
   lines,
+  onLine,
   style,
 }: {
   lines: string[];
+  // Told which line is being written, as each one starts
+  onLine?: (index: number) => void;
   style?: React.CSSProperties;
 }) {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -60,13 +63,15 @@ export default function TypedLines({
     } else {
       wait = BETWEEN_MS;
       next = () => {
-        setIndex((i) => (i + 1) % lines.length);
+        const upcoming = (index + 1) % lines.length;
+        setIndex(upcoming);
+        onLine?.(upcoming);
         setPhase("typing");
       };
     }
     const timer = window.setTimeout(next, wait);
     return () => window.clearTimeout(timer);
-  }, [reduced, lines.length, line, shown, phase]);
+  }, [reduced, lines.length, line, shown, phase, index, onLine]);
 
   if (lines.length === 0) return null;
   const text = reduced ? lines[0] : line.slice(0, shown);

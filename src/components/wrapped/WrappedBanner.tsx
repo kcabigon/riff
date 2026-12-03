@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import Tagline from "@/components/Tagline";
@@ -31,12 +32,19 @@ export default function WrappedBanner({
   covers: string[];
   year: number;
   // Your own card: the title in handwriting, and the opening lines of your
-  // pieces writing themselves out under it
-  openings?: string[];
+  // pieces writing themselves out under it, each over its piece's cover
+  openings?: { text: string; cover: string | null }[];
 }) {
   const personal = openings !== undefined;
   const columns = useIsMobile() ? 4 : 8;
-  const useMosaic = covers.length >= MIN_COVERS;
+  // Your own card shows one cover at a time instead of the mosaic
+  const useMosaic = !personal && covers.length >= MIN_COVERS;
+  const [line, setLine] = useState(0);
+  const lineCover = openings?.[line]?.cover ?? null;
+  const openingTexts = useMemo(
+    () => (openings ?? []).map((o) => o.text),
+    [openings]
+  );
   // Two rows: 16 tiles on desktop, 8 on phones
   const slots = useTileSwap(useMosaic ? covers : NO_COVERS, columns * 2, 1500);
 
@@ -48,7 +56,8 @@ export default function WrappedBanner({
         position: "relative",
         display: "block",
         aspectRatio: useMosaic ? undefined : "3 / 1",
-        minHeight: useMosaic ? undefined : 160,
+        // Your own card needs room for the title and two typed lines
+        minHeight: useMosaic ? undefined : personal ? 220 : 160,
         overflow: "hidden",
         background: "#000000",
         border: "2px solid #000000",
@@ -80,6 +89,20 @@ export default function WrappedBanner({
             />
           ))}
         </div>
+      ) : personal ? (
+        // The cover of the piece whose opening is being written; each new
+        // one fades in over the last
+        lineCover && (
+          <Image
+            key={lineCover}
+            src={lineCover}
+            alt=""
+            fill
+            sizes="(max-width: 767px) 100vw, 680px"
+            className="wr-card-media wr-fade"
+            style={{ objectFit: "cover", animationDuration: "900ms" }}
+          />
+        )
       ) : (
         bannerImage && (
           <Image
@@ -135,7 +158,8 @@ export default function WrappedBanner({
         </h2>
         {personal && openings.length > 0 && (
           <TypedLines
-            lines={openings}
+            lines={openingTexts}
+            onLine={setLine}
             style={{
               marginTop: 8,
               // Room for two lines, so the card doesn't jump as they type

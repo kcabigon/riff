@@ -164,7 +164,7 @@ interface MyRiffsClientProps {
   personalWrapped: {
     year: number;
     covers: string[];
-    openings: string[];
+    openings: { text: string; cover: string | null }[];
   } | null;
 }
 

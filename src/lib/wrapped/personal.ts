@@ -623,7 +623,12 @@ export async function getPersonalWrapped(
 export async function personalWrappedCard(
   userId: string,
   now: Date = new Date()
-): Promise<{ year: number; covers: string[]; openings: string[] } | null> {
+): Promise<{
+  year: number;
+  covers: string[];
+  // Each piece's opening line, with its cover to show behind it
+  openings: { text: string; cover: string | null }[];
+} | null> {
   const year = wrappedYearFor(now);
   if (year === null) return null;
   const select = { id: true, coverImage: true, currentContent: true } as const;
@@ -649,9 +654,10 @@ export async function personalWrappedCard(
   return {
     year,
     covers: [...new Set([...covers, ...inline])].slice(0, CARD_COVERS),
-    openings: pieces
-      .map((p) => openingOf(p.currentContent))
-      .filter((line): line is string => line !== null),
+    openings: pieces.flatMap((p) => {
+      const text = openingOf(p.currentContent);
+      return text ? [{ text, cover: p.coverImage }] : [];
+    }),
   };
 }
 
