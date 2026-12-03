@@ -232,3 +232,19 @@
 .wr-card:hover .wr-card-media {
   transform: scale(1.04);
 }
+
+/* Typed lines (the personal Home card): the Riff mark's last stroke blinks
+   like a text cursor */
+.wr-typed .riff-mark-caret {
+  animation: wr-caret-blink 1.06s steps(1) infinite;
+}
+@keyframes wr-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-typed .riff-mark-caret {
+    animation: none;
+  }
+}
