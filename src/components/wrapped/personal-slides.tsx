@@ -418,7 +418,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 11. Who you showed up for: how many comments, on how many pieces, and
+  // 11. You love to riff: how many comments, on how many pieces, and
   // the faces of everyone whose pieces they were on
   const r = w.responded;
   if (r.comments + r.reactions > 0) {
@@ -430,7 +430,7 @@ export function buildPersonalSlides(
       energy: 0.85,
       content: (
         <>
-          <Tag text="You showed up for" accent={ACCENTS.yellow} />
+          <Tag text="You love to riff" accent={ACCENTS.yellow} />
           <Big color={accentText(ACCENTS.yellow)} d={150}>
             <CountUp value={lead} sound={sound} />
           </Big>
@@ -451,7 +451,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 12. The pieces you showed up for most: the top one as its cover, the
+  // 12. On repeat: the pieces you commented on most, the top one as its cover, the
   // next two as rows
   if (r.topPieces.length > 0) {
     const [first, ...rest] = r.topPieces;
@@ -460,8 +460,8 @@ export function buildPersonalSlides(
       energy: 0.75,
       content: (
         <>
-          <Tag text="You showed up for" accent={ACCENTS.yellow} />
-          <Big size="large">The pieces you kept coming back to</Big>
+          <Tag text="On repeat" accent={ACCENTS.yellow} />
+          <Big size="large">Your favorites</Big>
           <div
             style={{
               display: "flex",
@@ -561,7 +561,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 13. In your words: a few of the comments you left
+  // 13. Comments, in your words: a few of the comments you left
   if (r.samples.length > 0) {
     slides.push({
       key: "your-words",
@@ -569,7 +569,7 @@ export function buildPersonalSlides(
       mood: "quiet",
       content: (
         <>
-          <Tag text="In your words" accent={ACCENTS.pink} />
+          <Tag text="Comments, in your words" accent={ACCENTS.pink} />
           {r.samples.map((c, i) => (
             <Quote
               key={c.text}
@@ -588,7 +588,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 14. Who read you: the people who responded to your writing most
+  // 14. Your readers: the people who responded to your writing most
   if (w.readers.length > 0 && w.readers[0].count >= MIN_TOP_READER) {
     const [first, ...rest] = w.readers;
     slides.push({
@@ -596,7 +596,7 @@ export function buildPersonalSlides(
       energy: 0.8,
       content: (
         <>
-          <Tag text="Who read you" accent={ACCENTS.cyan} />
+          <Tag text="Your readers" accent={ACCENTS.cyan} />
           <HeroPerson
             person={person(first.personId)}
             accent={ACCENTS.cyan}
