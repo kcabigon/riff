@@ -4,14 +4,12 @@
 // writer's side. The building blocks are in kit.tsx and slides other
 // Wrappeds share are in shared-slides.tsx.
 
-import { type CSSProperties } from "react";
 import type { DeadlineStyle, PersonalWrapped } from "@/lib/wrapped";
 import {
   ACCENTS,
   accentText,
   Big,
   Caption,
-  CloseLinks,
   CountUp,
   HeroPerson,
   MUTED,
@@ -28,7 +26,14 @@ import {
   type SlideSound,
 } from "./kit";
 import {
+  closeSlide,
+  discussedSlide,
+  FeaturedPiece,
   imagesSlide,
+  introSlide,
+  PieceRows,
+  readingSlide,
+  riffsSlide,
   librarySlide,
   lineSlides,
   soundtrackSlide,
@@ -37,7 +42,7 @@ import {
   wordsSlide,
 } from "./shared-slides";
 import { imageFileName } from "./save-image";
-import { avatarUserOf, delay, RiffReel, WrappedPieceCard } from "./walls";
+import { avatarUserOf, delay } from "./walls";
 import AvatarStack from "@/components/shared/AvatarStack";
 
 // The name each way of meeting deadlines gets, and its color
@@ -123,52 +128,22 @@ export function buildPersonalSlides(
   // The story follows the life of a riff from your side: your prompts, your
   // writing, your deadlines, your reading, your responses, then what stuck.
 
-  // 1. Intro: your images tiled edge to edge
-  slides.push({
-    key: "intro",
-    wall: w.images.length >= 8 ? w.images : undefined,
-    energy: 0.1,
-    mood: "quiet",
-    dim: 0.62,
-    content: (
-      <>
-        <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
-        <Big>{w.me.name}</Big>
+  // 1. Intro: your images tiled edge to edge, your name and face
+  slides.push(
+    introSlide({
+      year: w.year,
+      title: w.me.name,
+      images: w.images,
+      children: (
         <div className="wr-pop" style={{ ...delay(550), marginTop: 32 }}>
           <PersonAvatar person={w.me} size={64} ring={ACCENTS.green} />
         </div>
-        <p
-          className="wr-fade"
-          style={{
-            ...delay(1000),
-            marginTop: 48,
-            fontFamily: "var(--font-dm-sans)",
-            fontWeight: 700,
-            fontSize: "12px",
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-          }}
-        >
-          <span className="wr-blink">Tap to begin · Sound on</span>
-        </p>
-      </>
-    ),
-  });
+      ),
+    })
+  );
 
   // 2. Your riffs, as their reveal cards
-  if (w.riffs.length > 0) {
-    slides.push({
-      key: "riffs",
-      energy: 0.45,
-      content: (
-        <>
-          <Tag text="Your riffs" accent={ACCENTS.cyan} />
-          <Big>{plural(w.totals.riffs, "riff")}</Big>
-          <RiffReel riffs={w.riffs} accent={ACCENTS.cyan} />
-        </>
-      ),
-    });
-  }
+  add(riffsSlide({ riffs: w.riffs, tag: "Your riffs" }));
 
   // 3–10. Your writing
   slides.push(librarySlide({ pieces: w.pieces, person }));
@@ -372,50 +347,13 @@ export function buildPersonalSlides(
 
   // 10. Reading: how much of what you could read, you did
   if (w.reading.possible >= MIN_READABLE) {
-    const pct = Math.round((w.reading.read / w.reading.possible) * 100);
-    slides.push({
-      key: "reading",
-      energy: 0.7,
-      content: (
-        <>
-          <Tag text="Reading" accent={ACCENTS.purple} />
-          <Big>
-            <CountUp
-              value={pct}
-              sound={sound}
-              duration={1200}
-              format={(n) => `${n}%`}
-            />
-          </Big>
-          <Caption d={250}>
-            You read {w.reading.read} of the{" "}
-            {plural(w.reading.possible, "piece")} you could.
-          </Caption>
-          <div
-            className="wr-rise"
-            style={{
-              ...delay(400),
-              marginTop: 32,
-              height: 24,
-              border: `2px solid ${WHITE}`,
-              position: "relative",
-            }}
-          >
-            <div
-              className="wr-fill"
-              style={{
-                position: "absolute",
-                top: 0,
-                bottom: 0,
-                left: 0,
-                right: `${100 - pct}%`,
-                background: ACCENTS.purple,
-              }}
-            />
-          </div>
-        </>
-      ),
-    });
+    slides.push(
+      readingSlide({
+        pct: Math.round((w.reading.read / w.reading.possible) * 100),
+        sound,
+        caption: `You read ${w.reading.read} of the ${plural(w.reading.possible, "piece")} you could.`,
+      })
+    );
   }
 
   // 11. Your comments: how many, on how many pieces, and
@@ -451,8 +389,8 @@ export function buildPersonalSlides(
     });
   }
 
-  // 12. The pieces you loved: the ones you commented on most, the top one as its cover, the
-  // next two as rows
+  // 12. The pieces you loved: the ones you commented on most, the top one as
+  // its cover, the next two as rows
   if (r.topPieces.length > 0) {
     const [first, ...rest] = r.topPieces;
     slides.push({
@@ -462,100 +400,23 @@ export function buildPersonalSlides(
         <>
           <Tag text="Your comments" accent={ACCENTS.yellow} />
           <Big size="large">The pieces you loved</Big>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 24,
-              alignItems: "flex-end",
-              marginTop: 32,
-            }}
-          >
-            <div
-              className="wr-drop"
-              style={
-                {
-                  ...delay(300),
-                  "--shadow": ACCENTS.yellow,
-                  width: "min(200px, 40%)",
-                  minWidth: 140,
-                  flexShrink: 0,
-                  boxShadow: `8px 8px 0 0 ${ACCENTS.yellow}`,
-                } as CSSProperties
-              }
-            >
-              <WrappedPieceCard
-                piece={first}
-                author={person(first.authorId)}
-                size="medium"
-              />
-            </div>
-            <div
-              className="wr-rise"
-              style={{ ...delay(650), flex: "1 1 160px", minWidth: 0 }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  lineHeight: 1.1,
-                  color: accentText(ACCENTS.yellow),
-                }}
-              >
-                {plural(first.count, "comment")}
-              </div>
-              <Small color={MUTED}>
-                from you on {name(first.authorId)}&apos;s piece
-              </Small>
-            </div>
-          </div>
-          {rest.length > 0 && (
-            <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
-              {rest.map((p, i) => (
-                <li
-                  key={p.id}
-                  className="wr-rise"
-                  style={{
-                    ...delay(1100 + i * 150),
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "12px 0",
-                    borderTop: `1px solid ${RULE}`,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 24,
-                      flexShrink: 0,
-                      fontFamily: "var(--font-dm-serif-text)",
-                      fontSize: "24px",
-                      lineHeight: 1,
-                    }}
-                  >
-                    {i + 2}
-                  </span>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div
-                      style={{
-                        fontFamily: "var(--font-dm-serif-text)",
-                        fontSize: "20px",
-                        lineHeight: 1.2,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {p.title}
-                    </div>
-                    <Small color={MUTED}>by {name(p.authorId)}</Small>
-                  </div>
-                  <Small color={MUTED}>{plural(p.count, "comment")}</Small>
-                </li>
-              ))}
-            </ol>
-          )}
+          <FeaturedPiece
+            piece={first}
+            author={person(first.authorId)}
+            accent={ACCENTS.yellow}
+            figure={plural(first.count, "comment")}
+            figureColor={accentText(ACCENTS.yellow)}
+            detail={`from you on ${name(first.authorId)}'s piece`}
+          />
+          <PieceRows
+            d={1100}
+            rows={rest.map((p) => ({
+              id: p.id,
+              title: p.title,
+              detail: `by ${name(p.authorId)}`,
+              side: <Small color={MUTED}>{plural(p.count, "comment")}</Small>,
+            }))}
+          />
         </>
       ),
     });
@@ -621,90 +482,19 @@ export function buildPersonalSlides(
     });
   }
 
-  // 15. Your most discussed piece: its cover, everyone who responded, and
-  // the comment that started the biggest conversation
+  // 15. You sparked conversations: your piece that reached the most people
   if (
     w.mostDiscussed &&
     w.mostDiscussed.responderIds.length >= MIN_DISCUSSED_PEOPLE
   ) {
-    const p = w.mostDiscussed;
-    const counts = [
-      p.comments ? plural(p.comments, "comment") : "",
-      p.reactions ? plural(p.reactions, "reaction") : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    slides.push({
-      key: "discussed",
-      energy: 0.75,
-      content: (
-        <>
-          <Tag text="Most discussed" accent={ACCENTS.pink} />
-          <Big size="large">You sparked conversations</Big>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 24,
-              alignItems: "flex-end",
-              marginTop: 32,
-            }}
-          >
-            <div
-              className="wr-drop"
-              style={
-                {
-                  ...delay(300),
-                  "--shadow": ACCENTS.pink,
-                  width: "min(200px, 40%)",
-                  minWidth: 140,
-                  flexShrink: 0,
-                  boxShadow: `8px 8px 0 0 ${ACCENTS.pink}`,
-                } as CSSProperties
-              }
-            >
-              <WrappedPieceCard piece={p} author={w.me} size="medium" />
-            </div>
-            <div
-              className="wr-rise"
-              style={{ ...delay(650), flex: "1 1 160px", minWidth: 0 }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  lineHeight: 1.1,
-                }}
-              >
-                {plural(p.responderIds.length, "person", "people")}
-              </div>
-              <Small color={MUTED}>responded · {counts}</Small>
-              <div style={{ marginTop: 12 }}>
-                <AvatarStack
-                  users={p.responderIds.map((id) => avatarUserOf(person(id)))}
-                  size={32}
-                  borderColor={WHITE}
-                  style={{ flexWrap: "wrap", rowGap: 4 }}
-                />
-              </div>
-            </div>
-          </div>
-          {p.topThread && (
-            <Quote
-              text={p.topThread.text}
-              accent={ACCENTS.pink}
-              d={1100}
-              style={{ marginTop: 32 }}
-            >
-              {p.topThread.replies > 0
-                ? `${name(p.topThread.authorId)}'s comment drew ${plural(p.topThread.replies, "reply", "replies")}`
-                : name(p.topThread.authorId)}
-            </Quote>
-          )}
-        </>
-      ),
-    });
+    add(
+      discussedSlide({
+        pieces: [w.mostDiscussed],
+        heading: "You sparked conversations",
+        person,
+        name,
+      })
+    );
   }
 
   // 16. Lines of the Year: your three most responded-to passages
@@ -740,35 +530,14 @@ export function buildPersonalSlides(
   );
 
   // 18. Close
-  slides.push({
-    key: "close",
-    energy: 0.85,
-    dim: 0.55,
-    content: (
-      <>
-        <Tag text={`That was ${w.year}`} accent={ACCENTS.cyan} />
-        <Big size="large">On to the next one.</Big>
-        <div
-          data-no-tap
-          className="wr-rise"
-          style={{
-            ...delay(600),
-            marginTop: 40,
-            display: "flex",
-            flexDirection: "column",
-            gap: 24,
-            alignItems: "flex-start",
-          }}
-        >
-          <CloseLinks
-            nextRiffHref={actions.profileHref}
-            nextLabel="Go to your profile"
-            replay={actions.replay}
-          />
-        </div>
-      </>
-    ),
-  });
+  slides.push(
+    closeSlide({
+      year: w.year,
+      heading: "On to the next one.",
+      next: { href: actions.profileHref, label: "Go to your profile" },
+      replay: actions.replay,
+    })
+  );
 
   return slides;
 }

@@ -35,7 +35,7 @@ export const ACCENTS = {
 
 // Pink and purple are too dark to read as text on black, so text that would
 // be in the accent stays white on those slides
-export const DARK_ACCENTS = new Set<string>([ACCENTS.pink, ACCENTS.purple]);
+const DARK_ACCENTS = new Set<string>([ACCENTS.pink, ACCENTS.purple]);
 export const inkOn = (accent: string) =>
   DARK_ACCENTS.has(accent) ? "#FFFFFF" : "#000000";
 export const accentText = (accent: string) =>
@@ -396,8 +396,8 @@ export function Quote({
 
 // Count-ups run one after another so their climbing sounds never overlap:
 // each starts a beat after the one before it lands
-export const COUNT_GAP_MS = 200;
-export const DEFAULT_COUNT_MS = 1600;
+const COUNT_GAP_MS = 200;
+const DEFAULT_COUNT_MS = 1600;
 export function inSequence<T extends object>(
   figures: (T & { ms?: number })[],
   firstAt: number

@@ -14,17 +14,18 @@ import {
   bump,
   createLineCollector,
   imagesOf,
+  mostDiscussedOf,
   rankLines,
   soundtrackOf,
   toWrappedLine,
   toWrappedPerson,
   topCounts,
   topThreadOf,
+  type WrappedDiscussed,
   type WrappedLine,
   type WrappedPerson,
   type WrappedPiece,
   type WrappedRiff,
-  type WrappedThread,
   type WrappedTrack,
 } from "./shared";
 
@@ -105,14 +106,7 @@ export interface PersonalWrapped {
   // Who responded to their writing most, with comments and reactions
   readers: { personId: string; count: number }[];
   responsesReceived: number;
-  mostDiscussed:
-    | (WrappedPiece & {
-        responderIds: string[];
-        comments: number;
-        reactions: number;
-        topThread: WrappedThread | null;
-      })
-    | null;
+  mostDiscussed: WrappedDiscussed | null;
   lines: WrappedLine[]; // up to three, from different pieces
   // How long a piece takes: from starting the draft to first turning it in
   // or publishing it, in minutes. Typical is the middle one, so one piece
@@ -516,19 +510,14 @@ export async function getPersonalWrapped(
 
   // Their most discussed piece: the one the most different people
   // responded to (comments and reactions break ties)
-  const discussed = pieces
-    .map((p) => ({
-      ...p,
-      responderIds: [...(pieceResponders.get(p.id) ?? [])],
-      comments: pieceComments.get(p.id) ?? 0,
-      reactions: pieceReactions.get(p.id) ?? 0,
-    }))
-    .filter((p) => p.responderIds.length > 0)
-    .sort(
-      (a, b) =>
-        b.responderIds.length - a.responderIds.length ||
-        b.comments + b.reactions - (a.comments + a.reactions)
-    )[0];
+  const [discussed = null] = mostDiscussedOf(
+    pieces,
+    pieceResponders,
+    pieceComments,
+    pieceReactions,
+    (id) => topThreadOf(writtenByPiece.get(id) ?? [], userId, replyCounts),
+    1
+  );
 
   // Lines of the Year: their best passage from each piece, the top three
   const bestByPiece = new Map<
@@ -589,16 +578,7 @@ export async function getPersonalWrapped(
     },
     readers: topCounts(readerCounts, 3),
     responsesReceived: receivedComments.length,
-    mostDiscussed: discussed
-      ? {
-          ...discussed,
-          topThread: topThreadOf(
-            writtenByPiece.get(discussed.id) ?? [],
-            userId,
-            replyCounts
-          ),
-        }
-      : null,
+    mostDiscussed: discussed,
     lines,
     process,
     drafts: {

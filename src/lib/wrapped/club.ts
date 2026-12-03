@@ -12,6 +12,7 @@ import {
   createLineCollector,
   imagesOf,
   longestOf,
+  mostDiscussedOf,
   rankLines,
   soundtrackOf,
   toWrappedLine,
@@ -19,6 +20,7 @@ import {
   topThreadOf,
   topCounts,
   type LineCandidate,
+  type WrappedDiscussed,
   type WrappedLine,
   type WrappedPerson,
   type WrappedPiece,
@@ -61,13 +63,7 @@ export interface ClubWrapped {
     samples: { text: string; pieceTitle: string; pieceAuthorId: string }[];
   }[];
   longestPieces: WrappedPiece[];
-  mostDiscussed: (WrappedPiece & {
-    responderIds: string[]; // different people who commented or reacted
-    comments: number;
-    reactions: number;
-    // The comment that started its biggest conversation
-    topThread: { text: string; authorId: string; replies: number } | null;
-  })[];
+  mostDiscussed: WrappedDiscussed[];
   // The passages people responded to most, one per writer
   lines: WrappedLine[];
   topPrompt: WrappedRiff | null;
@@ -392,23 +388,14 @@ export async function getClubWrapped(
       replyCounts
     );
 
-  const discussed = allPieces
-    .map((p) => ({
-      ...p,
-      responderIds: [...(pieceResponders.get(p.id) ?? [])],
-      comments: pieceComments.get(p.id) ?? 0,
-      reactions: pieceReactions.get(p.id) ?? 0,
-    }))
-    .filter((p) => p.responderIds.length > 0)
-    // How many people a piece reached, not how long one thread ran; the
-    // number of comments and reactions only breaks ties
-    .sort(
-      (a, b) =>
-        b.responderIds.length - a.responderIds.length ||
-        b.comments + b.reactions - (a.comments + a.reactions)
-    )
-    .slice(0, 3)
-    .map((p) => ({ ...p, topThread: topThread(p.id) }));
+  const discussed = mostDiscussedOf(
+    allPieces,
+    pieceResponders,
+    pieceComments,
+    pieceReactions,
+    topThread,
+    3
+  );
 
   // Lines of the Year: one per writer, their best passage
   const linesByWriter = new Map<string, LineCandidate[]>();

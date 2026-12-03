@@ -5,6 +5,7 @@
 export * from "./club";
 export * from "./personal";
 export type {
+  WrappedDiscussed,
   WrappedLine,
   WrappedPerson,
   WrappedPiece,

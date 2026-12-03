@@ -306,3 +306,40 @@ export function topThreadOf(
     replies: best.replies,
   };
 }
+
+// A piece with who responded to it, for Most discussed
+export interface WrappedDiscussed extends WrappedPiece {
+  responderIds: string[]; // different people who commented or reacted
+  comments: number;
+  reactions: number;
+  // The comment that started its biggest conversation
+  topThread: WrappedThread | null;
+}
+
+// The pieces that reached the most different people (comments and reactions
+// only break ties: how many people a piece reached, not how long one thread
+// ran), most first, each with its biggest conversation
+export function mostDiscussedOf(
+  pieces: WrappedPiece[],
+  responders: Map<string, Set<string>>,
+  comments: Map<string, number>,
+  reactions: Map<string, number>,
+  topThread: (pieceId: string) => WrappedThread | null,
+  limit: number
+): WrappedDiscussed[] {
+  return pieces
+    .map((p) => ({
+      ...p,
+      responderIds: [...(responders.get(p.id) ?? [])],
+      comments: comments.get(p.id) ?? 0,
+      reactions: reactions.get(p.id) ?? 0,
+    }))
+    .filter((p) => p.responderIds.length > 0)
+    .sort(
+      (a, b) =>
+        b.responderIds.length - a.responderIds.length ||
+        b.comments + b.reactions - (a.comments + a.reactions)
+    )
+    .slice(0, limit)
+    .map((p) => ({ ...p, topThread: topThread(p.id) }));
+}
