@@ -265,7 +265,7 @@ export function soundtrackSlide({
             margin: "32px 0 0",
             display: "grid",
             gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
-            gap: "24px 20px",
+            gap: "16px 20px",
           }}
         >
           {tracks.map((track, i) => (
@@ -295,15 +295,14 @@ export function soundtrackSlide({
               </div>
               <div
                 style={{
-                  marginTop: 12,
+                  marginTop: 10,
                   fontFamily: "var(--font-dm-serif-text)",
                   fontSize: "18px",
                   lineHeight: 1.2,
-                  // Up to two lines, then an ellipsis
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
+                  // One line, then an ellipsis, so two rows fit on a phone
                   overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {track.title}
