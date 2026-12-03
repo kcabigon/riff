@@ -31,7 +31,6 @@ import {
   imagesSlide,
   librarySlide,
   lineSlides,
-  longestSlide,
   soundtrackSlide,
   summarySlide,
   topWordsSlide,
@@ -282,7 +281,6 @@ export function buildPersonalSlides(
 
   slides.push(wordsSlide({ words: w.totals.words, pieces: w.pieces, sound }));
   add(topWordsSlide({ words: w.topWords }));
-  add(longestSlide({ pieces: w.longestPieces, person }));
   add(imagesSlide({ images: w.images, count: w.totals.images }));
   add(
     soundtrackSlide({

@@ -14,7 +14,6 @@ import {
   bump,
   createLineCollector,
   imagesOf,
-  longestOf,
   rankLines,
   soundtrackOf,
   toWrappedLine,
@@ -73,7 +72,6 @@ export interface PersonalWrapped {
   riffs: WrappedRiff[]; // the riffs they turned a piece in to
   pieces: WrappedPiece[]; // their pieces, oldest first
   topWords: { word: string; count: number }[];
-  longestPieces: WrappedPiece[];
   images: string[];
   soundtrack: WrappedTrack[];
   // Their average gap to the deadline over every riff piece, in minutes:
@@ -566,7 +564,6 @@ export async function getPersonalWrapped(
     riffs: [...riffById.values()],
     pieces,
     topWords: topWordsOf(paragraphsByPiece),
-    longestPieces: longestOf(pieces),
     images: images.slice(0, MAX_MOSAIC_IMAGES),
     soundtrack: soundtrackOf(pieces, htmlById),
     deadline:
