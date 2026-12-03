@@ -20,7 +20,7 @@ import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
 import { fitToHeight, fitToWidth } from "../fitText";
 import BookComments from "./BookComments";
-import { paginatePiece, type TextPage } from "./paginate";
+import { columnsFor, paginatePiece, type TextPage } from "./paginate";
 import "./book.css";
 
 // One accent per piece, in order (the same rotation as the scrolling view)
@@ -42,6 +42,8 @@ const MARGIN_INNER = 56;
 const MARGIN_OUTER = 44;
 const COLUMN_GAP = 24;
 const LINE_HEIGHT = 21;
+// A piece set in one wide column has larger type on a taller line
+const WIDE_LINE_HEIGHT = 24;
 // Space between a piece's headline block and its first lines
 const HEADER_GAP = 28;
 
@@ -308,6 +310,10 @@ export default function MagazineBook({
   const headlineMeasurers = useRef<Record<string, HTMLDivElement | null>>({});
   // Height of each piece's headline block, in whole lines
   const [headHeights, setHeadHeights] = useState<Record<string, number>>({});
+  // How each piece is set: in one wide column or two, and how tall they are
+  const [formats, setFormats] = useState<
+    Record<string, { columns: 1 | 2; columnHeight: number }>
+  >({});
   const [layouts, setLayouts] = useState<Record<string, TextPage[]> | null>(
     null
   );
@@ -318,18 +324,29 @@ export default function MagazineBook({
     if (!size || !imageSizes || !sourcesReady || !column || !span) return;
     const next: Record<string, TextPage[]> = {};
     const heads: Record<string, number> = {};
+    const set: Record<string, { columns: 1 | 2; columnHeight: number }> = {};
     pieces.forEach((piece) => {
+      // One wide column or two, by what the piece is made of
+      const columns = columnsFor(sources[piece.id]);
+      const line = columns === 1 ? WIDE_LINE_HEIGHT : LINE_HEIGHT;
+      // A whole number of that piece's lines
+      const pieceHeight =
+        Math.floor((size.height - MARGIN_TOP - MARGIN_BOTTOM) / line) * line;
+      set[piece.id] = { columns, columnHeight: pieceHeight };
+      column.classList.toggle("mb-col-wide", columns === 1);
+      column.style.setProperty("--mb-col-h", `${pieceHeight}px`);
+
       // A piece with a photo carries its headline above its first columns
       // (rounded up to whole lines, so those columns sit on the line grid)
       const headlineHeight = piece.coverImage
         ? Math.ceil(
             ((headlineMeasurers.current[piece.id]?.offsetHeight ?? 0) +
               HEADER_GAP) /
-              LINE_HEIGHT
-          ) * LINE_HEIGHT
+              line
+          ) * line
         : 0;
       heads[piece.id] = headlineHeight;
-      const firstColumnHeight = columnHeight - headlineHeight;
+      const firstColumnHeight = pieceHeight - headlineHeight;
 
       const ending = document.createElement("span");
       ending.className = "mb-endmark";
@@ -348,25 +365,21 @@ export default function MagazineBook({
         source: sources[piece.id],
         columnMeasurer: column,
         spanMeasurer: span,
-        columnHeight,
+        columnHeight: pieceHeight,
         firstColumnHeight,
-        lineHeight: LINE_HEIGHT,
+        lineHeight: line,
+        columns,
         imageSizes,
         ending,
         after,
       });
     });
+    column.classList.remove("mb-col-wide");
+    column.style.removeProperty("--mb-col-h");
     setLayouts(next);
     setHeadHeights(heads);
-  }, [
-    size,
-    imageSizes,
-    sourcesReady,
-    pieces,
-    sources,
-    columnHeight,
-    issue.riffId,
-  ]);
+    setFormats(set);
+  }, [size, imageSizes, sourcesReady, pieces, sources, issue.riffId]);
 
   // How many pieces the contents page lists comfortably at this page size
   const contentsRows = size
@@ -875,7 +888,14 @@ export default function MagazineBook({
           return <Blocks nodes={[page.text.plate]} className="mb-plate-page" />;
         }
         return (
-          <div className="mb-text">
+          <div
+            className="mb-text"
+            style={
+              {
+                "--mb-col-h": `${formats[page.piece.id]?.columnHeight ?? columnHeight}px`,
+              } as CSSProperties
+            }
+          >
             {page.first && page.piece.coverImage && (
               <div
                 className="mb-head"
@@ -897,8 +917,17 @@ export default function MagazineBook({
                   />
                 )}
                 <div className="mb-columns" style={{ height: section.height }}>
-                  <Blocks nodes={section.columns[0]} className="mb-col" />
-                  <Blocks nodes={section.columns[1]} className="mb-col" />
+                  {formats[page.piece.id]?.columns === 1 ? (
+                    <Blocks
+                      nodes={section.columns[0]}
+                      className="mb-col mb-col-wide"
+                    />
+                  ) : (
+                    <>
+                      <Blocks nodes={section.columns[0]} className="mb-col" />
+                      <Blocks nodes={section.columns[1]} className="mb-col" />
+                    </>
+                  )}
                 </div>
               </Fragment>
             ))}

@@ -37,6 +37,14 @@
 // 12. A piece's first large portrait photo gets a page to itself, after the
 //     page it falls on. One per piece.
 //
+// 13. Not every piece is set in two columns. A piece that is mostly videos,
+//     or mostly short lines (a list of picks, a poem), is set in one wide
+//     column in larger type: narrow columns would chop it up. Continuous
+//     prose gets two. `columnsFor` decides, piece by piece.
+// 14. A video or music embed runs the full width, like a landscape photo.
+// 15. A blank line next to a photo, embed, subhead or break is dropped: those
+//     carry their own space.
+//
 // Every block carries where its text starts in the piece (data-mb-at, a
 // count of characters), which is how comments find their words on a page.
 
@@ -72,6 +80,8 @@ export interface PaginateOptions {
   firstColumnHeight: number;
   // Height of one line of text: the grid
   lineHeight: number;
+  // Columns to a page: two, or one wide one (rule 13)
+  columns: 1 | 2;
   // Natural size of each image by src, so layout doesn't wait on loading
   imageSizes: Map<string, { width: number; height: number }>;
   // Appended after the last line of the piece (the end mark)
@@ -123,6 +133,10 @@ const isText = (block: HTMLElement) =>
   block.tagName === "P" &&
   !isBlank(block) &&
   !block.classList.contains("mb-after");
+
+// A video or music embed
+const isEmbed = (block: HTMLElement) =>
+  block.tagName !== "P" && !!block.querySelector("iframe");
 
 function imageOf(block: HTMLElement): HTMLImageElement | null {
   if (block.tagName === "IMG") return block as HTMLImageElement;
@@ -293,10 +307,16 @@ function prepare(
   });
   const blanksAreSpacing =
     paragraphs > 1 && runs / (paragraphs - 1) >= SPACING_SHARE;
+  // Rule 15: what already stands apart from the text around it
+  const standsApart = (block: HTMLElement | undefined) =>
+    !!block &&
+    (!!imageOf(block) || isEmbed(block) || isHeading(block) || isBreak(block));
   blocks = blocks.filter((block, index) => {
     if (!isBlank(block)) return true;
     if (blanksAreSpacing) return false;
-    return !isBlank(blocks[index - 1]);
+    if (isBlank(blocks[index - 1])) return false;
+    const next = blocks.slice(index + 1).find((b) => !isBlank(b));
+    return !standsApart(blocks[index - 1]) && !standsApart(next);
   });
 
   // The first paragraph opens with a drop cap; a paragraph that follows
@@ -360,6 +380,7 @@ export function paginatePiece({
   columnHeight,
   firstColumnHeight,
   lineHeight,
+  columns,
   imageSizes,
   ending,
   after,
@@ -384,6 +405,7 @@ export function paginatePiece({
       const img = imageOf(block);
       if (img) {
         img.style.height = "";
+        img.style.width = "";
         img.style.aspectRatio = block.dataset.mbAspect ?? "";
       }
     } else if (block.dataset.mbSnap === "pad") {
@@ -405,6 +427,8 @@ export function paginatePiece({
       block.dataset.mbSnap = "trim";
       block.dataset.mbAspect = img.style.aspectRatio;
       img.style.aspectRatio = "auto";
+      // (its width held, so it isn't stretched back out)
+      img.style.width = `${img.getBoundingClientRect().width}px`;
       img.style.height = `${drawn - over}px`;
     } else {
       block.dataset.mbSnap = "pad";
@@ -434,7 +458,9 @@ export function paginatePiece({
   };
   // Rule 7: what runs across both columns
   const isSpanning = (block: HTMLElement) => {
-    if (isPullQuote(block)) return true;
+    // In one wide column everything already runs the full width
+    if (columns === 1) return false;
+    if (isPullQuote(block) || isEmbed(block)) return true;
     const size = sizeOf(block);
     return !!size && size.width / size.height >= SPANNER_MIN_ASPECT;
   };
@@ -517,7 +543,7 @@ export function paginatePiece({
       }
     };
     const nextColumn = () => {
-      if (column === 0) {
+      if (column === 0 && columns === 2) {
         column = 1;
         columnMeasurer.replaceChildren();
       } else {
@@ -616,8 +642,8 @@ export function paginatePiece({
           placed = band(block);
         }
         if (placed) continue;
-        if (img) {
-          // A photo waits for the top of the next page
+        if (img || isEmbed(block)) {
+          // A photo or video waits for the top of the next page
           spanners.push(block);
           continue;
         }
@@ -764,7 +790,12 @@ export function paginatePiece({
   // Rule 11: balance the end of the piece
   const lastText = pages.findLast((p) => !p.plate);
   const lastSection = lastText?.sections.at(-1);
-  if (lastText && lastSection && lastSection.columns[0].length) {
+  if (
+    columns === 2 &&
+    lastText &&
+    lastSection &&
+    lastSection.columns[0].length
+  ) {
     const content = [...lastSection.columns[0], ...lastSection.columns[1]];
     const balanced = balance(content, lastSection.height);
     if (balanced.columns) {
@@ -779,4 +810,35 @@ export function paginatePiece({
 
   columnMeasurer.replaceChildren();
   return pages;
+}
+
+// A paragraph this short reads as a line, not as prose
+const SHORT_PARAGRAPH_WORDS = 20;
+// Fewest paragraphs before "mostly short lines" means anything
+const MIN_PARAGRAPHS_TO_JUDGE = 8;
+
+/**
+ * Rule 13: how many columns a piece is set in. One wide column when it has
+ * several video or music embeds, or when most of its paragraphs are short
+ * lines; two for continuous prose.
+ */
+export function columnsFor(source: HTMLElement): 1 | 2 {
+  const blocks = [...source.children] as HTMLElement[];
+  if (blocks.filter(isEmbed).length >= 2) return 1;
+  const lengths = blocks
+    .flatMap((block) =>
+      block.tagName === "P"
+        ? [block]
+        : block.tagName === "BLOCKQUOTE" || isList(block)
+          ? [...block.querySelectorAll<HTMLElement>("p")]
+          : []
+    )
+    .map(
+      (p) => (p.textContent ?? "").trim().split(/\s+/).filter(Boolean).length
+    )
+    .filter((count) => count > 0)
+    .sort((a, b) => a - b);
+  if (lengths.length < MIN_PARAGRAPHS_TO_JUDGE) return 2;
+  const median = lengths[Math.floor(lengths.length / 2)];
+  return median < SHORT_PARAGRAPH_WORDS ? 1 : 2;
 }
