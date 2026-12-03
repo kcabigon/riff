@@ -421,11 +421,10 @@ export function buildPersonalSlides(
     });
   }
 
-  // 11. Who you showed up for: everyone whose pieces you commented on, and
-  // the one you showed up for most
+  // 11. Who you showed up for: how many comments, on how many pieces, and
+  // the faces of everyone whose pieces they were on
   const r = w.responded;
   if (r.comments + r.reactions > 0) {
-    const [most] = r.writers;
     // Reactions count as comments here (in Riff a reaction is a comment
     // that's an emoji), so it's one number
     const lead = r.comments + r.reactions;
@@ -450,39 +449,6 @@ export function buildPersonalSlides(
               style={{ flexWrap: "wrap", rowGap: 6 }}
             />
           </div>
-          {most && r.writers.length > 1 && (
-            <div
-              className="wr-rise"
-              style={{
-                ...delay(900),
-                marginTop: 32,
-                display: "flex",
-                alignItems: "center",
-                gap: 16,
-              }}
-            >
-              <PersonAvatar
-                person={person(most.personId)}
-                size={64}
-                ring={ACCENTS.yellow}
-              />
-              <div>
-                <Small bold color={MUTED}>
-                  MOST OF ALL FOR
-                </Small>
-                <div
-                  style={{
-                    fontFamily: "var(--font-dm-serif-text)",
-                    fontSize: "32px",
-                    lineHeight: 1.1,
-                  }}
-                >
-                  {name(most.personId)}
-                </div>
-                <Small color={MUTED}>{plural(most.count, "response")}</Small>
-              </div>
-            </div>
-          )}
           {r.topReaction && (
             <p
               className="wr-fade"
@@ -496,7 +462,117 @@ export function buildPersonalSlides(
     });
   }
 
-  // 12. In your words: a few of the comments you left
+  // 12. The pieces you showed up for most: the top one as its cover, the
+  // next two as rows
+  if (r.topPieces.length > 0) {
+    const [first, ...rest] = r.topPieces;
+    slides.push({
+      key: "showed-up-pieces",
+      energy: 0.75,
+      content: (
+        <>
+          <Tag text="You showed up for" accent={ACCENTS.yellow} />
+          <Big size="large">The pieces you kept coming back to</Big>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 24,
+              alignItems: "flex-end",
+              marginTop: 32,
+            }}
+          >
+            <div
+              className="wr-drop"
+              style={
+                {
+                  ...delay(300),
+                  "--shadow": ACCENTS.yellow,
+                  width: "min(200px, 40%)",
+                  minWidth: 140,
+                  flexShrink: 0,
+                  boxShadow: `8px 8px 0 0 ${ACCENTS.yellow}`,
+                } as CSSProperties
+              }
+            >
+              <WrappedPieceCard
+                piece={first}
+                author={person(first.authorId)}
+                size="medium"
+              />
+            </div>
+            <div
+              className="wr-rise"
+              style={{ ...delay(650), flex: "1 1 160px", minWidth: 0 }}
+            >
+              <div
+                style={{
+                  fontFamily: "var(--font-dm-sans)",
+                  fontWeight: 700,
+                  fontSize: "28px",
+                  lineHeight: 1.1,
+                  color: accentText(ACCENTS.yellow),
+                }}
+              >
+                {plural(first.count, "comment")}
+              </div>
+              <Small color={MUTED}>
+                from you on {name(first.authorId)}&apos;s piece
+              </Small>
+            </div>
+          </div>
+          {rest.length > 0 && (
+            <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
+              {rest.map((p, i) => (
+                <li
+                  key={p.id}
+                  className="wr-rise"
+                  style={{
+                    ...delay(1100 + i * 150),
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: "12px 0",
+                    borderTop: `1px solid ${RULE}`,
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 24,
+                      flexShrink: 0,
+                      fontFamily: "var(--font-dm-serif-text)",
+                      fontSize: "24px",
+                      lineHeight: 1,
+                    }}
+                  >
+                    {i + 2}
+                  </span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-dm-serif-text)",
+                        fontSize: "20px",
+                        lineHeight: 1.2,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {p.title}
+                    </div>
+                    <Small color={MUTED}>by {name(p.authorId)}</Small>
+                  </div>
+                  <Small color={MUTED}>{plural(p.count, "comment")}</Small>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      ),
+    });
+  }
+
+  // 13. In your words: a few of the comments you left
   if (r.samples.length > 0) {
     slides.push({
       key: "your-words",
@@ -523,7 +599,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 13. Who read you: the people who responded to your writing most
+  // 14. Who read you: the people who responded to your writing most
   if (w.readers.length > 0 && w.readers[0].count >= MIN_TOP_READER) {
     const [first, ...rest] = w.readers;
     slides.push({
@@ -556,7 +632,7 @@ export function buildPersonalSlides(
     });
   }
 
-  // 14. Your most discussed piece: its cover, everyone who responded, and
+  // 15. Your most discussed piece: its cover, everyone who responded, and
   // the comment that started the biggest conversation
   if (
     w.mostDiscussed &&
@@ -642,10 +718,10 @@ export function buildPersonalSlides(
     });
   }
 
-  // 15. Lines of the Year: your three most responded-to passages
+  // 16. Lines of the Year: your three most responded-to passages
   slides.push(...lineSlides({ lines: w.lines, person, name }));
 
-  // 16. Summary: your year on one card, saveable as an image
+  // 17. Summary: your year on one card, saveable as an image
   slides.push(
     summarySlide({
       fileName: imageFileName(w.me.name, w.year),
@@ -674,7 +750,7 @@ export function buildPersonalSlides(
     })
   );
 
-  // 17. Close
+  // 18. Close
   slides.push({
     key: "close",
     energy: 0.85,

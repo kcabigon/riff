@@ -94,6 +94,8 @@ export interface PersonalWrapped {
     pieces: number; // different pieces they responded to
     // The writers they responded to, most first, with how often
     writers: { personId: string; count: number }[];
+    // The pieces they responded to most (comments and reactions), most first
+    topPieces: (WrappedPiece & { count: number })[];
     // A few of their comments: sentence-sized, from different pieces,
     // conversation starters first
     samples: {
@@ -364,7 +366,15 @@ export async function getPersonalWrapped(
         select: {
           content: true,
           pieceId: true,
-          piece: { select: { title: true, author: { select: USER_SELECT } } },
+          piece: {
+            select: {
+              title: true,
+              coverImage: true,
+              wordCount: true,
+              readLengthMin: true,
+              author: { select: USER_SELECT },
+            },
+          },
           _count: { select: { replies: true } },
         },
       }),
@@ -417,6 +427,8 @@ export async function getPersonalWrapped(
   // What they left
   const myEmoji = new Map<string, number>();
   const writerCounts = new Map<string, number>();
+  const pieceCounts = new Map<string, number>();
+  const respondedPiece = new Map<string, WrappedPiece>();
   const respondedPieces = new Set<string>();
   const written: {
     text: string;
@@ -431,7 +443,16 @@ export async function getPersonalWrapped(
     const writer = c.piece.author;
     people[writer.id] ??= toWrappedPerson(writer);
     bump(writerCounts, writer.id);
+    bump(pieceCounts, c.pieceId);
     respondedPieces.add(c.pieceId);
+    respondedPiece.set(c.pieceId, {
+      id: c.pieceId,
+      title: c.piece.title || "Untitled",
+      authorId: writer.id,
+      coverImage: c.piece.coverImage,
+      wordCount: c.piece.wordCount,
+      readMinutes: c.piece.readLengthMin,
+    });
     if (isReaction(c.content)) {
       leftReactionCount++;
       bump(myEmoji, c.content.trim());
@@ -563,6 +584,12 @@ export async function getPersonalWrapped(
       topReaction,
       pieces: respondedPieces.size,
       writers: topCounts(writerCounts, Infinity),
+      topPieces: topCounts(pieceCounts, 3).map(
+        ({ personId: pieceId, count }) => ({
+          ...respondedPiece.get(pieceId)!,
+          count,
+        })
+      ),
       samples: samples.map((c) => ({
         text: c.text,
         pieceTitle: c.pieceTitle,
