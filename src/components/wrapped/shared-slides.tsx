@@ -256,35 +256,30 @@ export function soundtrackSlide({
       <>
         <Tag text="The soundtrack" accent={ACCENTS.green} />
         <Big size="large">{title}</Big>
+        {/* A wall of album covers, two across on phones and three on
+            wider screens, each with its song and piece underneath */}
         <ol
           style={{
             listStyle: "none",
             padding: 0,
             margin: "32px 0 0",
-            display: "flex",
-            flexDirection: "column",
-            gap: 16,
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+            gap: "24px 20px",
           }}
         >
           {tracks.map((track, i) => (
             <li
               key={track.id}
               className="wr-rise"
-              style={{
-                ...delay(300 + i * 120),
-                display: "flex",
-                alignItems: "center",
-                gap: 16,
-              }}
+              style={{ ...delay(300 + i * 120), minWidth: 0 }}
             >
               <div
                 style={{
                   position: "relative",
-                  width: 64,
-                  height: 64,
-                  flexShrink: 0,
+                  aspectRatio: "1 / 1",
                   border: `2px solid ${WHITE}`,
-                  boxShadow: `4px 4px 0 0 ${ACCENTS.green}`,
+                  boxShadow: `6px 6px 0 0 ${ACCENTS.green}`,
                   background: "#000000",
                 }}
               >
@@ -293,29 +288,30 @@ export function soundtrackSlide({
                     src={track.coverUrl}
                     alt=""
                     fill
-                    sizes="64px"
+                    sizes="(max-width: 420px) 50vw, 200px"
                     style={{ objectFit: "cover" }}
                   />
                 )}
               </div>
-              <div style={{ minWidth: 0 }}>
-                <div
-                  style={{
-                    fontFamily: "var(--font-dm-serif-text)",
-                    fontSize: "20px",
-                    lineHeight: 1.2,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {track.title}
-                </div>
-                <Small color={MUTED}>
-                  from <em>{track.pieceTitle}</em>
-                  {name && ` by ${name(track.authorId)}`}
-                </Small>
+              <div
+                style={{
+                  marginTop: 12,
+                  fontFamily: "var(--font-dm-serif-text)",
+                  fontSize: "18px",
+                  lineHeight: 1.2,
+                  // Up to two lines, then an ellipsis
+                  display: "-webkit-box",
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: "vertical",
+                  overflow: "hidden",
+                }}
+              >
+                {track.title}
               </div>
+              <Small color={MUTED}>
+                from <em>{track.pieceTitle}</em>
+                {name && ` by ${name(track.authorId)}`}
+              </Small>
             </li>
           ))}
         </ol>
