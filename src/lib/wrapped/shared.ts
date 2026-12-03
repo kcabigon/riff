@@ -3,7 +3,7 @@
 // pieces: Lines of the Year, images, the soundtrack, the longest pieces.
 import { firstNameOf } from "@/lib/names";
 import { extractAllImages } from "@/lib/extract-first-image";
-import { findParagraph, spotifyEmbeds, type Paragraph } from "./text";
+import { clip, findParagraph, spotifyEmbeds, type Paragraph } from "./text";
 
 export interface WrappedPerson {
   id: string;
@@ -53,8 +53,12 @@ export interface WrappedLine {
   reactions: string[]; // the emoji left on it, most used first
 }
 
+// A song from a piece's Spotify block, as the Soundtrack slide shows it:
+// its cover and name (looked up from Spotify), and the piece it's in
 export interface WrappedTrack {
-  embedUrl: string;
+  id: string; // the Spotify link it came from
+  title: string;
+  coverUrl: string | null;
   pieceTitle: string;
   authorId: string;
 }
@@ -100,11 +104,12 @@ export function imagesOf(
   return [...new Set([...covers, ...inline])];
 }
 
-// The Spotify songs in the pieces, each once
-export function soundtrackOf(
+// The Spotify songs in the pieces, each once, in piece order (links only;
+// soundtrackOf looks up what they are)
+function spotifyLinksOf(
   pieces: WrappedPiece[],
   htmlById: Map<string, string>
-): WrappedTrack[] {
+): { embedUrl: string; pieceTitle: string; authorId: string }[] {
   return [
     ...new Map(
       pieces.flatMap((p) =>
@@ -118,6 +123,60 @@ export function soundtrackOf(
       )
     ).values(),
   ];
+}
+
+// The Soundtrack slide shows this many songs: three rows of two on a phone,
+// two rows of three on a laptop
+const SOUNDTRACK_SONGS = 6;
+// Only real Spotify embeds count; anything else in a Spotify block is ignored
+const SPOTIFY_EMBED =
+  /^https:\/\/open\.spotify\.com\/embed\/(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/;
+// Covers only ever come from Spotify's image servers
+const SPOTIFY_IMAGES = /^https:\/\/([a-z0-9-]+\.)*(spotifycdn\.com|scdn\.co)\//;
+
+// The songs in the pieces, with each one's name and cover from Spotify's
+// public lookup (oEmbed: no account needed, but no artist either). Looked up
+// on the server, remembered for a day; a song that can't be looked up is left
+// out.
+export async function soundtrackOf(
+  pieces: WrappedPiece[],
+  htmlById: Map<string, string>
+): Promise<WrappedTrack[]> {
+  const links = spotifyLinksOf(pieces, htmlById)
+    .map((t) => ({ ...t, match: t.embedUrl.match(SPOTIFY_EMBED) }))
+    .filter((t) => t.match)
+    .slice(0, SOUNDTRACK_SONGS);
+  const found = await Promise.all(
+    links.map(async (t) => {
+      const [, kind, id] = t.match!;
+      const page = `https://open.spotify.com/${kind}/${id}`;
+      try {
+        const res = await fetch(
+          `https://open.spotify.com/oembed?url=${encodeURIComponent(page)}`,
+          { next: { revalidate: 86400 }, signal: AbortSignal.timeout(4000) }
+        );
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          title?: string;
+          thumbnail_url?: string;
+        };
+        if (!data.title) return null;
+        return {
+          id: t.embedUrl,
+          title: data.title,
+          coverUrl:
+            data.thumbnail_url && SPOTIFY_IMAGES.test(data.thumbnail_url)
+              ? data.thumbnail_url
+              : null,
+          pieceTitle: t.pieceTitle,
+          authorId: t.authorId,
+        };
+      } catch {
+        return null;
+      }
+    })
+  );
+  return found.filter((t): t is WrappedTrack => t !== null);
 }
 
 export function longestOf(pieces: WrappedPiece[], limit = 3): WrappedPiece[] {
@@ -217,4 +276,70 @@ export function toWrappedLine(
       .sort((a, b) => b[1] - a[1])
       .map(([e]) => e),
   };
+}
+
+export interface WrappedThread {
+  text: string;
+  authorId: string;
+  replies: number;
+}
+
+// A piece's biggest conversation: the top-level written comment (by someone
+// other than the writer) with the most replies, longer first on a tie
+export function topThreadOf(
+  written: {
+    c: { id: string; authorId: string; parentId: string | null };
+    text: string;
+  }[],
+  writerId: string,
+  replyCounts: Map<string, number>
+): WrappedThread | null {
+  const best = written
+    .filter(({ c }) => !c.parentId && c.authorId !== writerId)
+    .map(({ c, text }) => ({ c, text, replies: replyCounts.get(c.id) ?? 0 }))
+    .filter((t) => t.text.length >= 12)
+    .sort((a, b) => b.replies - a.replies || b.text.length - a.text.length)[0];
+  if (!best) return null;
+  return {
+    text: clip(best.text, 200),
+    authorId: best.c.authorId,
+    replies: best.replies,
+  };
+}
+
+// A piece with who responded to it, for Most discussed
+export interface WrappedDiscussed extends WrappedPiece {
+  responderIds: string[]; // different people who commented or reacted
+  comments: number;
+  reactions: number;
+  // The comment that started its biggest conversation
+  topThread: WrappedThread | null;
+}
+
+// The pieces that reached the most different people (comments and reactions
+// only break ties: how many people a piece reached, not how long one thread
+// ran), most first, each with its biggest conversation
+export function mostDiscussedOf(
+  pieces: WrappedPiece[],
+  responders: Map<string, Set<string>>,
+  comments: Map<string, number>,
+  reactions: Map<string, number>,
+  topThread: (pieceId: string) => WrappedThread | null,
+  limit: number
+): WrappedDiscussed[] {
+  return pieces
+    .map((p) => ({
+      ...p,
+      responderIds: [...(responders.get(p.id) ?? [])],
+      comments: comments.get(p.id) ?? 0,
+      reactions: reactions.get(p.id) ?? 0,
+    }))
+    .filter((p) => p.responderIds.length > 0)
+    .sort(
+      (a, b) =>
+        b.responderIds.length - a.responderIds.length ||
+        b.comments + b.reactions - (a.comments + a.reactions)
+    )
+    .slice(0, limit)
+    .map((p) => ({ ...p, topThread: topThread(p.id) }));
 }

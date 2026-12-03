@@ -1,17 +1,20 @@
 "use client";
 
-import { type CSSProperties } from "react";
-import Image from "next/image";
 import AvatarStack from "@/components/shared/AvatarStack";
-import RiffMark from "@/components/shared/RiffMark";
 import type { ClubWrapped } from "@/lib/wrapped";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
 import {
+  closeSlide,
+  discussedSlide,
   imagesSlide,
+  introSlide,
+  readingSlide,
+  riffsSlide,
   librarySlide,
   lineSlides,
   longestSlide,
   soundtrackSlide,
+  summarySlide,
   topWordsSlide,
   wordsSlide,
 } from "./shared-slides";
@@ -20,7 +23,6 @@ import {
   accentText,
   Big,
   Caption,
-  CloseLinks,
   CountUp,
   fmt,
   HeroAvatar,
@@ -45,15 +47,7 @@ import {
 } from "./kit";
 
 import { imageFileName } from "./save-image";
-import SavableCard from "./SavableCard";
-import {
-  avatarUserOf,
-  CoverFan,
-  delay,
-  RiffReel,
-  WrappedPieceCard,
-  WrappedRiffCard,
-} from "./walls";
+import { avatarUserOf, CoverFan, delay, WrappedRiffCard } from "./walls";
 
 export function buildSlides(
   w: ClubWrapped,
@@ -74,38 +68,19 @@ export function buildSlides(
   // deadline, the reading, the responses, then what stuck. Keep new slides in
   // the stage they belong to.
 
-  // 1. Intro: the banner, barely dimmed
-  slides.push({
-    key: "intro",
-    // The club's images tiled edge to edge (the banner if there are few)
-    wall: w.images.length >= 8 ? w.images : undefined,
-    energy: 0.1,
-    mood: "quiet",
-    dim: 0.62,
-    content: (
-      <>
-        <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} />
-        <Big>{w.club.name}</Big>
+  // 1. Intro: the club's images (or banner), its name and its members
+  slides.push(
+    introSlide({
+      year: w.year,
+      title: w.club.name,
+      images: w.images,
+      children: (
         <div className="wr-rise" style={{ ...delay(550), marginTop: 32 }}>
           <AvatarStack users={memberUsers} size={40} borderColor={WHITE} />
         </div>
-        <p
-          className="wr-fade"
-          style={{
-            ...delay(1000),
-            marginTop: 48,
-            fontFamily: "var(--font-dm-sans)",
-            fontWeight: 700,
-            fontSize: "12px",
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-          }}
-        >
-          <span className="wr-blink">Tap to begin · Sound on</span>
-        </p>
-      </>
-    ),
-  });
+      ),
+    })
+  );
 
   // 2. The writers, each with what they wrote
   slides.push({
@@ -162,24 +137,14 @@ export function buildSlides(
   });
 
   // 3. The year's riffs, as their reveal cards
-  slides.push({
-    key: "riffs",
-    energy: 0.45,
-    content: (
-      <>
-        <Tag text="The riffs" accent={ACCENTS.cyan} />
-        <Big>{plural(w.totals.riffs, "riff")}</Big>
-        <RiffReel riffs={w.riffs} accent={ACCENTS.cyan} />
-      </>
-    ),
-  });
+  add(riffsSlide({ riffs: w.riffs, tag: "The riffs" }));
 
   // 4. The library
   slides.push(librarySlide({ pieces: w.pieces, person }));
 
   // 5. Words written, opening the writing half (comments get their own
   // slide once the reading starts)
-  slides.push(wordsSlide({ words: w.totals.words, sound }));
+  slides.push(wordsSlide({ words: w.totals.words, pieces: w.pieces, sound }));
 
   // 6. The words you all used most: right after the word count, the words
   // themselves
@@ -231,7 +196,7 @@ export function buildSlides(
   add(
     soundtrackSlide({
       tracks: w.soundtrack,
-      title: "The songs in the club's pieces",
+      title: "The club's songs",
       name,
     })
   );
@@ -302,57 +267,20 @@ export function buildSlides(
 
   // 12. Reading
   if (w.totals.reads > 0) {
-    const pct = Math.round(w.reading.rate * 100);
-    slides.push({
-      key: "reading",
-      energy: 0.7,
-      content: (
-        <>
-          <Tag text="Reading" accent={ACCENTS.purple} />
-          <Big>
-            <CountUp
-              value={pct}
-              sound={sound}
-              duration={1200}
-              format={(n) => `${n}%`}
-            />
-          </Big>
-          <Caption d={250}>
-            As a club, you all read that much of each other&apos;s pieces.
-          </Caption>
-          {/* A hard-edged bar that fills to the figure */}
-          <div
-            className="wr-rise"
-            style={{
-              ...delay(400),
-              marginTop: 32,
-              height: 24,
-              border: `2px solid ${WHITE}`,
-              position: "relative",
-            }}
-          >
-            <div
-              className="wr-fill"
-              style={{
-                position: "absolute",
-                top: 0,
-                bottom: 0,
-                left: 0,
-                right: `${100 - pct}%`,
-                background: ACCENTS.purple,
-              }}
-            />
-          </div>
-          {w.reading.readEverything.length > 0 && (
-            <Section label="Read every single piece" d={1700}>
-              {w.reading.readEverything.map((id) => (
-                <PersonChip key={id} person={person(id)} />
-              ))}
-            </Section>
-          )}
-        </>
-      ),
-    });
+    slides.push(
+      readingSlide({
+        pct: Math.round(w.reading.rate * 100),
+        sound,
+        caption: "As a club, you all read that much of each other's pieces.",
+        children: w.reading.readEverything.length > 0 && (
+          <Section label="Read every single piece" d={1700}>
+            {w.reading.readEverything.map((id) => (
+              <PersonChip key={id} person={person(id)} />
+            ))}
+          </Section>
+        ),
+      })
+    );
   }
 
   // 13. Comments and reactions, opening the responses
@@ -422,148 +350,14 @@ export function buildSlides(
 
   // 15. Most discussed: the covers, the faces of everyone who responded, and
   // the comment that started the biggest conversation
-  if (w.mostDiscussed.length > 0) {
-    const [first, ...rest] = w.mostDiscussed;
-    const responders = (ids: string[]) =>
-      ids.map((id) => avatarUserOf(person(id)));
-    const counts = (p: (typeof w.mostDiscussed)[0]) =>
-      [
-        p.comments ? plural(p.comments, "comment") : "",
-        p.reactions ? plural(p.reactions, "reaction") : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-    slides.push({
-      key: "discussed",
-      energy: 0.75,
-      content: (
-        <>
-          <Tag text="Most discussed" accent={ACCENTS.pink} />
-          <Big size="large">Talk of the club</Big>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 24,
-              alignItems: "flex-end",
-              marginTop: 32,
-            }}
-          >
-            <div
-              className="wr-drop"
-              style={
-                {
-                  ...delay(300),
-                  "--shadow": ACCENTS.pink,
-                  width: "min(200px, 40%)",
-                  minWidth: 140,
-                  flexShrink: 0,
-                  boxShadow: `8px 8px 0 0 ${ACCENTS.pink}`,
-                } as CSSProperties
-              }
-            >
-              <WrappedPieceCard
-                piece={first}
-                author={person(first.authorId)}
-                size="medium"
-              />
-            </div>
-            <div
-              className="wr-rise"
-              style={{ ...delay(650), flex: "1 1 160px", minWidth: 0 }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-dm-sans)",
-                  fontWeight: 700,
-                  fontSize: "28px",
-                  lineHeight: 1.1,
-                }}
-              >
-                {plural(first.responderIds.length, "person", "people")}
-              </div>
-              <Small color={MUTED}>responded · {counts(first)}</Small>
-              <div style={{ marginTop: 12 }}>
-                {/* Wraps to a second row on phones, where the column
-                    beside the cover is too narrow for everyone */}
-                <AvatarStack
-                  users={responders(first.responderIds)}
-                  size={32}
-                  borderColor={WHITE}
-                  style={{ flexWrap: "wrap", rowGap: 4 }}
-                />
-              </div>
-            </div>
-          </div>
-          {first.topThread && (
-            <Quote
-              text={first.topThread.text}
-              accent={ACCENTS.pink}
-              d={1100}
-              style={{ marginTop: 32 }}
-            >
-              {first.topThread.replies > 0
-                ? `${name(first.topThread.authorId)}'s comment drew ${plural(first.topThread.replies, "reply", "replies")}`
-                : name(first.topThread.authorId)}
-            </Quote>
-          )}
-          {rest.length > 0 && (
-            <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
-              {rest.map((p, i) => (
-                <li
-                  key={p.id}
-                  className="wr-rise"
-                  style={{
-                    ...delay(1400 + i * 150),
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "12px 0",
-                    borderTop: `1px solid ${RULE}`,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 24,
-                      flexShrink: 0,
-                      fontFamily: "var(--font-dm-serif-text)",
-                      fontSize: "24px",
-                      lineHeight: 1,
-                    }}
-                  >
-                    {i + 2}
-                  </span>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div
-                      style={{
-                        fontFamily: "var(--font-dm-serif-text)",
-                        fontSize: "20px",
-                        lineHeight: 1.2,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {p.title}
-                    </div>
-                    <Small color={MUTED}>
-                      by {name(p.authorId)} ·{" "}
-                      {plural(p.responderIds.length, "person", "people")}
-                    </Small>
-                  </div>
-                  <AvatarStack
-                    users={responders(p.responderIds)}
-                    size={24}
-                    borderColor={WHITE}
-                  />
-                </li>
-              ))}
-            </ol>
-          )}
-        </>
-      ),
-    });
-  }
+  add(
+    discussedSlide({
+      pieces: w.mostDiscussed,
+      heading: "Talk of the club",
+      person,
+      name,
+    })
+  );
 
   // 16. Who read whom: two faces and the line between them
   if (w.pairs.length > 0) {
@@ -773,299 +567,53 @@ export function buildSlides(
 
   // 19. Summary: the whole year on one screen, framed like a card so a
   // screenshot of it looks finished. Club-wide figures only, nobody singled out
-  slides.push({
-    key: "summary",
-    energy: 0.7,
-    dim: 0.8,
-    content: <SummarySlide w={w} />,
-  });
+  // Same rule as the Riff of the year slide
+  const topRiff = w.riffs.length > 1 ? w.topPrompt : null;
+  slides.push(
+    summarySlide({
+      fileName: imageFileName(w.club.name, w.year),
+      images: w.images,
+      title: w.club.name,
+      year: w.year,
+      topWords: w.topWords,
+      numbers: [
+        { value: w.totals.riffs, one: "riff" },
+        { value: w.totals.pieces, one: "piece" },
+        { value: w.totals.words, one: "word" },
+        { value: w.totals.comments + w.totals.reactions, one: "response" },
+        { value: w.totals.images, one: "image" },
+      ],
+      feature: topRiff && {
+        label: "Riff of the year",
+        accent: ACCENTS.orange,
+        text: getRiffDisplayTitle({
+          volumeNumber: topRiff.volumeNumber,
+          title: topRiff.rawTitle,
+          status: "REVEALED",
+        }),
+      },
+    })
+  );
 
   // 20. Close: back to the banner
-  slides.push({
-    key: "close",
-    energy: 0.85,
-    dim: 0.55,
-    content: (
-      <>
-        <Tag text={`That was ${w.year}`} accent={ACCENTS.cyan} />
-        <Big size="large">
-          {w.nextRiff?.title
-            ? `On to ${w.nextRiff.title}.`
-            : "On to the next one."}
-        </Big>
+  slides.push(
+    closeSlide({
+      year: w.year,
+      heading: w.nextRiff?.title
+        ? `On to ${w.nextRiff.title}.`
+        : "On to the next one.",
+      next: {
+        href: actions.nextRiffHref,
+        label: w.nextRiff ? "Go to the current riff" : `Back to ${w.club.name}`,
+      },
+      replay: actions.replay,
+      children: (
         <div className="wr-rise" style={{ ...delay(350), marginTop: 24 }}>
           <AvatarStack users={memberUsers} size={40} borderColor={WHITE} />
         </div>
-        <div
-          data-no-tap
-          className="wr-rise"
-          style={{
-            ...delay(600),
-            marginTop: 40,
-            display: "flex",
-            flexDirection: "column",
-            gap: 24,
-            alignItems: "flex-start",
-          }}
-        >
-          <CloseLinks
-            nextRiffHref={actions.nextRiffHref}
-            nextLabel={
-              w.nextRiff ? "Go to the current riff" : `Back to ${w.club.name}`
-            }
-            replay={actions.replay}
-          />
-        </div>
-      </>
-    ),
-  });
+      ),
+    })
+  );
 
   return slides;
-}
-
-// The summary slide's card: two rows of the year's images with the club and
-// year over them, its top words beside its numbers, the riff of the year, and
-// where it was made
-const SUMMARY_COLUMNS = 6;
-const SUMMARY_TILES = SUMMARY_COLUMNS * 2;
-function SummarySlide({ w }: { w: ClubWrapped }) {
-  return (
-    <SavableCard
-      fileName={imageFileName(w.club.name, w.year)}
-      renderCard={(forImage) => <SummaryCard w={w} forImage={forImage} />}
-    />
-  );
-}
-
-function SummaryCard({
-  w,
-  forImage = false,
-}: {
-  w: ClubWrapped;
-  // The copy the saved image is made from (see SavableCard): gets a solid
-  // background; on screen the frame's shows through
-  forImage?: boolean;
-}) {
-  // Covers first, then images from inside pieces (w.images is in that
-  // order); a club with fewer than two rows' worth repeats them to fill
-  const tiles =
-    w.images.length >= SUMMARY_COLUMNS
-      ? Array.from({ length: SUMMARY_TILES }, (_, i) => {
-          const src = w.images[i % w.images.length];
-          // An image repeated to fill the rows gets its own key
-          return { src, key: `${src}#${Math.floor(i / w.images.length)}` };
-        })
-      : [];
-  const words = w.topWords.slice(0, 5);
-  const numbers = [
-    { value: w.totals.riffs, one: "riff" },
-    { value: w.totals.pieces, one: "piece" },
-    { value: w.totals.words, one: "word" },
-    { value: w.totals.comments + w.totals.reactions, one: "response" },
-    { value: w.totals.images, one: "image" },
-  ].filter((n) => n.value > 0);
-  // Same rule as the Riff of the year slide
-  const topRiff = w.riffs.length > 1 ? w.topPrompt : null;
-
-  const label = (text: string, accent: string) => (
-    <div style={{ marginBottom: 8 }}>
-      <Small bold color={accentText(accent)}>
-        {text.toUpperCase()}
-      </Small>
-    </div>
-  );
-  const rule = { borderTop: `1px solid ${RULE}`, paddingTop: 12 };
-
-  return (
-    <div
-      style={
-        {
-          width: "100%",
-          height: "100%",
-          background: forImage ? "#000000" : undefined,
-          boxSizing: "border-box",
-          padding: 20,
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-        } as CSSProperties
-      }
-    >
-      {/* The tiles take whatever height the card has left; the title sits
-          over their bottom edge on a fade */}
-      <div
-        style={{
-          position: "relative",
-          flex: "1 1 auto",
-          minHeight: tiles.length > 0 ? 112 : undefined,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "flex-end",
-          padding: tiles.length > 0 ? 12 : 0,
-        }}
-      >
-        {tiles.length > 0 && (
-          <>
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: "grid",
-                gridTemplateColumns: `repeat(${SUMMARY_COLUMNS}, 1fr)`,
-                gridTemplateRows: "1fr 1fr",
-                gap: 4,
-              }}
-            >
-              {tiles.map((tile) => (
-                <div key={tile.key} style={{ position: "relative" }}>
-                  <Image
-                    src={tile.src}
-                    alt=""
-                    fill
-                    sizes="96px"
-                    style={{ objectFit: "cover" }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                inset: 0,
-                background:
-                  "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.8) 100%)",
-              }}
-            />
-          </>
-        )}
-        <div style={{ position: "relative" }}>
-          <Tag text={`${w.year} Wrapped`} accent={ACCENTS.green} gap={10} />
-          <div
-            style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "32px",
-              lineHeight: 1,
-              overflowWrap: "anywhere",
-            }}
-          >
-            {w.club.name}
-          </div>
-        </div>
-      </div>
-
-      <div
-        style={{
-          ...rule,
-          display: "grid",
-          gridTemplateColumns: words.length > 0 ? "1fr 1fr" : "1fr",
-          gap: 16,
-        }}
-      >
-        {words.length > 0 && (
-          <div style={{ minWidth: 0 }}>
-            {label("Top words", ACCENTS.cyan)}
-            <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              {words.map((entry, i) => (
-                <li
-                  key={entry.word}
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: 8,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  <Small color={MUTED}>{i + 1}</Small>
-                  <span
-                    style={{
-                      fontFamily: "var(--font-dm-serif-text)",
-                      fontSize: "20px",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {entry.word}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <div style={{ minWidth: 0 }}>
-          {label("By the numbers", ACCENTS.yellow)}
-          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {numbers.map((n) => (
-              <li
-                key={n.one}
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "baseline",
-                  columnGap: 6,
-                  lineHeight: 1.4,
-                  fontFamily: "var(--font-dm-sans)",
-                }}
-              >
-                <span style={{ fontSize: "20px", fontWeight: 700 }}>
-                  {fmt(n.value)}
-                </span>
-                <Small color={MUTED}>
-                  {n.value === 1 ? n.one : `${n.one}s`}
-                </Small>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {topRiff && (
-        <div style={rule}>
-          {label("Riff of the year", ACCENTS.orange)}
-          <div
-            style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "24px",
-              lineHeight: 1.2,
-            }}
-          >
-            {getRiffDisplayTitle({
-              volumeNumber: topRiff.volumeNumber,
-              title: topRiff.rawTitle,
-              status: "REVEALED",
-            })}
-          </div>
-        </div>
-      )}
-
-      <div
-        style={{
-          ...rule,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-        }}
-      >
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <RiffMark width={24} />
-          <span
-            style={{
-              fontFamily: "var(--font-playfair)",
-              fontSize: "18px",
-              fontWeight: 900,
-              fontStyle: "italic",
-              lineHeight: 1,
-              paddingRight: 4,
-            }}
-          >
-            Riff
-          </span>
-        </span>
-        <Small color={MUTED}>letsriff.app</Small>
-      </div>
-    </div>
-  );
 }

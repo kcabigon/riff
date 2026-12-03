@@ -82,10 +82,11 @@ A private essay-sharing platform for creative communities. People write together
 
 **Club Wrapped**
 - A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button, and a link to the current riff. Save image makes a 1080×1920 PNG of the card and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it)
-- Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`ClubWrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
+- Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`WrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
 - The intro opens on a full-screen wall of the club's images that tile in and swap (`FullScreenWall`, sharing `useTileSwap` with the Images slide and the Home card). Every other slide sits on the club's banner, darkened, with one palette accent per slide (its highlighter label, highlights and card shadows); Lines of the Year (one per writer) are paragraphs: each highlight is placed in the paragraph that holds it, the paragraph the most different people responded to wins, and the slide shows as much of it as fits (`passage.tsx`), underlining the most-highlighted part, over the piece's cover. Most discussed ranks pieces by how many different people responded, not how many comments. It reuses the app's own cards: `PieceCard` for covers (with a `size` option) and `CompletedRiffCard` for the year's riffs (with an `interactive={false}` display variant)
-- **Built to be shared by every Wrapped** (club now, personal next). `WrappedStory` is the story player (taps, swipes, progress, music, controls); `kit.tsx` holds the slide building blocks (palette, `Tag`, `Big`, `CountUp`, people, quotes); `shared-slides.tsx` has slides any Wrapped can show (library, words, top words, longest, images, soundtrack, Lines of the Year); `SavableCard` + `save-image.ts` make any card saveable (`modern-screenshot`). Each Wrapped has its own slide list: `club-slides.tsx`, shown by `ClubWrappedStory`
-- Stats are worked out live from existing tables in `src/lib/wrapped/` (no schema): `season.ts` (the Dec 1–Jan 1 window and which riffs count), `text.ts` (paragraphs, top words, Spotify songs), `shared.ts` (people, pieces, Lines of the Year, images, soundtrack, longest pieces, for any set of pieces) and `club.ts` (Club Wrapped). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap.
+- **Built to be shared by every Wrapped** (club now, personal next). `WrappedStory` is the story player (taps, swipes, progress, music, controls); `kit.tsx` holds the slide building blocks (palette, `Tag`, `Big`, `CountUp`, people, quotes); `shared-slides.tsx` has the slides and layouts both Wrappeds use (intro, riffs, library, words, top words, longest, images, soundtrack, reading, most discussed, Lines of the Year, the summary card, close, plus `FeaturedPiece` and `PieceRows` for a featured cover with runners-up), so a Wrapped's own file only holds what's unique to it; `SavableCard` + `save-image.ts` make any card saveable (`modern-screenshot`). Each Wrapped has its own slide list: `club-slides.tsx` (shown by `ClubWrappedStory`) and `personal-slides.tsx` (`PersonalWrappedStory`)
+- Stats are worked out live from existing tables in `src/lib/wrapped/` (no schema): `season.ts` (the Dec 1–Jan 1 window and which riffs count), `text.ts` (paragraphs, top words, Spotify songs), `shared.ts` (people, pieces, Lines of the Year, images, soundtrack, longest pieces, most discussed, biggest conversation, for any set of pieces), `club.ts` (Club Wrapped) and `personal.ts` (Personal Wrapped). The score is synthesized in the browser with Web Audio (`wrapped-audio.ts`, nothing to license), starting on the first tap.
+- **Personal Wrapped** at `/wrapped`: your own year, across every club and open riff, visible only to you (share it with the summary card's Save image). It counts your pieces in riffs revealed that year plus pieces you published that year, and shows once you have 3+. Same life-of-a-riff order: your riffs, your writing (library, drafts started vs finished, first word to finished, words (with the average and longest piece), top words, images, soundtrack), deadlines (your average gap to them, named Early Bird (7+ days early) / Right on Time (2–7) / Buzzer Beater (under 2) / Fashionably Late (after), shown as a ladder of all four), reading, your comments (the count, then the pieces you loved: the ones you commented on most), comments in your words (from different writers), your readers, your most discussed piece, your three Lines of the Year (from different pieces), the summary card and close. A slide whose data is too thin to mean anything is left out (minimums at the top of `personal-slides.tsx`; first word to finished hides when most pieces were turned in within an hour of starting, i.e. written elsewhere). Its card sits first among the Home Wrapped cards: "By <first name>", with the opening line of each of your pieces typing itself out over that piece's cover
 
 **Internal**
 - Admin analytics dashboard (`/admin`) — Kyle, Chris, Jarric and Derek; leaderboard (`/leaderboard`) — Kyle only
@@ -113,6 +114,7 @@ src/app/
 ├── clubs/[id]/                   # Club page
 ├── clubs/[id]/join/              # Join club by link (public)
 ├── clubs/[id]/wrapped/           # Club Wrapped: the year in review story (members only)
+├── wrapped/                      # Personal Wrapped: your own year (only ever yours)
 ├── riffs/[id]/                   # Riff page (activity view)
 ├── riffs/[id]/join/              # Join riff by link (public; open riffs)
 ├── riffs/[id]/magazine/          # A revealed riff as a magazine issue
@@ -195,7 +197,8 @@ src/components/
 ├── whats-new/     # WhatsNewPage (release notes)
 ├── magazine/      # MagazineIssue (scrolling issue: cover, contents, articles), magazine.css; book/ = MagazineBook (the book on computers), paginate.ts (the page-maker and its layout rules), BookComments (highlights and selections on book pages), book.css
 ├── wrapped/       # WrappedStory, kit, shared-slides, walls, passage, SavableCard, save-image, wrapped-audio,
-│                  # wrapped.css (shared); ClubWrappedStory, club-slides, ClubWrappedBanner (club)
+│                  # WrappedBanner, wrapped.css (shared); ClubWrappedStory, club-slides (club);
+│                  # PersonalWrappedStory, personal-slides (personal)
 └── (top level)    # PrimaryButton, SecondaryButton, CTAButton, DestructiveButton, IconButton, TextInput,
                    # BackButton, CloseButton, NoiseBackground, Tagline, LandingClientPage, LandingNavBar, WelcomeNote
 ```
@@ -228,7 +231,7 @@ src/lib/
 ├── piece-invite.ts            # acceptPieceInvite() — shared by the join API and /pieces/[id]/accept
 ├── riff-utils.ts              # Riff helpers (submitted pieces, deadlines, display titles, date formatting)
 ├── reactions.ts               # The five emoji reactions; groups them by passage for stickers, the margin and the riff feed
-├── wrapped/                   # Wrapped stats: season (Dec 1–Jan 1 window), text, shared, club (getClubWrapped, clubsWithWrapped)
+├── wrapped/                   # Wrapped stats: season (Dec 1–Jan 1 window), text, shared, club (getClubWrapped, clubsWithWrapped), personal (getPersonalWrapped, personalWrappedCard)
 ├── home-data.ts               # /home feed queries, shared with the /api/home "View all" routes
 ├── notifications.ts           # createNotification, notifyClubMembers, notifyRiffParticipants
 ├── comment-notifications.ts   # Daily comment digest job
@@ -308,7 +311,7 @@ Email → magic link → NextAuth verifies token → `/auth/post-login`:
 - Onboarding incomplete at `NAME` → `/onboarding/name`
 - Otherwise → `/home` (`CLUB_CHOICE` / `INVITE` are dead steps from the old club-first onboarding and also route to `/home`)
 
-Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redirect` callback — calling `auth()` inside the callback causes infinite recursion and OOM crashes. `src/middleware.ts` gates staging behind `STAGING_PASSWORD` and requires a session cookie for app routes (`/home`, `/clubs`, `/riffs`, `/write`, `/read`, `/profile`, `/account`, `/onboarding`, `/admin`). `/clubs/[id]/join` and `/riffs/[id]/join` are carved out as public; `/pieces/*` and `/p/*` aren't in the protected list.
+Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redirect` callback — calling `auth()` inside the callback causes infinite recursion and OOM crashes. `src/middleware.ts` gates staging behind `STAGING_PASSWORD` and requires a session cookie for app routes (`/home`, `/clubs`, `/riffs`, `/write`, `/read`, `/profile`, `/account`, `/onboarding`, `/admin`, `/wrapped`). `/clubs/[id]/join` and `/riffs/[id]/join` are carved out as public; `/pieces/*` and `/p/*` aren't in the protected list.
 
 ### Dev sign-in
 `/dev-signin` sets a `dev-user-email` cookie for instant user switching. `getSession()` checks it before NextAuth (dev only, ignored in production).

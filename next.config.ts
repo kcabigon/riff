@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
         hostname: "*.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
+      // Song covers on the Wrapped Soundtrack slide
+      { protocol: "https", hostname: "*.spotifycdn.com" },
+      { protocol: "https", hostname: "*.scdn.co" },
     ],
   },
   async headers() {
