@@ -571,33 +571,35 @@ export default function CommentSidebar({
     const items: { id: string; markTop: number }[] = [];
 
     for (const comment of placedComments) {
-      // Check both text highlights (mark) and image highlights (img)
+      // Check both text highlights (mark) and image highlights (img).
+      // Images carry data-comment-ids with every comment attached to them so
+      // stacked or multi-comment photos resolve straight to their exact <img>.
       const el = document.querySelector(
-        `mark[data-comment-id="${comment.id}"], img[data-comment-id="${comment.id}"]`
+        `mark[data-comment-id="${comment.id}"], img[data-comment-id="${comment.id}"], img[data-comment-ids~="${comment.id}"]`
       );
       if (el) {
         const elRect = el.getBoundingClientRect();
         const markTop = elRect.top + window.scrollY - sidebarScrollTop;
         items.push({ id: comment.id, markTop });
       } else if (comment.selectedText === "[Image]") {
-        // Image comment whose data-comment-id was overwritten by another —
-        // find the image that another comment on the same image is attached to
+        // Fallback if an image comment wasn't listed on an img element
         const allCommentedImgs = document.querySelectorAll(
           "img[data-comment-id]"
         );
-        // Find the image whose sibling comments share a similar selectionStart
         let bestImg: Element | null = null;
         let bestDist = Infinity;
         for (const img of allCommentedImgs) {
-          const imgRect = img.getBoundingClientRect();
-          // Use vertical position as a proxy — all comments on the same image
-          // will have similar selectionStart values
           const otherCommentId = img.getAttribute("data-comment-id");
           const otherComment = comments.find((c) => c.id === otherCommentId);
           if (otherComment) {
-            const dist = Math.abs(
+            const startDist = Math.abs(
               (otherComment.selectionStart ?? 0) - (comment.selectionStart ?? 0)
             );
+            const endDist = Math.abs(
+              (otherComment.selectionEnd ?? otherComment.selectionStart ?? 0) -
+                (comment.selectionEnd ?? comment.selectionStart ?? 0)
+            );
+            const dist = startDist * 1000 + endDist;
             if (dist < bestDist) {
               bestDist = dist;
               bestImg = img;
@@ -616,7 +618,7 @@ export default function CommentSidebar({
     if (pendingSelection && pendingSelection.start >= 0) {
       // Check for text highlight or image highlight
       const pendingEl = document.querySelector(
-        `mark[data-comment-id="__pending__"], img[data-comment-id="__pending__"]`
+        `mark[data-comment-id="__pending__"], img[data-comment-id="__pending__"], img[data-comment-ids~="__pending__"]`
       );
       if (pendingEl) {
         const elRect = pendingEl.getBoundingClientRect();

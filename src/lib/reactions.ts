@@ -43,11 +43,32 @@ export function reactionKey(emoji: string): string | undefined {
   return REACTIONS.find((r) => r.emoji === emoji.trim())?.key;
 }
 
-// The grouping key for a passage: reactions on exactly the same text share it
+// For stacked images that share the same text offset (no text between them),
+// image comments store selectionEnd = selectionStart + stackIndex (0 for the
+// first/only image, 1 for the second, etc.). Legacy comments have
+// selectionEnd === selectionStart (or null), which yields 0.
+export function imageStackIndex(
+  selectionStart: number | null,
+  selectionEnd?: number | null
+): number {
+  if (selectionStart === null || selectionEnd == null) return 0;
+  return Math.max(0, selectionEnd - selectionStart);
+}
+
+// The grouping key for a passage: reactions on exactly the same text share it.
+// Stacked images at the same text offset include their stack index so reactions
+// on the second image never merge into the first.
 export function passageKey(
   selectionStart: number | null,
-  selectedText: string
+  selectedText: string,
+  selectionEnd?: number | null
 ): string {
+  if (selectedText === "[Image]" && selectionStart !== null) {
+    const stackIdx = imageStackIndex(selectionStart, selectionEnd);
+    return stackIdx > 0
+      ? `${selectionStart}|${stackIdx}|${selectedText}`
+      : `${selectionStart}|${selectedText}`;
+  }
   return `${selectionStart ?? "none"}|${selectedText}`;
 }
 
@@ -56,6 +77,7 @@ interface GroupableComment {
   content: string;
   selectedText: string;
   selectionStart: number | null;
+  selectionEnd?: number | null;
   createdAt: string;
   replies?: unknown[];
 }
@@ -74,7 +96,7 @@ export function groupReactions<T extends GroupableComment>(
   const byPassage = new Map<string, T[]>();
   for (const c of comments) {
     if (!isReaction(c.content) || (c.replies?.length ?? 0) > 0) continue;
-    const key = passageKey(c.selectionStart, c.selectedText);
+    const key = passageKey(c.selectionStart, c.selectedText, c.selectionEnd);
     const members = byPassage.get(key) ?? [];
     members.push(c);
     byPassage.set(key, members);

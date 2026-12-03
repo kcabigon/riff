@@ -7,6 +7,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import "@/app/write/[pieceId]/editor.css";
 import {
+  imageStackIndex,
   LONGEST_MOTION_MS,
   MOTION_STAGGER_MS,
   motionMs,
@@ -140,7 +141,11 @@ interface ReadOnlyEditorProps {
   onSelection: (selection: PendingSelection) => void;
   onHighlightClick: (commentIds: string[]) => void;
   onClearHighlight?: () => void;
-  onImageComment?: (rect: DOMRect, charOffset: number) => void;
+  onImageComment?: (
+    rect: DOMRect,
+    selectionStart: number,
+    selectionEnd: number
+  ) => void;
   onEditorReady?: () => void;
   // Reaction passages (by their highlight's comment id) → the reactions its
   // sticker shows at the end of the passage
@@ -177,21 +182,50 @@ function buildTextNodeMap(root: Element) {
   return nodes;
 }
 
-// Text offset of an image: the length of all text before it. Image comments
-// store this as their selectionStart.
-function getImageCharOffset(root: Element, img: Element): number {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let offset = 0;
-  while (walker.nextNode()) {
-    if (
-      img.compareDocumentPosition(walker.currentNode) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-    ) {
-      break;
+// Groups every <img> in the editor by the length of all text before it, in
+// document order. Stacked images with no text between them share one group so
+// each gets a distinct stackIndex (0, 1, 2…).
+function buildImageGroups(
+  root: Element,
+  textNodes = buildTextNodeMap(root)
+): { offset: number; imgs: HTMLElement[] }[] {
+  const images = root.querySelectorAll("img");
+  const groups: { offset: number; imgs: HTMLElement[] }[] = [];
+  for (const img of images) {
+    let offset = 0;
+    for (const tn of textNodes) {
+      if (
+        img.compareDocumentPosition(tn.node) & Node.DOCUMENT_POSITION_FOLLOWING
+      ) {
+        break;
+      }
+      offset = tn.end;
     }
-    offset += (walker.currentNode.textContent || "").length;
+    const last = groups[groups.length - 1];
+    if (last && last.offset === offset) {
+      last.imgs.push(img as HTMLElement);
+    } else {
+      groups.push({ offset, imgs: [img as HTMLElement] });
+    }
   }
-  return offset;
+  return groups;
+}
+
+// Anchor for an image: selectionStart is the text length before it, and
+// selectionEnd = selectionStart + stackIndex among stacked images sharing that
+// offset (0 for the first/only image, matching legacy rows).
+function getImageAnchor(
+  root: Element,
+  img: Element
+): { start: number; end: number } {
+  const groups = buildImageGroups(root);
+  for (const group of groups) {
+    const idx = group.imgs.indexOf(img as HTMLElement);
+    if (idx !== -1) {
+      return { start: group.offset, end: group.offset + idx };
+    }
+  }
+  return { start: 0, end: 0 };
 }
 
 // A captioned image and its caption count as one thing to comment on: the
@@ -312,13 +346,17 @@ export default function ReadOnlyEditor({
     imageStickersRef.current = imageStickers;
 
     // Reset image comment styles
-    proseMirror.querySelectorAll("img[data-comment-id]").forEach((img) => {
-      const el = img as HTMLElement;
-      el.removeAttribute("data-comment-id");
-      el.style.outline = "";
-      el.style.outlineOffset = "";
-      el.style.cursor = "";
-    });
+    proseMirror
+      .querySelectorAll("img[data-comment-id], img[data-comment-ids]")
+      .forEach((img) => {
+        const el = img as HTMLElement;
+        el.removeAttribute("data-comment-id");
+        el.removeAttribute("data-comment-ids");
+        el.removeAttribute("data-comment-active");
+        el.style.outline = "";
+        el.style.outlineOffset = "";
+        el.style.cursor = "";
+      });
 
     if (!isRiffMode) {
       applyDecorations();
@@ -334,6 +372,7 @@ export default function ReadOnlyEditor({
       id: string;
       selectedText: string;
       selectionStart: number;
+      selectionEnd: number | null;
       isActive: boolean;
       isPending: boolean;
       color: string;
@@ -343,6 +382,7 @@ export default function ReadOnlyEditor({
         id: c.id,
         selectedText: c.selectedText,
         selectionStart: c.selectionStart!,
+        selectionEnd: c.selectionEnd ?? null,
         isActive: activeHighlightIds.includes(c.id),
         isPending: false,
         color: authorColors[c.authorId] || AUTHOR_COLORS[0],
@@ -366,6 +406,7 @@ export default function ReadOnlyEditor({
         id: "__pending__",
         selectedText: pendingSelection.text,
         selectionStart: pendingSelection.start,
+        selectionEnd: pendingSelection.end,
         isActive: false,
         isPending: true,
         color: pendingColor,
@@ -387,10 +428,22 @@ export default function ReadOnlyEditor({
       img: HTMLElement,
       highlight: (typeof allHighlights)[number]
     ) => {
-      img.setAttribute("data-comment-id", highlight.id);
-      img.style.outline = `3px solid ${highlight.isActive || highlight.isPending ? highlight.color : hexToRgba(highlight.color, 0.5)}`;
-      img.style.outlineOffset = "2px";
-      img.style.cursor = "pointer";
+      const prevIds = img.getAttribute("data-comment-ids");
+      const idList = prevIds ? prevIds.split(" ") : [];
+      if (!idList.includes(highlight.id)) {
+        idList.push(highlight.id);
+        img.setAttribute("data-comment-ids", idList.join(" "));
+      }
+      const alreadyPriority =
+        img.getAttribute("data-comment-active") === "true";
+      const isPriority = highlight.isActive || highlight.isPending;
+      if (isPriority || !alreadyPriority) {
+        img.setAttribute("data-comment-id", highlight.id);
+        if (isPriority) img.setAttribute("data-comment-active", "true");
+        img.style.outline = `3px solid ${isPriority ? highlight.color : hexToRgba(highlight.color, 0.5)}`;
+        img.style.outlineOffset = "2px";
+        img.style.cursor = "pointer";
+      }
     };
     const stickerAnchors = new Map<
       string,
@@ -601,42 +654,30 @@ export default function ReadOnlyEditor({
       imageOf.set(highlight.id, img);
     }
 
-    // Highlight images that have comments
-    const images = proseMirror.querySelectorAll("img");
-    const imageTextOffsets: { img: HTMLElement; offset: number }[] = [];
-    if (images.length > 0) {
-      const textNodes = buildTextNodeMap(proseMirror);
-      for (const img of images) {
-        // Find the text offset just before this image
-        let offset = 0;
-        for (const tn of textNodes) {
-          if (
-            img.compareDocumentPosition(tn.node) &
-            Node.DOCUMENT_POSITION_FOLLOWING
-          ) {
-            break;
-          }
-          offset = tn.end;
-        }
-        imageTextOffsets.push({ img: img as HTMLElement, offset });
-      }
-    }
+    // Highlight images that have comments, matching stacked images by stackIndex
+    const imageGroups = buildImageGroups(proseMirror, textNodes);
 
     for (const highlight of allHighlights) {
       if (highlight.selectedText !== "[Image]") continue;
-      // Find the closest image to this offset
-      let closestImg: HTMLElement | null = null;
+      // Find the closest offset group, then pick the stacked image within it
+      let closestGroup: { offset: number; imgs: HTMLElement[] } | null = null;
       let closestDist = Infinity;
-      for (const { img, offset } of imageTextOffsets) {
-        const dist = Math.abs(offset - highlight.selectionStart);
+      for (const group of imageGroups) {
+        const dist = Math.abs(group.offset - highlight.selectionStart);
         if (dist < closestDist) {
           closestDist = dist;
-          closestImg = img;
+          closestGroup = group;
         }
       }
-      if (closestImg) {
-        outlineImage(closestImg, highlight);
-        imageOf.set(highlight.id, closestImg);
+      if (closestGroup && closestGroup.imgs.length > 0) {
+        const stackIdx = imageStackIndex(
+          highlight.selectionStart,
+          highlight.selectionEnd
+        );
+        const targetImg =
+          closestGroup.imgs[Math.min(stackIdx, closestGroup.imgs.length - 1)];
+        outlineImage(targetImg, highlight);
+        imageOf.set(highlight.id, targetImg);
       }
     }
 
@@ -739,23 +780,24 @@ export default function ReadOnlyEditor({
       // Check for image click in riff mode
       if (isRiffMode && img) {
         e.stopPropagation();
-        const existingCommentId = img.getAttribute("data-comment-id");
-        // First click: activate existing comment. Second click: open new compose.
-        // "__pending__" is the reader's own unsent comment, not one to activate.
+        const commentIds = (img.getAttribute("data-comment-ids") ?? "")
+          .split(" ")
+          .filter((id) => id && id !== "__pending__");
+        // First click: activate existing comments/reactions on this image.
+        // Second click (once already active): open new compose.
         if (
-          existingCommentId &&
-          existingCommentId !== "__pending__" &&
-          !activeHighlightIds.includes(existingCommentId)
+          commentIds.length > 0 &&
+          !commentIds.every((id) => activeHighlightIds.includes(id))
         ) {
-          onHighlightClick([existingCommentId]);
+          onHighlightClick(commentIds);
           return;
         }
         if (!onImageComment) return;
         const proseMirror = containerRef.current?.querySelector(".ProseMirror");
-        onImageComment(
-          img.getBoundingClientRect(),
-          proseMirror ? getImageCharOffset(proseMirror, img) : 0
-        );
+        const { start, end } = proseMirror
+          ? getImageAnchor(proseMirror, img)
+          : { start: 0, end: 0 };
+        onImageComment(img.getBoundingClientRect(), start, end);
       }
     },
     [
