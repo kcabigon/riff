@@ -53,8 +53,12 @@ export interface WrappedLine {
   reactions: string[]; // the emoji left on it, most used first
 }
 
+// A song from a piece's Spotify block, as the Soundtrack slide shows it:
+// its cover and name (looked up from Spotify), and the piece it's in
 export interface WrappedTrack {
-  embedUrl: string;
+  id: string; // the Spotify link it came from
+  title: string;
+  coverUrl: string | null;
   pieceTitle: string;
   authorId: string;
 }
@@ -100,11 +104,12 @@ export function imagesOf(
   return [...new Set([...covers, ...inline])];
 }
 
-// The Spotify songs in the pieces, each once
-export function soundtrackOf(
+// The Spotify songs in the pieces, each once, in piece order (links only;
+// soundtrackOf looks up what they are)
+function spotifyLinksOf(
   pieces: WrappedPiece[],
   htmlById: Map<string, string>
-): WrappedTrack[] {
+): { embedUrl: string; pieceTitle: string; authorId: string }[] {
   return [
     ...new Map(
       pieces.flatMap((p) =>
@@ -118,6 +123,59 @@ export function soundtrackOf(
       )
     ).values(),
   ];
+}
+
+// The Soundtrack slide shows this many songs
+const SOUNDTRACK_SONGS = 5;
+// Only real Spotify embeds count; anything else in a Spotify block is ignored
+const SPOTIFY_EMBED =
+  /^https:\/\/open\.spotify\.com\/embed\/(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/;
+// Covers only ever come from Spotify's image servers
+const SPOTIFY_IMAGES = /^https:\/\/([a-z0-9-]+\.)*(spotifycdn\.com|scdn\.co)\//;
+
+// The songs in the pieces, with each one's name and cover from Spotify's
+// public lookup (oEmbed: no account needed, but no artist either). Looked up
+// on the server, remembered for a day; a song that can't be looked up is left
+// out.
+export async function soundtrackOf(
+  pieces: WrappedPiece[],
+  htmlById: Map<string, string>
+): Promise<WrappedTrack[]> {
+  const links = spotifyLinksOf(pieces, htmlById)
+    .map((t) => ({ ...t, match: t.embedUrl.match(SPOTIFY_EMBED) }))
+    .filter((t) => t.match)
+    .slice(0, SOUNDTRACK_SONGS);
+  const found = await Promise.all(
+    links.map(async (t) => {
+      const [, kind, id] = t.match!;
+      const page = `https://open.spotify.com/${kind}/${id}`;
+      try {
+        const res = await fetch(
+          `https://open.spotify.com/oembed?url=${encodeURIComponent(page)}`,
+          { next: { revalidate: 86400 }, signal: AbortSignal.timeout(4000) }
+        );
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          title?: string;
+          thumbnail_url?: string;
+        };
+        if (!data.title) return null;
+        return {
+          id: t.embedUrl,
+          title: data.title,
+          coverUrl:
+            data.thumbnail_url && SPOTIFY_IMAGES.test(data.thumbnail_url)
+              ? data.thumbnail_url
+              : null,
+          pieceTitle: t.pieceTitle,
+          authorId: t.authorId,
+        };
+      } catch {
+        return null;
+      }
+    })
+  );
+  return found.filter((t): t is WrappedTrack => t !== null);
 }
 
 export function longestOf(pieces: WrappedPiece[], limit = 3): WrappedPiece[] {

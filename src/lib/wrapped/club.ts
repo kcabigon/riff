@@ -358,7 +358,7 @@ export async function getClubWrapped(
   latePieces.sort((a, b) => b.minutesLate - a.minutesLate);
 
   const images = imagesOf(allPieces, htmlById);
-  const soundtrack = soundtrackOf(allPieces, htmlById);
+  const soundtrack = await soundtrackOf(allPieces, htmlById);
 
   // Written comments (not reactions) with their text read once, grouped by
   // piece and by author for the threads and the commenter samples below

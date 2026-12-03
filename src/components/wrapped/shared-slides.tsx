@@ -5,7 +5,12 @@
 // when there's too little to show. Each Wrapped decides its own order.
 
 import type { CSSProperties, ReactNode } from "react";
-import type { WrappedLine, WrappedPerson, WrappedPiece } from "@/lib/wrapped";
+import type {
+  WrappedLine,
+  WrappedPerson,
+  WrappedPiece,
+  WrappedTrack,
+} from "@/lib/wrapped";
 import Image from "next/image";
 import RiffMark from "@/components/shared/RiffMark";
 import { FittedPassage } from "./passage";
@@ -24,6 +29,7 @@ import {
   RULE,
   Small,
   Tag,
+  WHITE,
   wordHash,
   type SlideDef,
   type SlideSound,
@@ -230,56 +236,89 @@ export function imagesSlide({
   };
 }
 
-// Soundtrack: the songs in the pieces, as players; the music steps back so
-// they can play
+// Soundtrack: the songs in the pieces, each as its cover and name with the
+// piece it came from. Nothing to play or tap, so the score keeps going.
 export function soundtrackSlide({
   tracks,
   title,
   name,
 }: {
-  tracks: { embedUrl: string; pieceTitle: string; authorId: string }[];
+  tracks: WrappedTrack[];
   title: string; // e.g. "The songs in the club's pieces"
-  name: (id: string) => string;
+  // Who wrote each piece, for club Wrapped; left out for your own
+  name?: (id: string) => string;
 }): SlideDef | null {
   if (tracks.length === 0) return null;
   return {
     key: "soundtrack",
-    energy: 0.2,
-    mood: "duck",
+    energy: 0.6,
     content: (
       <>
         <Tag text="The soundtrack" accent={ACCENTS.green} />
         <Big size="large">{title}</Big>
-        <div
-          data-no-tap
+        <ol
           style={{
-            marginTop: 32,
+            listStyle: "none",
+            padding: 0,
+            margin: "32px 0 0",
             display: "flex",
             flexDirection: "column",
             gap: 16,
           }}
         >
-          {tracks.slice(0, 5).map((track, i) => (
-            <div
-              key={track.embedUrl}
+          {tracks.map((track, i) => (
+            <li
+              key={track.id}
               className="wr-rise"
-              style={delay(300 + i * 120)}
+              style={{
+                ...delay(300 + i * 120),
+                display: "flex",
+                alignItems: "center",
+                gap: 16,
+              }}
             >
-              <iframe
-                src={track.embedUrl}
-                title={`Song from ${track.pieceTitle}`}
-                width="100%"
-                height="80"
-                loading="lazy"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                style={{ border: 0, display: "block" }}
-              />
-              <Small color={MUTED}>
-                {name(track.authorId)}, in <em>{track.pieceTitle}</em>
-              </Small>
-            </div>
+              <div
+                style={{
+                  position: "relative",
+                  width: 64,
+                  height: 64,
+                  flexShrink: 0,
+                  border: `2px solid ${WHITE}`,
+                  boxShadow: `4px 4px 0 0 ${ACCENTS.green}`,
+                  background: "#000000",
+                }}
+              >
+                {track.coverUrl && (
+                  <Image
+                    src={track.coverUrl}
+                    alt=""
+                    fill
+                    sizes="64px"
+                    style={{ objectFit: "cover" }}
+                  />
+                )}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontFamily: "var(--font-dm-serif-text)",
+                    fontSize: "20px",
+                    lineHeight: 1.2,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {track.title}
+                </div>
+                <Small color={MUTED}>
+                  from <em>{track.pieceTitle}</em>
+                  {name && ` by ${name(track.authorId)}`}
+                </Small>
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </>
     ),
   };

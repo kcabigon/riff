@@ -286,7 +286,6 @@ export function buildPersonalSlides(
     soundtrackSlide({
       tracks: w.soundtrack,
       title: "The songs in your pieces",
-      name,
     })
   );
 

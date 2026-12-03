@@ -565,7 +565,7 @@ export async function getPersonalWrapped(
     pieces,
     topWords: topWordsOf(paragraphsByPiece),
     images: images.slice(0, MAX_MOSAIC_IMAGES),
-    soundtrack: soundtrackOf(pieces, htmlById),
+    soundtrack: await soundtrackOf(pieces, htmlById),
     deadline:
       averageMinutes === null
         ? null
