@@ -345,16 +345,18 @@ function SummaryCard({
   // background; on screen the frame's shows through
   forImage?: boolean;
 }) {
-  // Covers first, then images from inside pieces (the order images come
-  // in); with fewer than two rows' worth they repeat to fill
-  const tiles =
-    images.length >= SUMMARY_COLUMNS
-      ? Array.from({ length: SUMMARY_TILES }, (_, i) => {
-          const src = images[i % images.length];
-          // An image repeated to fill the rows gets its own key
-          return { src, key: `${src}#${Math.floor(i / images.length)}` };
-        })
-      : [];
+  // Covers first, then images from inside pieces (the order images come in).
+  // Two rows of six from six images up (repeating to fill twelve); with
+  // fewer, one row of each image, so the card never has an empty gap
+  const twoRows = images.length >= SUMMARY_COLUMNS;
+  const columns = twoRows ? SUMMARY_COLUMNS : images.length;
+  const tiles = twoRows
+    ? Array.from({ length: SUMMARY_TILES }, (_, i) => {
+        const src = images[i % images.length];
+        // An image repeated to fill the rows gets its own key
+        return { src, key: `${src}#${Math.floor(i / images.length)}` };
+      })
+    : images.map((src) => ({ src, key: src }));
   const numbers = allNumbers.filter((n) => n.value > 0);
   // As many words as numbers, so the two columns end together
   const words = topWords.slice(0, numbers.length);
@@ -404,8 +406,8 @@ function SummaryCard({
                 position: "absolute",
                 inset: 0,
                 display: "grid",
-                gridTemplateColumns: `repeat(${SUMMARY_COLUMNS}, 1fr)`,
-                gridTemplateRows: "1fr 1fr",
+                gridTemplateColumns: `repeat(${columns}, 1fr)`,
+                gridTemplateRows: twoRows ? "1fr 1fr" : "1fr",
                 gap: 4,
               }}
             >

@@ -7,6 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { isReaction } from "@/lib/reactions";
 import { readComment } from "@/lib/comment-mentions";
+import { extractAllImages } from "@/lib/extract-first-image";
 import { pacificNewYear, wrappedRiffWhere, wrappedYearFor } from "./season";
 import { paragraphsOf, topWordsOf } from "./text";
 import {
@@ -446,32 +447,37 @@ export async function getPersonalWrapped(
   };
 }
 
-// Home's check: whether this person has a Wrapped right now, with the covers
-// its card shows. Light: just enough to count their pieces.
+// Home's check: whether this person has a Wrapped right now, with the
+// images its card shows (covers first, then images inside their pieces, as
+// the story shows them). Light: their own pieces only.
 export async function personalWrappedCard(
   userId: string,
   now: Date = new Date()
 ): Promise<{ year: number; covers: string[] } | null> {
   const year = wrappedYearFor(now);
   if (year === null) return null;
+  const select = { id: true, coverImage: true, currentContent: true } as const;
   const [riffPieces, published] = await Promise.all([
     prisma.pieceRiff.findMany({
       where: myRiffPiecesWhere(userId, year),
-      select: { piece: { select: { id: true, coverImage: true } } },
+      select: { piece: { select } },
       orderBy: { riff: { deadline: "asc" } },
     }),
     prisma.piece.findMany({
       where: myPublishedWhere(userId, year),
-      select: { id: true, coverImage: true },
+      select,
       orderBy: { publishedAt: "asc" },
     }),
   ]);
-  const seen = new Map<string, string | null>();
-  riffPieces.forEach(({ piece }) => seen.set(piece.id, piece.coverImage));
-  published.forEach((p) => seen.set(p.id, p.coverImage));
-  if (seen.size < PERSONAL_MIN_PIECES) return null;
-  const covers = [
-    ...new Set([...seen.values()].filter(Boolean) as string[]),
-  ].slice(0, CARD_COVERS);
-  return { year, covers };
+  const byId = new Map<string, (typeof published)[0]>();
+  riffPieces.forEach(({ piece }) => byId.set(piece.id, piece));
+  published.forEach((p) => byId.set(p.id, p));
+  if (byId.size < PERSONAL_MIN_PIECES) return null;
+  const pieces = [...byId.values()];
+  const covers = pieces.map((p) => p.coverImage).filter(Boolean) as string[];
+  const inline = pieces.flatMap((p) => extractAllImages(p.currentContent));
+  return {
+    year,
+    covers: [...new Set([...covers, ...inline])].slice(0, CARD_COVERS),
+  };
 }
