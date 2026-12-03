@@ -55,6 +55,7 @@ const PIECE_SELECT = {
   readLengthMin: true,
   currentContent: true,
   publishedAt: true,
+  createdAt: true,
 } as const;
 
 // How someone meets deadlines, from their average gap to them
@@ -103,8 +104,22 @@ export interface PersonalWrapped {
       })
     | null;
   lines: WrappedLine[]; // up to three, from different pieces
+  // How long a piece takes: from starting the draft to first turning it in
+  // or publishing it, in minutes. Typical is the middle one, so one piece
+  // that sat for months doesn't skew it. Null with too few pieces.
+  process: {
+    typicalMinutes: number;
+    quickest: { pieceId: string; title: string; minutes: number };
+    slowest: { pieceId: string; title: string; minutes: number };
+  } | null;
+  // Drafts started that year, and how many of those were turned in to a riff
+  // or published
+  drafts: { started: number; finished: number };
   people: Record<string, WrappedPerson>;
 }
+
+// Someone needs this many finished pieces to show how long pieces take
+const PROCESS_MIN_PIECES = 3;
 
 // On average: a week or more early is early, two days to a week is on time,
 // under two days is close, and after the deadline is late
@@ -145,7 +160,7 @@ export async function getPersonalWrapped(
   const yearStart = pacificNewYear(year);
   const yearEnd = pacificNewYear(year + 1);
 
-  const [me, riffEntries, published, memberships, participations] =
+  const [me, riffEntries, published, memberships, participations, started] =
     await Promise.all([
       prisma.user.findUnique({ where: { id: userId }, select: USER_SELECT }),
       prisma.pieceRiff.findMany({
@@ -191,6 +206,18 @@ export async function getPersonalWrapped(
         where: { userId },
         select: { riffId: true },
       }),
+      // Every draft started that year, finished or not
+      prisma.piece.findMany({
+        where: { authorId: userId, createdAt: { gte: yearStart, lt: yearEnd } },
+        select: {
+          publishedAt: true,
+          riffs: {
+            where: { submittedAt: { not: null } },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      }),
     ]);
   if (!me) return null;
 
@@ -213,6 +240,46 @@ export async function getPersonalWrapped(
   published.forEach(addPiece);
   const pieces = [...pieceById.values()];
   if (pieces.length < PERSONAL_MIN_PIECES) return null;
+
+  // How long each piece took: from starting the draft to the first time it
+  // was turned in (or published, for a piece outside any riff)
+  const startedAt = new Map<string, Date>();
+  const finishedAt = new Map<string, Date>();
+  const finish = (id: string, at: Date | null) => {
+    if (!at) return;
+    const was = finishedAt.get(id);
+    if (!was || at < was) finishedAt.set(id, at);
+  };
+  riffEntries.forEach((e) => {
+    startedAt.set(e.piece.id, e.piece.createdAt);
+    finish(e.piece.id, e.submittedAt);
+  });
+  published.forEach((p) => {
+    startedAt.set(p.id, p.createdAt);
+    finish(p.id, p.publishedAt);
+  });
+  const timed = pieces
+    .filter((p) => finishedAt.has(p.id) && startedAt.has(p.id))
+    .map((p) => ({
+      pieceId: p.id,
+      title: p.title,
+      minutes: Math.max(
+        0,
+        Math.round(
+          (finishedAt.get(p.id)!.getTime() - startedAt.get(p.id)!.getTime()) /
+            60000
+        )
+      ),
+    }))
+    .sort((a, b) => a.minutes - b.minutes);
+  const process =
+    timed.length >= PROCESS_MIN_PIECES
+      ? {
+          typicalMinutes: timed[Math.floor((timed.length - 1) / 2)].minutes,
+          quickest: timed[0],
+          slowest: timed[timed.length - 1],
+        }
+      : null;
   const pieceIds = pieces.map((p) => p.id);
 
   // Riffs they turned a piece in to, once each, as reveal cards
@@ -443,6 +510,12 @@ export async function getPersonalWrapped(
         }
       : null,
     lines,
+    process,
+    drafts: {
+      started: started.length,
+      finished: started.filter((p) => p.publishedAt || p.riffs.length > 0)
+        .length,
+    },
     people,
   };
 }

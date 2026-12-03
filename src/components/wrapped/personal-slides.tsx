@@ -17,6 +17,7 @@ import {
   MUTED,
   PersonAvatar,
   plural,
+  RULE,
   Quote,
   RankRow,
   Small,
@@ -85,6 +86,17 @@ function gapLabel(minutes: number): string {
   return plural(Math.max(1, Math.round(abs / 60)), "hour");
 }
 
+// How long a piece took, in words: under an hour, hours under two days,
+// then days
+function durationLabel(minutes: number): string {
+  if (minutes < 60) return "under an hour";
+  if (minutes < 48 * 60) return plural(Math.round(minutes / 60), "hour");
+  return plural(Math.round(minutes / (24 * 60)), "day");
+}
+
+// The most drafts the started-vs-finished slide draws a square for
+const MAX_DRAFT_SQUARES = 120;
+
 export function buildPersonalSlides(
   w: PersonalWrapped,
   sound: SlideSound,
@@ -151,8 +163,115 @@ export function buildPersonalSlides(
     });
   }
 
-  // 3–8. Your writing
+  // 3–10. Your writing
   slides.push(librarySlide({ pieces: w.pieces, person }));
+
+  // Started vs finished: a square for every draft begun that year, filled
+  // for the ones turned in or published
+  if (w.drafts.started >= 3) {
+    const { started, finished } = w.drafts;
+    const squares = Math.min(started, MAX_DRAFT_SQUARES);
+    const filled = Math.round((finished / started) * squares);
+    slides.push({
+      key: "drafts",
+      energy: 0.55,
+      content: (
+        <>
+          <Tag text="Drafts" accent={ACCENTS.green} />
+          <Big>
+            {finished} of {started}
+          </Big>
+          <Caption d={250}>
+            You started {plural(started, "draft")} this year and finished{" "}
+            {finished === started ? "every one" : finished}.
+          </Caption>
+          <div
+            aria-hidden="true"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+              marginTop: 32,
+            }}
+          >
+            {Array.from({ length: squares }, (_, i) => (
+              <span
+                // A fixed row of squares that never reorders
+                key={i}
+                className="wr-pop"
+                style={{
+                  ...delay(450 + i * 25),
+                  width: 18,
+                  height: 18,
+                  boxSizing: "border-box",
+                  background: i < filled ? ACCENTS.green : "transparent",
+                  border: `2px solid ${i < filled ? ACCENTS.green : RULE}`,
+                }}
+              />
+            ))}
+          </div>
+        </>
+      ),
+    });
+  }
+
+  // How long a piece takes, from first word to finished
+  if (w.process) {
+    const { typicalMinutes, quickest, slowest } = w.process;
+    const row = (label: string, p: typeof quickest, d: number) => (
+      <li
+        className="wr-rise"
+        style={{
+          ...delay(d),
+          display: "flex",
+          alignItems: "baseline",
+          gap: 12,
+          padding: "12px 0",
+          borderTop: `1px solid ${RULE}`,
+        }}
+      >
+        <span style={{ width: 72, flexShrink: 0 }}>
+          <Small bold color={MUTED}>
+            {label.toUpperCase()}
+          </Small>
+        </span>
+        <span
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontFamily: "var(--font-dm-serif-text)",
+            fontSize: "20px",
+            lineHeight: 1.2,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {p.title}
+        </span>
+        <Small color={MUTED}>{durationLabel(p.minutes)}</Small>
+      </li>
+    );
+    slides.push({
+      key: "process",
+      energy: 0.6,
+      content: (
+        <>
+          <Tag text="First word to finished" accent={ACCENTS.orange} />
+          <Big>{durationLabel(typicalMinutes)}</Big>
+          <Caption d={250}>
+            That&apos;s how long a piece usually took you, from starting the
+            draft to turning it in.
+          </Caption>
+          <ol style={{ listStyle: "none", padding: 0, margin: "32px 0 0" }}>
+            {row("Quickest", quickest, 600)}
+            {row("Slowest", slowest, 750)}
+          </ol>
+        </>
+      ),
+    });
+  }
+
   slides.push(wordsSlide({ words: w.totals.words, sound }));
   add(topWordsSlide({ words: w.topWords }));
   add(longestSlide({ pieces: w.longestPieces, person }));
