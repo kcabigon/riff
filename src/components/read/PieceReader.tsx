@@ -71,6 +71,11 @@ export interface PieceReaderProps {
   onEditorReady?: () => void;
   // Shown above the writing, inside the same column
   header?: ReactNode;
+  // Shown after the writing (and the read marker), inside the same column
+  footer?: ReactNode;
+  // Show comments in the phone pop-ups on every screen, for a layout with no
+  // room for the comment margin (the magazine's page-turning view)
+  popups?: boolean;
   // Attached to a 1px marker after the writing, for read tracking
   endRef?: RefObject<HTMLDivElement | null>;
   // The row holds the writing column and, in riff mode, the comment margin
@@ -98,6 +103,8 @@ export default function PieceReader({
   disableReplies,
   onEditorReady,
   header,
+  footer,
+  popups,
   endRef,
   className,
   style,
@@ -155,6 +162,8 @@ export default function PieceReader({
   );
 
   const isMobile = useIsMobile();
+  // Comments in pop-ups rather than a margin beside the writing
+  const usePopups = isMobile || !!popups;
   const keyboardTriggerRef = useRef<HTMLInputElement>(null);
 
   // Only one piece on a page holds an unfinished comment at a time
@@ -494,10 +503,12 @@ export default function PieceReader({
 
           {/* End sentinel for read tracking */}
           <div ref={endRef} style={{ height: "1px" }} />
+
+          {footer}
         </div>
 
         {/* Sidebar — desktop riff mode only */}
-        {isRiffMode && !isMobile && (
+        {isRiffMode && !usePopups && (
           <CommentSidebar
             initialExpandedId={shownThreadId}
             comments={visibleComments}
@@ -539,7 +550,7 @@ export default function PieceReader({
       </div>
 
       {/* Mobile: compose modal for new comments */}
-      {isMobile && pendingSelection && (
+      {usePopups && pendingSelection && (
         <CommentComposeModal
           selection={pendingSelection}
           currentUser={currentUser}
@@ -554,7 +565,7 @@ export default function PieceReader({
       )}
 
       {/* Mobile: centered modal for viewing comments */}
-      {isMobile && (
+      {usePopups && (
         <CommentModal
           comments={activeComments}
           currentUserId={currentUser.id}

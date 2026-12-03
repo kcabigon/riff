@@ -4,16 +4,26 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { extractFirstImage } from "@/lib/extract-first-image";
 import Avatar from "@/components/shared/Avatar";
 import PieceReader, { type CommentData } from "@/components/read/PieceReader";
 import ReadToggle from "@/components/read/ReadToggle";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import PageFlip from "./PageFlip";
+import {
+  useMagazineBook,
+  spreadsFor,
+  COVER,
+  CONTENTS,
+  COLOPHON,
+} from "./useMagazineBook";
 import type { CommentAuthor } from "@/types";
 import "@/app/write/[pieceId]/editor.css";
 import "./magazine.css";
@@ -56,6 +66,10 @@ const MAX_COVER_LINES = 4;
 // The fixed bar's height, matching .mag-bar in magazine.css
 const BAR_HEIGHT = 56;
 
+// Computers (a wide screen and a mouse or trackpad) turn pages; phones and
+// tablets scroll
+const PAGE_TURNING = "(min-width: 1024px) and (pointer: fine)";
+
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 function accentStyle(index: number): CSSProperties {
@@ -74,6 +88,9 @@ function Article({
   isRiffMode,
   onRiffMode,
   next,
+  pageTurning,
+  textPages,
+  onLayout,
 }: {
   piece: MagazinePiece;
   index: number;
@@ -82,6 +99,12 @@ function Article({
   isRiffMode: boolean;
   onRiffMode: (on: boolean) => void;
   next: MagazinePiece | null;
+  // The page-turning view: the text is set in page-sized columns
+  pageTurning: boolean;
+  // How many pages this piece's text fills there
+  textPages: number;
+  // The writing has rendered, so its pages can be counted
+  onLayout: () => void;
 }) {
   const { riffId } = issue;
   const endRef = useRef<HTMLDivElement>(null);
@@ -117,10 +140,16 @@ function Article({
   return (
     <article
       id={`piece-${piece.id}`}
+      data-piece-id={piece.id}
       className={`mag-article ${piece.coverImage ? "mag-photo-led" : "mag-text-led"}`}
-      style={accentStyle(index)}
+      style={
+        {
+          ...accentStyle(index),
+          "--mag-pages": textPages,
+        } as CSSProperties
+      }
     >
-      <header className="mag-opener">
+      <header className="mag-opener" data-mag-page>
         {piece.coverImage && (
           <div className="mag-opener-photo">
             <Image
@@ -163,28 +192,41 @@ function Article({
         currentUser={currentUser}
         initialComments={piece.comments}
         isRiffMode={isRiffMode}
+        popups={pageTurning}
+        onEditorReady={onLayout}
         endRef={endRef}
         className="mag-reader"
         columnClassName="mag-body"
+        footer={
+          <footer className="mag-article-end">
+            <span className="mag-endmark" aria-hidden="true" />
+            <button
+              type="button"
+              className="mag-link"
+              onClick={() => onRiffMode(!isRiffMode)}
+            >
+              {isRiffMode ? "Hide comments" : "Comment on this piece"}
+            </button>
+            {next && (
+              <a className="mag-next" href={`#piece-${next.id}`}>
+                <span className="mag-kicker">Next</span>
+                <span className="mag-next-title">
+                  {next.title || "Untitled"}
+                </span>
+                <span className="mag-next-author">{next.author.name}</span>
+              </a>
+            )}
+            {/* Marks where the text ends, for counting its pages */}
+            <span className="mag-flow-end" aria-hidden="true" />
+          </footer>
+        }
       />
 
-      <footer className="mag-article-end">
-        <span className="mag-endmark" aria-hidden="true" />
-        <button
-          type="button"
-          className="mag-link"
-          onClick={() => onRiffMode(!isRiffMode)}
-        >
-          {isRiffMode ? "Hide comments" : "Comment on this piece"}
-        </button>
-        {next && (
-          <a className="mag-next" href={`#piece-${next.id}`}>
-            <span className="mag-kicker">Next</span>
-            <span className="mag-next-title">{next.title || "Untitled"}</span>
-            <span className="mag-next-author">{next.author.name}</span>
-          </a>
-        )}
-      </footer>
+      {/* An odd number of pages leaves the right-hand page empty, so the
+          next piece still opens on a left-hand page */}
+      {pageTurning && (1 + textPages) % 2 === 1 && (
+        <div className="mag-filler" data-mag-page aria-hidden="true" />
+      )}
     </article>
   );
 }
@@ -199,7 +241,13 @@ export default function MagazineIssue({
   const { pieces } = issue;
   const rootRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLElement>(null);
-  const [pastCover, setPastCover] = useState(false);
+  const [scrolledPastCover, setScrolledPastCover] = useState(false);
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  const pageTurning = useMediaQuery(PAGE_TURNING);
+  const pieceIds = useMemo(() => pieces.map((p) => p.id), [pieces]);
+  const book = useMagazineBook({ enabled: pageTurning, stripRef, pieceIds });
+  const pastCover = pageTurning ? book.spread > 0 : scrolledPastCover;
 
   // One switch for the whole issue: reading, or reading with comments
   const [isRiffMode, setIsRiffMode] = useState(false);
@@ -235,25 +283,16 @@ export default function MagazineIssue({
     const cover = coverRef.current;
     if (!cover) return;
     const observer = new IntersectionObserver(
-      ([entry]) => setPastCover(!entry.isIntersecting),
+      ([entry]) => setScrolledPastCover(!entry.isIntersecting),
       { rootMargin: `-${BAR_HEIGHT}px 0px 0px 0px` }
     );
     observer.observe(cover);
     return () => observer.disconnect();
   }, []);
 
-  // The cover photo: the first piece cover, else the first photo in any piece
-  let coverPhoto: string | null = null;
-  for (const piece of pieces) {
-    coverPhoto = piece.coverImage;
-    if (coverPhoto) break;
-  }
-  if (!coverPhoto) {
-    for (const piece of pieces) {
-      coverPhoto = extractFirstImage(piece.content);
-      if (coverPhoto) break;
-    }
-  }
+  // The cover is type on a block of color, a different one each volume.
+  // Piece covers are kept for the pieces: each opens its own article.
+  const coverAccent = accentStyle(issue.volumeNumber ?? 0);
 
   const masthead = issue.clubName ?? "Riff";
   // The masthead is sized so its longest word fits the cover's width
@@ -268,10 +307,50 @@ export default function MagazineIssue({
   const coverLines = pieces.slice(0, MAX_COVER_LINES);
   const moreCount = pieces.length - coverLines.length;
 
+  // In the page-turning view, links to a part of the issue ("#contents",
+  // "#piece-…") turn to its spread instead of scrolling to it
+  const { goTo } = book;
+  const followIssueLink = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (!pageTurning) return;
+      const link = (event.target as HTMLElement).closest<HTMLAnchorElement>(
+        'a[href^="#"]'
+      );
+      if (!link) return;
+      const hash = link.getAttribute("href") ?? "";
+      event.preventDefault();
+      goTo(hash === "#contents" ? CONTENTS : hash.replace("#piece-", ""));
+    },
+    [pageTurning, goTo]
+  );
+
+  // What the page numbers at the foot of a spread say. The cover is page 1,
+  // so a spread shows pages 2n and 2n + 1.
+  const currentPiece = pieces.find((p) => p.id === book.position.key) ?? null;
+  const showFolio =
+    pageTurning &&
+    book.position.key !== COVER &&
+    book.position.key !== COLOPHON;
+  // A piece's first left-hand page is its opener, which carries no number
+  const leftIsOpener = currentPiece !== null && book.position.offset === 0;
+  // Its last right-hand page is blank when its pages come to an odd number
+  const pieceSpreads = currentPiece
+    ? spreadsFor(book.textPages[currentPiece.id] ?? 1)
+    : 0;
+  const rightIsBlank =
+    currentPiece !== null &&
+    book.position.offset === pieceSpreads - 1 &&
+    (1 + (book.textPages[currentPiece.id] ?? 1)) % 2 === 1;
+
   return (
     <div
       ref={rootRef}
-      className={`magazine ${isRiffMode ? "mag-riffing" : ""}`}
+      className={[
+        "magazine",
+        isRiffMode ? "mag-riffing" : "",
+        pageTurning ? "mag-flip" : "",
+      ].join(" ")}
+      onClick={followIssueLink}
     >
       <nav
         className={`mag-bar ${pastCover ? "mag-bar-solid" : ""}`}
@@ -294,138 +373,190 @@ export default function MagazineIssue({
         </span>
       </nav>
 
-      <header
-        ref={coverRef}
-        className={`mag-cover ${coverPhoto ? "" : "mag-cover-plain"}`}
-      >
-        {coverPhoto && (
-          <>
-            <Image
-              src={coverPhoto}
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              style={{ objectFit: "cover" }}
-            />
-            <div className="mag-cover-shade" />
-          </>
-        )}
-        <div className="mag-cover-inner">
-          <p className="mag-cover-meta">
-            {[volume, issue.issueDate].filter(Boolean).join(" · ")}
-          </p>
-          <h1
-            className="mag-masthead"
-            style={{ "--mag-masthead-chars": mastheadChars } as CSSProperties}
-          >
-            {masthead}
-          </h1>
-          <div className="mag-cover-foot">
-            <div className="mag-cover-headline">
-              <p className="mag-cover-title">{headline}</p>
-              {issue.prompt && <p className="mag-cover-deck">{issue.prompt}</p>}
+      <div ref={stripRef} className="mag-strip">
+        <header
+          ref={coverRef}
+          className="mag-cover"
+          style={coverAccent}
+          data-mag-page
+        >
+          <div className="mag-cover-inner">
+            <p className="mag-cover-meta">
+              {[volume, issue.issueDate].filter(Boolean).join(" · ")}
+            </p>
+            <h1
+              className="mag-masthead"
+              style={{ "--mag-masthead-chars": mastheadChars } as CSSProperties}
+            >
+              {masthead}
+            </h1>
+            <div className="mag-cover-foot">
+              <div className="mag-cover-headline">
+                <p className="mag-cover-title">{headline}</p>
+                {issue.prompt && (
+                  <p className="mag-cover-deck">{issue.prompt}</p>
+                )}
+              </div>
+              {coverLines.length > 0 && (
+                <ul className="mag-cover-lines">
+                  {coverLines.map((piece) => (
+                    <li key={piece.id}>
+                      <a href={`#piece-${piece.id}`}>
+                        <span className="mag-cover-line-title">
+                          {piece.title || "Untitled"}
+                        </span>
+                        <span className="mag-cover-line-author">
+                          {piece.author.name}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                  {moreCount > 0 && (
+                    <li className="mag-cover-line-author">
+                      and {moreCount} more
+                    </li>
+                  )}
+                </ul>
+              )}
             </div>
-            {coverLines.length > 0 && (
-              <ul className="mag-cover-lines">
-                {coverLines.map((piece) => (
-                  <li key={piece.id}>
-                    <a href={`#piece-${piece.id}`}>
-                      <span className="mag-cover-line-title">
+          </div>
+        </header>
+
+        <section id="contents" className="mag-contents" data-mag-page>
+          <div className="mag-contents-head">
+            <p className="mag-kicker">In this issue</p>
+            <h2>Contents</h2>
+            <p className="mag-contents-note">
+              {pieces.length === 1 ? "1 piece" : `${pieces.length} pieces`}
+              {" · "}
+              {pieces.reduce((sum, p) => sum + p.readLengthMin, 0)} min
+            </p>
+          </div>
+          {pieces.length === 0 ? (
+            <p className="mag-empty">No pieces were submitted to this riff.</p>
+          ) : (
+            <ol className="mag-contents-list" data-mag-scroll>
+              {pieces.map((piece, index) => (
+                <li key={piece.id}>
+                  <a href={`#piece-${piece.id}`} style={accentStyle(index)}>
+                    <span className="mag-contents-number">
+                      {twoDigits(index + 1)}
+                    </span>
+                    <span className="mag-contents-text">
+                      <span className="mag-contents-title">
                         {piece.title || "Untitled"}
                       </span>
-                      <span className="mag-cover-line-author">
+                      <span className="mag-contents-author">
                         {piece.author.name}
+                        <span className="mag-dot">·</span>
+                        {piece.readLengthMin} min
                       </span>
-                    </a>
-                  </li>
-                ))}
-                {moreCount > 0 && (
-                  <li className="mag-cover-line-author">
-                    and {moreCount} more
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
-        </div>
-      </header>
+                    </span>
+                    {piece.coverImage && (
+                      <span className="mag-contents-thumb">
+                        <Image
+                          src={piece.coverImage}
+                          alt=""
+                          fill
+                          sizes="96px"
+                          style={{ objectFit: "cover" }}
+                        />
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
-      <section id="contents" className="mag-contents">
-        <div className="mag-contents-head">
-          <p className="mag-kicker">In this issue</p>
-          <h2>Contents</h2>
-          <p className="mag-contents-note">
-            {pieces.length === 1 ? "1 piece" : `${pieces.length} pieces`}
-            {" · "}
-            {pieces.reduce((sum, p) => sum + p.readLengthMin, 0)} min
+        {pieces.map((piece, index) => (
+          <Article
+            key={piece.id}
+            piece={piece}
+            index={index}
+            issue={issue}
+            currentUser={currentUser}
+            isRiffMode={isRiffMode}
+            onRiffMode={changeRiffMode}
+            next={pieces[index + 1] ?? null}
+            pageTurning={pageTurning}
+            textPages={book.textPages[piece.id] ?? 1}
+            onLayout={book.measure}
+          />
+        ))}
+
+        <footer className="mag-colophon" data-mag-page>
+          <p className="mag-kicker">
+            {[masthead, volume].filter(Boolean).join(" · ")}
           </p>
-        </div>
-        {pieces.length === 0 ? (
-          <p className="mag-empty">No pieces were submitted to this riff.</p>
-        ) : (
-          <ol className="mag-contents-list">
-            {pieces.map((piece, index) => (
-              <li key={piece.id}>
-                <a href={`#piece-${piece.id}`} style={accentStyle(index)}>
-                  <span className="mag-contents-number">
-                    {twoDigits(index + 1)}
-                  </span>
-                  <span className="mag-contents-text">
-                    <span className="mag-contents-title">
-                      {piece.title || "Untitled"}
-                    </span>
-                    <span className="mag-contents-author">
-                      {piece.author.name}
-                      <span className="mag-dot">·</span>
-                      {piece.readLengthMin} min
-                    </span>
-                  </span>
-                  {piece.coverImage && (
-                    <span className="mag-contents-thumb">
-                      <Image
-                        src={piece.coverImage}
-                        alt=""
-                        fill
-                        sizes="96px"
-                        style={{ objectFit: "cover" }}
-                      />
-                    </span>
-                  )}
-                </a>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+          {pieces.length > 0 && (
+            <p className="mag-colophon-names">
+              Written by{" "}
+              {[...new Set(pieces.map((p) => p.author.name))].join(", ")}
+            </p>
+          )}
+          <Link href={`/riffs/${issue.riffId}`} className="mag-link">
+            Back to the riff
+          </Link>
+        </footer>
+      </div>
 
-      {pieces.map((piece, index) => (
-        <Article
-          key={piece.id}
-          piece={piece}
-          index={index}
-          issue={issue}
-          currentUser={currentUser}
-          isRiffMode={isRiffMode}
-          onRiffMode={changeRiffMode}
-          next={pieces[index + 1] ?? null}
+      {pageTurning && book.pageTurn && (
+        <PageFlip
+          key={book.pageTurn.id}
+          turn={book.pageTurn}
+          stripRef={stripRef}
+          onDone={book.endPageTurn}
         />
-      ))}
+      )}
 
-      <footer className="mag-colophon">
-        <p className="mag-kicker">
-          {[masthead, volume].filter(Boolean).join(" · ")}
-        </p>
-        {pieces.length > 0 && (
-          <p className="mag-colophon-names">
-            Written by{" "}
-            {[...new Set(pieces.map((p) => p.author.name))].join(", ")}
-          </p>
-        )}
-        <Link href={`/riffs/${issue.riffId}`} className="mag-link">
-          Back to the riff
-        </Link>
-      </footer>
+      {pageTurning && (
+        <>
+          {book.spread > 0 && (
+            <button
+              type="button"
+              className="mag-arrow mag-arrow-prev"
+              aria-label="Previous pages"
+              onClick={() => book.turn(-1)}
+            >
+              <span aria-hidden="true">←</span>
+            </button>
+          )}
+          {book.spread < book.totalSpreads - 1 && (
+            <button
+              type="button"
+              className="mag-arrow mag-arrow-next"
+              aria-label="Next pages"
+              onClick={() => book.turn(1)}
+            >
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
+          {showFolio && (
+            <div className="mag-folio" aria-hidden="true">
+              <span>
+                {!leftIsOpener && (
+                  <>
+                    <strong>{book.spread * 2}</strong>
+                    {masthead}
+                  </>
+                )}
+              </span>
+              <span>
+                {!rightIsBlank && (
+                  <>
+                    {currentPiece
+                      ? currentPiece.title || "Untitled"
+                      : "Contents"}
+                    <strong>{book.spread * 2 + 1}</strong>
+                  </>
+                )}
+              </span>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

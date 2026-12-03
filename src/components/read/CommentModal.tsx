@@ -354,6 +354,8 @@ export default function CommentModal({
           left: position.left,
           transform: position.transform,
           width: "calc(100vw - 48px)",
+          // On a wide screen (the magazine's page-turning view) it stays card-sized
+          maxWidth: "480px",
           maxHeight: position.maxHeight,
           backgroundColor: "#FFFFFF",
           border: "2px solid #000000",

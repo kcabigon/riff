@@ -67,7 +67,7 @@
   justify-content: space-between;
   gap: 16px;
   box-sizing: border-box;
-  color: #ffffff;
+  color: #000000;
   border-bottom: 1px solid transparent;
   transition:
     background-color 0.2s,
@@ -128,21 +128,10 @@
   min-height: 100vh;
   min-height: 100svh;
   display: flex;
-  background: #000000;
-  color: #ffffff;
+  /* Type on a block of the volume's color; no photo */
+  background: var(--mag-accent);
+  color: #000000;
   overflow: hidden;
-}
-
-.mag-cover-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.55) 0%,
-    rgba(0, 0, 0, 0.15) 38%,
-    rgba(0, 0, 0, 0.2) 55%,
-    rgba(0, 0, 0, 0.8) 100%
-  );
 }
 
 .mag-cover-inner {
@@ -173,10 +162,6 @@
   line-height: 0.92;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-}
-
-.mag-cover-plain .mag-masthead {
-  color: var(--mag-accent);
 }
 
 .mag-cover-foot {
@@ -215,7 +200,7 @@
 .mag-cover-lines a {
   display: block;
   padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.4);
+  border-top: 2px solid #000000;
 }
 
 .mag-cover-line-title {
@@ -493,12 +478,6 @@
   .mag-riffing .mag-body {
     flex: 0 1 var(--mag-text);
   }
-
-  /* The end of the article lines up with the text, not the page's middle:
-     as wide as the text column plus the gap and the 300px comment margin */
-  .mag-riffing .mag-article-end {
-    max-width: calc(var(--mag-text) + 340px + var(--mag-gutter) * 2);
-  }
 }
 
 /* Text keeps to a reading column; photos and embeds may run wider */
@@ -592,15 +571,22 @@
 
 /* ── Article end ─────────────────────────────────────────────────────── */
 
+/* Sits at the end of the writing, inside its column */
 .mag-article-end {
-  max-width: calc(var(--mag-text) + var(--mag-gutter) * 2);
+  max-width: var(--mag-text);
   margin: 0 auto;
-  padding: 48px var(--mag-gutter) 120px;
-  box-sizing: border-box;
+  padding: 48px 0 120px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 32px;
+}
+
+/* Marks where the text ends, for counting pages in the page-turning view */
+.mag-flow-end {
+  display: block;
+  width: 1px;
+  height: 1px;
 }
 
 .mag-endmark {
@@ -670,5 +656,436 @@
 @media (prefers-reduced-motion: no-preference) {
   html:has(.magazine) {
     scroll-behavior: smooth;
+  }
+}
+
+/* ── Page-turning view (computers) ───────────────────────────────────────
+   Every part of the issue sits side by side on one strip, and the strip moves
+   a screen (two facing pages) at a time. An article's text is set in columns
+   one page wide, so it flows from page to page on its own. useMagazineBook
+   counts the pages and does the turning. */
+
+html:has(.mag-flip) {
+  overflow: hidden;
+}
+
+.mag-flip {
+  /* A page is half the screen. Its side margin grows on wide screens so the
+     text keeps to a comfortable measure. */
+  --mag-page: 50vw;
+  --mag-pad: max(72px, calc((50vw - 620px) / 2));
+  --mag-page-top: 104px;
+  --mag-page-bottom: 80px;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.mag-flip .mag-strip {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.mag-flip .mag-cover {
+  flex: none;
+  width: 100vw;
+  height: 100vh;
+  min-height: 0;
+}
+
+.mag-flip .mag-contents {
+  flex: none;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+
+.mag-flip .mag-contents-head {
+  position: static;
+  align-self: center;
+  padding: 0 var(--mag-pad);
+}
+
+.mag-flip .mag-contents-list {
+  align-self: center;
+  max-height: calc(100vh - var(--mag-page-top) - var(--mag-page-bottom));
+  margin: 0 var(--mag-pad);
+  overflow-y: auto;
+}
+
+.mag-flip .mag-contents-list a {
+  padding: 16px 0;
+}
+
+.mag-flip .mag-contents-thumb {
+  width: 48px;
+  height: 64px;
+}
+
+.mag-flip .mag-article {
+  flex: none;
+  display: flex;
+  height: 100vh;
+}
+
+/* The opener is the article's first, left-hand page */
+.mag-flip .mag-opener {
+  position: relative;
+  flex: none;
+  width: var(--mag-page);
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.mag-flip .mag-opener-text {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 var(--mag-pad) var(--mag-page-bottom);
+  text-align: left;
+}
+
+.mag-flip .mag-title,
+.mag-flip .mag-text-led .mag-title {
+  font-size: clamp(40px, 5.2vw, 96px);
+  line-height: 0.98;
+}
+
+.mag-flip .mag-subtitle {
+  margin-left: 0;
+  font-size: clamp(18px, 1.6vw, 24px);
+}
+
+/* A photo opener fills the page, with the title over its foot */
+.mag-flip .mag-photo-led .mag-opener {
+  color: #ffffff;
+  background: #000000;
+}
+
+.mag-flip .mag-opener-photo {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+}
+
+.mag-flip .mag-opener-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.1) 0%,
+    rgba(0, 0, 0, 0.1) 40%,
+    rgba(0, 0, 0, 0.85) 100%
+  );
+}
+
+/* The text: one column per page, as many pages as it takes */
+.mag-flip .mag-reader {
+  display: block;
+  flex: none;
+  width: calc(var(--mag-pages, 1) * var(--mag-page));
+  max-width: none;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+.mag-flip .mag-body {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: var(--mag-page-top) var(--mag-pad) var(--mag-page-bottom);
+  column-count: var(--mag-pages, 1);
+  column-gap: calc(var(--mag-pad) * 2);
+  column-fill: auto;
+  orphans: 2;
+  widows: 2;
+}
+
+.magazine.mag-flip .mag-body .ProseMirror > * {
+  max-width: none;
+}
+
+.magazine.mag-flip .mag-body .ProseMirror,
+.magazine.mag-flip .mag-body .ProseMirror p,
+.magazine.mag-flip .mag-body .ProseMirror li {
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+/* Photos, quotes and embeds stay whole on one page, and no photo is taller
+   than a page */
+.magazine.mag-flip .mag-body .ProseMirror img,
+.magazine.mag-flip .mag-body .ProseMirror figure[data-image],
+.magazine.mag-flip .mag-body .ProseMirror blockquote,
+.magazine.mag-flip .mag-body .ProseMirror iframe,
+.magazine.mag-flip .mag-body .ProseMirror div[data-youtube-video],
+.magazine.mag-flip .mag-body .ProseMirror .spotify-embed-wrapper {
+  break-inside: avoid;
+}
+
+.magazine.mag-flip .mag-body .ProseMirror img {
+  max-height: calc(100vh - var(--mag-page-top) - var(--mag-page-bottom) - 72px);
+  object-fit: contain;
+}
+
+.magazine.mag-flip .mag-body .ProseMirror > img,
+.magazine.mag-flip .mag-body .ProseMirror > figure[data-image],
+.magazine.mag-flip .mag-body .ProseMirror > blockquote {
+  margin-top: 32px;
+  margin-bottom: 32px;
+}
+
+.magazine.mag-flip .mag-body .ProseMirror h1,
+.magazine.mag-flip .mag-body .ProseMirror h2,
+.magazine.mag-flip .mag-body .ProseMirror h3 {
+  margin-top: 32px;
+  break-after: avoid;
+}
+
+.mag-flip .mag-article-end {
+  max-width: none;
+  padding: 32px 0 0;
+  gap: 24px;
+  break-inside: avoid;
+}
+
+/* The blank right-hand page after a piece with an odd number of pages */
+.mag-filler {
+  flex: none;
+  width: var(--mag-page);
+  height: 100vh;
+  background: var(--mag-accent);
+}
+
+.mag-flip .mag-colophon {
+  flex: none;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  justify-content: center;
+}
+
+/* Page numbers and running titles at the foot of a spread */
+.mag-folio {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  height: 56px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  pointer-events: none;
+  color: #808080;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.mag-folio span {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 var(--mag-pad);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.mag-folio span:last-child {
+  justify-content: flex-end;
+}
+
+.mag-folio strong {
+  color: #000000;
+}
+
+/* Round, because they float over the pages rather than sit in the layout */
+.mag-arrow {
+  position: fixed;
+  top: 50%;
+  z-index: 15;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  border: 2px solid #000000;
+  border-radius: 64px;
+  background: #ffffff;
+  color: #000000;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
+}
+
+.mag-arrow:hover {
+  background: #00ff66;
+}
+
+.mag-arrow-prev {
+  left: 12px;
+}
+
+.mag-arrow-next {
+  right: 12px;
+}
+
+/* The page turn (PageFlip). The strip underneath already shows the new
+   spread; these layers sit over it for the length of the turn. */
+.mag-turn {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  perspective: 2600px;
+  overflow: hidden;
+}
+
+/* A still copy of the strip, shifted by PageFlip to show one page */
+.mag-flip .mag-strip-copy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+/* The old page on the side the turning page lands on */
+.mag-turn-still,
+.mag-turn-shade,
+.mag-leaf {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+}
+
+.mag-turn-still {
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.mag-turn-forward .mag-turn-still,
+.mag-turn-back .mag-turn-shade,
+.mag-turn-back .mag-leaf {
+  left: 0;
+}
+
+.mag-turn-back .mag-turn-still,
+.mag-turn-forward .mag-turn-shade,
+.mag-turn-forward .mag-leaf {
+  left: 50%;
+}
+
+.mag-turn-shade {
+  background: #000000;
+  animation: mag-shade-lift 900ms ease-out both;
+}
+
+.mag-leaf {
+  transform-style: preserve-3d;
+  animation: 900ms cubic-bezier(0.45, 0.05, 0.25, 1) both;
+}
+
+/* The page turns about the spine, the middle of the screen */
+.mag-turn-forward .mag-leaf {
+  transform-origin: left center;
+  animation-name: mag-leaf-turn-forward;
+}
+
+.mag-turn-back .mag-leaf {
+  transform-origin: right center;
+  animation-name: mag-leaf-turn-back;
+}
+
+.mag-leaf-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #ffffff;
+  backface-visibility: hidden;
+}
+
+.mag-leaf-back {
+  transform: rotateY(180deg);
+}
+
+/* The curve of the paper: a soft shadow toward the spine on each face */
+.mag-leaf-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  animation: mag-face-shade 900ms ease-in-out both;
+}
+
+.mag-turn-forward .mag-leaf-front::after,
+.mag-turn-back .mag-leaf-back::after {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.35),
+    rgba(0, 0, 0, 0) 45%
+  );
+}
+
+.mag-turn-forward .mag-leaf-back::after,
+.mag-turn-back .mag-leaf-front::after {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.35),
+    rgba(0, 0, 0, 0) 45%
+  );
+}
+
+@keyframes mag-leaf-turn-forward {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes mag-leaf-turn-back {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes mag-shade-lift {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes mag-face-shade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
   }
 }
