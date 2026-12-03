@@ -283,10 +283,16 @@ export async function getPersonalWrapped(
       ),
     }))
     .sort((a, b) => a.minutes - b.minutes);
+  // When most pieces were turned in within an hour of starting the draft,
+  // they were written somewhere else and pasted in, so the time says nothing
+  // about how they wrote: no slide
+  const typicalMinutes = timed.length
+    ? timed[Math.floor((timed.length - 1) / 2)].minutes
+    : 0;
   const process =
-    timed.length >= PROCESS_MIN_PIECES
+    timed.length >= PROCESS_MIN_PIECES && typicalMinutes >= 60
       ? {
-          typicalMinutes: timed[Math.floor((timed.length - 1) / 2)].minutes,
+          typicalMinutes,
           quickest: timed[0],
           slowest: timed[timed.length - 1],
         }
@@ -441,21 +447,26 @@ export async function getPersonalWrapped(
     });
   }
   // Up to three of their comments: sentence-sized, the ones that started a
-  // conversation first (then longer), from different pieces where possible
+  // conversation first (then longer), each on a different writer's piece
+  // where possible (then a different piece, then any)
   const candidates = written
     .filter((c) => c.text.length >= 20 && c.text.length <= 160)
     .sort((a, b) => b.replies - a.replies || b.text.length - a.text.length);
   const samples: typeof written = [];
+  const sampleWriters = new Set<string>();
   const samplePieces = new Set<string>();
-  for (const differentPieces of [true, false]) {
+  for (const pass of ["writer", "piece", "any"] as const) {
     for (const c of candidates) {
       if (samples.length === 3) break;
       if (samples.includes(c)) continue;
-      if (differentPieces && samplePieces.has(c.pieceId)) continue;
+      if (pass === "writer" && sampleWriters.has(c.pieceAuthorId)) continue;
+      if (pass !== "any" && samplePieces.has(c.pieceId)) continue;
       samples.push(c);
+      sampleWriters.add(c.pieceAuthorId);
       samplePieces.add(c.pieceId);
     }
   }
+
   const topReaction =
     [...myEmoji.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 

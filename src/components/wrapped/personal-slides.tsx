@@ -97,6 +97,13 @@ function durationLabel(minutes: number): string {
 // The most drafts the started-vs-finished slide draws a square for
 const MAX_DRAFT_SQUARES = 120;
 
+// Below these, a slide's figure is too thin to mean anything, so it's left
+// out rather than shown with a shrug
+const MIN_DEADLINE_RIFFS = 2; // an average of one deadline isn't a habit
+const MIN_READABLE = 3; // pieces they could have read
+const MIN_TOP_READER = 2; // responses from the person who read them most
+const MIN_DISCUSSED_PEOPLE = 2; // people on their most discussed piece
+
 export function buildPersonalSlides(
   w: PersonalWrapped,
   sound: SlideSound,
@@ -285,7 +292,7 @@ export function buildPersonalSlides(
   );
 
   // 9. Deadlines: your average gap to them, and what that makes you
-  if (deadline) {
+  if (deadline && deadline.count >= MIN_DEADLINE_RIFFS) {
     const sign = deadline.averageMinutes > 0 ? "+" : "−";
     slides.push({
       key: "deadlines",
@@ -354,7 +361,7 @@ export function buildPersonalSlides(
   }
 
   // 10. Reading: how much of what you could read, you did
-  if (w.reading.possible > 0) {
+  if (w.reading.possible >= MIN_READABLE) {
     const pct = Math.round((w.reading.read / w.reading.possible) * 100);
     slides.push({
       key: "reading",
@@ -513,7 +520,7 @@ export function buildPersonalSlides(
   }
 
   // 13. Who read you: the people who responded to your writing most
-  if (w.readers.length > 0) {
+  if (w.readers.length > 0 && w.readers[0].count >= MIN_TOP_READER) {
     const [first, ...rest] = w.readers;
     slides.push({
       key: "readers",
@@ -547,7 +554,10 @@ export function buildPersonalSlides(
 
   // 14. Your most discussed piece: its cover, everyone who responded, and
   // the comment that started the biggest conversation
-  if (w.mostDiscussed) {
+  if (
+    w.mostDiscussed &&
+    w.mostDiscussed.responderIds.length >= MIN_DISCUSSED_PEOPLE
+  ) {
     const p = w.mostDiscussed;
     const counts = [
       p.comments ? plural(p.comments, "comment") : "",
