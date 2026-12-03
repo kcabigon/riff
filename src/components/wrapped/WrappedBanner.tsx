@@ -117,7 +117,13 @@ export default function WrappedBanner({
             fill
             sizes="(max-width: 767px) 100vw, 680px"
             className="wr-card-media wr-fade"
-            style={{ objectFit: "cover", animationDuration: "900ms" }}
+            style={{
+              objectFit: "cover",
+              // A 4:5 cover in a 3:1 card shows a thin band of it: take it a
+              // little above the middle, where faces and subjects usually sit
+              objectPosition: "50% 35%",
+              animationDuration: "900ms",
+            }}
           />
         )
       ) : (
