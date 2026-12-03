@@ -6,7 +6,7 @@ import {
   AUTHOR_COLORS,
   buildAuthorColorMap,
 } from "@/components/read/ReadOnlyEditor";
-import type { StickerItem } from "@/lib/reactions";
+import { imageStackIndex, type StickerItem } from "@/lib/reactions";
 
 // Commenting on the book's pages. The read page draws highlights inside its
 // editor; here a piece's text has been dealt out over several pages as plain
@@ -49,6 +49,26 @@ function captionImage(node: Node | null): HTMLImageElement | null {
   return (
     el?.closest("figcaption")?.closest("figure")?.querySelector("img") ?? null
   );
+}
+
+// The piece's photos, grouped by how much text comes before them. Photos
+// with no text between them share a group and are told apart by their order
+// in it, as on the read page.
+function groupPhotos(
+  blocks: HTMLElement[]
+): { at: number; imgs: HTMLElement[] }[] {
+  const groups: { at: number; imgs: HTMLElement[] }[] = [];
+  for (const block of blocks) {
+    const img = (
+      block.tagName === "IMG" ? block : block.querySelector("img")
+    ) as HTMLElement | null;
+    if (!img) continue;
+    const at = startOf(block);
+    const last = groups.at(-1);
+    if (last && last.at === at) last.imgs.push(img);
+    else groups.push({ at, imgs: [img] });
+  }
+  return groups;
 }
 
 // One sticker: a passage's first two reaction emoji, then "+N". The same
@@ -126,8 +146,10 @@ export default function BookComments(props: BookCommentsProps) {
         block.tagName === "IMG" ? [block] : block.querySelectorAll("img");
       for (const img of images) {
         const el = img as HTMLElement;
-        if (!el.hasAttribute("data-comment-id")) continue;
+        if (!el.hasAttribute("data-comment-ids")) continue;
         el.removeAttribute("data-comment-id");
+        el.removeAttribute("data-comment-ids");
+        el.removeAttribute("data-comment-active");
         el.style.outline = "";
         el.style.outlineOffset = "";
         el.style.cursor = "";
@@ -145,6 +167,7 @@ export default function BookComments(props: BookCommentsProps) {
         id: c.id,
         text: c.selectedText,
         start: c.selectionStart as number,
+        end: c.selectionEnd ?? null,
         strong: activeHighlightIds.includes(c.id),
         color: authorColors[c.authorId] || AUTHOR_COLORS[0],
       }));
@@ -153,6 +176,7 @@ export default function BookComments(props: BookCommentsProps) {
         id: PENDING_ID,
         text: pendingSelection.text,
         start: pendingSelection.start,
+        end: pendingSelection.end as number | null,
         strong: true,
         color:
           authorColors[currentUserId] ??
@@ -186,30 +210,36 @@ export default function BookComments(props: BookCommentsProps) {
       fullText += spot.node.data;
     }
 
+    // A photo can carry several comments; the selected one decides its
+    // outline
     const outline = (img: HTMLElement, h: (typeof highlights)[number]) => {
-      img.setAttribute("data-comment-id", h.id);
-      img.style.outline = `3px solid ${h.strong ? h.color : hexToRgba(h.color, 0.5)}`;
-      img.style.outlineOffset = "-3px";
-      img.style.cursor = "pointer";
+      const ids = (img.getAttribute("data-comment-ids") ?? "")
+        .split(" ")
+        .filter(Boolean);
+      if (!ids.includes(h.id)) ids.push(h.id);
+      img.setAttribute("data-comment-ids", ids.join(" "));
+      if (h.strong || img.getAttribute("data-comment-active") !== "true") {
+        img.setAttribute("data-comment-id", h.id);
+        if (h.strong) img.setAttribute("data-comment-active", "true");
+        img.style.outline = `3px solid ${h.strong ? h.color : hexToRgba(h.color, 0.5)}`;
+        img.style.outlineOffset = "-3px";
+        img.style.cursor = "pointer";
+      }
     };
-    const photos = blocks
-      .map((block) => ({
-        img: (block.tagName === "IMG"
-          ? block
-          : block.querySelector("img")) as HTMLElement | null,
-        at: startOf(block),
-      }))
-      .filter((p): p is { img: HTMLElement; at: number } => !!p.img);
+    const photoGroups = groupPhotos(blocks);
 
     const stickered: string[] = [];
     // Back to front, as the read page builds them
     for (const h of [...highlights].sort((a, b) => b.start - a.start)) {
       if (h.text === "[Image]") {
-        // A comment on a photo: the photo nearest its saved position
-        const nearest = [...photos].sort(
+        // A comment on a photo: the photos nearest its saved position, then
+        // the one it was made on among them. If that photo is gone, the
+        // comment isn't moved onto another.
+        const group = [...photoGroups].sort(
           (a, b) => Math.abs(a.at - h.start) - Math.abs(b.at - h.start)
         )[0];
-        if (nearest) outline(nearest.img, h);
+        const photo = group?.imgs[imageStackIndex(h.start, h.end)];
+        if (photo) outline(photo, h);
         continue;
       }
 
@@ -338,16 +368,27 @@ export default function BookComments(props: BookCommentsProps) {
       const img = target.tagName === "IMG" ? target : captionImage(target);
       const block = img ? blockOf(img) : null;
       if (!img || !block) return;
-      const existing = img.getAttribute("data-comment-id");
+      // First click opens what's already on the photo; the next starts a
+      // new comment
+      const existing = (img.getAttribute("data-comment-ids") ?? "")
+        .split(" ")
+        .filter((id) => id && id !== PENDING_ID);
       if (
-        existing &&
-        existing !== PENDING_ID &&
-        !now.activeHighlightIds.includes(existing)
+        existing.length > 0 &&
+        !existing.every((id) => now.activeHighlightIds.includes(id))
       ) {
-        now.onHighlightClick([existing]);
+        now.onHighlightClick(existing);
         return;
       }
-      now.onImageComment?.(img.getBoundingClientRect(), startOf(block));
+      const pieceBlocks = [
+        ...book.querySelectorAll<HTMLElement>(`${pageSelector} [data-mb-at]`),
+      ].sort((a, b) => startOf(a) - startOf(b));
+      const group = groupPhotos(pieceBlocks).find((g) =>
+        g.imgs.includes(img as HTMLElement)
+      );
+      const start = group?.at ?? startOf(block);
+      const stacked = Math.max(0, group?.imgs.indexOf(img as HTMLElement) ?? 0);
+      now.onImageComment?.(img.getBoundingClientRect(), start, start + stacked);
     };
 
     const onSelectionEnd = () => {

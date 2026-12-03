@@ -544,6 +544,7 @@ export default function CommentSidebar({
     [comments, reactionGroups, stickeredIds, activeHighlightIds]
   );
   const [positions, setPositions] = useState<Record<string, number>>({});
+  const [unplacedImageIds, setUnplacedImageIds] = useState<string[]>([]);
   const [minHeight, setMinHeight] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(
@@ -569,54 +570,41 @@ export default function CommentSidebar({
 
     // Build items list with mark positions
     const items: { id: string; markTop: number }[] = [];
+    const missingImageIds: string[] = [];
 
     for (const comment of placedComments) {
-      // Check both text highlights (mark) and image highlights (img)
+      // Check both text highlights (mark) and image highlights (img).
+      // Images carry data-comment-ids with every comment attached to them so
+      // stacked or multi-comment photos resolve straight to their exact <img>.
       const el = document.querySelector(
-        `mark[data-comment-id="${comment.id}"], img[data-comment-id="${comment.id}"]`
+        `mark[data-comment-id="${comment.id}"], img[data-comment-id="${comment.id}"], img[data-comment-ids~="${comment.id}"]`
       );
       if (el) {
         const elRect = el.getBoundingClientRect();
         const markTop = elRect.top + window.scrollY - sidebarScrollTop;
         items.push({ id: comment.id, markTop });
-      } else if (comment.selectedText === "[Image]") {
-        // Image comment whose data-comment-id was overwritten by another —
-        // find the image that another comment on the same image is attached to
-        const allCommentedImgs = document.querySelectorAll(
-          "img[data-comment-id]"
-        );
-        // Find the image whose sibling comments share a similar selectionStart
-        let bestImg: Element | null = null;
-        let bestDist = Infinity;
-        for (const img of allCommentedImgs) {
-          const imgRect = img.getBoundingClientRect();
-          // Use vertical position as a proxy — all comments on the same image
-          // will have similar selectionStart values
-          const otherCommentId = img.getAttribute("data-comment-id");
-          const otherComment = comments.find((c) => c.id === otherCommentId);
-          if (otherComment) {
-            const dist = Math.abs(
-              (otherComment.selectionStart ?? 0) - (comment.selectionStart ?? 0)
-            );
-            if (dist < bestDist) {
-              bestDist = dist;
-              bestImg = img;
-            }
-          }
-        }
-        if (bestImg) {
-          const elRect = bestImg.getBoundingClientRect();
-          const markTop = elRect.top + window.scrollY - sidebarScrollTop;
-          items.push({ id: comment.id, markTop });
-        }
+      } else if (
+        comment.selectedText === "[Image]" &&
+        comment.selectionStart !== null
+      ) {
+        // Photo was removed or its stack index is now out of range — keep the
+        // comment visible in the unanchored section without pinning it to another photo.
+        missingImageIds.push(comment.id);
       }
     }
+
+    setUnplacedImageIds((prev) =>
+      prev.length === missingImageIds.length &&
+      prev.every((id, idx) => id === missingImageIds[idx])
+        ? prev
+        : missingImageIds
+    );
 
     // Add pending selection
     if (pendingSelection && pendingSelection.start >= 0) {
       // Check for text highlight or image highlight
       const pendingEl = document.querySelector(
-        `mark[data-comment-id="__pending__"], img[data-comment-id="__pending__"]`
+        `mark[data-comment-id="__pending__"], img[data-comment-id="__pending__"], img[data-comment-ids~="__pending__"]`
       );
       if (pendingEl) {
         const elRect = pendingEl.getBoundingClientRect();
@@ -693,13 +681,7 @@ export default function CommentSidebar({
       maxBottom = Math.max(maxBottom, top + getCardHeight(item.id));
     }
     setMinHeight(maxBottom + 40);
-  }, [
-    comments,
-    placedComments,
-    contentColumnRef,
-    pendingSelection,
-    activeHighlightIds,
-  ]);
+  }, [placedComments, contentColumnRef, pendingSelection, activeHighlightIds]);
 
   // Recalculate on mount, scroll, resize, and when comments change
   useEffect(() => {
@@ -768,10 +750,10 @@ export default function CommentSidebar({
   }, [placedComments, updatePositions]);
 
   const anchoredComments = placedComments.filter(
-    (c) => c.selectionStart !== null
+    (c) => c.selectionStart !== null && !unplacedImageIds.includes(c.id)
   );
   const unanchoredComments = placedComments.filter(
-    (c) => c.selectionStart === null
+    (c) => c.selectionStart === null || unplacedImageIds.includes(c.id)
   );
 
   return (

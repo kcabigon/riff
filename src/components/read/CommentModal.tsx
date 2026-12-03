@@ -392,7 +392,11 @@ export default function CommentModal({
                 // By passage, not the lead reaction's id: taking back the
                 // first reaction hands the lead to the next one, and keying
                 // by id would replay the row's opening motion
-                key={passageKey(comment.selectionStart, comment.selectedText)}
+                key={passageKey(
+                  comment.selectionStart,
+                  comment.selectedText,
+                  comment.selectionEnd
+                )}
                 variant="modal"
                 members={reactionMembers}
                 currentUserId={currentUserId}

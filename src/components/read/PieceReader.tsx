@@ -64,7 +64,13 @@ export interface WritingSurfaceProps {
   onSelection: (selection: PendingSelection) => void;
   onHighlightClick: (commentIds: string[]) => void;
   onClearHighlight: () => void;
-  onImageComment?: (rect: DOMRect, charOffset: number) => void;
+  // A photo's place: the text length before it, and that plus its position
+  // among photos stacked with no text between them
+  onImageComment?: (
+    rect: DOMRect,
+    selectionStart: number,
+    selectionEnd: number
+  ) => void;
   reactionStickers: Record<string, StickerItem[]>;
   onStickersDrawn: (ids: string[]) => void;
 }
@@ -170,8 +176,11 @@ export default function PieceReader({
     const leadId = Object.keys(reactionGroups).find((id) => {
       const lead = reactionGroups[id][0];
       return (
-        passageKey(lead.selectionStart, lead.selectedText) ===
-        celebration.passage
+        passageKey(
+          lead.selectionStart,
+          lead.selectedText,
+          lead.selectionEnd
+        ) === celebration.passage
       );
     });
     return leadId
@@ -247,6 +256,7 @@ export default function PieceReader({
           [
             `mark[data-comment-id="${shownThreadId}"]`,
             `img[data-comment-id="${shownThreadId}"]`,
+            `img[data-comment-ids~="${shownThreadId}"]`,
             `[data-sidebar-comment-id="${shownThreadId}"]`,
           ].join(", ")
         )
@@ -289,12 +299,17 @@ export default function PieceReader({
     (emoji: string) => {
       if (!pendingSelection) return;
       // Already yours on this passage: don't save a second one
-      const passage = passageKey(pendingSelection.start, pendingSelection.text);
+      const passage = passageKey(
+        pendingSelection.start,
+        pendingSelection.text,
+        pendingSelection.end
+      );
       const alreadyMine = comments.some(
         (c) =>
           c.authorId === currentUser.id &&
           c.content.trim() === emoji &&
-          passageKey(c.selectionStart, c.selectedText ?? "") === passage
+          passageKey(c.selectionStart, c.selectedText ?? "", c.selectionEnd) ===
+            passage
       );
       if (!alreadyMine) {
         react(
@@ -439,11 +454,11 @@ export default function PieceReader({
 
   // Handle image comment
   const handleImageComment = useCallback(
-    (rect: DOMRect, charOffset: number) => {
+    (rect: DOMRect, start: number, end: number) => {
       setPendingSelection({
         text: "[Image]",
-        start: charOffset,
-        end: charOffset,
+        start,
+        end,
         rect,
       });
     },
