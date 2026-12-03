@@ -4,7 +4,10 @@ import { getSession } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { getContentPreview, getRiffDisplayTitle } from "@/lib/riff-utils";
 import { fullNameOf } from "@/lib/names";
-import MagazineIssue from "@/components/magazine/MagazineIssue";
+import { exposeThread } from "@/lib/comment-mentions";
+import MagazineIssue, {
+  type MagazineComment,
+} from "@/components/magazine/MagazineIssue";
 
 export async function generateMetadata({
   params,
@@ -70,6 +73,7 @@ export default async function RiffMagazinePage({
           id: true,
           title: true,
           subtitle: true,
+          authorId: true,
           currentContent: true,
           coverImage: true,
           readLengthMin: true,
@@ -87,10 +91,73 @@ export default async function RiffMagazinePage({
     },
   });
 
+  // Comments on every piece (top-level, replies nested) and the reader's own
+  // details, as the read page loads them for one piece
+  const commentAuthor = {
+    select: { id: true, name: true, username: true, avatarUrl: true },
+  } as const;
+  const [rawComments, currentUser] = await Promise.all([
+    prisma.comment.findMany({
+      where: {
+        riffId: id,
+        parentId: null,
+        pieceId: { in: pieceRiffs.map((pr) => pr.piece.id) },
+      },
+      include: {
+        author: commentAuthor,
+        replies: {
+          include: { author: commentAuthor },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+      orderBy: { selectionStart: "asc" },
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, username: true, avatarUrl: true },
+    }),
+  ]);
+
+  const commentsByPiece = new Map<string, MagazineComment[]>();
+  for (const c of rawComments.map(exposeThread)) {
+    const list = commentsByPiece.get(c.pieceId) ?? [];
+    list.push({
+      id: c.id,
+      content: c.content,
+      mentions: c.mentions,
+      selectionStart: c.selectionStart,
+      selectionEnd: c.selectionEnd,
+      selectedText: c.selectedText ?? "",
+      authorId: c.authorId,
+      createdAt: c.createdAt.toISOString(),
+      updatedAt: c.updatedAt.toISOString(),
+      author: c.author,
+      replies: c.replies.map((r) => ({
+        id: r.id,
+        content: r.content,
+        mentions: r.mentions,
+        authorId: r.authorId,
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+        author: r.author,
+      })),
+    });
+    commentsByPiece.set(c.pieceId, list);
+  }
+
   return (
     <MagazineIssue
+      currentUser={
+        currentUser ?? {
+          id: userId,
+          name: null,
+          username: null,
+          avatarUrl: null,
+        }
+      }
       issue={{
         riffId: riff.id,
+        clubId: riff.clubId,
         clubName: riff.club?.name ?? null,
         title: getRiffDisplayTitle(riff),
         volumeNumber: riff.volumeNumber,
@@ -110,6 +177,7 @@ export default async function RiffMagazinePage({
           content: piece.currentContent,
           coverImage: piece.coverImage,
           readLengthMin: piece.readLengthMin,
+          comments: commentsByPiece.get(piece.id) ?? [],
           author: {
             id: piece.author.id,
             name: fullNameOf(piece.author),

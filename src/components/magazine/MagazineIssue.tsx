@@ -1,14 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEditor, EditorContent } from "@tiptap/react";
-import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import { extractFirstImage } from "@/lib/extract-first-image";
 import Avatar from "@/components/shared/Avatar";
+import PieceReader, { type CommentData } from "@/components/read/PieceReader";
+import ReadToggle from "@/components/read/ReadToggle";
+import type { CommentAuthor } from "@/types";
 import "@/app/write/[pieceId]/editor.css";
 import "./magazine.css";
+
+export type MagazineComment = CommentData;
 
 export interface MagazinePiece {
   id: string;
@@ -17,11 +27,13 @@ export interface MagazinePiece {
   content: string;
   coverImage: string | null;
   readLengthMin: number;
+  comments: MagazineComment[];
   author: { id: string; name: string; avatarUrl: string | null };
 }
 
 export interface MagazineIssueData {
   riffId: string;
+  clubId: string | null;
   clubName: string | null;
   // "Volume 3: Title", as shown on the riff page
   title: string;
@@ -41,41 +53,67 @@ const ACCENTS = ["#00FF66", "#01EFFC", "#EECF01", "#FF6B35"];
 // How many pieces the cover names before "and more"
 const MAX_COVER_LINES = 4;
 
+// The fixed bar's height, matching .mag-bar in magazine.css
+const BAR_HEIGHT = 56;
+
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 function accentStyle(index: number): CSSProperties {
   return { "--mag-accent": ACCENTS[index % ACCENTS.length] } as CSSProperties;
 }
 
-/** A piece's writing, laid out by magazine.css. Same extensions as the read page. */
-function ArticleBody({ content }: { content: string }) {
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: getSharedExtensions(),
-    content,
-    editable: false,
-  });
-
-  if (!editor) return <div className="mag-body mag-body-loading" />;
-
-  return (
-    <div className="mag-body write-editor">
-      <EditorContent editor={editor} />
-    </div>
-  );
-}
+// How long a piece's last lines must stay on screen before it counts as read,
+// so jumping or flicking past the end of a piece doesn't mark it
+const READ_DWELL_MS = 1500;
 
 function Article({
   piece,
   index,
-  riffId,
+  issue,
+  currentUser,
+  isRiffMode,
+  onRiffMode,
   next,
 }: {
   piece: MagazinePiece;
   index: number;
-  riffId: string;
+  issue: MagazineIssueData;
+  currentUser: CommentAuthor;
+  isRiffMode: boolean;
+  onRiffMode: (on: boolean) => void;
   next: MagazinePiece | null;
 }) {
+  const { riffId } = issue;
+  const endRef = useRef<HTMLDivElement>(null);
+  const isOwnPiece = piece.author.id === currentUser.id;
+
+  // Reaching the end of a piece and staying there marks it read, as finishing
+  // it on the read page does. Your own piece is never a "read".
+  useEffect(() => {
+    const end = endRef.current;
+    if (!end || isOwnPiece) return;
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearTimeout(timer);
+      if (!entry.isIntersecting) return;
+      timer = window.setTimeout(() => {
+        observer.disconnect();
+        fetch(`/api/riffs/${riffId}/read`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pieceId: piece.id }),
+        }).catch(() => {
+          // Not worth interrupting the reader; the read page can mark it later
+        });
+      }, READ_DWELL_MS);
+    });
+    observer.observe(end);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [riffId, piece.id, isOwnPiece]);
+
   return (
     <article
       id={`piece-${piece.id}`}
@@ -118,17 +156,27 @@ function Article({
         </div>
       </header>
 
-      <ArticleBody content={piece.content} />
+      <PieceReader
+        piece={{ id: piece.id, currentContent: piece.content }}
+        riffId={riffId}
+        clubId={issue.clubId}
+        currentUser={currentUser}
+        initialComments={piece.comments}
+        isRiffMode={isRiffMode}
+        endRef={endRef}
+        className="mag-reader"
+        columnClassName="mag-body"
+      />
 
       <footer className="mag-article-end">
         <span className="mag-endmark" aria-hidden="true" />
-        <Link
+        <button
+          type="button"
           className="mag-link"
-          href={`/read/${piece.id}?riff=${riffId}`}
-          prefetch={false}
+          onClick={() => onRiffMode(!isRiffMode)}
         >
-          Comment on this piece
-        </Link>
+          {isRiffMode ? "Hide comments" : "Comment on this piece"}
+        </button>
         {next && (
           <a className="mag-next" href={`#piece-${next.id}`}>
             <span className="mag-kicker">Next</span>
@@ -141,10 +189,46 @@ function Article({
   );
 }
 
-export default function MagazineIssue({ issue }: { issue: MagazineIssueData }) {
+export default function MagazineIssue({
+  issue,
+  currentUser,
+}: {
+  issue: MagazineIssueData;
+  currentUser: CommentAuthor;
+}) {
   const { pieces } = issue;
+  const rootRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLElement>(null);
   const [pastCover, setPastCover] = useState(false);
+
+  // One switch for the whole issue: reading, or reading with comments
+  const [isRiffMode, setIsRiffMode] = useState(false);
+  // Riff mode narrows photos to make room for the comment margin, which moves
+  // everything below. Keep what the reader was looking at where it was.
+  const scrollAnchor = useRef<{ el: Element; top: number } | null>(null);
+  const changeRiffMode = useCallback((on: boolean) => {
+    const blocks =
+      rootRef.current?.querySelectorAll(
+        ".mag-opener, .mag-body .ProseMirror > *, .mag-article-end"
+      ) ?? [];
+    for (const el of blocks) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > BAR_HEIGHT) {
+        scrollAnchor.current = { el, top: rect.top };
+        break;
+      }
+    }
+    setIsRiffMode(on);
+  }, []);
+  useLayoutEffect(() => {
+    const anchor = scrollAnchor.current;
+    scrollAnchor.current = null;
+    if (!anchor || !anchor.el.isConnected) return;
+    window.scrollBy({
+      top: anchor.el.getBoundingClientRect().top - anchor.top,
+      behavior: "instant",
+    });
+  }, [isRiffMode]);
 
   // The bar sits clear over the cover and turns solid once it's scrolled away
   useEffect(() => {
@@ -152,7 +236,7 @@ export default function MagazineIssue({ issue }: { issue: MagazineIssueData }) {
     if (!cover) return;
     const observer = new IntersectionObserver(
       ([entry]) => setPastCover(!entry.isIntersecting),
-      { rootMargin: "-56px 0px 0px 0px" }
+      { rootMargin: `-${BAR_HEIGHT}px 0px 0px 0px` }
     );
     observer.observe(cover);
     return () => observer.disconnect();
@@ -185,7 +269,10 @@ export default function MagazineIssue({ issue }: { issue: MagazineIssueData }) {
   const moreCount = pieces.length - coverLines.length;
 
   return (
-    <div className="magazine">
+    <div
+      ref={rootRef}
+      className={`magazine ${isRiffMode ? "mag-riffing" : ""}`}
+    >
       <nav
         className={`mag-bar ${pastCover ? "mag-bar-solid" : ""}`}
         aria-label="Magazine"
@@ -197,9 +284,14 @@ export default function MagazineIssue({ issue }: { issue: MagazineIssueData }) {
           {masthead}
           {volume && <span className="mag-bar-volume"> · {volume}</span>}
         </span>
-        <a href="#contents" className="mag-bar-link">
-          Contents
-        </a>
+        <span className="mag-bar-actions">
+          <a href="#contents" className="mag-bar-link">
+            Contents
+          </a>
+          {pieces.length > 0 && (
+            <ReadToggle isRiffMode={isRiffMode} onToggle={changeRiffMode} />
+          )}
+        </span>
       </nav>
 
       <header
@@ -312,7 +404,10 @@ export default function MagazineIssue({ issue }: { issue: MagazineIssueData }) {
           key={piece.id}
           piece={piece}
           index={index}
-          riffId={issue.riffId}
+          issue={issue}
+          currentUser={currentUser}
+          isRiffMode={isRiffMode}
+          onRiffMode={changeRiffMode}
           next={pieces[index + 1] ?? null}
         />
       ))}

@@ -75,7 +75,7 @@ A private essay-sharing platform for creative communities. People write together
 - A revealed riff as a magazine issue at `/riffs/[id]/magazine` (same audience as the riff page; redirects to the riff until it's revealed). Entry: "Read as magazine" on a revealed riff with pieces
 - One scrolling issue (`MagazineIssue`): a full-screen cover (club name as masthead, sized to fit its longest word; the first piece cover as the photo), a contents page, then every piece in submission order as a feature article, and a colophon. A piece with a cover opens on a full-width photo; one without opens on a block of its accent color. The writing is rendered with the read page's extensions and laid out by `magazine.css`: a reading column with photos running wider, a drop cap, and the writer's quotes as pull quotes
 - Its own editorial look on purpose: Riff's fonts and palette, but white space and full-bleed photos instead of borders and hard shadows
-- Reading only: each piece links to the read page for comments and reactions. **Not yet:** reading here doesn't mark a piece as read, and computers get the same scroll as phones (page-turning spreads are planned)
+- Commenting works as on the read page: the bar's Read / Comment switch covers the whole issue, and each article renders the shared `PieceReader` (highlights, reactions, the comment margin on wide screens, pop-ups on phones, replies, mentions). In Comment mode on wide screens photos keep to the text column to make room for the margin, and the page holds its scroll position through the switch. Staying at the end of a piece for 1.5 seconds marks it read (never your own). **Not yet:** computers get the same scroll as phones (page-turning spreads are planned)
 
 **Club Wrapped**
 - A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button, and a link to the current riff. Save image makes a 1080×1920 PNG of the card and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it)
@@ -174,7 +174,7 @@ src/components/
 │                  # DraftChoiceModal, DraftChoiceTrigger, InviteFriendModal, JoinRiffClient, MosaicCollage,
 │                  # PublicShareIndicator, CreateRiffOverlay, TemplatePicker
 ├── pieces/        # PieceJoinClient
-├── read/          # ReadPageLayout, ReadOnlyEditor, ReadToggle, ReadingProgress, PieceNavigation,
+├── read/          # ReadPageLayout, PieceReader (a piece plus its commenting; shared with the magazine), ReadOnlyEditor, ReadToggle, ReadingProgress, PieceNavigation,
 │                  # CommentAnchor, CommentButton, CommentPopover, CommentSidebar, CommentModal,
 │                  # CommentComposeModal, ReplyThread, ReactionPicker, ReactionRow, reactions.css,
 │                  # MotionExperienceCTA, StrangeCaseExperience

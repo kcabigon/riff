@@ -34,6 +34,13 @@
 }
 
 .mag-link {
+  /* Also used on a <button> */
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
   font-size: 16px;
   font-weight: 700;
   border-bottom: 2px solid #000000;
@@ -80,6 +87,15 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   padding: 8px 0;
+}
+
+.mag-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-shrink: 0;
+  /* The Read / Comment switch keeps its own black-on-white look over the cover */
+  color: inherit;
 }
 
 .mag-bar-title {
@@ -450,15 +466,39 @@
 
 /* ── Article body ────────────────────────────────────────────────────── */
 
-.mag-body {
+/* The row: the writing and, in riff mode on wide screens, the comment margin */
+.mag-reader {
   max-width: calc(var(--mag-wide) + var(--mag-gutter) * 2);
   margin: 0 auto;
   padding: 64px var(--mag-gutter) 0;
   box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 40px;
 }
 
-.mag-body-loading {
-  min-height: 60vh;
+.mag-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: var(--mag-wide);
+}
+
+/* Riff mode: photos keep to the text column so the comments fit beside it */
+@media (min-width: 768px) {
+  .mag-riffing .mag-reader {
+    max-width: none;
+  }
+
+  .mag-riffing .mag-body {
+    flex: 0 1 var(--mag-text);
+  }
+
+  /* The end of the article lines up with the text, not the page's middle:
+     as wide as the text column plus the gap and the 300px comment margin */
+  .mag-riffing .mag-article-end {
+    max-width: calc(var(--mag-text) + 340px + var(--mag-gutter) * 2);
+  }
 }
 
 /* Text keeps to a reading column; photos and embeds may run wider */
