@@ -264,9 +264,9 @@ export function soundtrackSlide({
             padding: 0,
             margin: "32px 0 0",
             display: "grid",
-            // Two across on every phone, three on wider screens; each cover
-            // stops at 140px so two rows fit on a phone
-            gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))",
+            // 120px covers: two across on phones (three rows of two), three
+            // on wider screens (two rows of three)
+            gridTemplateColumns: "repeat(auto-fill, 120px)",
             gap: "16px 20px",
           }}
         >
@@ -274,7 +274,7 @@ export function soundtrackSlide({
             <li
               key={track.id}
               className="wr-rise"
-              style={{ ...delay(300 + i * 120), minWidth: 0, maxWidth: 140 }}
+              style={{ ...delay(300 + i * 120), minWidth: 0 }}
             >
               <div
                 style={{
@@ -290,7 +290,7 @@ export function soundtrackSlide({
                     src={track.coverUrl}
                     alt=""
                     fill
-                    sizes="140px"
+                    sizes="120px"
                     style={{ objectFit: "cover" }}
                   />
                 )}
@@ -309,10 +309,18 @@ export function soundtrackSlide({
               >
                 {track.title}
               </div>
-              <Small color={MUTED}>
-                from <em>{track.pieceTitle}</em>
-                {name && ` by ${name(track.authorId)}`}
-              </Small>
+              <div
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <Small color={MUTED}>
+                  from <em>{track.pieceTitle}</em>
+                  {name && ` by ${name(track.authorId)}`}
+                </Small>
+              </div>
             </li>
           ))}
         </ol>

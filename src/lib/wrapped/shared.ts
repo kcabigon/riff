@@ -125,8 +125,9 @@ function spotifyLinksOf(
   ];
 }
 
-// The Soundtrack slide shows this many songs: two rows of two on a phone
-const SOUNDTRACK_SONGS = 4;
+// The Soundtrack slide shows this many songs: three rows of two on a phone,
+// two rows of three on a laptop
+const SOUNDTRACK_SONGS = 6;
 // Only real Spotify embeds count; anything else in a Spotify block is ignored
 const SPOTIFY_EMBED =
   /^https:\/\/open\.spotify\.com\/embed\/(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/;
