@@ -20,7 +20,13 @@ import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
 import { fitToWidth, fitUntil } from "../fitText";
 import BookComments from "./BookComments";
-import { formatFor, paginatePiece, type TextPage } from "./paginate";
+import {
+  KINDS,
+  classify,
+  type Classification,
+  type PieceKind,
+} from "./classify";
+import { paginatePiece, type TextPage } from "./paginate";
 import "./book.css";
 
 // One accent per piece, in order (the same rotation as the scrolling view)
@@ -315,6 +321,19 @@ export default function MagazineBook({
     };
   }, [sourcesReady, pieces, sources]);
 
+  // ── What kind of piece each one is (classify.ts) ───────────────────────
+  // Worked out from what the writer typed.
+  const guesses = useMemo(() => {
+    const found: Record<string, Classification> = {};
+    if (!sourcesReady) return found;
+    for (const piece of pieces) found[piece.id] = classify(sources[piece.id]);
+    return found;
+  }, [sourcesReady, pieces, sources]);
+  const kindOf = useCallback(
+    (pieceId: string): PieceKind => guesses[pieceId]?.kind ?? "prose",
+    [guesses]
+  );
+
   // ── Layout: deal every piece onto pages ────────────────────────────────
   const columnMeasurer = useRef<HTMLDivElement>(null);
   const spanMeasurer = useRef<HTMLDivElement>(null);
@@ -338,7 +357,8 @@ export default function MagazineBook({
     const set: Record<string, { columns: 1 | 2; columnHeight: number }> = {};
     pieces.forEach((piece) => {
       // One wide column or two, by what the piece is made of
-      const { columns, shortLines, verse } = formatFor(sources[piece.id]);
+      const { format } = KINDS[kindOf(piece.id)];
+      const { columns } = format;
       const line = columns === 1 ? WIDE_LINE_HEIGHT : LINE_HEIGHT;
       // A whole number of that piece's lines
       const pieceHeight =
@@ -379,9 +399,7 @@ export default function MagazineBook({
         columnHeight: pieceHeight,
         firstColumnHeight,
         lineHeight: line,
-        columns,
-        shortLines,
-        verse,
+        format,
         imageSizes,
         ending,
         after,
@@ -392,7 +410,7 @@ export default function MagazineBook({
     setLayouts(next);
     setHeadHeights(heads);
     setFormats(set);
-  }, [size, imageSizes, sourcesReady, pieces, sources, issue.riffId]);
+  }, [size, imageSizes, sourcesReady, pieces, sources, issue.riffId, kindOf]);
 
   // How many pieces the contents page lists comfortably at this page size
   const contentsRows = size
@@ -1129,6 +1147,16 @@ export default function MagazineBook({
                     style={{ "--mb-accent": accentFor(page) } as CSSProperties}
                     data-piece-id={
                       page.kind === "text" ? page.piece.id : undefined
+                    }
+                    // How the piece was read (classify.ts), for checking a
+                    // real issue in the browser's inspector
+                    data-piece-kind={
+                      page.kind === "text" ? kindOf(page.piece.id) : undefined
+                    }
+                    data-piece-kind-why={
+                      page.kind === "text"
+                        ? `${guesses[page.piece.id]?.sure ? "sure" : "unsure"}: ${guesses[page.piece.id]?.why ?? ""}`
+                        : undefined
                     }
                     aria-hidden={!on}
                   >

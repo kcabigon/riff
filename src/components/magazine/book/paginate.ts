@@ -37,10 +37,13 @@
 // 12. A piece's first large portrait photo gets a page to itself, after the
 //     page it falls on. One per piece.
 //
-// 13. Not every piece is set in two columns. A piece that is mostly videos,
+// 13. Not every piece is set the same way. classify.ts works out what kind
+//     of piece it is (essay, poem, list of short takes, video piece) and each
+//     kind has its own format; this file only sees the format.
+//     Not every piece is set in two columns. A piece that is mostly videos,
 //     or mostly short lines (a list of picks), or a poem of any length, is
 //     set in one wide column in larger type: narrow columns would chop it up. Continuous
-//     prose gets two. `formatFor` decides, piece by piece.
+//     prose gets two.
 // 14. A video or music embed runs the full width, like a landscape photo.
 // 15. A blank line next to a photo, embed, subhead or break is dropped: those
 //     carry their own space.
@@ -50,6 +53,14 @@
 
 // A band of a page: something across both columns (or nothing), then two
 // columns of text under it
+import {
+  SHORT_PARAGRAPH_WORDS,
+  isEmbed,
+  isList,
+  wordsIn,
+  type PieceFormat,
+} from "./classify";
+
 export interface TextSection {
   // A landscape photo or pull quote across both columns
   spanner: HTMLElement | null;
@@ -80,14 +91,9 @@ export interface PaginateOptions {
   firstColumnHeight: number;
   // Height of one line of text: the grid
   lineHeight: number;
-  // Columns to a page: two, or one wide one (rule 13)
-  columns: 1 | 2;
-  // The piece is mostly short lines (a poem, a list of picks): those sit
-  // flush, without a paragraph indent
-  shortLines: boolean;
-  // The piece is a poem: no drop cap, no indents, a line of space between
-  // stanzas
-  verse: boolean;
+  // How this kind of piece is set (classify.ts): columns, drop cap,
+  // indents, stanzas
+  format: PieceFormat;
   // Natural size of each image by src, so layout doesn't wait on loading
   imageSizes: Map<string, { width: number; height: number }>;
   // Appended after the last line of the piece (the end mark)
@@ -116,17 +122,8 @@ const MIN_LINES_UNDER_BAND = 4;
 const PLATE_MAX_ASPECT = 0.85;
 const PLATE_MIN_WIDTH = 1000;
 
-// A paragraph this short reads as a line, not as prose
-const SHORT_PARAGRAPH_WORDS = 20;
-const wordsIn = (el: Element) =>
-  (el.textContent ?? "").trim().split(/\s+/).filter(Boolean).length;
-// A paragraph that opens with a quotation mark: a line of dialogue
-const OPENS_WITH_QUOTE = /^\s*["“‘'«]/;
-
 const HEADINGS = new Set(["H1", "H2", "H3"]);
 const isHeading = (block: HTMLElement) => HEADINGS.has(block.tagName);
-const isList = (block: HTMLElement) =>
-  block.tagName === "UL" || block.tagName === "OL";
 const isBreak = (block: HTMLElement) => block.classList.contains("mb-break");
 const isPullQuote = (block: HTMLElement) =>
   block.tagName === "BLOCKQUOTE" &&
@@ -146,11 +143,6 @@ const isText = (block: HTMLElement) =>
   block.tagName === "P" &&
   !isBlank(block) &&
   !block.classList.contains("mb-after");
-
-// A video or music embed standing on its own (not one inside a list item or
-// quote, which stays with its text)
-const isEmbed = (block: HTMLElement) =>
-  block.tagName === "DIV" && !!block.querySelector(":scope > iframe");
 
 function imageOf(block: HTMLElement): HTMLImageElement | null {
   if (block.tagName === "IMG") return block as HTMLImageElement;
@@ -259,8 +251,7 @@ function splitAfterLines(
 function prepare(
   source: HTMLElement,
   imageSizes: PaginateOptions["imageSizes"],
-  shortLines: boolean,
-  verse: boolean
+  format: PieceFormat
 ): HTMLElement[] {
   let blocks: HTMLElement[] = [];
   // Characters of text before the block, counted as the read page counts
@@ -347,7 +338,7 @@ function prepare(
 
   // The first paragraph opens with a drop cap; a paragraph that follows
   // another is indented
-  if (!verse && blocks[0] && isText(blocks[0])) {
+  if (format.dropCap && blocks[0] && isText(blocks[0])) {
     blocks[0].classList.add("mb-lead");
   }
   let previous: HTMLElement | null = null;
@@ -357,10 +348,12 @@ function prepare(
     // (In a piece of mostly short lines, a poem or a list of picks, a short
     // line sits flush: an indent there reads as a mistake.)
     if (isText(block) && previous && isText(previous)) {
-      if (verse) {
-        // A poem's paragraphs are its stanzas
+      if (format.stanzas) {
         block.classList.add("mb-stanza");
-      } else if (!shortLines || wordsIn(block) >= SHORT_PARAGRAPH_WORDS) {
+      } else if (
+        format.indent === "all" ||
+        (format.indent === "long" && wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
+      ) {
         block.classList.add("mb-indent");
       }
     }
@@ -415,14 +408,13 @@ export function paginatePiece({
   columnHeight,
   firstColumnHeight,
   lineHeight,
-  columns,
-  shortLines,
-  verse,
+  format,
   imageSizes,
   ending,
   after,
 }: PaginateOptions): TextPage[] {
-  const blocks = prepare(source, imageSizes, shortLines, verse);
+  const { columns } = format;
+  const blocks = prepare(source, imageSizes, format);
   if (ending) {
     const last = blocks[blocks.length - 1];
     if (last?.tagName === "P") last.appendChild(ending);
@@ -895,63 +887,4 @@ export function paginatePiece({
 
   columnMeasurer.replaceChildren();
   return pages;
-}
-
-// A poem: at least this many lines, most of them this short
-const MIN_LINES_OF_VERSE = 4;
-const VERSE_LINE_WORDS = 10;
-// Fewest paragraphs before "mostly short lines" means anything
-const MIN_PARAGRAPHS_TO_JUDGE = 8;
-
-/**
- * Rule 13: how many columns a piece is set in. One wide column when it has
- * several video or music embeds, or when most of its paragraphs are short
- * lines (dialogue aside); two for continuous prose.
- */
-export function formatFor(source: HTMLElement): {
-  columns: 1 | 2;
-  shortLines: boolean;
-  verse: boolean;
-} {
-  const blocks = [...source.children] as HTMLElement[];
-  const manyEmbeds = blocks.filter(isEmbed).length >= 2;
-  const lengths = blocks
-    .flatMap((block) =>
-      block.tagName === "P"
-        ? [block]
-        : block.tagName === "BLOCKQUOTE" || isList(block)
-          ? [...block.querySelectorAll<HTMLElement>("p")]
-          : []
-    )
-    // Dialogue is prose, however short its lines
-    .filter((p) => !OPENS_WITH_QUOTE.test(p.textContent ?? ""))
-    .map(wordsIn)
-    .filter((count) => count > 0)
-    .sort((a, b) => a - b);
-  const median = (sorted: number[]) => sorted[Math.floor(sorted.length / 2)];
-
-  // Verse: a poem is lines, whether the writer pressed return for each one
-  // (separate paragraphs) or held shift (line breaks inside a paragraph).
-  // Very short lines, and only a few are needed to tell.
-  const lines = blocks
-    .flatMap((block) =>
-      block.tagName === "P"
-        ? [block]
-        : block.tagName === "BLOCKQUOTE"
-          ? [...block.querySelectorAll<HTMLElement>("p")]
-          : []
-    )
-    .flatMap((p) => p.innerHTML.split(/<br[^>]*>/i))
-    .map((html) => html.replace(/<[^>]+>/g, " ").trim())
-    .filter((text) => text && !OPENS_WITH_QUOTE.test(text))
-    .map((text) => text.split(/\s+/).length)
-    .sort((a, b) => a - b);
-  const verse =
-    lines.length >= MIN_LINES_OF_VERSE && median(lines) <= VERSE_LINE_WORDS;
-
-  const shortLines =
-    verse ||
-    (lengths.length >= MIN_PARAGRAPHS_TO_JUDGE &&
-      median(lengths) < SHORT_PARAGRAPH_WORDS);
-  return { columns: manyEmbeds || shortLines ? 1 : 2, shortLines, verse };
 }
