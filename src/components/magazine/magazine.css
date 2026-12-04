@@ -155,13 +155,18 @@
 .mag-masthead {
   margin: 0;
   font-family: var(--font-dm-serif-text), serif;
-  /* A DM Serif letter averages under half as wide as it is tall, so this keeps the
-     longest word (--mag-masthead-chars, set by the component) on one line */
-  font-size: clamp(20px, calc(190vw / var(--mag-masthead-chars, 8)), 224px);
+  /* A first guess from the longest word (--mag-masthead-chars); the
+     component then measures the real width and lowers --fit until every
+     word fits (fitText.ts) */
+  font-size: calc(
+    clamp(20px, calc(190vw / var(--mag-masthead-chars, 8)), 224px) *
+      var(--fit, 1)
+  );
   font-weight: 400;
   line-height: 0.92;
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  /* Never broken inside a word: it's made smaller instead */
+  overflow-wrap: normal;
 }
 
 .mag-cover-foot {
@@ -363,6 +368,22 @@
   height: min(82vh, 62vw);
   min-height: 320px;
   background: #e6e6e6;
+}
+
+/* On a phone a piece's cover photo is shown whole, at its own shape, not
+   cropped to a band */
+@media (max-width: 767px) {
+  .mag-opener-photo {
+    height: auto;
+    min-height: 0;
+  }
+
+  .mag-opener-photo img {
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    display: block;
+  }
 }
 
 .mag-opener-text {
