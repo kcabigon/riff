@@ -20,19 +20,32 @@ import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
 import { fitToWidth, fitUntil } from "../fitText";
 import BookComments from "./BookComments";
-import { formatFor, paginatePiece, type TextPage } from "./paginate";
+import {
+  KINDS,
+  classify,
+  type Classification,
+  type PieceKind,
+} from "./classify";
+import { paginatePiece, type TextPage } from "./paginate";
 import "./book.css";
 
 // One accent per piece, in order (the same rotation as the scrolling view)
 const ACCENTS = ["#00FF66", "#01EFFC", "#EECF01", "#FF6B35"];
 const accentOf = (index: number) => ACCENTS[index % ACCENTS.length];
 
-// The page: a tall magazine page, sized to the window
+// The page: a tall magazine page of ONE size, whatever the window. A smaller
+// window shows the same pages smaller (the whole book is scaled down), the
+// way a printed magazine looks from further away; the text is never re-set
+// into narrower columns.
 const BAR_HEIGHT = 56;
 // Room kept clear above and below the book, and beside it for the arrows
 const BOOK_MARGIN_Y = 28;
 const BOOK_MARGIN_X = 88;
-const PAGE_MAX_HEIGHT = 960;
+// Sized so a full-screen laptop window shows it as it is (no shrinking)
+const PAGE_HEIGHT = 748;
+// A big monitor may enlarge it this much, no further
+const MAX_SCALE = 1.3;
+const MIN_SCALE = 0.2;
 // Width to height of a page (US letter is 0.77)
 const PAGE_ASPECT = 0.78;
 // These match book.css
@@ -76,16 +89,23 @@ interface PageSize {
   height: number;
 }
 
-function pageSizeFor(windowWidth: number, windowHeight: number): PageSize {
-  const height = Math.min(
-    PAGE_MAX_HEIGHT,
-    windowHeight - BAR_HEIGHT - BOOK_MARGIN_Y * 2
+const PAGE_SIZE: PageSize = {
+  width: Math.round(PAGE_HEIGHT * PAGE_ASPECT),
+  height: PAGE_HEIGHT,
+};
+
+// How much the book is shrunk (or, on a big monitor, enlarged) to fit
+function scaleFor(windowWidth: number, windowHeight: number): number {
+  // (never less than a fifth: in a window too short for anything, a scale
+  // of zero or below would hide the book or turn it upside down)
+  return Math.max(
+    MIN_SCALE,
+    Math.min(
+      MAX_SCALE,
+      (windowHeight - BAR_HEIGHT - BOOK_MARGIN_Y * 2) / PAGE_SIZE.height,
+      (windowWidth - BOOK_MARGIN_X * 2) / (PAGE_SIZE.width * 2)
+    )
   );
-  const width = Math.min(
-    Math.round(height * PAGE_ASPECT),
-    Math.floor((windowWidth - BOOK_MARGIN_X * 2) / 2)
-  );
-  return { width, height };
 }
 
 type Page =
@@ -233,21 +253,16 @@ export default function MagazineBook({
   const headline = issue.riffTitle || issue.title;
 
   // ── Page size ──────────────────────────────────────────────────────────
+  // Set once the browser is here (the server draws no pages); it never
+  // changes after that, so resizing the window lays nothing out again
   const [size, setSize] = useState<PageSize | null>(null);
+  const [scale, setScale] = useState(1);
   useEffect(() => {
-    let timer: number | undefined;
-    const update = () =>
-      setSize(pageSizeFor(window.innerWidth, window.innerHeight));
-    update();
-    const onResize = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(update, 150);
-    };
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("resize", onResize);
-    };
+    const fit = () => setScale(scaleFor(window.innerWidth, window.innerHeight));
+    setSize(PAGE_SIZE);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
   }, []);
 
   const columnWidth = size
@@ -312,6 +327,19 @@ export default function MagazineBook({
     };
   }, [sourcesReady, pieces, sources]);
 
+  // ── What kind of piece each one is (classify.ts) ───────────────────────
+  // Worked out from what the writer typed.
+  const guesses = useMemo(() => {
+    const found: Record<string, Classification> = {};
+    if (!sourcesReady) return found;
+    for (const piece of pieces) found[piece.id] = classify(sources[piece.id]);
+    return found;
+  }, [sourcesReady, pieces, sources]);
+  const kindOf = useCallback(
+    (pieceId: string): PieceKind => guesses[pieceId]?.kind ?? "prose",
+    [guesses]
+  );
+
   // ── Layout: deal every piece onto pages ────────────────────────────────
   const columnMeasurer = useRef<HTMLDivElement>(null);
   const spanMeasurer = useRef<HTMLDivElement>(null);
@@ -335,7 +363,9 @@ export default function MagazineBook({
     const set: Record<string, { columns: 1 | 2; columnHeight: number }> = {};
     pieces.forEach((piece) => {
       // One wide column or two, by what the piece is made of
-      const { columns, shortLines } = formatFor(sources[piece.id]);
+      const format =
+        guesses[piece.id]?.format ?? KINDS[kindOf(piece.id)].format;
+      const { columns } = format;
       const line = columns === 1 ? WIDE_LINE_HEIGHT : LINE_HEIGHT;
       // A whole number of that piece's lines
       const pieceHeight =
@@ -376,8 +406,7 @@ export default function MagazineBook({
         columnHeight: pieceHeight,
         firstColumnHeight,
         lineHeight: line,
-        columns,
-        shortLines,
+        format,
         imageSizes,
         ending,
         after,
@@ -388,7 +417,16 @@ export default function MagazineBook({
     setLayouts(next);
     setHeadHeights(heads);
     setFormats(set);
-  }, [size, imageSizes, sourcesReady, pieces, sources, issue.riffId]);
+  }, [
+    size,
+    imageSizes,
+    sourcesReady,
+    pieces,
+    sources,
+    issue.riffId,
+    kindOf,
+    guesses,
+  ]);
 
   // How many pieces the contents page lists comfortably at this page size
   const contentsRows = size
@@ -630,12 +668,15 @@ export default function MagazineBook({
       if (!cover || !head) return;
       // Overfull when its last line runs into the bottom margin (which
       // scrollHeight alone doesn't notice)
-      const foot = cover.lastElementChild;
+      // (measured in the page's own units, so it comes out the same however
+      // far the book is scaled on screen)
+      const foot = cover.lastElementChild as HTMLElement | null;
       const floor =
-        cover.getBoundingClientRect().bottom -
+        cover.offsetTop +
+        cover.offsetHeight -
         parseFloat(getComputedStyle(cover).paddingBottom);
       const coverFull = () =>
-        !!foot && foot.getBoundingClientRect().bottom > floor + 1;
+        !!foot && foot.offsetTop + foot.offsetHeight > floor + 1;
       const fits = fitToWidth(head);
       // (With no titles left to take off, the name gives the rest)
       fitUntil(
@@ -1083,51 +1124,80 @@ export default function MagazineBook({
             </button>
           )}
 
+          {/* The book at its one size, shrunk to fit; this box is the room it
+              takes up on screen */}
           <div
-            ref={bookRef}
-            className={[
-              "mb-book",
-              turn ? (forward ? "mb-turning-forward" : "mb-turning-back") : "",
-            ].join(" ")}
+            className="mb-fit"
+            style={{
+              width: size.width * 2 * scale,
+              height: size.height * scale,
+            }}
           >
-            {pages.map((page, pageIndex) => {
-              const isLeft = pageIndex % 2 === 1;
-              const on = pageIndex === 2 * shown - 1 || pageIndex === 2 * shown;
-              return (
-                <div
-                  key={page.key}
-                  ref={(el) => {
-                    pageRefs.current[pageIndex] = el;
-                  }}
-                  className={[
-                    "mb-page",
-                    isLeft ? "mb-left" : "mb-right",
-                    on ? "mb-on" : "",
-                  ].join(" ")}
-                  style={{ "--mb-accent": accentFor(page) } as CSSProperties}
-                  data-piece-id={
-                    page.kind === "text" ? page.piece.id : undefined
-                  }
-                  aria-hidden={!on}
-                >
-                  {renderPage(page, pageIndex)}
-                </div>
-              );
-            })}
+            <div
+              ref={bookRef}
+              style={{ transform: `scale(${scale})` }}
+              className={[
+                "mb-book",
+                turn
+                  ? forward
+                    ? "mb-turning-forward"
+                    : "mb-turning-back"
+                  : "",
+              ].join(" ")}
+            >
+              {pages.map((page, pageIndex) => {
+                const isLeft = pageIndex % 2 === 1;
+                const on =
+                  pageIndex === 2 * shown - 1 || pageIndex === 2 * shown;
+                return (
+                  <div
+                    key={page.key}
+                    ref={(el) => {
+                      pageRefs.current[pageIndex] = el;
+                    }}
+                    className={[
+                      "mb-page",
+                      isLeft ? "mb-left" : "mb-right",
+                      on ? "mb-on" : "",
+                    ].join(" ")}
+                    style={{ "--mb-accent": accentFor(page) } as CSSProperties}
+                    data-piece-id={
+                      page.kind === "text" ? page.piece.id : undefined
+                    }
+                    // How the piece was read (classify.ts), for checking a
+                    // real issue in the browser's inspector
+                    data-piece-kind={
+                      page.kind === "text" ? kindOf(page.piece.id) : undefined
+                    }
+                    data-piece-kind-why={
+                      page.kind === "text"
+                        ? `${guesses[page.piece.id]?.sure ? "sure" : "unsure"}: ${guesses[page.piece.id]?.why ?? ""}`
+                        : undefined
+                    }
+                    aria-hidden={!on}
+                  >
+                    {renderPage(page, pageIndex)}
+                  </div>
+                );
+              })}
 
-            {turn && (
-              <div
-                key={turn.id}
-                className={`mb-turn ${forward ? "mb-turn-forward" : "mb-turn-back"}`}
-                aria-hidden="true"
-              >
-                <div ref={stillRef} className="mb-turn-still" />
-                <div className="mb-leaf">
-                  <div ref={frontRef} className="mb-leaf-face mb-leaf-front" />
-                  <div ref={backRef} className="mb-leaf-face mb-leaf-back" />
+              {turn && (
+                <div
+                  key={turn.id}
+                  className={`mb-turn ${forward ? "mb-turn-forward" : "mb-turn-back"}`}
+                  aria-hidden="true"
+                >
+                  <div ref={stillRef} className="mb-turn-still" />
+                  <div className="mb-leaf">
+                    <div
+                      ref={frontRef}
+                      className="mb-leaf-face mb-leaf-front"
+                    />
+                    <div ref={backRef} className="mb-leaf-face mb-leaf-back" />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {shown < spreadCount - 1 && (

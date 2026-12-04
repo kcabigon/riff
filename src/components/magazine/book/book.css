@@ -101,12 +101,22 @@ html:has(.mb-root) {
   gap: 20px;
 }
 
-.mb-book {
+/* The room the book takes on screen (its size times how far it is shrunk) */
+.mb-fit {
   position: relative;
   flex: none;
+}
+
+/* The book itself is always laid out at its one size and scaled from its
+   corner to fill that room */
+.mb-book {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: calc(var(--mb-pw) * 2);
   height: var(--mb-ph);
   perspective: 2800px;
+  transform-origin: 0 0;
 }
 
 .mb-page {
@@ -668,12 +678,14 @@ html:has(.mb-root) {
   overflow-wrap: break-word;
 }
 
-/* Magazine paragraphs: justified and hyphenated, an indent instead of a gap.
+/* Magazine paragraphs: an indent instead of a gap, a ragged right edge, and
+   no words broken with hyphens (in columns this narrow, hyphenation breaks a
+   word every few lines, and straight edges without it leave uneven gaps).
    A writer's own alignment still wins. */
 .mb-col p {
   margin: 0;
-  text-align: justify;
-  hyphens: auto;
+  text-align: left;
+  hyphens: manual;
   /* A blank line the writer left keeps one line of space */
   min-height: var(--mb-line);
 }
@@ -693,6 +705,11 @@ html:has(.mb-root) {
   text-indent: 1.4em;
 }
 
+/* A poem's stanzas are set apart by a line of space */
+.mb-col p.mb-stanza {
+  margin-top: var(--mb-line);
+}
+
 .mb-col strong {
   font-weight: 700;
 }
@@ -700,11 +717,6 @@ html:has(.mb-root) {
 .mb-col p.mb-split-tail,
 .mb-col p.mb-lead {
   text-indent: 0;
-}
-
-/* A paragraph that continues in the next column ends on a full line */
-.mb-col p.mb-split-head {
-  text-align-last: justify;
 }
 
 .mb-col p.mb-lead::first-letter {
@@ -790,10 +802,6 @@ html:has(.mb-root) {
 .mb-col li p {
   text-indent: 0;
   text-align: left;
-}
-
-.mb-col li p.mb-split-head {
-  text-align-last: auto;
 }
 
 .mb-col img,
