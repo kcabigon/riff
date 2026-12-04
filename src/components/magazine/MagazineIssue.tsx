@@ -15,6 +15,7 @@ import PieceReader, { type CommentData } from "@/components/read/PieceReader";
 import ReadToggle from "@/components/read/ReadToggle";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import MagazineBook from "./book/MagazineBook";
+import { fitToWidth } from "./fitText";
 import type { CommentAuthor } from "@/types";
 import "@/app/write/[pieceId]/editor.css";
 import "./magazine.css";
@@ -275,6 +276,19 @@ function ScrollingIssue({
     6,
     ...masthead.split(/\s+/).map((word) => word.length)
   );
+  // That's a guess from letter counts; then the real thing is measured and
+  // made smaller until no word runs past the cover's edge
+  const mastheadRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const el = mastheadRef.current;
+    if (!el) return;
+    const fit = () => fitToWidth(el);
+    fit();
+    document.fonts?.ready.then(fit).catch(() => {});
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [masthead]);
   const volume = issue.volumeNumber
     ? `Volume ${twoDigits(issue.volumeNumber)}`
     : null;
@@ -315,6 +329,7 @@ function ScrollingIssue({
               {[volume, issue.issueDate].filter(Boolean).join(" · ")}
             </p>
             <h1
+              ref={mastheadRef}
               className="mag-masthead"
               style={{ "--mag-masthead-chars": mastheadChars } as CSSProperties}
             >

@@ -37,6 +37,14 @@
 // 12. A piece's first large portrait photo gets a page to itself, after the
 //     page it falls on. One per piece.
 //
+// 13. Not every piece is set in two columns. A piece that is mostly videos,
+//     or mostly short lines (a list of picks, a poem), is set in one wide
+//     column in larger type: narrow columns would chop it up. Continuous
+//     prose gets two. `formatFor` decides, piece by piece.
+// 14. A video or music embed runs the full width, like a landscape photo.
+// 15. A blank line next to a photo, embed, subhead or break is dropped: those
+//     carry their own space.
+//
 // Every block carries where its text starts in the piece (data-mb-at, a
 // count of characters), which is how comments find their words on a page.
 
@@ -72,6 +80,11 @@ export interface PaginateOptions {
   firstColumnHeight: number;
   // Height of one line of text: the grid
   lineHeight: number;
+  // Columns to a page: two, or one wide one (rule 13)
+  columns: 1 | 2;
+  // The piece is mostly short lines (a poem, a list of picks): those sit
+  // flush, without a paragraph indent
+  shortLines: boolean;
   // Natural size of each image by src, so layout doesn't wait on loading
   imageSizes: Map<string, { width: number; height: number }>;
   // Appended after the last line of the piece (the end mark)
@@ -100,6 +113,13 @@ const MIN_LINES_UNDER_BAND = 4;
 const PLATE_MAX_ASPECT = 0.85;
 const PLATE_MIN_WIDTH = 1000;
 
+// A paragraph this short reads as a line, not as prose
+const SHORT_PARAGRAPH_WORDS = 20;
+const wordsIn = (el: Element) =>
+  (el.textContent ?? "").trim().split(/\s+/).filter(Boolean).length;
+// A paragraph that opens with a quotation mark: a line of dialogue
+const OPENS_WITH_QUOTE = /^\s*["“‘'«]/;
+
 const HEADINGS = new Set(["H1", "H2", "H3"]);
 const isHeading = (block: HTMLElement) => HEADINGS.has(block.tagName);
 const isList = (block: HTMLElement) =>
@@ -124,6 +144,11 @@ const isText = (block: HTMLElement) =>
   !isBlank(block) &&
   !block.classList.contains("mb-after");
 
+// A video or music embed standing on its own (not one inside a list item or
+// quote, which stays with its text)
+const isEmbed = (block: HTMLElement) =>
+  block.tagName === "DIV" && !!block.querySelector(":scope > iframe");
+
 function imageOf(block: HTMLElement): HTMLImageElement | null {
   if (block.tagName === "IMG") return block as HTMLImageElement;
   if (block.tagName === "FIGURE") return block.querySelector("img");
@@ -136,13 +161,23 @@ const LETTER = /\p{L}/u;
 function lineTops(block: HTMLElement): number[] {
   const range = document.createRange();
   range.selectNodeContents(block);
-  const tops: number[] = [];
+  const found: number[] = [];
   for (const rect of range.getClientRects()) {
     if (rect.width === 0 && rect.height === 0) continue;
-    // Rects on one line can differ by a pixel or two (italics, small caps)
-    if (!tops.some((top) => Math.abs(top - rect.top) < 4)) tops.push(rect.top);
+    found.push(rect.top);
   }
-  return tops.sort((a, b) => a - b);
+  found.sort((a, b) => a - b);
+  // Things on one line don't share a top: italics sit a pixel off, and the
+  // end mark (a small box) sits well below the letters' tops. Lines are a
+  // full line-height apart, so anything within half of that is the same line.
+  const lineHeight = parseFloat(getComputedStyle(block).lineHeight) || 20;
+  const tops: number[] = [];
+  for (const top of found) {
+    if (!tops.length || top - tops[tops.length - 1] > lineHeight / 2) {
+      tops.push(top);
+    }
+  }
+  return tops;
 }
 
 // The first position in the block's text that sits on or below a given line
@@ -220,7 +255,8 @@ function splitAfterLines(
 /** Copies of the editor's blocks, cleaned up and marked for the page. */
 function prepare(
   source: HTMLElement,
-  imageSizes: PaginateOptions["imageSizes"]
+  imageSizes: PaginateOptions["imageSizes"],
+  shortLines: boolean
 ): HTMLElement[] {
   let blocks: HTMLElement[] = [];
   // Characters of text before the block, counted as the read page counts
@@ -293,10 +329,16 @@ function prepare(
   });
   const blanksAreSpacing =
     paragraphs > 1 && runs / (paragraphs - 1) >= SPACING_SHARE;
+  // Rule 15: what already stands apart from the text around it
+  const standsApart = (block: HTMLElement | undefined) =>
+    !!block &&
+    (!!imageOf(block) || isEmbed(block) || isHeading(block) || isBreak(block));
   blocks = blocks.filter((block, index) => {
     if (!isBlank(block)) return true;
     if (blanksAreSpacing) return false;
-    return !isBlank(blocks[index - 1]);
+    if (isBlank(blocks[index - 1])) return false;
+    const next = blocks.slice(index + 1).find((b) => !isBlank(b));
+    return !standsApart(blocks[index - 1]) && !standsApart(next);
   });
 
   // The first paragraph opens with a drop cap; a paragraph that follows
@@ -304,9 +346,16 @@ function prepare(
   if (blocks[0] && isText(blocks[0])) blocks[0].classList.add("mb-lead");
   let previous: HTMLElement | null = null;
   for (const block of blocks) {
-    // A photo sits beside the text's flow, not in it
-    if (imageOf(block)) continue;
-    if (isText(block) && previous && isText(previous)) {
+    // A photo or video sits beside the text's flow, not in it
+    if (imageOf(block) || isEmbed(block)) continue;
+    // (In a piece of mostly short lines, a poem or a list of picks, a short
+    // line sits flush: an indent there reads as a mistake.)
+    if (
+      isText(block) &&
+      previous &&
+      isText(previous) &&
+      (!shortLines || wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
+    ) {
       block.classList.add("mb-indent");
     }
     previous = block;
@@ -360,17 +409,18 @@ export function paginatePiece({
   columnHeight,
   firstColumnHeight,
   lineHeight,
+  columns,
+  shortLines,
   imageSizes,
   ending,
   after,
 }: PaginateOptions): TextPage[] {
-  const blocks = prepare(source, imageSizes);
+  const blocks = prepare(source, imageSizes, shortLines);
   if (ending) {
     const last = blocks[blocks.length - 1];
     if (last?.tagName === "P") last.appendChild(ending);
     else blocks.push(ending);
   }
-  if (after) blocks.push(after);
 
   const measuredHeight = () => columnMeasurer.getBoundingClientRect().height;
   const marginBelow = (block: Element | null | undefined) =>
@@ -384,6 +434,7 @@ export function paginatePiece({
       const img = imageOf(block);
       if (img) {
         img.style.height = "";
+        img.style.width = "";
         img.style.aspectRatio = block.dataset.mbAspect ?? "";
       }
     } else if (block.dataset.mbSnap === "pad") {
@@ -405,6 +456,8 @@ export function paginatePiece({
       block.dataset.mbSnap = "trim";
       block.dataset.mbAspect = img.style.aspectRatio;
       img.style.aspectRatio = "auto";
+      // (its width held, so it isn't stretched back out)
+      img.style.width = `${img.getBoundingClientRect().width}px`;
       img.style.height = `${drawn - over}px`;
     } else {
       block.dataset.mbSnap = "pad";
@@ -434,7 +487,9 @@ export function paginatePiece({
   };
   // Rule 7: what runs across both columns
   const isSpanning = (block: HTMLElement) => {
-    if (isPullQuote(block)) return true;
+    // In one wide column everything already runs the full width
+    if (columns === 1) return false;
+    if (isPullQuote(block) || isEmbed(block)) return true;
     const size = sizeOf(block);
     return !!size && size.width / size.height >= SPANNER_MIN_ASPECT;
   };
@@ -495,13 +550,14 @@ export function paginatePiece({
       height = section.height;
       columnMeasurer.replaceChildren();
     };
-    const startPage = () => {
+    const startPage = (mustTake = false) => {
       page = { sections: [] };
       const avail = heightOf(pages.length);
       let spanner = spanners.shift() ?? null;
       // Under a headline there may be too little room: the band waits a page
       if (
         spanner &&
+        !mustTake &&
         pages.length === 0 &&
         avail - spanHeightOf(spanner) < lines(MIN_LINES_UNDER_BAND)
       ) {
@@ -517,7 +573,7 @@ export function paginatePiece({
       }
     };
     const nextColumn = () => {
-      if (column === 0) {
+      if (column === 0 && columns === 2) {
         column = 1;
         columnMeasurer.replaceChildren();
       } else {
@@ -556,8 +612,11 @@ export function paginatePiece({
         return false;
       }
       const balanced = balance(content, avail);
+      // Both columns need text above the band: a few lines in one column
+      // with nothing beside them isn't a balanced page
       if (
         balanced.columns &&
+        balanced.columns[1].length > 0 &&
         avail - balanced.height - taken >= lines(MIN_LINES)
       ) {
         section.columns = balanced.columns;
@@ -616,8 +675,8 @@ export function paginatePiece({
           placed = band(block);
         }
         if (placed) continue;
-        if (img) {
-          // A photo waits for the top of the next page
+        if (img || isEmbed(block)) {
+          // A photo or video waits for the top of the next page
           spanners.push(block);
           continue;
         }
@@ -707,16 +766,40 @@ export function paginatePiece({
       }
     }
 
-    const hasContent = page.sections.some(
-      (s) => s.spanner || s.columns[0].length || s.columns[1].length
-    );
-    if (hasContent) pushPage();
-    while (plates.length) pages.push({ sections: [], plate: plates.shift() });
-    // Bands still waiting get pages of their own
+    const hasContent = () =>
+      page.sections.some(
+        (s) => s.spanner || s.columns[0].length || s.columns[1].length
+      );
+    // The text has run out with bands still waiting. One goes under the
+    // text if there's room on the page (the text balanced above it);
+    // otherwise it opens a page of its own.
     while (spanners.length) {
-      startPage();
-      pushPage();
+      const content = [...section.columns[0], ...section.columns[1]];
+      if (content.length && columns === 2) {
+        const avail = section.height;
+        const taken = spanHeightOf(spanners[0]) + lineHeight;
+        const balanced = balance(content, avail);
+        if (balanced.columns && avail - balanced.height - taken >= 0) {
+          section.columns = balanced.columns;
+          section.height = balanced.height;
+          openSection(avail - balanced.height, spanners.shift() ?? null);
+          continue;
+        }
+        // No room: put the text back as it was. The pieces it was cut into
+        // can come out a line or two longer; anything past this page goes
+        // on pages of its own, ahead of the photo, so no text is ever lost.
+        const again = flow(balanced.pieces, () => avail, false);
+        section.columns = again[0]?.sections[0]?.columns ?? [[], []];
+        pushPage();
+        pages.push(...again.slice(1));
+        startPage(true);
+        continue;
+      }
+      if (hasContent()) pushPage();
+      startPage(true);
     }
+    if (hasContent()) pushPage();
+    while (plates.length) pages.push({ sections: [], plate: plates.shift() });
     columnMeasurer.replaceChildren();
     return pages;
   };
@@ -761,10 +844,18 @@ export function paginatePiece({
     true
   );
 
-  // Rule 11: balance the end of the piece
-  const lastText = pages.findLast((p) => !p.plate);
+  // Rule 11: balance the end of the piece: the last columns with text in
+  // them, unless a band already sits under them (then they're balanced)
+  const lastText = pages.findLast((p) =>
+    p.sections.some((sec) => sec.columns[0].length)
+  );
   const lastSection = lastText?.sections.at(-1);
-  if (lastText && lastSection && lastSection.columns[0].length) {
+  if (
+    columns === 2 &&
+    lastText &&
+    lastSection &&
+    lastSection.columns[0].length
+  ) {
     const content = [...lastSection.columns[0], ...lastSection.columns[1]];
     const balanced = balance(content, lastSection.height);
     if (balanced.columns) {
@@ -777,6 +868,57 @@ export function paginatePiece({
     }
   }
 
+  // The closing link goes on last, under the end of the finished text, if
+  // that page has a line or two to spare. It is never laid out with the
+  // text: it would take a column or page of its own, or cost the last
+  // columns their level ends.
+  if (after) {
+    const endPage = pages.findLast((p) =>
+      p.sections.some((sec) => sec.columns[0].length)
+    );
+    const end = endPage?.sections.findLast((sec) => sec.columns[0].length);
+    if (end) {
+      const under = end.columns[1].length ? end.columns[1] : end.columns[0];
+      columnMeasurer.replaceChildren(...under, after);
+      const fits = measuredHeight() <= end.height + 0.5;
+      columnMeasurer.replaceChildren();
+      if (fits) under.push(after);
+    }
+  }
+
   columnMeasurer.replaceChildren();
   return pages;
+}
+
+// Fewest paragraphs before "mostly short lines" means anything
+const MIN_PARAGRAPHS_TO_JUDGE = 8;
+
+/**
+ * Rule 13: how many columns a piece is set in. One wide column when it has
+ * several video or music embeds, or when most of its paragraphs are short
+ * lines (dialogue aside); two for continuous prose.
+ */
+export function formatFor(source: HTMLElement): {
+  columns: 1 | 2;
+  shortLines: boolean;
+} {
+  const blocks = [...source.children] as HTMLElement[];
+  const manyEmbeds = blocks.filter(isEmbed).length >= 2;
+  const lengths = blocks
+    .flatMap((block) =>
+      block.tagName === "P"
+        ? [block]
+        : block.tagName === "BLOCKQUOTE" || isList(block)
+          ? [...block.querySelectorAll<HTMLElement>("p")]
+          : []
+    )
+    // Dialogue is prose, however short its lines
+    .filter((p) => !OPENS_WITH_QUOTE.test(p.textContent ?? ""))
+    .map(wordsIn)
+    .filter((count) => count > 0)
+    .sort((a, b) => a - b);
+  const shortLines =
+    lengths.length >= MIN_PARAGRAPHS_TO_JUDGE &&
+    lengths[Math.floor(lengths.length / 2)] < SHORT_PARAGRAPH_WORDS;
+  return { columns: manyEmbeds || shortLines ? 1 : 2, shortLines };
 }
