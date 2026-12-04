@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -19,62 +18,119 @@ import {
 import { uploadImage } from "@/lib/upload-image";
 import {
   ACCENTS,
+  AREAS,
+  AWARDS,
   CHAPTERS,
-  MONTHS,
-  QUESTIONS,
+  DEFAULT_SCORE,
+  STEPS,
   answered,
+  awardsGiven,
   reviewHtml,
-  rewindNotes,
-  stepsFor,
+  threeWords,
   wordCount,
   type Answers,
+  type Scores,
 } from "./script";
-import {
-  addPhoto,
-  clearPhotos,
-  loadPhoto,
-  removePhoto,
-  type ReviewPhoto,
-} from "./photos";
+import { addPhoto, clearPhotos, loadPhoto } from "./photos";
 import { PENDING_KEY, reviewTitle, track, type ReviewEvent } from "./tracking";
 import "./annual-review.css";
 
-// PROTOTYPE. The Annual Review: a guided walk through your year that ends in
+// PROTOTYPE. The Annual Review: a guided look back at your year that ends in
 // a written review (a normal Riff piece) and a card to share. Answers and
-// photos are kept in this browser only until the writer chooses to keep the
-// review in Riff, so anyone can start without an account.
+// the photo are kept in this browser only until the writer chooses to keep
+// the review in Riff, so anyone can start without an account.
 
 const INTRO = "intro";
 const DONE = "done";
 
 const CARD_ACCENTS = Object.values(ACCENTS);
-// Most photos uploaded with a kept review
-const MAX_KEPT_PHOTOS = 40;
 
 interface Saved {
   answers: Answers;
+  // Null until the scorecard has been filled in
+  scores: Scores | null;
   // "intro", a step's id, or "done"
   at: string;
   name: string;
   accent: number;
-  photos: ReviewPhoto[];
-  // The photo on the card
-  cardPhoto: string | null;
+  // The photo of the year, by its id in the browser's store
+  photo: string | null;
   // Events already counted from this browser, so each counts once
   counted: string[];
 }
 
 const EMPTY: Saved = {
   answers: {},
+  scores: null,
   at: INTRO,
   name: "",
   accent: 0,
-  photos: [],
-  cardPhoto: null,
+  photo: null,
   counted: [],
 };
 
-/** The card people share: the year, a photo, their one line, the way in. */
+/** The shape of a year: the six scores as a hexagon, one corner each. */
+function YearShape({
+  scores,
+  size,
+  labels = false,
+}: {
+  scores: Scores | null;
+  size: number;
+  labels?: boolean;
+}) {
+  // Room around the hexagon for the labels
+  const pad = labels ? 34 : 4;
+  const r = size / 2 - pad;
+  const c = size / 2;
+  const corner = (index: number, share: number) => {
+    const angle = (Math.PI * 2 * index) / AREAS.length - Math.PI / 2;
+    return [c + Math.cos(angle) * r * share, c + Math.sin(angle) * r * share];
+  };
+  const ring = (share: number) =>
+    AREAS.map((_, i) => corner(i, share).join(",")).join(" ");
+  const shape = AREAS.map((area, i) =>
+    corner(i, (scores?.[area.id] ?? DEFAULT_SCORE) / 10).join(",")
+  ).join(" ");
+  return (
+    <svg
+      className="ar-shape"
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={`Scores: ${AREAS.map((a) => `${a.label} ${scores?.[a.id] ?? DEFAULT_SCORE}`).join(", ")}`}
+    >
+      <polygon points={ring(1)} className="ar-shape-ring" />
+      <polygon points={ring(0.5)} className="ar-shape-ring" />
+      {AREAS.map((area, i) => {
+        const [x, y] = corner(i, 1);
+        return (
+          <line
+            key={area.id}
+            x1={c}
+            y1={c}
+            x2={x}
+            y2={y}
+            className="ar-shape-ring"
+          />
+        );
+      })}
+      <polygon points={shape} className="ar-shape-fill" />
+      {labels &&
+        AREAS.map((area, i) => {
+          const [x, y] = corner(i, 1.22);
+          return (
+            <text key={area.id} x={x} y={y} className="ar-shape-label">
+              {area.label}
+            </text>
+          );
+        })}
+    </svg>
+  );
+}
+
+/** The card people share: the year, their words, their shape, the way in. */
 function ReviewCard({
   year,
   saved,
@@ -88,14 +144,14 @@ function ReviewCard({
 }) {
   const line = (saved.answers.line ?? "").trim();
   const misogi = (saved.answers.misogi ?? "").trim();
-  const words = wordCount(saved.answers);
+  const words = threeWords(saved.answers);
   // A long line is set smaller so it always fits (less room under a photo)
   const lineSize = photoUrl
     ? line.length > 90
-      ? 16
+      ? 15
       : line.length > 50
-        ? 19
-        : 23
+        ? 18
+        : 22
     : line.length > 110
       ? 20
       : line.length > 60
@@ -120,22 +176,22 @@ function ReviewCard({
       <div className="ar-card-body">
         <p className="ar-card-kicker">My annual review</p>
         <p className="ar-card-year">{year}</p>
+        {words.length > 0 && (
+          <p className="ar-card-words">{words.join(" · ")}</p>
+        )}
         <p className="ar-card-line" style={{ fontSize: lineSize }}>
           {line || "The year I…"}
         </p>
-        <div className="ar-card-facts">
-          {misogi && (
-            <p>
-              <span>Misogi {year + 1}</span>
-              {misogi}
-            </p>
-          )}
-          {!photoUrl && (
-            <p>
-              <span>Written, not computed</span>
-              {words.toLocaleString("en-US")} words
-            </p>
-          )}
+        <div className="ar-card-low">
+          <div className="ar-card-facts">
+            {misogi && (
+              <p>
+                <span>Misogi {year + 1}</span>
+                {misogi}
+              </p>
+            )}
+          </div>
+          {saved.scores && <YearShape scores={saved.scores} size={84} />}
         </div>
         <div className="ar-card-foot">
           <span>{saved.name.trim() || "Riff"}</span>
@@ -177,10 +233,9 @@ export default function AnnualReview({ year }: { year: number }) {
     }
   }, [loaded, saved, storageKey]);
 
-  const { answers, at, photos } = saved;
-  const steps = useMemo(() => stepsFor(photos.map((p) => p.month)), [photos]);
-  const index = steps.findIndex((s) => s.id === at);
-  const step = index >= 0 ? steps[index] : null;
+  const { answers, at, scores } = saved;
+  const index = STEPS.findIndex((s) => s.id === at);
+  const step = index >= 0 ? STEPS[index] : null;
 
   // Counts an event once per browser (see tracking.ts)
   const countedRef = useRef<string[]>([]);
@@ -207,28 +262,46 @@ export default function AnnualReview({ year }: { year: number }) {
   const next = () => {
     if (at === INTRO) {
       count("started");
-      goTo(steps[0].id);
-    } else if (index === steps.length - 1) {
+      goTo(STEPS[0].id);
+      return;
+    }
+    // Leaving the scorecard keeps the scores as they stand, moved or not
+    if (step?.kind === "scores" && !scores) {
+      setSaved((prev) => ({
+        ...prev,
+        scores: Object.fromEntries(AREAS.map((a) => [a.id, DEFAULT_SCORE])),
+      }));
+    }
+    if (index === STEPS.length - 1) {
       count("finished");
       goTo(DONE);
     } else if (index >= 0) {
-      goTo(steps[index + 1].id);
+      goTo(STEPS[index + 1].id);
     }
   };
   const back = () => {
-    if (at === DONE) goTo(steps[steps.length - 1].id);
-    else if (index > 0) goTo(steps[index - 1].id);
+    if (at === DONE) goTo(STEPS[STEPS.length - 1].id);
+    else if (index > 0) goTo(STEPS[index - 1].id);
     else goTo(INTRO);
   };
-  // A step that no longer exists (its month's photos were removed)
+  // A step from an older version of the script
   useEffect(() => {
-    if (loaded && at !== INTRO && at !== DONE && !step) goTo(steps[0].id);
-  }, [loaded, at, step, steps, goTo]);
+    if (loaded && at !== INTRO && at !== DONE && !step) goTo(INTRO);
+  }, [loaded, at, step, goTo]);
 
   const setAnswer = (id: string, value: string) =>
     setSaved((prev) => ({
       ...prev,
       answers: { ...prev.answers, [id]: value },
+    }));
+  const setScore = (id: string, value: number) =>
+    setSaved((prev) => ({
+      ...prev,
+      scores: {
+        ...Object.fromEntries(AREAS.map((a) => [a.id, DEFAULT_SCORE])),
+        ...prev.scores,
+        [id]: value,
+      },
     }));
 
   // Arriving from someone's shared review
@@ -239,91 +312,58 @@ export default function AnnualReview({ year }: { year: number }) {
     }
   }, [loaded, count]);
 
-  // Each new question starts at the top with the cursor in the answer
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Each new screen starts at the top with the cursor in its first answer
+  const firstInput = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    inputRef.current?.focus({ preventScroll: true });
+    firstInput.current?.focus({ preventScroll: true });
   }, [at]);
 
-  // ── Photos: shown from the browser's own copy ──────────────────────────
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  const urlsRef = useRef(urls);
-  useEffect(() => {
-    urlsRef.current = urls;
-  }, [urls]);
+  // ── The photo: shown from the browser's own copy ───────────────────────
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    const missing = photos.filter((p) => !urlsRef.current[p.id]);
-    if (!missing.length) return;
-    void (async () => {
-      const made: Record<string, string> = {};
-      for (const photo of missing) {
-        try {
-          const blob = await loadPhoto(photo.id);
-          if (blob) made[photo.id] = URL.createObjectURL(blob);
-        } catch {
-          // A photo the browser no longer has is simply not shown
-        }
-      }
-      if (!cancelled) setUrls((prev) => ({ ...prev, ...made }));
-    })();
+    let made: string | null = null;
+    if (!saved.photo) {
+      setPhotoUrl(null);
+      return;
+    }
+    void loadPhoto(saved.photo)
+      .then((blob) => {
+        if (cancelled || !blob) return;
+        made = URL.createObjectURL(blob);
+        setPhotoUrl(made);
+      })
+      .catch(() => {
+        // A photo the browser no longer has is simply not shown
+      });
     return () => {
       cancelled = true;
+      if (made) URL.revokeObjectURL(made);
     };
-  }, [photos]);
-  // Addresses made for this visit are released when it ends
-  useEffect(
-    () => () => {
-      Object.values(urlsRef.current).forEach((url) => URL.revokeObjectURL(url));
-    },
-    []
-  );
+  }, [saved.photo]);
 
-  const [adding, setAdding] = useState<{ done: number; of: number } | null>(
-    null
-  );
+  const [picking, setPicking] = useState<"idle" | "adding" | "failed">("idle");
   const pick = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const list = [...files].filter((file) => file.type.startsWith("image/"));
-    setAdding({ done: 0, of: list.length });
-    for (const [n, file] of list.entries()) {
-      try {
-        const photo = await addPhoto(file, year);
-        setSaved((prev) => ({
-          ...prev,
-          photos: [...prev.photos, photo],
-          cardPhoto: prev.cardPhoto ?? photo.id,
-        }));
-      } catch {
-        // A photo that can't be read is skipped; the rest still come in
-      }
-      setAdding({ done: n + 1, of: list.length });
+    const file = files?.[0];
+    if (!file) return;
+    setPicking("adding");
+    try {
+      const id = await addPhoto(file);
+      setSaved((prev) => ({ ...prev, photo: id }));
+      setPicking("idle");
+    } catch {
+      setPicking("failed");
     }
-    setAdding(null);
   };
-  const drop = (id: string) => {
-    void removePhoto(id).catch(() => {});
-    setSaved((prev) => {
-      const left = prev.photos.filter((p) => p.id !== id);
-      return {
-        ...prev,
-        photos: left,
-        cardPhoto:
-          prev.cardPhoto === id ? (left[0]?.id ?? null) : prev.cardPhoto,
-      };
-    });
+  const dropPhoto = () => {
+    void clearPhotos().catch(() => {});
+    setSaved((prev) => ({ ...prev, photo: null }));
   };
-  const fileUnder = (id: string, month: number) =>
-    setSaved((prev) => ({
-      ...prev,
-      photos: prev.photos.map((p) => (p.id === id ? { ...p, month } : p)),
-    }));
 
-  const photosOf = (month: number) => photos.filter((p) => p.month === month);
-  const notes = useMemo(() => rewindNotes(answers), [answers]);
-  const started = Object.keys(answers).length > 0 || photos.length > 0;
-  const cardPhotoUrl = saved.cardPhoto ? (urls[saved.cardPhoto] ?? null) : null;
+  const words = threeWords(answers);
+  const awards = awardsGiven(answers);
+  const started = Object.keys(answers).length > 0 || !!saved.photo;
 
   // ── The card image, ready before the tap (phones only open the share
   // sheet straight from one) ──────────────────────────────────────────────
@@ -347,14 +387,7 @@ export default function AnnualReview({ year }: { year: number }) {
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [
-    at,
-    saved.answers.line,
-    saved.answers.misogi,
-    saved.name,
-    saved.accent,
-    cardPhotoUrl,
-  ]);
+  }, [at, answers, scores, saved.name, saved.accent, photoUrl]);
 
   const saveCard = async () => {
     if (!blobRef.current) return;
@@ -363,11 +396,10 @@ export default function AnnualReview({ year }: { year: number }) {
   };
 
   // ── Keeping the review: it becomes a draft piece in the writer's Riff,
-  // its photos uploaded and placed under their months ────────────────────
+  // its photo uploaded and placed at the top ─────────────────────────────
   const [keeping, setKeeping] = useState<
     "idle" | "saving" | "signin" | "failed"
   >("idle");
-  const [uploading, setUploading] = useState<string | null>(null);
   const keep = useCallback(async () => {
     setKeeping("saving");
     try {
@@ -388,29 +420,23 @@ export default function AnnualReview({ year }: { year: number }) {
         return;
       }
 
-      const photoUrls: Record<number, string[]> = {};
-      const toUpload = saved.photos.slice(0, MAX_KEPT_PHOTOS);
-      for (const [n, photo] of toUpload.entries()) {
-        setUploading(`Adding photo ${n + 1} of ${toUpload.length}…`);
-        const blob = await loadPhoto(photo.id);
-        if (!blob) continue;
-        try {
-          const url = await uploadImage(blob, {
+      let uploaded: string | null = null;
+      if (saved.photo) {
+        const blob = await loadPhoto(saved.photo);
+        if (blob) {
+          // A photo that fails to upload shouldn't cost the writer the review
+          uploaded = await uploadImage(blob, {
             contentType: blob.type || "image/jpeg",
-          });
-          (photoUrls[photo.month] ??= []).push(url);
-        } catch {
-          // One photo failing shouldn't cost the writer their review
+          }).catch(() => null);
         }
       }
-      setUploading(null);
 
       const response = await fetch("/api/pieces/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: reviewTitle(year),
-          content: reviewHtml(saved.answers, photoUrls),
+          content: reviewHtml(saved.answers, saved.scores, uploaded),
           excerpt: (saved.answers.line ?? "").trim(),
         }),
       });
@@ -424,10 +450,9 @@ export default function AnnualReview({ year }: { year: number }) {
       count("kept");
       router.push(`/write/${piece.id}`);
     } catch {
-      setUploading(null);
       setKeeping("failed");
     }
-  }, [saved.photos, saved.answers, year, count, router]);
+  }, [saved.photo, saved.answers, saved.scores, year, count, router]);
 
   // Back from signing in (Riff's home sends them here with ?keep=1): finish
   // the save they asked for
@@ -454,8 +479,9 @@ export default function AnnualReview({ year }: { year: number }) {
         </h1>
         <p className="ar-lede">
           Every app is handing you a recap it computed about you. This one you
-          write. Bring some photos, answer eleven questions, and in about forty
-          minutes you have a real review of your year and a card to share.
+          write. Three words, ten awards, six scores and a handful of honest
+          questions. About twenty minutes, and you leave with a real review of
+          your year and a card to share.
         </p>
         <button type="button" className="ar-go" onClick={next}>
           {started ? "Pick up where you left off" : "Start my review"}
@@ -469,17 +495,45 @@ export default function AnnualReview({ year }: { year: number }) {
           ))}
         </ol>
         <p className="ar-fine">
-          Built on methods these people have shared publicly. Riff isn&rsquo;t
-          affiliated with any of them. Your answers and photos stay on this
-          device until you choose to keep them.
+          Built on ideas these people have shared publicly. Riff isn&rsquo;t
+          affiliated with any of them. Your answers stay on this device until
+          you choose to keep them.
         </p>
       </main>
     );
   }
 
+  // What's been said so far, to read back or to write from
+  const yearSoFar = (
+    <>
+      {words.length > 0 && (
+        <p className="ar-recap-words">{words.join(" · ")}</p>
+      )}
+      {awards.length > 0 && (
+        <ul className="ar-recap-awards">
+          {awards.map(({ id, label, winner }) => (
+            <li key={id}>
+              <span>{label}</span>
+              {winner}
+            </li>
+          ))}
+        </ul>
+      )}
+      {scores && (
+        <ul className="ar-recap-scores">
+          {AREAS.map((area) => (
+            <li key={area.id}>
+              <span>{area.label}</span>
+              {scores[area.id] ?? DEFAULT_SCORE}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
   // ── Done ───────────────────────────────────────────────────────────────
   if (at === DONE) {
-    const words = wordCount(answers);
     return (
       <main
         className="ar ar-done"
@@ -488,11 +542,9 @@ export default function AnnualReview({ year }: { year: number }) {
         <p className="ar-kicker">Riff · Annual Review</p>
         <h1>That&rsquo;s your {year}.</h1>
         <p className="ar-lede">
-          {words.toLocaleString("en-US")} words
-          {photos.length > 0 &&
-            ` and ${photos.length} ${photos.length === 1 ? "photo" : "photos"}`}
-          . You wrote that. Here&rsquo;s your card, and the whole review
-          underneath.
+          {awards.length} {awards.length === 1 ? "award" : "awards"} and{" "}
+          {wordCount(answers).toLocaleString("en-US")} words. You wrote that.
+          Here&rsquo;s your card, and the whole review underneath.
         </p>
 
         <section className="ar-share">
@@ -501,48 +553,10 @@ export default function AnnualReview({ year }: { year: number }) {
               year={year}
               saved={saved}
               host={host}
-              photoUrl={cardPhotoUrl}
+              photoUrl={photoUrl}
             />
           </div>
           <div className="ar-share-tools">
-            {photos.length > 0 && (
-              <div className="ar-field">
-                <span>Photo on the card</span>
-                <div className="ar-strip">
-                  <button
-                    type="button"
-                    className={saved.cardPhoto ? "" : "ar-picked"}
-                    onClick={() =>
-                      setSaved((prev) => ({ ...prev, cardPhoto: null }))
-                    }
-                  >
-                    None
-                  </button>
-                  {photos.map(
-                    (photo) =>
-                      urls[photo.id] && (
-                        <button
-                          key={photo.id}
-                          type="button"
-                          aria-label="Use this photo"
-                          className={
-                            saved.cardPhoto === photo.id ? "ar-picked" : ""
-                          }
-                          onClick={() =>
-                            setSaved((prev) => ({
-                              ...prev,
-                              cardPhoto: photo.id,
-                            }))
-                          }
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={urls[photo.id]} alt="" />
-                        </button>
-                      )
-                  )}
-                </div>
-              </div>
-            )}
             <label className="ar-field">
               <span>Your name on the card</span>
               <input
@@ -573,8 +587,8 @@ export default function AnnualReview({ year }: { year: number }) {
               {imageReady ? "Save my card" : "Making your card…"}
             </button>
             <p className="ar-fine">
-              The card shows your photo, your one line and your misogi. Nothing
-              else you wrote is on it.
+              The card shows your photo, three words, one line, misogi and the
+              shape of your scores. Nothing else you wrote is on it.
             </p>
           </div>
         </section>
@@ -584,27 +598,36 @@ export default function AnnualReview({ year }: { year: number }) {
           {answered(answers, "line") && (
             <blockquote>{answers.line.trim()}</blockquote>
           )}
-          {(notes.length > 0 || photos.length > 0) && <h3>The year</h3>}
-          {notes.map(({ id, label, month, text }) => (
-            <div key={id}>
-              <p>
-                <strong>{label}.</strong> {text}
-              </p>
-              {month !== null && (
-                <div className="ar-shots">
-                  {photosOf(month).map(
-                    (photo) =>
-                      urls[photo.id] && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img key={photo.id} src={urls[photo.id]} alt="" />
-                      )
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-          {QUESTIONS.filter((s) => s.heading && answered(answers, s.id)).map(
-            (s) => (
+          {photoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="ar-review-shot" src={photoUrl} alt="" />
+          )}
+          {words.length > 0 && (
+            <p>
+              <strong>In three words:</strong> {words.join(", ")}.
+            </p>
+          )}
+          {awards.length > 0 && (
+            <>
+              <h3>The awards</h3>
+              <ul className="ar-recap-awards">
+                {awards.map(({ id, label, winner }) => (
+                  <li key={id}>
+                    <span>{label}</span>
+                    {winner}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {scores && (
+            <>
+              <h3>The scorecard</h3>
+              <YearShape scores={scores} size={280} labels />
+            </>
+          )}
+          {STEPS.map((s) =>
+            s.kind === "text" && s.heading && answered(answers, s.id) ? (
               <div key={s.id}>
                 <h3>{s.heading}</h3>
                 {answers[s.id]
@@ -614,16 +637,16 @@ export default function AnnualReview({ year }: { year: number }) {
                     <p key={part}>{part.trim()}</p>
                   ))}
               </div>
-            )
+            ) : null
           )}
         </section>
 
         <section className="ar-keep">
           <h2>Keep it.</h2>
           <p>
-            Put this in your Riff as a draft, photos and all. Polish it, share
-            it with the people you write with, or publish it and send the link.
-            Next December you&rsquo;ll want to read it.
+            Put this in your Riff as a draft. Polish it, share it with the
+            people you write with, or publish it and send the link. Next
+            December you&rsquo;ll want to read it.
           </p>
           <button
             type="button"
@@ -631,9 +654,7 @@ export default function AnnualReview({ year }: { year: number }) {
             disabled={keeping === "saving"}
             onClick={keep}
           >
-            {keeping === "saving"
-              ? (uploading ?? "Saving…")
-              : "Keep my review in Riff"}
+            {keeping === "saving" ? "Saving…" : "Keep my review in Riff"}
           </button>
           {keeping === "signin" && (
             <p className="ar-note">
@@ -673,7 +694,7 @@ export default function AnnualReview({ year }: { year: number }) {
               year={year}
               saved={saved}
               host={host}
-              photoUrl={cardPhotoUrl}
+              photoUrl={photoUrl}
             />
           </div>
         </div>
@@ -683,10 +704,25 @@ export default function AnnualReview({ year }: { year: number }) {
 
   // ── A step ─────────────────────────────────────────────────────────────
   if (!step) return null;
-  const value = answers[step.id] ?? "";
-  const isLast = index === steps.length - 1;
-  const monthPhotos = step.month !== undefined ? photosOf(step.month) : [];
-  const undated = photosOf(-1);
+  const isLast = index === STEPS.length - 1;
+  // Whether this screen has anything on it yet (Next, or Skip)
+  const hasAnswer =
+    step.kind === "words"
+      ? words.length > 0
+      : step.kind === "ballot"
+        ? awards.length > 0
+        : step.kind === "photo"
+          ? !!saved.photo
+          : step.kind === "scores"
+            ? true
+            : answered(answers, step.id);
+  const onEnter = (event: React.KeyboardEvent) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      next();
+    }
+  };
+
   return (
     <main
       className="ar ar-step"
@@ -702,10 +738,10 @@ export default function AnnualReview({ year }: { year: number }) {
           ←
         </button>
         <span className="ar-where">
-          {index + 1} / {steps.length}
+          {index + 1} / {STEPS.length}
         </span>
         <span className="ar-meter" aria-hidden="true">
-          <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+          <span style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} />
         </span>
       </header>
 
@@ -718,129 +754,122 @@ export default function AnnualReview({ year }: { year: number }) {
         <h1>{step.question}</h1>
         <p className="ar-nudge">{step.nudge}</p>
 
-        {step.photos ? (
-          <>
-            <label className="ar-go ar-pick">
-              {photos.length ? "Add more photos" : "Choose photos"}
+        {step.kind === "words" && (
+          <div className="ar-words">
+            {["word-1", "word-2", "word-3"].map((id, n) => (
               <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(event) => {
-                  void pick(event.target.files);
-                  event.target.value = "";
-                }}
+                key={id}
+                ref={n === 0 ? firstInput : undefined}
+                type="text"
+                value={answers[id] ?? ""}
+                maxLength={24}
+                placeholder={["One", "Two", "Three"][n]}
+                aria-label={`Word ${n + 1}`}
+                onChange={(event) => setAnswer(id, event.target.value)}
+                onKeyDown={onEnter}
               />
-            </label>
-            {adding && (
+            ))}
+          </div>
+        )}
+
+        {step.kind === "ballot" && (
+          <ol className="ar-ballot">
+            {AWARDS.map((award, n) => (
+              <li key={award.id}>
+                <label htmlFor={`award-${award.id}`}>{award.label}</label>
+                <input
+                  id={`award-${award.id}`}
+                  ref={n === 0 ? firstInput : undefined}
+                  type="text"
+                  value={answers[`award-${award.id}`] ?? ""}
+                  maxLength={120}
+                  placeholder="And the winner is…"
+                  onChange={(event) =>
+                    setAnswer(`award-${award.id}`, event.target.value)
+                  }
+                  onKeyDown={onEnter}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {step.kind === "photo" && (
+          <div className="ar-photo">
+            {photoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt="Your photo of the year" />
+            )}
+            <div className="ar-row">
+              <label className="ar-go ar-pick">
+                {saved.photo ? "Choose a different one" : "Choose a photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => {
+                    void pick(event.target.files);
+                    event.target.value = "";
+                  }}
+                />
+              </label>
+              {saved.photo && (
+                <button type="button" className="ar-quiet" onClick={dropPhoto}>
+                  Remove
+                </button>
+              )}
+            </div>
+            {picking === "adding" && <p className="ar-fine">Adding…</p>}
+            {picking === "failed" && (
               <p className="ar-fine">
-                Adding {Math.min(adding.done + 1, adding.of)} of {adding.of}…
+                That file couldn&rsquo;t be read as a photo. Try another.
               </p>
             )}
+          </div>
+        )}
 
-            {MONTHS.map((month, m) => {
-              const here = photosOf(m);
-              return here.length ? (
-                <div key={month} className="ar-group">
-                  <p className="ar-kicker">{month}</p>
-                  <div className="ar-grid">
-                    {here.map(
-                      (photo) =>
-                        urls[photo.id] && (
-                          <figure key={photo.id}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={urls[photo.id]} alt="" />
-                            <button
-                              type="button"
-                              aria-label="Remove photo"
-                              onClick={() => drop(photo.id)}
-                            >
-                              ×
-                            </button>
-                          </figure>
-                        )
-                    )}
-                  </div>
-                </div>
-              ) : null;
-            })}
-            {undated.length > 0 && (
-              <div className="ar-group">
-                <p className="ar-kicker">Which month were these?</p>
-                <div className="ar-grid">
-                  {undated.map(
-                    (photo) =>
-                      urls[photo.id] && (
-                        <figure key={photo.id}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={urls[photo.id]} alt="" />
-                          <button
-                            type="button"
-                            aria-label="Remove photo"
-                            onClick={() => drop(photo.id)}
-                          >
-                            ×
-                          </button>
-                          <select
-                            aria-label="Month this photo is from"
-                            value={-1}
-                            onChange={(event) =>
-                              fileUnder(photo.id, Number(event.target.value))
-                            }
-                          >
-                            <option value={-1}>Month…</option>
-                            {MONTHS.map((month, m) => (
-                              <option key={month} value={m}>
-                                {month}
-                              </option>
-                            ))}
-                          </select>
-                        </figure>
-                      )
-                  )}
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
+        {step.kind === "scores" && (
+          <div className="ar-scores">
+            <YearShape scores={scores} size={240} labels />
+            <ul>
+              {AREAS.map((area) => {
+                const value = scores?.[area.id] ?? DEFAULT_SCORE;
+                return (
+                  <li key={area.id}>
+                    <label htmlFor={`score-${area.id}`}>{area.label}</label>
+                    <input
+                      id={`score-${area.id}`}
+                      type="range"
+                      min={1}
+                      max={10}
+                      step={1}
+                      value={value}
+                      onChange={(event) =>
+                        setScore(area.id, Number(event.target.value))
+                      }
+                    />
+                    <output>{value}</output>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {step.kind === "text" && (
           <>
-            {monthPhotos.length > 0 && (
-              <div className="ar-shots">
-                {monthPhotos.map(
-                  (photo) =>
-                    urls[photo.id] && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={photo.id} src={urls[photo.id]} alt="" />
-                    )
-                )}
-              </div>
-            )}
-
-            {step.showMonths && notes.length > 0 && (
-              <details className="ar-months" open>
+            {step.showYear && (words.length > 0 || awards.length > 0) && (
+              <details className="ar-recap" open>
                 <summary>Your year so far</summary>
-                <ul>
-                  {notes.map(({ id, label, text }) => (
-                    <li key={id}>
-                      <strong>{label}</strong> {text}
-                    </li>
-                  ))}
-                </ul>
+                {yearSoFar}
               </details>
             )}
-
             <textarea
-              ref={inputRef}
-              value={value}
+              ref={firstInput}
+              value={answers[step.id] ?? ""}
               rows={step.short ? 2 : 6}
               placeholder={step.placeholder}
               onChange={(event) => setAnswer(step.id, event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                  event.preventDefault();
-                  next();
-                }
-              }}
+              onKeyDown={onEnter}
             />
           </>
         )}
@@ -849,20 +878,12 @@ export default function AnnualReview({ year }: { year: number }) {
           <button
             type="button"
             className="ar-go"
-            disabled={!!adding}
+            disabled={picking === "adding"}
             onClick={next}
           >
-            {isLast
-              ? "Finish"
-              : step.photos
-                ? photos.length
-                  ? "Next"
-                  : "Skip photos"
-                : value.trim()
-                  ? "Next"
-                  : "Skip"}
+            {isLast ? "Finish" : hasAnswer ? "Next" : "Skip"}
           </button>
-          {!step.photos && <span className="ar-hint">⌘ + Enter</span>}
+          <span className="ar-hint">⌘ + Enter</span>
         </div>
       </div>
     </main>

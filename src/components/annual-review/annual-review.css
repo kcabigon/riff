@@ -252,35 +252,6 @@
   outline-offset: 2px;
 }
 
-.ar-months {
-  margin-top: 24px;
-  padding: 12px 16px;
-  border: 2px solid #000000;
-  background: rgba(255, 255, 255, 0.55);
-}
-
-.ar-months summary {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.ar-months ul {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  max-height: 220px;
-  overflow-y: auto;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.ar-months li + li {
-  margin-top: 8px;
-}
-
 /* ── Done ────────────────────────────────────────────────────────────── */
 
 .ar-done {
@@ -491,44 +462,6 @@
   text-align: right;
 }
 
-/* ── The months at a glance ──────────────────────────────────────────── */
-
-.ar-dots {
-  margin: 20px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  gap: 6px;
-}
-
-.ar-dots li {
-  flex: 1;
-  max-width: 40px;
-}
-
-.ar-dots button {
-  width: 100%;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 2px solid #000000;
-  background: none;
-  color: #000000;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ar-dot-done button {
-  background: #000000;
-  color: #ffffff;
-}
-
-.ar-dot-now button {
-  box-shadow: 3px 3px 0 0 #000000;
-  transform: translate(-1px, -1px);
-}
-
 /* ── Photos ──────────────────────────────────────────────────────────── */
 
 .ar-pick {
@@ -547,119 +480,6 @@
 .ar-pick:focus-within {
   outline: 3px solid #000000;
   outline-offset: 2px;
-}
-
-.ar-group {
-  margin-top: 32px;
-}
-
-.ar-grid {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 8px;
-}
-
-.ar-grid figure {
-  position: relative;
-  margin: 0;
-}
-
-.ar-grid img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border: 2px solid #000000;
-  box-sizing: border-box;
-}
-
-.ar-grid figure > button {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 2px solid #000000;
-  background: #ffffff;
-  color: #000000;
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.ar-grid select {
-  width: 100%;
-  margin-top: 4px;
-  padding: 6px 4px;
-  border: 2px solid #000000;
-  border-radius: 0;
-  background: #ffffff;
-  color: #000000;
-  font-family: inherit;
-  /* 16px so phones don't zoom in on focus */
-  font-size: 16px;
-}
-
-/* A month's photos, above its question and in the finished review */
-.ar-shots {
-  margin-top: 24px;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-}
-
-.ar-shots img {
-  flex: none;
-  height: 200px;
-  max-width: 82%;
-  object-fit: cover;
-  border: 2px solid #000000;
-  box-sizing: border-box;
-}
-
-.ar-review .ar-shots {
-  margin: 0 0 20px;
-}
-
-.ar-review .ar-shots img {
-  height: 160px;
-}
-
-/* Picking the card's photo */
-.ar-strip {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.ar-strip button {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border: 2px solid #000000;
-  background: #ffffff;
-  color: #000000;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  opacity: 0.55;
-}
-
-.ar-strip button.ar-picked {
-  opacity: 1;
-  box-shadow: 4px 4px 0 0 #000000;
-}
-
-.ar-strip img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* The card with a photo: the shot fills the top, the words sit under it */
@@ -694,4 +514,297 @@
 .ar-card-photo .ar-card-line {
   margin-top: 12px !important;
   padding-top: 12px;
+}
+
+/* ── Three words ─────────────────────────────────────────────────────── */
+
+.ar-words {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ar-words input,
+.ar-ballot input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+}
+
+.ar-words input {
+  padding: 14px 16px;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 32px;
+  line-height: 1.1;
+  box-shadow: 8px 8px 0 0 #000000;
+}
+
+.ar-words input:focus,
+.ar-ballot input:focus {
+  outline: 3px solid #000000;
+  outline-offset: 2px;
+}
+
+/* ── The awards: one ballot ──────────────────────────────────────────── */
+
+.ar-ballot {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 2px solid #000000;
+  background: #ffffff;
+  box-shadow: 8px 8px 0 0 #000000;
+}
+
+.ar-ballot li {
+  padding: 14px 16px 16px;
+}
+
+.ar-ballot li + li {
+  border-top: 2px solid #000000;
+}
+
+.ar-ballot label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ar-ballot input {
+  padding: 4px 0;
+  border-width: 0 0 2px;
+  border-color: #e6e6e6;
+  font-family: var(--font-playfair), serif;
+  /* 16px or more, so phones don't zoom in on focus */
+  font-size: 19px;
+}
+
+.ar-ballot input:focus {
+  outline: none;
+  border-color: #000000;
+}
+
+/* ── Photo of the year ───────────────────────────────────────────────── */
+
+.ar-photo {
+  margin-top: 28px;
+}
+
+.ar-photo img {
+  display: block;
+  max-width: 100%;
+  max-height: 46vh;
+  border: 2px solid #000000;
+  box-shadow: 8px 8px 0 0 #000000;
+  box-sizing: border-box;
+}
+
+.ar-pick {
+  display: inline-block;
+}
+
+.ar-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ar-pick:focus-within {
+  outline: 3px solid #000000;
+  outline-offset: 2px;
+}
+
+/* ── The scorecard ───────────────────────────────────────────────────── */
+
+.ar-scores {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+}
+
+.ar-scores ul {
+  flex: 1;
+  min-width: 240px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-scores li {
+  display: grid;
+  grid-template-columns: 112px 1fr 28px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.ar-scores label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ar-scores output {
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 22px;
+  text-align: right;
+}
+
+.ar-scores input[type="range"] {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: none;
+  accent-color: #000000;
+}
+
+/* The shape of the year: the scores as a hexagon */
+.ar-shape {
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+
+.ar-shape-ring {
+  fill: none;
+  stroke: #000000;
+  stroke-width: 1;
+  opacity: 0.35;
+}
+
+.ar-shape-fill {
+  fill: #000000;
+  fill-opacity: 0.85;
+  stroke: #000000;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.ar-shape-label {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  fill: #000000;
+}
+
+/* ── What's been said so far ─────────────────────────────────────────── */
+
+.ar-recap {
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 2px solid #000000;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.ar-recap summary {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ar-recap-words {
+  margin: 12px 0 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 20px;
+}
+
+.ar-recap-awards,
+.ar-recap-scores {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.ar-recap-awards li + li {
+  margin-top: 8px;
+}
+
+.ar-recap-awards span,
+.ar-recap-scores span {
+  display: block;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.ar-recap-scores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.ar-review .ar-recap-awards {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.ar-review-shot {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  margin: 20px 0;
+  border: 2px solid #000000;
+  box-sizing: border-box;
+}
+
+.ar-review .ar-shape {
+  margin: 8px auto 16px;
+}
+
+/* ── The card's extra parts ──────────────────────────────────────────── */
+
+.ar-card-words {
+  margin-top: 10px !important;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Misogi on the left, the year's shape on the right */
+.ar-card-low {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ar-card-low .ar-card-facts {
+  margin-top: 0;
+}
+
+.ar-card .ar-shape-ring {
+  opacity: 0.5;
+}
+
+.ar-card-photo .ar-card-year {
+  font-size: 72px;
+}
+
+.ar-card-photo .ar-card-shot {
+  height: 236px;
 }
