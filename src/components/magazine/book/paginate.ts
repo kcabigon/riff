@@ -37,10 +37,11 @@
 // 12. A piece's first large portrait photo gets a page to itself, after the
 //     page it falls on. One per piece.
 //
-// 13. Not every piece is set in two columns. A piece that is mostly videos,
-//     or mostly short lines (a list of picks, a poem), is set in one wide
-//     column in larger type: narrow columns would chop it up. Continuous
-//     prose gets two. `formatFor` decides, piece by piece.
+// 13. Not every piece is set the same way. classify.ts works out what kind
+//     of piece it is (essay, poem, list of short takes, video piece) and each
+//     kind has its own format; this file only sees the format.
+//     A video piece, a list of short takes and a poem get one wide column
+//     in larger type (narrow columns would chop them up); prose gets two.
 // 14. A video or music embed runs the full width, like a landscape photo.
 // 15. A blank line next to a photo, embed, subhead or break is dropped: those
 //     carry their own space.
@@ -50,6 +51,14 @@
 
 // A band of a page: something across both columns (or nothing), then two
 // columns of text under it
+import {
+  SHORT_PARAGRAPH_WORDS,
+  isEmbed,
+  isList,
+  wordsIn,
+  type PieceFormat,
+} from "./classify";
+
 export interface TextSection {
   // A landscape photo or pull quote across both columns
   spanner: HTMLElement | null;
@@ -80,11 +89,9 @@ export interface PaginateOptions {
   firstColumnHeight: number;
   // Height of one line of text: the grid
   lineHeight: number;
-  // Columns to a page: two, or one wide one (rule 13)
-  columns: 1 | 2;
-  // The piece is mostly short lines (a poem, a list of picks): those sit
-  // flush, without a paragraph indent
-  shortLines: boolean;
+  // How this kind of piece is set (classify.ts): columns, drop cap,
+  // indents, stanzas
+  format: PieceFormat;
   // Natural size of each image by src, so layout doesn't wait on loading
   imageSizes: Map<string, { width: number; height: number }>;
   // Appended after the last line of the piece (the end mark)
@@ -103,6 +110,9 @@ const MIN_LINES = 2;
 const SPACING_SHARE = 0.5;
 // A photo is never trimmed below this height to fit the grid
 const MIN_PHOTO_HEIGHT = 60;
+// No piece comes close to this many pages; passing it means the layout is
+// going round in circles
+const MAX_PAGES = 400;
 // A quote this short is set large across both columns; a longer one stays
 // in its column
 const PULL_QUOTE_MAX_LENGTH = 180;
@@ -113,17 +123,8 @@ const MIN_LINES_UNDER_BAND = 4;
 const PLATE_MAX_ASPECT = 0.85;
 const PLATE_MIN_WIDTH = 1000;
 
-// A paragraph this short reads as a line, not as prose
-const SHORT_PARAGRAPH_WORDS = 20;
-const wordsIn = (el: Element) =>
-  (el.textContent ?? "").trim().split(/\s+/).filter(Boolean).length;
-// A paragraph that opens with a quotation mark: a line of dialogue
-const OPENS_WITH_QUOTE = /^\s*["“‘'«]/;
-
 const HEADINGS = new Set(["H1", "H2", "H3"]);
 const isHeading = (block: HTMLElement) => HEADINGS.has(block.tagName);
-const isList = (block: HTMLElement) =>
-  block.tagName === "UL" || block.tagName === "OL";
 const isBreak = (block: HTMLElement) => block.classList.contains("mb-break");
 const isPullQuote = (block: HTMLElement) =>
   block.tagName === "BLOCKQUOTE" &&
@@ -143,11 +144,6 @@ const isText = (block: HTMLElement) =>
   block.tagName === "P" &&
   !isBlank(block) &&
   !block.classList.contains("mb-after");
-
-// A video or music embed standing on its own (not one inside a list item or
-// quote, which stays with its text)
-const isEmbed = (block: HTMLElement) =>
-  block.tagName === "DIV" && !!block.querySelector(":scope > iframe");
 
 function imageOf(block: HTMLElement): HTMLImageElement | null {
   if (block.tagName === "IMG") return block as HTMLImageElement;
@@ -185,10 +181,28 @@ function positionAtLine(
   block: HTMLElement,
   lineTop: number
 ): { node: Text; offset: number } | null {
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  // The block's text, and where in it the writer broke a line by hand
+  // (shift-return): the characters either side of such a break belong to
+  // different words even with nothing between them
+  const walker = document.createTreeWalker(
+    block,
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
+  );
   const nodes: Text[] = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-  const total = nodes.reduce((sum, n) => sum + n.length, 0);
+  const brokenAt = new Set<number>();
+  let total = 0;
+  let afterBreak = false;
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node instanceof Text) {
+      if (afterBreak) brokenAt.add(total);
+      afterBreak = false;
+      nodes.push(node);
+      total += node.length;
+    } else if ((node as Element).tagName === "BR") {
+      afterBreak = true;
+    }
+  }
 
   const locate = (index: number) => {
     let left = index;
@@ -216,12 +230,23 @@ function positionAtLine(
     if (topAt(mid) >= lineTop - 3) high = mid;
     else low = mid + 1;
   }
-  // If the line starts in the middle of a word (the browser hyphenated it),
-  // start at the word instead, so no word is cut in two across columns
+  // If the line starts in the middle of a word (one too long for the
+  // column, which the browser broke), start at the word instead, so no word
+  // is cut in two across columns
   const text = nodes.map((node) => node.data).join("");
-  if (low > 0 && LETTER.test(text[low - 1]) && LETTER.test(text[low] ?? "")) {
-    while (low > 0 && !/\s/.test(text[low - 1])) low -= 1;
+  if (
+    low > 0 &&
+    !brokenAt.has(low) &&
+    LETTER.test(text[low - 1]) &&
+    LETTER.test(text[low] ?? "")
+  ) {
+    while (low > 0 && !brokenAt.has(low) && !/\s/.test(text[low - 1])) {
+      low -= 1;
+    }
   }
+  // A split has to leave something behind: one at the very start would
+  // hand the whole block on, to be split at the same place again, forever
+  if (low <= 0) return null;
   return locate(low);
 }
 
@@ -248,7 +273,7 @@ function splitAfterLines(
   // tail doesn't open one
   block.classList.add("mb-split-head");
   tail.classList.add("mb-split-tail");
-  tail.classList.remove("mb-lead", "mb-indent");
+  tail.classList.remove("mb-lead", "mb-indent", "mb-stanza");
   return tail;
 }
 
@@ -256,7 +281,7 @@ function splitAfterLines(
 function prepare(
   source: HTMLElement,
   imageSizes: PaginateOptions["imageSizes"],
-  shortLines: boolean
+  format: PieceFormat
 ): HTMLElement[] {
   let blocks: HTMLElement[] = [];
   // Characters of text before the block, counted as the read page counts
@@ -343,20 +368,24 @@ function prepare(
 
   // The first paragraph opens with a drop cap; a paragraph that follows
   // another is indented
-  if (blocks[0] && isText(blocks[0])) blocks[0].classList.add("mb-lead");
+  if (format.dropCap && blocks[0] && isText(blocks[0])) {
+    blocks[0].classList.add("mb-lead");
+  }
   let previous: HTMLElement | null = null;
   for (const block of blocks) {
     // A photo or video sits beside the text's flow, not in it
     if (imageOf(block) || isEmbed(block)) continue;
     // (In a piece of mostly short lines, a poem or a list of picks, a short
     // line sits flush: an indent there reads as a mistake.)
-    if (
-      isText(block) &&
-      previous &&
-      isText(previous) &&
-      (!shortLines || wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
-    ) {
-      block.classList.add("mb-indent");
+    if (isText(block) && previous && isText(previous)) {
+      if (format.stanzas) {
+        block.classList.add("mb-stanza");
+      } else if (
+        format.indent === "all" ||
+        (format.indent === "long" && wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
+      ) {
+        block.classList.add("mb-indent");
+      }
     }
     previous = block;
   }
@@ -409,13 +438,13 @@ export function paginatePiece({
   columnHeight,
   firstColumnHeight,
   lineHeight,
-  columns,
-  shortLines,
+  format,
   imageSizes,
   ending,
   after,
 }: PaginateOptions): TextPage[] {
-  const blocks = prepare(source, imageSizes, shortLines);
+  const { columns } = format;
+  const blocks = prepare(source, imageSizes, format);
   if (ending) {
     const last = blocks[blocks.length - 1];
     if (last?.tagName === "P") last.appendChild(ending);
@@ -638,6 +667,10 @@ export function paginatePiece({
     startPage();
 
     while (queue.length || floats.length) {
+      // A safety stop. Laying a piece out should never run away, but if a
+      // case nobody thought of ever did, the reader would get a frozen tab;
+      // an issue cut short is the lesser failure.
+      if (pages.length > MAX_PAGES) break;
       if (!queue.length) {
         nextColumn();
         continue;
@@ -888,37 +921,4 @@ export function paginatePiece({
 
   columnMeasurer.replaceChildren();
   return pages;
-}
-
-// Fewest paragraphs before "mostly short lines" means anything
-const MIN_PARAGRAPHS_TO_JUDGE = 8;
-
-/**
- * Rule 13: how many columns a piece is set in. One wide column when it has
- * several video or music embeds, or when most of its paragraphs are short
- * lines (dialogue aside); two for continuous prose.
- */
-export function formatFor(source: HTMLElement): {
-  columns: 1 | 2;
-  shortLines: boolean;
-} {
-  const blocks = [...source.children] as HTMLElement[];
-  const manyEmbeds = blocks.filter(isEmbed).length >= 2;
-  const lengths = blocks
-    .flatMap((block) =>
-      block.tagName === "P"
-        ? [block]
-        : block.tagName === "BLOCKQUOTE" || isList(block)
-          ? [...block.querySelectorAll<HTMLElement>("p")]
-          : []
-    )
-    // Dialogue is prose, however short its lines
-    .filter((p) => !OPENS_WITH_QUOTE.test(p.textContent ?? ""))
-    .map(wordsIn)
-    .filter((count) => count > 0)
-    .sort((a, b) => a - b);
-  const shortLines =
-    lengths.length >= MIN_PARAGRAPHS_TO_JUDGE &&
-    lengths[Math.floor(lengths.length / 2)] < SHORT_PARAGRAPH_WORDS;
-  return { columns: manyEmbeds || shortLines ? 1 : 2, shortLines };
 }
