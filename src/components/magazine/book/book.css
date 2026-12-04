@@ -101,12 +101,22 @@ html:has(.mb-root) {
   gap: 20px;
 }
 
-.mb-book {
+/* The room the book takes on screen (its size times how far it is shrunk) */
+.mb-fit {
   position: relative;
   flex: none;
+}
+
+/* The book itself is always laid out at its one size and scaled from its
+   corner to fill that room */
+.mb-book {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: calc(var(--mb-pw) * 2);
   height: var(--mb-ph);
   perspective: 2800px;
+  transform-origin: 0 0;
 }
 
 .mb-page {
@@ -265,20 +275,28 @@ html:has(.mb-root) {
 .mb-cover h1 {
   margin: 12px 0 0;
   font-family: var(--font-dm-serif-text), serif;
-  /* Sized so the longest word of the club's name fits the page */
-  font-size: clamp(
-    28px,
-    calc((var(--mb-pw) - 88px) / (var(--mb-masthead-chars, 8) * 0.56)),
-    168px
+  /* A first guess from the longest word; the book then measures the real
+     width and lowers --fit until every word fits and the page isn't
+     overfull (fitText.ts) */
+  font-size: calc(
+    clamp(
+        28px,
+        calc((var(--mb-pw) - 88px) / (var(--mb-masthead-chars, 8) * 0.5)),
+        168px
+      ) *
+      var(--fit, 1)
   );
   font-weight: 400;
   line-height: 0.92;
   letter-spacing: -0.02em;
-  overflow-wrap: break-word;
+  /* Never broken inside a word: it's made smaller instead */
+  overflow-wrap: normal;
 }
 
 .mb-cover-foot {
   margin-top: auto;
+  /* Kept clear of the club's name above */
+  padding-top: 28px;
 }
 
 .mb-cover-title {
@@ -291,6 +309,11 @@ html:has(.mb-root) {
 .mb-cover .mb-deck {
   margin-top: 12px;
   font-size: 16px;
+  /* A long prompt is cut to three lines here */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 .mb-cover ul {
@@ -352,9 +375,16 @@ html:has(.mb-root) {
     var(--mb-margin-outer);
 }
 
-.mb-prompt {
+.mb-prompt,
+.mb-right .mb-contents {
   padding: var(--mb-margin-top) var(--mb-margin-outer) var(--mb-margin-bottom)
     var(--mb-margin-inner);
+}
+
+/* A contents list across both pages starts at the same height on each */
+.mb-contents.mb-contents-spread {
+  justify-content: flex-start;
+  padding-top: calc(var(--mb-margin-top) + var(--mb-ph) * 0.08);
 }
 
 .mb-contents h2,
@@ -366,17 +396,20 @@ html:has(.mb-root) {
   line-height: 1;
 }
 
+/* The list never scrolls: its rows are made smaller (--fit, set by the book)
+   until every piece fits on the page */
 .mb-contents ol {
   margin: 32px 0 0;
   padding: 0;
   list-style: none;
   border-top: 2px solid #000000;
-  overflow-y: auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .mb-contents li button {
   width: 100%;
-  padding: 12px 0;
+  padding: calc(12px * var(--fit, 1)) 0;
   border: none;
   border-bottom: 1px solid #e6e6e6;
   background: none;
@@ -393,7 +426,7 @@ html:has(.mb-root) {
   flex: none;
   width: 36px;
   font-family: var(--font-dm-serif-text), serif;
-  font-size: 24px;
+  font-size: calc(24px * var(--fit, 1));
   color: #cccccc;
   transition: color 0.2s;
 }
@@ -410,7 +443,7 @@ html:has(.mb-root) {
   display: block;
   width: fit-content;
   font-family: var(--font-dm-serif-text), serif;
-  font-size: 20px;
+  font-size: max(13px, calc(20px * var(--fit, 1)));
   font-weight: 400;
   line-height: 1.2;
   background-image: linear-gradient(var(--mb-accent), var(--mb-accent));
@@ -424,9 +457,14 @@ html:has(.mb-root) {
   background-size: 100% 0.35em;
 }
 
+/* A very long issue lists titles alone */
+.mb-contents-tight .mb-contents-text span {
+  display: none;
+}
+
 .mb-contents-text span {
   display: block;
-  margin-top: 4px;
+  margin-top: calc(4px * var(--fit, 1));
   color: #808080;
   font-size: 10px;
   font-weight: 700;
@@ -548,6 +586,15 @@ html:has(.mb-root) {
 }
 
 /* The headline block over a piece's first columns */
+/* A page holding only a photo or video sets it mid-page, not at the top */
+.mb-text.mb-text-lone {
+  justify-content: center;
+}
+
+.mb-text-lone .mb-columns {
+  display: none;
+}
+
 /* The headline block is given a whole number of lines (--mb-head-h, set per
    piece), so the columns under it start on the line grid */
 .mb-head {
@@ -631,12 +678,14 @@ html:has(.mb-root) {
   overflow-wrap: break-word;
 }
 
-/* Magazine paragraphs: justified and hyphenated, an indent instead of a gap.
+/* Magazine paragraphs: an indent instead of a gap, a ragged right edge, and
+   no words broken with hyphens (in columns this narrow, hyphenation breaks a
+   word every few lines, and straight edges without it leave uneven gaps).
    A writer's own alignment still wins. */
 .mb-col p {
   margin: 0;
-  text-align: justify;
-  hyphens: auto;
+  text-align: left;
+  hyphens: manual;
   /* A blank line the writer left keeps one line of space */
   min-height: var(--mb-line);
 }
@@ -656,6 +705,11 @@ html:has(.mb-root) {
   text-indent: 1.4em;
 }
 
+/* A poem's stanzas are set apart by a line of space */
+.mb-col p.mb-stanza {
+  margin-top: var(--mb-line);
+}
+
 .mb-col strong {
   font-weight: 700;
 }
@@ -663,11 +717,6 @@ html:has(.mb-root) {
 .mb-col p.mb-split-tail,
 .mb-col p.mb-lead {
   text-indent: 0;
-}
-
-/* A paragraph that continues in the next column ends on a full line */
-.mb-col p.mb-split-head {
-  text-align-last: justify;
 }
 
 .mb-col p.mb-lead::first-letter {
@@ -755,10 +804,6 @@ html:has(.mb-root) {
   text-align: left;
 }
 
-.mb-col li p.mb-split-head {
-  text-align-last: auto;
-}
-
 .mb-col img,
 .mb-span img {
   background: #e6e6e6;
@@ -788,15 +833,39 @@ html:has(.mb-root) {
   letter-spacing: 0.02em;
 }
 
-.mb-col iframe {
+.mb-col iframe,
+.mb-span iframe {
   display: block;
   width: 100%;
   border: 0;
 }
 
-.mb-col div[data-youtube-video] iframe {
+.mb-col div[data-youtube-video] iframe,
+.mb-span div[data-youtube-video] iframe {
   height: auto;
   aspect-ratio: 16 / 9;
+}
+
+/* A piece set in one wide column: larger type on a taller line, the full
+   width of the page's text area */
+.mb-col.mb-col-wide {
+  --mb-line: 24px;
+  width: calc(var(--mb-col-w) * 2 + var(--mb-col-gap));
+  font-size: 15px;
+}
+
+/* There a tall photo is held to part of the page and centred, not blown up
+   to the full width */
+.mb-col-wide img {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--mb-col-h) * 0.6);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.mb-col-wide figcaption {
+  text-align: center;
 }
 
 .mb-col div[data-youtube-video],
