@@ -20,7 +20,7 @@ import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
 import { fitToWidth, fitUntil } from "../fitText";
 import BookComments from "./BookComments";
-import { columnsFor, paginatePiece, type TextPage } from "./paginate";
+import { formatFor, paginatePiece, type TextPage } from "./paginate";
 import "./book.css";
 
 // One accent per piece, in order (the same rotation as the scrolling view)
@@ -335,7 +335,7 @@ export default function MagazineBook({
     const set: Record<string, { columns: 1 | 2; columnHeight: number }> = {};
     pieces.forEach((piece) => {
       // One wide column or two, by what the piece is made of
-      const columns = columnsFor(sources[piece.id]);
+      const { columns, shortLines } = formatFor(sources[piece.id]);
       const line = columns === 1 ? WIDE_LINE_HEIGHT : LINE_HEIGHT;
       // A whole number of that piece's lines
       const pieceHeight =
@@ -377,6 +377,7 @@ export default function MagazineBook({
         firstColumnHeight,
         lineHeight: line,
         columns,
+        shortLines,
         imageSizes,
         ending,
         after,
@@ -428,13 +429,15 @@ export default function MagazineBook({
     // several. An odd number is followed by the prompt page, so the first
     // piece can open on a left-hand page; with an even number the prompt is
     // left to the cover.
-    const perPage = Math.ceil(pieces.length / contentsPages) || 1;
     for (let n = 0; n < contentsPages; n++) {
+      // Dealt evenly: no page more than one piece longer than another
+      const from = Math.floor((n * pieces.length) / contentsPages);
+      const to = Math.floor(((n + 1) * pieces.length) / contentsPages);
       list.push({
         kind: "contents",
         key: n === 0 ? "contents" : `contents-${n + 1}`,
-        items: pieces.slice(n * perPage, (n + 1) * perPage),
-        from: n * perPage,
+        items: pieces.slice(from, to),
+        from,
         continued: n > 0,
       });
     }
@@ -634,7 +637,12 @@ export default function MagazineBook({
       const coverFull = () =>
         !!foot && foot.getBoundingClientRect().bottom > floor + 1;
       const fits = fitToWidth(head);
-      fitUntil(head, coverFull, fits * MASTHEAD_FLOOR);
+      // (With no titles left to take off, the name gives the rest)
+      fitUntil(
+        head,
+        coverFull,
+        tuned.coverLines > 0 ? fits * MASTHEAD_FLOOR : undefined
+      );
       coverOverfull = coverFull();
     });
     let contentsOverfull = false;
@@ -939,6 +947,7 @@ export default function MagazineBook({
           <div
             className={
               // A page holding only a photo or video sets it mid-page
+              !(page.first && page.piece.coverImage) &&
               page.text.sections.length === 1 &&
               page.text.sections[0].spanner &&
               !page.text.sections[0].columns[0].length &&

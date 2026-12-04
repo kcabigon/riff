@@ -40,7 +40,7 @@
 // 13. Not every piece is set in two columns. A piece that is mostly videos,
 //     or mostly short lines (a list of picks, a poem), is set in one wide
 //     column in larger type: narrow columns would chop it up. Continuous
-//     prose gets two. `columnsFor` decides, piece by piece.
+//     prose gets two. `formatFor` decides, piece by piece.
 // 14. A video or music embed runs the full width, like a landscape photo.
 // 15. A blank line next to a photo, embed, subhead or break is dropped: those
 //     carry their own space.
@@ -82,6 +82,9 @@ export interface PaginateOptions {
   lineHeight: number;
   // Columns to a page: two, or one wide one (rule 13)
   columns: 1 | 2;
+  // The piece is mostly short lines (a poem, a list of picks): those sit
+  // flush, without a paragraph indent
+  shortLines: boolean;
   // Natural size of each image by src, so layout doesn't wait on loading
   imageSizes: Map<string, { width: number; height: number }>;
   // Appended after the last line of the piece (the end mark)
@@ -253,7 +256,7 @@ function splitAfterLines(
 function prepare(
   source: HTMLElement,
   imageSizes: PaginateOptions["imageSizes"],
-  columns: 1 | 2
+  shortLines: boolean
 ): HTMLElement[] {
   let blocks: HTMLElement[] = [];
   // Characters of text before the block, counted as the read page counts
@@ -345,13 +348,13 @@ function prepare(
   for (const block of blocks) {
     // A photo or video sits beside the text's flow, not in it
     if (imageOf(block) || isEmbed(block)) continue;
-    // (In one wide column a short line, as in a poem or a list of picks,
-    // sits flush: an indent there reads as a mistake.)
+    // (In a piece of mostly short lines, a poem or a list of picks, a short
+    // line sits flush: an indent there reads as a mistake.)
     if (
       isText(block) &&
       previous &&
       isText(previous) &&
-      (columns === 2 || wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
+      (!shortLines || wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
     ) {
       block.classList.add("mb-indent");
     }
@@ -407,17 +410,17 @@ export function paginatePiece({
   firstColumnHeight,
   lineHeight,
   columns,
+  shortLines,
   imageSizes,
   ending,
   after,
 }: PaginateOptions): TextPage[] {
-  const blocks = prepare(source, imageSizes, columns);
+  const blocks = prepare(source, imageSizes, shortLines);
   if (ending) {
     const last = blocks[blocks.length - 1];
     if (last?.tagName === "P") last.appendChild(ending);
     else blocks.push(ending);
   }
-  if (after) blocks.push(after);
 
   const measuredHeight = () => columnMeasurer.getBoundingClientRect().height;
   const marginBelow = (block: Element | null | undefined) =>
@@ -644,11 +647,6 @@ export function paginatePiece({
 
       // No blank line or break at the top of a column
       if ((isBlank(block) || isBreak(block)) && columnIsEmpty) continue;
-      // The closing link never opens a column or page of its own: without
-      // room under the last lines it is left out (the bar's Comment switch
-      // does the same job)
-      const isClosingLink = block.classList.contains("mb-after");
-      if (isClosingLink && columnIsEmpty) continue;
 
       const img = imageOf(block);
       if (spanning && !plateUsed && isPlate(block)) {
@@ -710,11 +708,6 @@ export function paginatePiece({
           continue;
         }
         keep(block);
-        continue;
-      }
-
-      if (isClosingLink) {
-        columnMeasurer.removeChild(block);
         continue;
       }
 
@@ -792,9 +785,15 @@ export function paginatePiece({
           openSection(avail - balanced.height, spanners.shift() ?? null);
           continue;
         }
-        // No room: put the text back as it was
+        // No room: put the text back as it was. The pieces it was cut into
+        // can come out a line or two longer; anything past this page goes
+        // on pages of its own, ahead of the photo, so no text is ever lost.
         const again = flow(balanced.pieces, () => avail, false);
         section.columns = again[0]?.sections[0]?.columns ?? [[], []];
+        pushPage();
+        pages.push(...again.slice(1));
+        startPage(true);
+        continue;
       }
       if (hasContent()) pushPage();
       startPage(true);
@@ -869,6 +868,24 @@ export function paginatePiece({
     }
   }
 
+  // The closing link goes on last, under the end of the finished text, if
+  // that page has a line or two to spare. It is never laid out with the
+  // text: it would take a column or page of its own, or cost the last
+  // columns their level ends.
+  if (after) {
+    const endPage = pages.findLast((p) =>
+      p.sections.some((sec) => sec.columns[0].length)
+    );
+    const end = endPage?.sections.findLast((sec) => sec.columns[0].length);
+    if (end) {
+      const under = end.columns[1].length ? end.columns[1] : end.columns[0];
+      columnMeasurer.replaceChildren(...under, after);
+      const fits = measuredHeight() <= end.height + 0.5;
+      columnMeasurer.replaceChildren();
+      if (fits) under.push(after);
+    }
+  }
+
   columnMeasurer.replaceChildren();
   return pages;
 }
@@ -881,9 +898,12 @@ const MIN_PARAGRAPHS_TO_JUDGE = 8;
  * several video or music embeds, or when most of its paragraphs are short
  * lines (dialogue aside); two for continuous prose.
  */
-export function columnsFor(source: HTMLElement): 1 | 2 {
+export function formatFor(source: HTMLElement): {
+  columns: 1 | 2;
+  shortLines: boolean;
+} {
   const blocks = [...source.children] as HTMLElement[];
-  if (blocks.filter(isEmbed).length >= 2) return 1;
+  const manyEmbeds = blocks.filter(isEmbed).length >= 2;
   const lengths = blocks
     .flatMap((block) =>
       block.tagName === "P"
@@ -897,7 +917,8 @@ export function columnsFor(source: HTMLElement): 1 | 2 {
     .map(wordsIn)
     .filter((count) => count > 0)
     .sort((a, b) => a - b);
-  if (lengths.length < MIN_PARAGRAPHS_TO_JUDGE) return 2;
-  const median = lengths[Math.floor(lengths.length / 2)];
-  return median < SHORT_PARAGRAPH_WORDS ? 1 : 2;
+  const shortLines =
+    lengths.length >= MIN_PARAGRAPHS_TO_JUDGE &&
+    lengths[Math.floor(lengths.length / 2)] < SHORT_PARAGRAPH_WORDS;
+  return { columns: manyEmbeds || shortLines ? 1 : 2, shortLines };
 }
