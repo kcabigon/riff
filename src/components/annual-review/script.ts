@@ -90,8 +90,7 @@ const seasonStep = (season: number): Step => ({
   ...REWIND,
   id: `season-${season}`,
   question: SEASONS[season],
-  nudge:
-    "What happened? Trips, people, wins, hard days. Your calendar will remind you.",
+  nudge: "What happened? Trips, people, wins, hard days.",
   placeholder: "A few lines is plenty.",
   heading: "",
 });
