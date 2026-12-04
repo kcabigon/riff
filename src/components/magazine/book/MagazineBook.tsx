@@ -18,7 +18,7 @@ import Avatar from "@/components/shared/Avatar";
 import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
-import { fitToHeight, fitToWidth } from "../fitText";
+import { fitToWidth, fitUntil } from "../fitText";
 import BookComments from "./BookComments";
 import { columnsFor, paginatePiece, type TextPage } from "./paginate";
 import "./book.css";
@@ -53,6 +53,14 @@ const WHEEL_COOLDOWN_MS = 900;
 const WHEEL_THRESHOLD = 24;
 // How long a piece's last page must stay open before it counts as read
 const READ_DWELL_MS = 1500;
+// Most piece titles listed on the cover
+const MAX_COVER_LINES = 5;
+// The cover's club name is never shrunk below this share of the size at
+// which its longest word fits, and the contents rows never below this share
+// of their size: past that, titles come off the cover and the contents get
+// another page
+const MASTHEAD_FLOOR = 0.6;
+const CONTENTS_FLOOR = 0.75;
 // The contents page: room taken by its heading, and by one piece's row
 const CONTENTS_HEAD = 132;
 const CONTENTS_ROW = 68;
@@ -392,41 +400,45 @@ export default function MagazineBook({
       )
     : Infinity;
 
+  // What measuring the cover and contents has asked for at this page size:
+  // more contents pages than the first guess, fewer titles on the cover
+  const fitKey = size ? `${size.width}x${size.height}:${pieces.length}` : "";
+  const [asked, setAsked] = useState({
+    key: "",
+    moreContents: 0,
+    coverLines: MAX_COVER_LINES,
+  });
+  const tuned =
+    asked.key === fitKey
+      ? asked
+      : { key: fitKey, moreContents: 0, coverLines: MAX_COVER_LINES };
+  // Contents pages: as many as the list needs, never more than one a piece
+  const contentsPages = Math.max(
+    1,
+    Math.min(
+      pieces.length,
+      Math.ceil(pieces.length / contentsRows) + tuned.moreContents
+    )
+  );
+
   // ── The pages, in order. Left-hand pages have odd positions. ───────────
   const pages = useMemo<Page[]>(() => {
     const list: Page[] = [{ kind: "cover", key: "cover" }];
-    if (pieces.length > contentsRows) {
-      // A long issue: the contents take both pages of the first spread, half
-      // each. (The prompt is on the cover.)
-      const half = Math.ceil(pieces.length / 2);
-      list.push(
-        {
-          kind: "contents",
-          key: "contents",
-          items: pieces.slice(0, half),
-          from: 0,
-          continued: false,
-        },
-        {
-          kind: "contents",
-          key: "contents-2",
-          items: pieces.slice(half),
-          from: half,
-          continued: true,
-        }
-      );
-    } else {
-      list.push(
-        {
-          kind: "contents",
-          key: "contents",
-          items: pieces,
-          from: 0,
-          continued: false,
-        },
-        { kind: "prompt", key: "prompt" }
-      );
+    // The contents: one page, or a long issue's list dealt evenly over
+    // several. An odd number is followed by the prompt page, so the first
+    // piece can open on a left-hand page; with an even number the prompt is
+    // left to the cover.
+    const perPage = Math.ceil(pieces.length / contentsPages) || 1;
+    for (let n = 0; n < contentsPages; n++) {
+      list.push({
+        kind: "contents",
+        key: n === 0 ? "contents" : `contents-${n + 1}`,
+        items: pieces.slice(n * perPage, (n + 1) * perPage),
+        from: n * perPage,
+        continued: n > 0,
+      });
     }
+    if (contentsPages % 2 === 1) list.push({ kind: "prompt", key: "prompt" });
     if (!layouts) return list;
     pieces.forEach((piece, index) => {
       // Every piece opens on a left-hand page
@@ -457,7 +469,7 @@ export default function MagazineBook({
     });
     list.push({ kind: "colophon", key: "colophon" });
     return list;
-  }, [layouts, pieces, contentsRows]);
+  }, [layouts, pieces, contentsPages]);
 
   // Spread 0 is the cover alone on the right; spread n holds pages 2n - 1
   // (left) and 2n (right)
@@ -609,27 +621,61 @@ export default function MagazineBook({
     const own = ".mb-page:not(.mb-page-copy)";
     const cover = book.querySelector<HTMLElement>(`${own} .mb-cover`);
     const head = cover?.querySelector<HTMLElement>("h1") ?? null;
+    const overfull = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1;
+    let coverOverfull = false;
     measured(head, () => {
       if (!cover || !head) return;
-      fitToWidth(head);
-      fitToHeight(head, cover);
+      // Overfull when its last line runs into the bottom margin (which
+      // scrollHeight alone doesn't notice)
+      const foot = cover.lastElementChild;
+      const floor =
+        cover.getBoundingClientRect().bottom -
+        parseFloat(getComputedStyle(cover).paddingBottom);
+      const coverFull = () =>
+        !!foot && foot.getBoundingClientRect().bottom > floor + 1;
+      const fits = fitToWidth(head);
+      fitUntil(head, coverFull, fits * MASTHEAD_FLOOR);
+      coverOverfull = coverFull();
     });
+    let contentsOverfull = false;
     for (const list of book.querySelectorAll<HTMLElement>(
       `${own} .mb-contents ol`
     )) {
       measured(list, () => {
         list.classList.remove("mb-contents-tight");
         list.style.setProperty("--fit", "1");
-        if (fitToHeight(list, list, 0.6) <= 0.6) {
-          // Still too long with names under the titles: titles alone
-          list.classList.add("mb-contents-tight");
-          list.style.setProperty("--fit", "1");
-          fitToHeight(list, list, 0.45);
+        fitUntil(list, () => overfull(list), CONTENTS_FLOOR);
+        if (!overfull(list)) return;
+        if (contentsPages < pieces.length) {
+          contentsOverfull = true;
+          return;
         }
+        // Already a page a piece (a title that long is rare): titles alone
+        list.classList.add("mb-contents-tight");
+        list.style.setProperty("--fit", "1");
+        fitUntil(list, () => overfull(list), 0.45);
+      });
+    }
+    // Still too much at the smallest sizes allowed: take a title off the
+    // cover, give the contents another page, and measure again
+    const fewerLines = coverOverfull && tuned.coverLines > 0;
+    if (fewerLines || contentsOverfull) {
+      setAsked({
+        key: fitKey,
+        moreContents: tuned.moreContents + (contentsOverfull ? 1 : 0),
+        coverLines: tuned.coverLines - (fewerLines ? 1 : 0),
       });
     }
     // After the fonts are in (the layout waits for them) and on a new size
-  }, [size, layouts, pieces.length, contentsRows]);
+  }, [
+    size,
+    layouts,
+    pieces.length,
+    contentsPages,
+    fitKey,
+    tuned.coverLines,
+    tuned.moreContents,
+  ]);
 
   // ── Commenting ─────────────────────────────────────────────────────────
   // Read shows the pages alone; Comment adds highlights, and selecting words
@@ -755,7 +801,7 @@ export default function MagazineBook({
               <p className="mb-cover-title">{headline}</p>
               {issue.prompt && <p className="mb-deck">{issue.prompt}</p>}
               <ul>
-                {pieces.slice(0, 5).map((piece) => (
+                {pieces.slice(0, tuned.coverLines).map((piece) => (
                   <li key={piece.id}>
                     <button type="button" onClick={() => openPiece(piece.id)}>
                       <strong>{piece.title || "Untitled"}</strong>
@@ -763,9 +809,11 @@ export default function MagazineBook({
                     </button>
                   </li>
                 ))}
-                {pieces.length > 5 && (
+                {pieces.length > tuned.coverLines && (
                   <li className="mb-cover-more">
-                    and {pieces.length - 5} more
+                    {tuned.coverLines > 0
+                      ? `and ${pieces.length - tuned.coverLines} more`
+                      : `${pieces.length} pieces`}
                   </li>
                 )}
               </ul>
@@ -776,7 +824,7 @@ export default function MagazineBook({
         return (
           <div
             className={
-              page.items.length < pieces.length
+              contentsPages > 1
                 ? "mb-contents mb-contents-spread"
                 : "mb-contents"
             }
@@ -889,7 +937,15 @@ export default function MagazineBook({
         }
         return (
           <div
-            className="mb-text"
+            className={
+              // A page holding only a photo or video sets it mid-page
+              page.text.sections.length === 1 &&
+              page.text.sections[0].spanner &&
+              !page.text.sections[0].columns[0].length &&
+              !page.text.sections[0].columns[1].length
+                ? "mb-text mb-text-lone"
+                : "mb-text"
+            }
             style={
               {
                 "--mb-col-h": `${formats[page.piece.id]?.columnHeight ?? columnHeight}px`,

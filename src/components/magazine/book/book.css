@@ -299,6 +299,11 @@ html:has(.mb-root) {
 .mb-cover .mb-deck {
   margin-top: 12px;
   font-size: 16px;
+  /* A long prompt is cut to three lines here */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 .mb-cover ul {
@@ -571,6 +576,15 @@ html:has(.mb-root) {
 }
 
 /* The headline block over a piece's first columns */
+/* A page holding only a photo or video sets it mid-page, not at the top */
+.mb-text.mb-text-lone {
+  justify-content: center;
+}
+
+.mb-text-lone .mb-columns {
+  display: none;
+}
+
 /* The headline block is given a whole number of lines (--mb-head-h, set per
    piece), so the columns under it start on the line grid */
 .mb-head {

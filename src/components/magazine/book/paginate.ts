@@ -110,6 +110,13 @@ const MIN_LINES_UNDER_BAND = 4;
 const PLATE_MAX_ASPECT = 0.85;
 const PLATE_MIN_WIDTH = 1000;
 
+// A paragraph this short reads as a line, not as prose
+const SHORT_PARAGRAPH_WORDS = 20;
+const wordsIn = (el: Element) =>
+  (el.textContent ?? "").trim().split(/\s+/).filter(Boolean).length;
+// A paragraph that opens with a quotation mark: a line of dialogue
+const OPENS_WITH_QUOTE = /^\s*["“‘'«]/;
+
 const HEADINGS = new Set(["H1", "H2", "H3"]);
 const isHeading = (block: HTMLElement) => HEADINGS.has(block.tagName);
 const isList = (block: HTMLElement) =>
@@ -134,9 +141,10 @@ const isText = (block: HTMLElement) =>
   !isBlank(block) &&
   !block.classList.contains("mb-after");
 
-// A video or music embed
+// A video or music embed standing on its own (not one inside a list item or
+// quote, which stays with its text)
 const isEmbed = (block: HTMLElement) =>
-  block.tagName !== "P" && !!block.querySelector("iframe");
+  block.tagName === "DIV" && !!block.querySelector(":scope > iframe");
 
 function imageOf(block: HTMLElement): HTMLImageElement | null {
   if (block.tagName === "IMG") return block as HTMLImageElement;
@@ -150,13 +158,23 @@ const LETTER = /\p{L}/u;
 function lineTops(block: HTMLElement): number[] {
   const range = document.createRange();
   range.selectNodeContents(block);
-  const tops: number[] = [];
+  const found: number[] = [];
   for (const rect of range.getClientRects()) {
     if (rect.width === 0 && rect.height === 0) continue;
-    // Rects on one line can differ by a pixel or two (italics, small caps)
-    if (!tops.some((top) => Math.abs(top - rect.top) < 4)) tops.push(rect.top);
+    found.push(rect.top);
   }
-  return tops.sort((a, b) => a - b);
+  found.sort((a, b) => a - b);
+  // Things on one line don't share a top: italics sit a pixel off, and the
+  // end mark (a small box) sits well below the letters' tops. Lines are a
+  // full line-height apart, so anything within half of that is the same line.
+  const lineHeight = parseFloat(getComputedStyle(block).lineHeight) || 20;
+  const tops: number[] = [];
+  for (const top of found) {
+    if (!tops.length || top - tops[tops.length - 1] > lineHeight / 2) {
+      tops.push(top);
+    }
+  }
+  return tops;
 }
 
 // The first position in the block's text that sits on or below a given line
@@ -234,7 +252,8 @@ function splitAfterLines(
 /** Copies of the editor's blocks, cleaned up and marked for the page. */
 function prepare(
   source: HTMLElement,
-  imageSizes: PaginateOptions["imageSizes"]
+  imageSizes: PaginateOptions["imageSizes"],
+  columns: 1 | 2
 ): HTMLElement[] {
   let blocks: HTMLElement[] = [];
   // Characters of text before the block, counted as the read page counts
@@ -324,9 +343,16 @@ function prepare(
   if (blocks[0] && isText(blocks[0])) blocks[0].classList.add("mb-lead");
   let previous: HTMLElement | null = null;
   for (const block of blocks) {
-    // A photo sits beside the text's flow, not in it
-    if (imageOf(block)) continue;
-    if (isText(block) && previous && isText(previous)) {
+    // A photo or video sits beside the text's flow, not in it
+    if (imageOf(block) || isEmbed(block)) continue;
+    // (In one wide column a short line, as in a poem or a list of picks,
+    // sits flush: an indent there reads as a mistake.)
+    if (
+      isText(block) &&
+      previous &&
+      isText(previous) &&
+      (columns === 2 || wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
+    ) {
       block.classList.add("mb-indent");
     }
     previous = block;
@@ -385,7 +411,7 @@ export function paginatePiece({
   ending,
   after,
 }: PaginateOptions): TextPage[] {
-  const blocks = prepare(source, imageSizes);
+  const blocks = prepare(source, imageSizes, columns);
   if (ending) {
     const last = blocks[blocks.length - 1];
     if (last?.tagName === "P") last.appendChild(ending);
@@ -521,13 +547,14 @@ export function paginatePiece({
       height = section.height;
       columnMeasurer.replaceChildren();
     };
-    const startPage = () => {
+    const startPage = (mustTake = false) => {
       page = { sections: [] };
       const avail = heightOf(pages.length);
       let spanner = spanners.shift() ?? null;
       // Under a headline there may be too little room: the band waits a page
       if (
         spanner &&
+        !mustTake &&
         pages.length === 0 &&
         avail - spanHeightOf(spanner) < lines(MIN_LINES_UNDER_BAND)
       ) {
@@ -582,8 +609,11 @@ export function paginatePiece({
         return false;
       }
       const balanced = balance(content, avail);
+      // Both columns need text above the band: a few lines in one column
+      // with nothing beside them isn't a balanced page
       if (
         balanced.columns &&
+        balanced.columns[1].length > 0 &&
         avail - balanced.height - taken >= lines(MIN_LINES)
       ) {
         section.columns = balanced.columns;
@@ -614,6 +644,11 @@ export function paginatePiece({
 
       // No blank line or break at the top of a column
       if ((isBlank(block) || isBreak(block)) && columnIsEmpty) continue;
+      // The closing link never opens a column or page of its own: without
+      // room under the last lines it is left out (the bar's Comment switch
+      // does the same job)
+      const isClosingLink = block.classList.contains("mb-after");
+      if (isClosingLink && columnIsEmpty) continue;
 
       const img = imageOf(block);
       if (spanning && !plateUsed && isPlate(block)) {
@@ -678,6 +713,11 @@ export function paginatePiece({
         continue;
       }
 
+      if (isClosingLink) {
+        columnMeasurer.removeChild(block);
+        continue;
+      }
+
       // It doesn't fit. Rule 4: a paragraph can be split at a line; anything
       // else moves on whole.
       const breakable = breakableOf(block);
@@ -733,16 +773,34 @@ export function paginatePiece({
       }
     }
 
-    const hasContent = page.sections.some(
-      (s) => s.spanner || s.columns[0].length || s.columns[1].length
-    );
-    if (hasContent) pushPage();
-    while (plates.length) pages.push({ sections: [], plate: plates.shift() });
-    // Bands still waiting get pages of their own
+    const hasContent = () =>
+      page.sections.some(
+        (s) => s.spanner || s.columns[0].length || s.columns[1].length
+      );
+    // The text has run out with bands still waiting. One goes under the
+    // text if there's room on the page (the text balanced above it);
+    // otherwise it opens a page of its own.
     while (spanners.length) {
-      startPage();
-      pushPage();
+      const content = [...section.columns[0], ...section.columns[1]];
+      if (content.length && columns === 2) {
+        const avail = section.height;
+        const taken = spanHeightOf(spanners[0]) + lineHeight;
+        const balanced = balance(content, avail);
+        if (balanced.columns && avail - balanced.height - taken >= 0) {
+          section.columns = balanced.columns;
+          section.height = balanced.height;
+          openSection(avail - balanced.height, spanners.shift() ?? null);
+          continue;
+        }
+        // No room: put the text back as it was
+        const again = flow(balanced.pieces, () => avail, false);
+        section.columns = again[0]?.sections[0]?.columns ?? [[], []];
+      }
+      if (hasContent()) pushPage();
+      startPage(true);
     }
+    if (hasContent()) pushPage();
+    while (plates.length) pages.push({ sections: [], plate: plates.shift() });
     columnMeasurer.replaceChildren();
     return pages;
   };
@@ -787,8 +845,11 @@ export function paginatePiece({
     true
   );
 
-  // Rule 11: balance the end of the piece
-  const lastText = pages.findLast((p) => !p.plate);
+  // Rule 11: balance the end of the piece: the last columns with text in
+  // them, unless a band already sits under them (then they're balanced)
+  const lastText = pages.findLast((p) =>
+    p.sections.some((sec) => sec.columns[0].length)
+  );
   const lastSection = lastText?.sections.at(-1);
   if (
     columns === 2 &&
@@ -812,15 +873,13 @@ export function paginatePiece({
   return pages;
 }
 
-// A paragraph this short reads as a line, not as prose
-const SHORT_PARAGRAPH_WORDS = 20;
 // Fewest paragraphs before "mostly short lines" means anything
 const MIN_PARAGRAPHS_TO_JUDGE = 8;
 
 /**
  * Rule 13: how many columns a piece is set in. One wide column when it has
  * several video or music embeds, or when most of its paragraphs are short
- * lines; two for continuous prose.
+ * lines (dialogue aside); two for continuous prose.
  */
 export function columnsFor(source: HTMLElement): 1 | 2 {
   const blocks = [...source.children] as HTMLElement[];
@@ -833,9 +892,9 @@ export function columnsFor(source: HTMLElement): 1 | 2 {
           ? [...block.querySelectorAll<HTMLElement>("p")]
           : []
     )
-    .map(
-      (p) => (p.textContent ?? "").trim().split(/\s+/).filter(Boolean).length
-    )
+    // Dialogue is prose, however short its lines
+    .filter((p) => !OPENS_WITH_QUOTE.test(p.textContent ?? ""))
+    .map(wordsIn)
     .filter((count) => count > 0)
     .sort((a, b) => a - b);
   if (lengths.length < MIN_PARAGRAPHS_TO_JUDGE) return 2;

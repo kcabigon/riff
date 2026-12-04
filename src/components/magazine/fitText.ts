@@ -23,20 +23,17 @@ export function fitToWidth(el: HTMLElement, smallest = 0.15): number {
 }
 
 /**
- * Shrinks an element's type (from where it is now) until `box` no longer
- * overflows its height.
+ * Shrinks an element's type (from where it is now) until `overfull` says its
+ * surroundings have room again.
  */
-export function fitToHeight(
+export function fitUntil(
   el: HTMLElement,
-  box: HTMLElement,
+  overfull: () => boolean,
   smallest = 0.15
 ): number {
   let scale = Number(el.style.getPropertyValue("--fit") || 1);
   for (let tries = 0; tries < 30; tries++) {
-    if (box.clientHeight === 0 || box.scrollHeight <= box.clientHeight + 1) {
-      break;
-    }
-    if (scale <= smallest) break;
+    if (!overfull() || scale <= smallest) break;
     scale = Math.max(smallest, scale * 0.94);
     el.style.setProperty("--fit", String(scale));
   }
