@@ -38,8 +38,8 @@
 //     page it falls on. One per piece.
 //
 // 13. Not every piece is set in two columns. A piece that is mostly videos,
-//     or mostly short lines (a list of picks, a poem), is set in one wide
-//     column in larger type: narrow columns would chop it up. Continuous
+//     or mostly short lines (a list of picks), or a poem of any length, is
+//     set in one wide column in larger type: narrow columns would chop it up. Continuous
 //     prose gets two. `formatFor` decides, piece by piece.
 // 14. A video or music embed runs the full width, like a landscape photo.
 // 15. A blank line next to a photo, embed, subhead or break is dropped: those
@@ -85,6 +85,9 @@ export interface PaginateOptions {
   // The piece is mostly short lines (a poem, a list of picks): those sit
   // flush, without a paragraph indent
   shortLines: boolean;
+  // The piece is a poem: no drop cap, no indents, a line of space between
+  // stanzas
+  verse: boolean;
   // Natural size of each image by src, so layout doesn't wait on loading
   imageSizes: Map<string, { width: number; height: number }>;
   // Appended after the last line of the piece (the end mark)
@@ -248,7 +251,7 @@ function splitAfterLines(
   // tail doesn't open one
   block.classList.add("mb-split-head");
   tail.classList.add("mb-split-tail");
-  tail.classList.remove("mb-lead", "mb-indent");
+  tail.classList.remove("mb-lead", "mb-indent", "mb-stanza");
   return tail;
 }
 
@@ -256,7 +259,8 @@ function splitAfterLines(
 function prepare(
   source: HTMLElement,
   imageSizes: PaginateOptions["imageSizes"],
-  shortLines: boolean
+  shortLines: boolean,
+  verse: boolean
 ): HTMLElement[] {
   let blocks: HTMLElement[] = [];
   // Characters of text before the block, counted as the read page counts
@@ -343,20 +347,22 @@ function prepare(
 
   // The first paragraph opens with a drop cap; a paragraph that follows
   // another is indented
-  if (blocks[0] && isText(blocks[0])) blocks[0].classList.add("mb-lead");
+  if (!verse && blocks[0] && isText(blocks[0])) {
+    blocks[0].classList.add("mb-lead");
+  }
   let previous: HTMLElement | null = null;
   for (const block of blocks) {
     // A photo or video sits beside the text's flow, not in it
     if (imageOf(block) || isEmbed(block)) continue;
     // (In a piece of mostly short lines, a poem or a list of picks, a short
     // line sits flush: an indent there reads as a mistake.)
-    if (
-      isText(block) &&
-      previous &&
-      isText(previous) &&
-      (!shortLines || wordsIn(block) >= SHORT_PARAGRAPH_WORDS)
-    ) {
-      block.classList.add("mb-indent");
+    if (isText(block) && previous && isText(previous)) {
+      if (verse) {
+        // A poem's paragraphs are its stanzas
+        block.classList.add("mb-stanza");
+      } else if (!shortLines || wordsIn(block) >= SHORT_PARAGRAPH_WORDS) {
+        block.classList.add("mb-indent");
+      }
     }
     previous = block;
   }
@@ -411,11 +417,12 @@ export function paginatePiece({
   lineHeight,
   columns,
   shortLines,
+  verse,
   imageSizes,
   ending,
   after,
 }: PaginateOptions): TextPage[] {
-  const blocks = prepare(source, imageSizes, shortLines);
+  const blocks = prepare(source, imageSizes, shortLines, verse);
   if (ending) {
     const last = blocks[blocks.length - 1];
     if (last?.tagName === "P") last.appendChild(ending);
@@ -890,6 +897,9 @@ export function paginatePiece({
   return pages;
 }
 
+// A poem: at least this many lines, most of them this short
+const MIN_LINES_OF_VERSE = 4;
+const VERSE_LINE_WORDS = 10;
 // Fewest paragraphs before "mostly short lines" means anything
 const MIN_PARAGRAPHS_TO_JUDGE = 8;
 
@@ -901,6 +911,7 @@ const MIN_PARAGRAPHS_TO_JUDGE = 8;
 export function formatFor(source: HTMLElement): {
   columns: 1 | 2;
   shortLines: boolean;
+  verse: boolean;
 } {
   const blocks = [...source.children] as HTMLElement[];
   const manyEmbeds = blocks.filter(isEmbed).length >= 2;
@@ -917,8 +928,30 @@ export function formatFor(source: HTMLElement): {
     .map(wordsIn)
     .filter((count) => count > 0)
     .sort((a, b) => a - b);
+  const median = (sorted: number[]) => sorted[Math.floor(sorted.length / 2)];
+
+  // Verse: a poem is lines, whether the writer pressed return for each one
+  // (separate paragraphs) or held shift (line breaks inside a paragraph).
+  // Very short lines, and only a few are needed to tell.
+  const lines = blocks
+    .flatMap((block) =>
+      block.tagName === "P"
+        ? [block]
+        : block.tagName === "BLOCKQUOTE"
+          ? [...block.querySelectorAll<HTMLElement>("p")]
+          : []
+    )
+    .flatMap((p) => p.innerHTML.split(/<br[^>]*>/i))
+    .map((html) => html.replace(/<[^>]+>/g, " ").trim())
+    .filter((text) => text && !OPENS_WITH_QUOTE.test(text))
+    .map((text) => text.split(/\s+/).length)
+    .sort((a, b) => a - b);
+  const verse =
+    lines.length >= MIN_LINES_OF_VERSE && median(lines) <= VERSE_LINE_WORDS;
+
   const shortLines =
-    lengths.length >= MIN_PARAGRAPHS_TO_JUDGE &&
-    lengths[Math.floor(lengths.length / 2)] < SHORT_PARAGRAPH_WORDS;
-  return { columns: manyEmbeds || shortLines ? 1 : 2, shortLines };
+    verse ||
+    (lengths.length >= MIN_PARAGRAPHS_TO_JUDGE &&
+      median(lengths) < SHORT_PARAGRAPH_WORDS);
+  return { columns: manyEmbeds || shortLines ? 1 : 2, shortLines, verse };
 }
