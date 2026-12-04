@@ -45,6 +45,7 @@ const BOOK_MARGIN_X = 88;
 const PAGE_HEIGHT = 748;
 // A big monitor may enlarge it this much, no further
 const MAX_SCALE = 1.3;
+const MIN_SCALE = 0.2;
 // Width to height of a page (US letter is 0.77)
 const PAGE_ASPECT = 0.78;
 // These match book.css
@@ -95,10 +96,15 @@ const PAGE_SIZE: PageSize = {
 
 // How much the book is shrunk (or, on a big monitor, enlarged) to fit
 function scaleFor(windowWidth: number, windowHeight: number): number {
-  return Math.min(
-    MAX_SCALE,
-    (windowHeight - BAR_HEIGHT - BOOK_MARGIN_Y * 2) / PAGE_SIZE.height,
-    (windowWidth - BOOK_MARGIN_X * 2) / (PAGE_SIZE.width * 2)
+  // (never less than a fifth: in a window too short for anything, a scale
+  // of zero or below would hide the book or turn it upside down)
+  return Math.max(
+    MIN_SCALE,
+    Math.min(
+      MAX_SCALE,
+      (windowHeight - BAR_HEIGHT - BOOK_MARGIN_Y * 2) / PAGE_SIZE.height,
+      (windowWidth - BOOK_MARGIN_X * 2) / (PAGE_SIZE.width * 2)
+    )
   );
 }
 
@@ -357,7 +363,8 @@ export default function MagazineBook({
     const set: Record<string, { columns: 1 | 2; columnHeight: number }> = {};
     pieces.forEach((piece) => {
       // One wide column or two, by what the piece is made of
-      const { format } = KINDS[kindOf(piece.id)];
+      const format =
+        guesses[piece.id]?.format ?? KINDS[kindOf(piece.id)].format;
       const { columns } = format;
       const line = columns === 1 ? WIDE_LINE_HEIGHT : LINE_HEIGHT;
       // A whole number of that piece's lines
@@ -410,7 +417,16 @@ export default function MagazineBook({
     setLayouts(next);
     setHeadHeights(heads);
     setFormats(set);
-  }, [size, imageSizes, sourcesReady, pieces, sources, issue.riffId, kindOf]);
+  }, [
+    size,
+    imageSizes,
+    sourcesReady,
+    pieces,
+    sources,
+    issue.riffId,
+    kindOf,
+    guesses,
+  ]);
 
   // How many pieces the contents page lists comfortably at this page size
   const contentsRows = size

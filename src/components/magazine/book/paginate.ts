@@ -40,10 +40,8 @@
 // 13. Not every piece is set the same way. classify.ts works out what kind
 //     of piece it is (essay, poem, list of short takes, video piece) and each
 //     kind has its own format; this file only sees the format.
-//     Not every piece is set in two columns. A piece that is mostly videos,
-//     or mostly short lines (a list of picks), or a poem of any length, is
-//     set in one wide column in larger type: narrow columns would chop it up. Continuous
-//     prose gets two.
+//     A video piece, a list of short takes and a poem get one wide column
+//     in larger type (narrow columns would chop them up); prose gets two.
 // 14. A video or music embed runs the full width, like a landscape photo.
 // 15. A blank line next to a photo, embed, subhead or break is dropped: those
 //     carry their own space.
@@ -112,6 +110,9 @@ const MIN_LINES = 2;
 const SPACING_SHARE = 0.5;
 // A photo is never trimmed below this height to fit the grid
 const MIN_PHOTO_HEIGHT = 60;
+// No piece comes close to this many pages; passing it means the layout is
+// going round in circles
+const MAX_PAGES = 400;
 // A quote this short is set large across both columns; a longer one stays
 // in its column
 const PULL_QUOTE_MAX_LENGTH = 180;
@@ -180,10 +181,28 @@ function positionAtLine(
   block: HTMLElement,
   lineTop: number
 ): { node: Text; offset: number } | null {
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  // The block's text, and where in it the writer broke a line by hand
+  // (shift-return): the characters either side of such a break belong to
+  // different words even with nothing between them
+  const walker = document.createTreeWalker(
+    block,
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
+  );
   const nodes: Text[] = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-  const total = nodes.reduce((sum, n) => sum + n.length, 0);
+  const brokenAt = new Set<number>();
+  let total = 0;
+  let afterBreak = false;
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node instanceof Text) {
+      if (afterBreak) brokenAt.add(total);
+      afterBreak = false;
+      nodes.push(node);
+      total += node.length;
+    } else if ((node as Element).tagName === "BR") {
+      afterBreak = true;
+    }
+  }
 
   const locate = (index: number) => {
     let left = index;
@@ -211,12 +230,23 @@ function positionAtLine(
     if (topAt(mid) >= lineTop - 3) high = mid;
     else low = mid + 1;
   }
-  // If the line starts in the middle of a word (the browser hyphenated it),
-  // start at the word instead, so no word is cut in two across columns
+  // If the line starts in the middle of a word (one too long for the
+  // column, which the browser broke), start at the word instead, so no word
+  // is cut in two across columns
   const text = nodes.map((node) => node.data).join("");
-  if (low > 0 && LETTER.test(text[low - 1]) && LETTER.test(text[low] ?? "")) {
-    while (low > 0 && !/\s/.test(text[low - 1])) low -= 1;
+  if (
+    low > 0 &&
+    !brokenAt.has(low) &&
+    LETTER.test(text[low - 1]) &&
+    LETTER.test(text[low] ?? "")
+  ) {
+    while (low > 0 && !brokenAt.has(low) && !/\s/.test(text[low - 1])) {
+      low -= 1;
+    }
   }
+  // A split has to leave something behind: one at the very start would
+  // hand the whole block on, to be split at the same place again, forever
+  if (low <= 0) return null;
   return locate(low);
 }
 
@@ -637,6 +667,10 @@ export function paginatePiece({
     startPage();
 
     while (queue.length || floats.length) {
+      // A safety stop. Laying a piece out should never run away, but if a
+      // case nobody thought of ever did, the reader would get a frozen tab;
+      // an issue cut short is the lesser failure.
+      if (pages.length > MAX_PAGES) break;
       if (!queue.length) {
         nextColumn();
         continue;

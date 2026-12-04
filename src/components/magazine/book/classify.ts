@@ -62,6 +62,8 @@ export interface Classification {
   sure: boolean;
   // What it was judged on, in plain words
   why: string;
+  // How to set it: the kind's format, adjusted to how this piece was typed
+  format: PieceFormat;
 }
 
 // ── What is measured ─────────────────────────────────────────────────────
@@ -75,6 +77,14 @@ const VERSE_LINE_WORDS = 10;
 const MIN_PARAGRAPHS_TO_JUDGE = 8;
 // Two or more embeds make a piece about its videos or music
 const MEDIA_EMBEDS = 2;
+
+// Short lines only make a poem when they are at least this share of the
+// piece's words
+const LINES_SHARE_FOR_VERSE = 0.6;
+// A piece is a story, whatever its line lengths, when at least this many of
+// its paragraphs, and this share of them, are dialogue
+const MIN_DIALOGUE_LINES = 3;
+const DIALOGUE_SHARE = 0.25;
 
 // How far past a boundary a piece must be for the guess to be sure
 const VERSE_SURE_WORDS = 8;
@@ -99,13 +109,38 @@ export const isEmbed = (block: HTMLElement) =>
 
 const median = (sorted: number[]) => sorted[Math.floor(sorted.length / 2)] ?? 0;
 
+// A paragraph's lines as the writer broke them (shift-return), read from
+// its text so that formatting inside a line, or a non-breaking space, isn't
+// mistaken for words
+function linesOf(paragraph: HTMLElement): string[] {
+  const lines = [""];
+  const walker = document.createTreeWalker(
+    paragraph,
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
+  );
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node instanceof Text) lines[lines.length - 1] += node.data;
+    else if ((node as Element).tagName === "BR") lines.push("");
+  }
+  return lines.map((line) => line.trim());
+}
+
+// Every result carries its format: the kind's own unless one was given
+const finish = (
+  result: Omit<Classification, "format"> & { format?: PieceFormat }
+): Classification => ({
+  ...result,
+  format: result.format ?? KINDS[result.kind].format,
+});
+
 /** Works out a piece's kind from the blocks the editor rendered. */
 export function classify(source: HTMLElement): Classification {
   const blocks = [...source.children] as HTMLElement[];
   const embeds = blocks.filter(isEmbed).length;
 
-  // Paragraphs, wherever they sit, dialogue aside
-  const paragraphs = blocks
+  // Paragraphs, wherever they sit
+  const everyParagraph = blocks
     .flatMap((block) =>
       block.tagName === "P"
         ? [block]
@@ -113,7 +148,15 @@ export function classify(source: HTMLElement): Classification {
           ? [...block.querySelectorAll<HTMLElement>("p")]
           : []
     )
-    .filter((p) => !OPENS_WITH_QUOTE.test(p.textContent ?? ""));
+    .filter((p) => (p.textContent ?? "").trim());
+  // Lines of dialogue are short without being verse or a list: they are
+  // left out of the measuring, and a piece with a lot of them is a story
+  const dialogue = everyParagraph.filter((p) =>
+    OPENS_WITH_QUOTE.test(p.textContent ?? "")
+  ).length;
+  const paragraphs = everyParagraph.filter(
+    (p) => !OPENS_WITH_QUOTE.test(p.textContent ?? "")
+  );
   const paragraphWords = paragraphs
     .map(wordsIn)
     .filter((count) => count > 0)
@@ -129,11 +172,16 @@ export function classify(source: HTMLElement): Classification {
         : []
   );
   const lineWords = verseParagraphs
-    .flatMap((p) => p.innerHTML.split(/<br[^>]*>/i))
-    .map((html) => html.replace(/<[^>]+>/g, " ").trim())
+    .flatMap(linesOf)
     .filter((text) => text && !OPENS_WITH_QUOTE.test(text))
     .map((text) => text.split(/\s+/).length)
     .sort((a, b) => a - b);
+  // How much of the piece's writing those lines are. A numbered list of
+  // long entries with a few short lines around it is not a poem: its words
+  // are in the list.
+  const allWords = blocks.reduce((sum, block) => sum + wordsIn(block), 0);
+  const wordsInLines = lineWords.reduce((sum, count) => sum + count, 0);
+  const linesCarryThePiece = wordsInLines >= allWords * LINES_SHARE_FOR_VERSE;
   // Lines the writer broke by hand, the surest sign of verse
   const brokenLines = verseParagraphs.reduce(
     (count, p) => count + p.querySelectorAll("br:not(:last-child)").length,
@@ -146,58 +194,82 @@ export function classify(source: HTMLElement): Classification {
   const paragraphFacts = `${paragraphWords.length} paragraphs, typically ${typicalParagraph} words`;
 
   if (embeds >= MEDIA_EMBEDS) {
-    return {
+    return finish({
       kind: "media",
       sure: true,
       why: `${embeds} videos or music embeds`,
-    };
+    });
   }
   if (
+    dialogue >= MIN_DIALOGUE_LINES &&
+    dialogue / everyParagraph.length >= DIALOGUE_SHARE
+  ) {
+    return finish({
+      kind: "prose",
+      sure: true,
+      why: `${dialogue} of ${everyParagraph.length} paragraphs are dialogue`,
+    });
+  }
+  if (
+    linesCarryThePiece &&
     lineWords.length >= MIN_LINES_OF_VERSE &&
     typicalLine <= VERSE_LINE_WORDS
   ) {
-    return {
+    return finish({
       kind: "verse",
       // Hand-broken lines, or very short ones, leave little doubt
       sure:
         brokenLines >= MIN_LINES_OF_VERSE || typicalLine <= VERSE_SURE_WORDS,
       why: lineFacts,
-    };
+      format: {
+        ...KINDS.verse.format,
+        // Stanzas are paragraphs only when the lines inside them were
+        // broken by hand. A poem typed with a return after every line has
+        // a paragraph per line; its stanza breaks are the blank lines the
+        // writer left, which the page-maker keeps.
+        stanzas: brokenLines > 0,
+      },
+    });
   }
   if (
     paragraphWords.length >= MIN_PARAGRAPHS_TO_JUDGE &&
     typicalParagraph < SHORT_PARAGRAPH_WORDS
   ) {
-    return {
+    return finish({
       kind: "short-lines",
       sure: typicalParagraph <= SHORT_SURE_WORDS,
       why: paragraphFacts,
-    };
+    });
   }
 
   // Prose, unless it sits close to one of the lines above
   if (
+    linesCarryThePiece &&
     lineWords.length >= MIN_LINES_OF_VERSE &&
     typicalLine <= VERSE_NEAR_WORDS
   ) {
-    return { kind: "prose", sure: false, why: `${lineFacts}: could be a poem` };
+    return finish({
+      kind: "prose",
+      sure: false,
+      why: `${lineFacts}: could be a poem`,
+    });
   }
   if (brokenLines >= MIN_LINES_OF_VERSE) {
-    return {
+    return finish({
       kind: "prose",
       sure: false,
       why: `${brokenLines} lines broken by hand: part of it may be a poem`,
-    };
+    });
   }
   if (
     paragraphWords.length >= MIN_LINES_OF_VERSE &&
     typicalParagraph < SHORT_NEAR_WORDS
   ) {
-    return {
+    return finish({
       kind: "prose",
       sure: false,
       why: `${paragraphFacts}: could be a list or short takes`,
-    };
+    });
   }
-  return { kind: "prose", sure: true, why: paragraphFacts };
+  return finish({ kind: "prose", sure: true, why: paragraphFacts });
 }
