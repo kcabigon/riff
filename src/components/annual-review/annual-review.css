@@ -13,11 +13,16 @@
   transition: background-color 0.35s ease;
 }
 
-.ar > *,
-.ar-question {
+/* One centred column, whatever each part's own margins are */
+.ar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ar > * {
+  width: 100%;
   max-width: 640px;
-  margin-left: auto;
-  margin-right: auto;
 }
 
 .ar h1 {
@@ -69,7 +74,7 @@
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 6px 6px 0 0 rgba(0, 0, 0, 0.25);
+  box-shadow: 8px 8px 0 0 rgba(0, 0, 0, 0.25);
   transition:
     transform 0.1s ease,
     box-shadow 0.1s ease;
@@ -77,7 +82,7 @@
 
 .ar-go:hover:not(:disabled) {
   transform: translate(-2px, -2px);
-  box-shadow: 8px 8px 0 0 rgba(0, 0, 0, 0.25);
+  box-shadow: 10px 10px 0 0 rgba(0, 0, 0, 0.25);
 }
 
 .ar-go:active:not(:disabled) {
@@ -175,7 +180,7 @@
   width: 40px;
   height: 40px;
   border: 2px solid #000000;
-  border-radius: 64px;
+  border-radius: 0;
   background: none;
   color: inherit;
   font-size: 18px;
@@ -335,7 +340,6 @@
   padding: 12px;
   font-family: inherit;
   font-size: 16px;
-  box-shadow: 4px 4px 0 0 #000000;
 }
 
 .ar-card {
@@ -523,4 +527,171 @@
 .ar-dot-now button {
   box-shadow: 3px 3px 0 0 #000000;
   transform: translate(-1px, -1px);
+}
+
+/* ── Photos ──────────────────────────────────────────────────────────── */
+
+.ar-pick {
+  display: inline-block;
+  margin-top: 28px;
+}
+
+.ar-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ar-pick:focus-within {
+  outline: 3px solid #000000;
+  outline-offset: 2px;
+}
+
+.ar-group {
+  margin-top: 32px;
+}
+
+.ar-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.ar-grid figure {
+  position: relative;
+  margin: 0;
+}
+
+.ar-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 2px solid #000000;
+  box-sizing: border-box;
+}
+
+.ar-grid figure > button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid #000000;
+  background: #ffffff;
+  color: #000000;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ar-grid select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 4px;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: inherit;
+  /* 16px so phones don't zoom in on focus */
+  font-size: 16px;
+}
+
+/* A month's photos, above its question and in the finished review */
+.ar-shots {
+  margin-top: 24px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.ar-shots img {
+  flex: none;
+  height: 200px;
+  max-width: 82%;
+  object-fit: cover;
+  border: 2px solid #000000;
+  box-sizing: border-box;
+}
+
+.ar-review .ar-shots {
+  margin: 0 0 20px;
+}
+
+.ar-review .ar-shots img {
+  height: 160px;
+}
+
+/* Picking the card's photo */
+.ar-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.ar-strip button {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid #000000;
+  background: #ffffff;
+  color: #000000;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.ar-strip button.ar-picked {
+  opacity: 1;
+  box-shadow: 4px 4px 0 0 #000000;
+}
+
+.ar-strip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The card with a photo: the shot fills the top, the words sit under it */
+.ar-card-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ar-card.ar-card-photo {
+  padding: 0;
+}
+
+.ar-card-shot {
+  display: block;
+  width: 100%;
+  height: 268px;
+  object-fit: cover;
+  border-bottom: 4px solid #000000;
+  box-sizing: border-box;
+}
+
+.ar-card-photo .ar-card-body {
+  padding: 18px 28px 24px;
+}
+
+.ar-card-photo .ar-card-year {
+  font-size: 84px;
+}
+
+.ar-card-photo .ar-card-line {
+  margin-top: 12px !important;
+  padding-top: 12px;
 }

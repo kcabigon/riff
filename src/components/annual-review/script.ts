@@ -45,24 +45,83 @@ export interface Step {
   showMonths?: boolean;
   // A short answer (one line), not a paragraph
   short?: boolean;
+  // The month whose photos are shown with the question (the Rewind)
+  month?: number;
+  // The screen where photos are picked: no question to answer
+  photos?: boolean;
 }
 
-const rewind: Step[] = MONTHS.map((month, index) => ({
-  id: `month-${index}`,
+const REWIND = {
   chapter: "The Rewind",
   after: "Tim Ferriss's Past Year Review",
   accent: ACCENTS.yellow,
-  question: month,
-  nudge:
-    index === 0
-      ? "Open your camera roll and scroll to January. Then your calendar. Don't trust your memory: go look. What happened?"
-      : `Camera roll, then calendar. What happened in ${month}?`,
-  placeholder: "Trips, people, wins, hard days. A few lines is plenty.",
-  heading: "",
-}));
+};
 
-export const STEPS: Step[] = [
-  ...rewind,
+// Where the photos are picked. They are the evidence the Rewind works from.
+const BRING: Step = {
+  ...REWIND,
+  id: "photos",
+  question: "Bring your year.",
+  nudge:
+    "Pick photos from this year: ten, thirty, whatever catches your eye as you scroll. We sort them by month. They stay on your phone until you choose to keep your review.",
+  placeholder: "",
+  heading: "",
+  photos: true,
+};
+
+const monthStep = (month: number): Step => ({
+  ...REWIND,
+  id: `month-${month}`,
+  question: MONTHS[month],
+  nudge: "What was going on here?",
+  placeholder: "Where you were, who you were with, how it felt.",
+  heading: "",
+  month,
+});
+
+// With no photos to go by, the year is walked a season at a time
+const SEASONS = [
+  "January to March",
+  "April to June",
+  "July to September",
+  "October to December",
+];
+const seasonStep = (season: number): Step => ({
+  ...REWIND,
+  id: `season-${season}`,
+  question: SEASONS[season],
+  nudge:
+    "What happened? Trips, people, wins, hard days. Your calendar will remind you.",
+  placeholder: "A few lines is plenty.",
+  heading: "",
+});
+
+const MISSED: Step = {
+  ...REWIND,
+  id: "missed",
+  question: "What did the photos miss?",
+  nudge:
+    "The things nobody takes a picture of: the hard months, the quiet wins, the news you got on a Tuesday.",
+  placeholder: "What else happened this year?",
+  heading: "",
+};
+
+/**
+ * The screens for this writer, in order: the photos, the Rewind (a screen for
+ * each month they have photos from, or four seasons if they brought none),
+ * then the questions.
+ */
+export function stepsFor(photoMonths: number[]): Step[] {
+  const months = [...new Set(photoMonths.filter((m) => m >= 0))].sort(
+    (a, b) => a - b
+  );
+  const rewind = months.length
+    ? [...months.map(monthStep), MISSED]
+    : SEASONS.map((_, season) => seasonStep(season));
+  return [BRING, ...rewind, ...QUESTIONS];
+}
+
+export const QUESTIONS: Step[] = [
   {
     id: "peaks",
     chapter: "Peaks and Pits",
@@ -188,7 +247,17 @@ export const STEPS: Step[] = [
   },
 ];
 
-export const CHAPTERS = [...new Set(STEPS.map((step) => step.chapter))];
+// The chapters and whose method each follows, for the front door
+export const CHAPTERS = [
+  { chapter: REWIND.chapter, after: REWIND.after },
+  ...QUESTIONS.filter(
+    (step, index) =>
+      index === 0 || QUESTIONS[index - 1].chapter !== step.chapter
+  ).map(({ chapter, after }) => ({ chapter, after })),
+].filter(
+  (entry, index, all) =>
+    all.findIndex((other) => other.chapter === entry.chapter) === index
+);
 
 export type Answers = Record<string, string>;
 
@@ -207,32 +276,67 @@ const paragraphs = (text: string) =>
 export const answered = (answers: Answers, id: string) =>
   (answers[id] ?? "").trim().length > 0;
 
-export const monthsAnswered = (answers: Answers) =>
-  MONTHS.filter((_, index) => answered(answers, `month-${index}`)).length;
+// What was written in the Rewind, in order, each under its label
+export function rewindNotes(
+  answers: Answers
+): { id: string; label: string; month: number | null; text: string }[] {
+  const notes = [
+    ...MONTHS.map((label, month) => ({
+      id: `month-${month}`,
+      label,
+      month: month as number | null,
+    })),
+    ...SEASONS.map((label, season) => ({
+      id: `season-${season}`,
+      label,
+      month: null,
+    })),
+    { id: "missed", label: "And the rest", month: null },
+  ];
+  return notes
+    .map((note) => ({ ...note, text: (answers[note.id] ?? "").trim() }))
+    .filter((note) => note.text);
+}
 
 export const wordCount = (answers: Answers) =>
   Object.values(answers).join(" ").trim().split(/\s+/).filter(Boolean).length;
 
 /**
- * The finished review as a piece: the one line as a pull quote, the year month
- * by month, then each answer under its heading. Only what was answered.
+ * The finished review as a piece: the one line as a pull quote, the year as
+ * it was rewound (each month's photos under its note), then each answer
+ * under its heading. Only what was answered. `photoUrls` gives the uploaded
+ * address of each month's photos.
  */
-export function reviewHtml(answers: Answers): string {
+export function reviewHtml(
+  answers: Answers,
+  photoUrls: Record<number, string[]> = {}
+): string {
   let html = "";
   if (answered(answers, "line")) {
     html += `<blockquote><p>${escapeHtml(answers.line.trim())}</p></blockquote>`;
   }
-  const months = MONTHS.map((month, index) => ({
-    month,
-    text: (answers[`month-${index}`] ?? "").trim(),
-  })).filter((entry) => entry.text);
-  if (months.length) {
-    html += "<h2>The year, month by month</h2>";
-    for (const { month, text } of months) {
-      html += `<p><strong>${month}.</strong> ${escapeHtml(text).replace(/\n+/g, " ")}</p>`;
+  const notes = rewindNotes(answers);
+  const shown = new Set<number>();
+  if (notes.length || Object.keys(photoUrls).length) {
+    html += "<h2>The year</h2>";
+    for (const { label, month, text } of notes) {
+      html += `<p><strong>${escapeHtml(label)}.</strong> ${escapeHtml(text).replace(/\n+/g, " ")}</p>`;
+      if (month !== null) {
+        shown.add(month);
+        for (const url of photoUrls[month] ?? []) {
+          html += `<img src="${escapeHtml(url)}" data-align="center">`;
+        }
+      }
+    }
+    // Photos from months nothing was written about still belong in the year
+    for (const [month, urls] of Object.entries(photoUrls)) {
+      if (shown.has(Number(month))) continue;
+      for (const url of urls) {
+        html += `<img src="${escapeHtml(url)}" data-align="center">`;
+      }
     }
   }
-  for (const step of STEPS) {
+  for (const step of QUESTIONS) {
     if (!step.heading || !answered(answers, step.id)) continue;
     html += `<h2>${escapeHtml(step.heading)}</h2>${paragraphs(answers[step.id])}`;
   }
