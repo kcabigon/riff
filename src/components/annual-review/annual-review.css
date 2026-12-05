@@ -132,39 +132,8 @@
   padding-top: 72px;
 }
 
-.ar-intro .ar-go {
+.ar-intro > div > .ar-go {
   margin-top: 32px;
-}
-
-.ar-chapters {
-  margin-top: 56px;
-  padding: 0;
-  list-style: none;
-  border-top: 2px solid #000000;
-}
-
-.ar-chapters li {
-  padding: 14px 0;
-  border-bottom: 2px solid #000000;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-}
-
-.ar-chapters strong {
-  white-space: nowrap;
-  font-family: var(--font-dm-serif-text), serif;
-  font-size: 22px;
-  font-weight: 400;
-}
-
-.ar-chapters span {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-align: right;
 }
 
 /* ── A question ──────────────────────────────────────────────────────── */
@@ -807,4 +776,105 @@
 
 .ar-card-photo .ar-card-shot {
   height: 236px;
+}
+
+/* ── The front door: what you'll do, what you leave with, why ────────── */
+
+.ar-intro .ar-fine {
+  margin-top: 16px;
+}
+
+.ar-how {
+  margin-top: 64px;
+}
+
+.ar-how h2 {
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #000000;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.ar-how ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-how ol li {
+  padding: 16px 0;
+  border-bottom: 2px solid #000000;
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.ar-how-n {
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.ar-how ol strong {
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.ar-how ol p {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.ar-how-time {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ar-leave {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 32px;
+  align-items: flex-start;
+}
+
+.ar-leave ul {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.ar-leave li + li {
+  margin-top: 16px;
+}
+
+/* The example card, a little smaller than the real one */
+.ar-card-frame.ar-card-sample {
+  width: 198px;
+  height: 352px;
+}
+
+.ar-card-sample .ar-card {
+  transform: scale(0.55);
+}
+
+.ar-how .ar-lede {
+  margin-top: 20px;
+}
+
+.ar-how .ar-go {
+  margin-top: 28px;
 }

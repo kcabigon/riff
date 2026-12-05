@@ -20,8 +20,8 @@ import {
   ACCENTS,
   AREAS,
   AWARDS,
-  CHAPTERS,
   DEFAULT_SCORE,
+  OUTLINE,
   STEPS,
   answered,
   awardsGiven,
@@ -58,6 +58,23 @@ interface Saved {
   // Events already counted from this browser, so each counts once
   counted: string[];
 }
+
+// A filled-in card, to show on the front door what the writer will make
+const SAMPLE: Saved = {
+  answers: {
+    "word-1": "Loud",
+    "word-2": "Tender",
+    "word-3": "Unfinished",
+    line: "The year I stopped waiting to feel ready.",
+    misogi: "Run my first marathon.",
+  },
+  scores: { health: 7, work: 8, money: 5, love: 9, friends: 6, fun: 4 },
+  at: "intro",
+  name: "Your name",
+  accent: 2,
+  photo: null,
+  counted: [],
+};
 
 const EMPTY: Saved = {
   answers: {},
@@ -186,7 +203,7 @@ function ReviewCard({
           <div className="ar-card-facts">
             {misogi && (
               <p>
-                <span>Misogi {year + 1}</span>
+                <span>The big one for {year + 1}</span>
                 {misogi}
               </p>
             )}
@@ -478,27 +495,71 @@ export default function AnnualReview({ year }: { year: number }) {
           in your own words.
         </h1>
         <p className="ar-lede">
-          Every app is handing you a recap it computed about you. This one you
-          write. Three words, ten awards, six scores and a handful of honest
-          questions. About twenty minutes, and you leave with a real review of
-          your year and a card to share.
+          Twenty minutes to look back on your year, in writing, and decide what
+          you want from the next one. You leave with a review that&rsquo;s yours
+          to keep and a card to share.
         </p>
-        <button type="button" className="ar-go" onClick={next}>
-          {started ? "Pick up where you left off" : "Start my review"}
-        </button>
-        <ol className="ar-chapters">
-          {CHAPTERS.map(({ chapter, after }) => (
-            <li key={chapter}>
-              <strong>{chapter}</strong>
-              {after && <span>after {after}</span>}
-            </li>
-          ))}
-        </ol>
+        <div>
+          <button type="button" className="ar-go" onClick={next}>
+            {started ? "Pick up where you left off" : "Start my review"}
+          </button>
+        </div>
         <p className="ar-fine">
-          Built on ideas these people have shared publicly. Riff isn&rsquo;t
-          affiliated with any of them. Your answers stay on this device until
-          you choose to keep them.
+          No account needed to start. Your answers stay on this device until you
+          choose to keep them.
         </p>
+
+        <section className="ar-how">
+          <h2>Here&rsquo;s what you&rsquo;ll do</h2>
+          <ol>
+            {OUTLINE.map(({ title, what, minutes }, n) => (
+              <li key={title}>
+                <span className="ar-how-n">{n + 1}</span>
+                <div>
+                  <strong>{title}</strong>
+                  <p>{what}</p>
+                </div>
+                <span className="ar-how-time">{minutes} min</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="ar-how">
+          <h2>What you leave with</h2>
+          <div className="ar-leave">
+            <div className="ar-card-frame ar-card-sample">
+              <ReviewCard
+                year={year}
+                saved={SAMPLE}
+                host={host}
+                photoUrl={null}
+              />
+            </div>
+            <ul>
+              <li>
+                <strong>Your review.</strong> Everything you wrote, put together
+                as one piece you can keep, polish and reread next December.
+              </li>
+              <li>
+                <strong>Your card.</strong> The year in three words, one line
+                and one shape, made to share. Nothing else you write goes on it.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section className="ar-how">
+          <h2>Why bother</h2>
+          <p className="ar-lede">
+            Most years blur. Writing one down is how you find out what actually
+            mattered, and it means next year&rsquo;s plans come from what
+            happened, not from what you wish had.
+          </p>
+          <button type="button" className="ar-go" onClick={next}>
+            {started ? "Pick up where you left off" : "Start my review"}
+          </button>
+        </section>
       </main>
     );
   }
@@ -587,8 +648,9 @@ export default function AnnualReview({ year }: { year: number }) {
               {imageReady ? "Save my card" : "Making your card…"}
             </button>
             <p className="ar-fine">
-              The card shows your photo, three words, one line, misogi and the
-              shape of your scores. Nothing else you wrote is on it.
+              The card shows your photo, three words, one line, your big thing
+              for next year and the shape of your scores. Nothing else you wrote
+              is on it.
             </p>
           </div>
         </section>
@@ -747,10 +809,7 @@ export default function AnnualReview({ year }: { year: number }) {
 
       {/* Keyed so each screen arrives fresh */}
       <div className="ar-question" key={step.id}>
-        <p className="ar-kicker">
-          {step.chapter}
-          {step.after && <span> · after {step.after}</span>}
-        </p>
+        <p className="ar-kicker">{step.chapter}</p>
         <h1>{step.question}</h1>
         <p className="ar-nudge">{step.nudge}</p>
 

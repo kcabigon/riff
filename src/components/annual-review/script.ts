@@ -3,8 +3,8 @@
 // four ways of answering (a few words, a ballot of one-liners, sliders, a
 // paragraph), so it never feels like a form filled in order.
 //
-// The questions borrow from people who have done this for years; each
-// chapter says whose idea it follows. Riff isn't affiliated with any of them.
+// The questions draw on well-known ways of reviewing a year. The product
+// doesn't name whose: a name only helps a reader who already knows it.
 
 // Riff's accents, one per chapter
 export const ACCENTS = {
@@ -45,8 +45,6 @@ export const DEFAULT_SCORE = 5;
 interface StepBase {
   id: string;
   chapter: string;
-  // Whose idea the chapter follows
-  after: string;
   accent: string;
   question: string;
   // A line under the question
@@ -76,7 +74,6 @@ export const STEPS: Step[] = [
     kind: "words",
     id: "words",
     chapter: "Three Words",
-    after: "",
     accent: ACCENTS.yellow,
     question: "Your year in three words.",
     nudge: "First ones that come to mind. Don't polish.",
@@ -85,8 +82,6 @@ export const STEPS: Step[] = [
     kind: "ballot",
     id: "awards",
     chapter: "The Awards",
-    after:
-      "My First Million's Milly Awards and Tim Ferriss's favorite question",
     accent: ACCENTS.green,
     question: "Hand out your awards.",
     nudge: "One line each. Skip any that don't spark. No wrong winners.",
@@ -95,7 +90,6 @@ export const STEPS: Step[] = [
     kind: "photo",
     id: "photo",
     chapter: "The Awards",
-    after: "",
     accent: ACCENTS.green,
     question: "Photo of the year.",
     nudge:
@@ -105,7 +99,6 @@ export const STEPS: Step[] = [
     kind: "scores",
     id: "scores",
     chapter: "The Scorecard",
-    after: "the wheel of life",
     accent: ACCENTS.cyan,
     question: "Score your year.",
     nudge: "Out of ten, gut feel. It draws the shape of your year.",
@@ -114,7 +107,6 @@ export const STEPS: Step[] = [
     kind: "text",
     id: "well",
     chapter: "The Honest Part",
-    after: "James Clear's three questions",
     accent: ACCENTS.purple,
     question: "What went well?",
     nudge: "Brag a little. This is the one place it's allowed.",
@@ -126,7 +118,6 @@ export const STEPS: Step[] = [
     kind: "text",
     id: "notwell",
     chapter: "The Honest Part",
-    after: "James Clear's three questions",
     accent: ACCENTS.purple,
     question: "What didn't?",
     nudge: "No spin. Just what happened.",
@@ -138,7 +129,6 @@ export const STEPS: Step[] = [
     kind: "text",
     id: "learned",
     chapter: "The Honest Part",
-    after: "James Clear's three questions",
     accent: ACCENTS.purple,
     question: "What did you learn?",
     nudge:
@@ -150,7 +140,6 @@ export const STEPS: Step[] = [
     kind: "text",
     id: "complaint",
     chapter: "The Same Old Complaint",
-    after: "Sam Parr's five-year journal and Shaan Puri's questions",
     accent: ACCENTS.pink,
     question: "What are you still complaining about?",
     nudge:
@@ -162,7 +151,6 @@ export const STEPS: Step[] = [
     kind: "text",
     id: "grateful",
     chapter: "Thank You",
-    after: "Tiago Forte's Annual Life Review",
     accent: ACCENTS.yellow,
     question: "Who do you owe a thank-you?",
     nudge: "Names first. Then what they did.",
@@ -173,20 +161,18 @@ export const STEPS: Step[] = [
     kind: "text",
     id: "misogi",
     chapter: "Next Year",
-    after: "Jesse Itzler's misogi",
     accent: ACCENTS.orange,
-    question: "What's your misogi?",
+    question: "One big thing for next year.",
     nudge:
       "One year-defining thing. Hard enough that you might fail, big enough that next December you'll say: that was the year I did that.",
     placeholder: "Run it, write it, build it, launch it.",
-    heading: "My misogi",
+    heading: "My one big thing for next year",
     short: true,
   },
   {
     kind: "text",
     id: "adventures",
     chapter: "Next Year",
-    after: "Jesse Itzler's Kevin's Rule",
     accent: ACCENTS.orange,
     question: "Six small adventures.",
     nudge:
@@ -198,7 +184,6 @@ export const STEPS: Step[] = [
     kind: "text",
     id: "line",
     chapter: "One Line",
-    after: "",
     accent: ACCENTS.green,
     question: "Your year in one sentence.",
     nudge: "This is the line on your card. Say it plainly.",
@@ -208,11 +193,35 @@ export const STEPS: Step[] = [
   },
 ];
 
-// The chapters and whose idea each follows, for the front door
-export const CHAPTERS = STEPS.filter(
-  (step, index, all) =>
-    all.findIndex((other) => other.chapter === step.chapter) === index
-).map(({ chapter, after }) => ({ chapter, after }));
+// What the writer is about to do, told on the front door before they start:
+// each part in plain words, and about how long it takes
+export const OUTLINE = [
+  {
+    title: "Sum it up",
+    what: "Three words for your year. First ones that come to mind.",
+    minutes: 1,
+  },
+  {
+    title: "Hand out awards",
+    what: "Person of the year, best day, best meal and seven more. One line each, skip any.",
+    minutes: 5,
+  },
+  {
+    title: "Score it",
+    what: "Rate six parts of your life out of ten and watch the shape of your year appear.",
+    minutes: 2,
+  },
+  {
+    title: "Get honest",
+    what: "What went well, what didn't, what you learned, and who you owe a thank-you.",
+    minutes: 8,
+  },
+  {
+    title: "Look ahead",
+    what: "The one big thing you'll do next year, and a few small adventures to plan.",
+    minutes: 3,
+  },
+] as const;
 
 export type Answers = Record<string, string>;
 export type Scores = Record<string, number>;
