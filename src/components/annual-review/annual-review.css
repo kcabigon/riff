@@ -132,8 +132,25 @@
   padding-top: 72px;
 }
 
-.ar-intro > div > .ar-go {
+/* The two ways in */
+.ar-start {
   margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.ar-go small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.ar-go-alt {
+  background: #ffffff;
+  color: #000000;
 }
 
 /* ── A question ──────────────────────────────────────────────────────── */
@@ -875,6 +892,237 @@
   margin-top: 20px;
 }
 
-.ar-how .ar-go {
-  margin-top: 28px;
+/* ── Between sittings ────────────────────────────────────────────────── */
+
+.ar-pause {
+  padding-top: 48px;
+}
+
+.ar-next {
+  margin-top: 32px;
+  padding: 24px;
+  border: 2px solid #000000;
+  background: #ffffff;
+  box-shadow: 8px 8px 0 0 #000000;
+}
+
+.ar-next strong {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.ar-next p:last-child {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+/* ── The same review in the app's standard look (?look=riff) ─────────────
+   White page, the design system's type scale, its buttons and inputs. The
+   chapter's colour is a band across the top and the button's shadow. */
+
+.ar.ar-riff {
+  background: #ffffff;
+  border-top: 8px solid var(--ar-accent);
+}
+
+.ar-riff h1 {
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.ar-riff.ar-intro h1 {
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+.ar-riff .ar-kicker {
+  color: #808080;
+  letter-spacing: 0.1em;
+}
+
+.ar-riff .ar-lede,
+.ar-riff .ar-nudge,
+.ar-riff .ar-keep p {
+  margin-top: 12px;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.ar-riff .ar-fine,
+.ar-riff .ar-hint {
+  color: #808080;
+  opacity: 1;
+  font-weight: 300;
+}
+
+/* The app's call-to-action button: white, green shadow, green on hover */
+.ar-riff .ar-go {
+  padding: 12px 48px;
+  background: #ffffff;
+  color: #000000;
+  font-weight: 300;
+  box-shadow: 8px 8px 0 0 #00ff66;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
+}
+
+.ar-riff .ar-go-alt {
+  box-shadow: 8px 8px 0 0 #01effc;
+}
+
+.ar-riff .ar-go:hover:not(:disabled) {
+  transform: none;
+  background: #00ff66;
+  box-shadow: 8px 8px 0 0 #000000;
+}
+
+.ar-riff .ar-go-alt:hover:not(:disabled) {
+  background: #01effc;
+}
+
+.ar-riff .ar-go:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 4px 4px 0 0 #000000;
+}
+
+.ar-riff .ar-go:disabled {
+  background: #e6e6e6;
+  color: #9c9c9c;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.ar-riff .ar-go small {
+  font-weight: 300;
+  color: #808080;
+  opacity: 1;
+}
+
+.ar-riff .ar-quiet {
+  border-bottom-width: 1px;
+  font-weight: 300;
+}
+
+/* The app's inputs: no shadow, green border on focus */
+.ar-riff textarea,
+.ar-riff .ar-field input,
+.ar-riff .ar-words input {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+  box-shadow: none;
+  transition: border-color 0.2s;
+}
+
+.ar-riff .ar-words input {
+  padding: 12px 16px;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.ar-riff textarea:focus,
+.ar-riff .ar-field input:focus,
+.ar-riff .ar-words input:focus {
+  outline: none;
+  border-color: #00ff66;
+}
+
+.ar-riff .ar-ballot input {
+  border-width: 0 0 1px;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+}
+
+.ar-riff .ar-ballot input:focus {
+  border-color: #00ff66;
+}
+
+.ar-riff .ar-ballot li + li {
+  border-top: 1px solid #e6e6e6;
+}
+
+.ar-riff .ar-ballot label,
+.ar-riff .ar-field span {
+  color: #808080;
+}
+
+.ar-riff .ar-meter {
+  background: #e6e6e6;
+}
+
+.ar-riff .ar-how h2 {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e6e6e6;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.ar-riff .ar-how ol li {
+  border-bottom: 1px solid #e6e6e6;
+}
+
+.ar-riff .ar-how-n {
+  font-size: 24px;
+}
+
+.ar-riff .ar-how ol strong {
+  font-size: 20px;
+}
+
+.ar-riff .ar-how ol p,
+.ar-riff .ar-leave ul {
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.ar-riff .ar-how-time {
+  color: #808080;
+}
+
+.ar-riff .ar-recap {
+  background: #ffffff;
+}
+
+.ar-riff .ar-scores output {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-weight: 700;
+}
+
+.ar-riff .ar-review h2,
+.ar-riff .ar-keep h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.ar-riff .ar-review h3 {
+  font-size: 20px;
+}
+
+.ar-riff .ar-top {
+  max-width: none;
+  margin: -24px -24px 48px;
+  width: calc(100% + 48px);
+  padding: 16px 24px;
+  border-bottom: 1px solid #e6e6e6;
+  display: flex;
+  justify-content: center;
+}
+
+.ar-riff.ar-intro,
+.ar-riff.ar-done {
+  padding-top: 24px;
 }

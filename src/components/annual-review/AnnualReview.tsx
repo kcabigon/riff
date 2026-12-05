@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -20,6 +21,7 @@ import {
   ACCENTS,
   AREAS,
   AWARDS,
+  DAYS,
   DEFAULT_SCORE,
   OUTLINE,
   STEPS,
@@ -57,6 +59,10 @@ interface Saved {
   photo: string | null;
   // Events already counted from this browser, so each counts once
   counted: string[];
+  // All in one sitting, or a little a day
+  pace: "one" | "days";
+  // Between sittings: the day's part is done and the next hasn't begun
+  paused: boolean;
 }
 
 // A filled-in card, to show on the front door what the writer will make
@@ -74,6 +80,8 @@ const SAMPLE: Saved = {
   accent: 2,
   photo: null,
   counted: [],
+  pace: "one",
+  paused: false,
 };
 
 const EMPTY: Saved = {
@@ -84,6 +92,8 @@ const EMPTY: Saved = {
   accent: 0,
   photo: null,
   counted: [],
+  pace: "one",
+  paused: false,
 };
 
 /** The shape of a year: the six scores as a hexagon, one corner each. */
@@ -250,6 +260,29 @@ export default function AnnualReview({ year }: { year: number }) {
     }
   }, [loaded, saved, storageKey]);
 
+  // ?look=riff shows the same review in the app's standard look (white page,
+  // standard type and buttons), to compare against the colour blocks
+  const [look, setLook] = useState("");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("look") === "riff") {
+      setLook(" ar-riff");
+    }
+  }, []);
+
+  // The app's own header for public pages, in the standard look only
+  const riffHeader = look && (
+    <header className="ar-top">
+      <Link href="/">
+        <Image
+          src="/images/riff_logo_black_shadow.svg"
+          alt="Riff"
+          width={44}
+          height={28}
+        />
+      </Link>
+    </header>
+  );
+
   const { answers, at, scores } = saved;
   const index = STEPS.findIndex((s) => s.id === at);
   const step = index >= 0 ? STEPS[index] : null;
@@ -276,8 +309,13 @@ export default function AnnualReview({ year }: { year: number }) {
   const goTo = useCallback((to: string) => {
     setSaved((prev) => ({ ...prev, at: to }));
   }, []);
+  const start = (pace: Saved["pace"]) => {
+    count("started");
+    setSaved((prev) => ({ ...prev, pace, paused: false, at: STEPS[0].id }));
+  };
   const next = () => {
     if (at === INTRO) {
+      // Picking up again, at the pace already chosen
       count("started");
       goTo(STEPS[0].id);
       return;
@@ -293,7 +331,10 @@ export default function AnnualReview({ year }: { year: number }) {
       count("finished");
       goTo(DONE);
     } else if (index >= 0) {
-      goTo(STEPS[index + 1].id);
+      const upcoming = STEPS[index + 1];
+      // Spread out, the end of a day's part is a place to stop
+      const stop = saved.pace === "days" && upcoming.day !== STEPS[index].day;
+      setSaved((prev) => ({ ...prev, at: upcoming.id, paused: stop }));
     }
   };
   const back = () => {
@@ -483,11 +524,35 @@ export default function AnnualReview({ year }: { year: number }) {
 
   // ── Intro ──────────────────────────────────────────────────────────────
   if (at === INTRO) {
+    // Two ways in: all at once, or a little a day
+    const startButtons = started ? (
+      <div className="ar-start">
+        <button type="button" className="ar-go" onClick={next}>
+          Pick up where you left off
+        </button>
+      </div>
+    ) : (
+      <div className="ar-start">
+        <button type="button" className="ar-go" onClick={() => start("one")}>
+          Do it in one sitting
+          <small>About 20 minutes</small>
+        </button>
+        <button
+          type="button"
+          className="ar-go ar-go-alt"
+          onClick={() => start("days")}
+        >
+          Spread it over {DAYS.length} days
+          <small>About 5 minutes a day</small>
+        </button>
+      </div>
+    );
     return (
       <main
-        className="ar ar-intro"
+        className={`ar ar-intro${look}`}
         style={{ "--ar-accent": ACCENTS.green } as CSSProperties}
       >
+        {riffHeader}
         <p className="ar-kicker">Riff · Annual Review</p>
         <h1>
           Your {year},
@@ -499,11 +564,7 @@ export default function AnnualReview({ year }: { year: number }) {
           you want from the next one. You leave with a review that&rsquo;s yours
           to keep and a card to share.
         </p>
-        <div>
-          <button type="button" className="ar-go" onClick={next}>
-            {started ? "Pick up where you left off" : "Start my review"}
-          </button>
-        </div>
+        {startButtons}
         <p className="ar-fine">
           No account needed to start. Your answers stay on this device until you
           choose to keep them.
@@ -556,9 +617,7 @@ export default function AnnualReview({ year }: { year: number }) {
             mattered, and it means next year&rsquo;s plans come from what
             happened, not from what you wish had.
           </p>
-          <button type="button" className="ar-go" onClick={next}>
-            {started ? "Pick up where you left off" : "Start my review"}
-          </button>
+          {startButtons}
         </section>
       </main>
     );
@@ -597,9 +656,10 @@ export default function AnnualReview({ year }: { year: number }) {
   if (at === DONE) {
     return (
       <main
-        className="ar ar-done"
+        className={`ar ar-done${look}`}
         style={{ "--ar-accent": "#FFFFFF" } as CSSProperties}
       >
+        {riffHeader}
         <p className="ar-kicker">Riff · Annual Review</p>
         <h1>That&rsquo;s your {year}.</h1>
         <p className="ar-lede">
@@ -766,6 +826,57 @@ export default function AnnualReview({ year }: { year: number }) {
 
   // ── A step ─────────────────────────────────────────────────────────────
   if (!step) return null;
+
+  // Between sittings: today's part is done. The same screen greets the
+  // writer when they come back.
+  if (saved.paused && saved.pace === "days") {
+    const day = DAYS[step.day - 1];
+    return (
+      <main
+        className={`ar ar-step${look}`}
+        style={{ "--ar-accent": step.accent } as CSSProperties}
+      >
+        <div className="ar-question ar-pause">
+          <p className="ar-kicker">
+            Day {step.day - 1} of {DAYS.length} done
+          </p>
+          <h1>That&rsquo;s it for today.</h1>
+          <p className="ar-lede">
+            Your answers are saved on this device. Come back to this page
+            tomorrow and you&rsquo;ll be right here.
+          </p>
+          <div className="ar-next">
+            <p className="ar-kicker">
+              Day {step.day} · about {day.minutes} minutes
+            </p>
+            <strong>{day.title}</strong>
+            <p>{day.what}</p>
+          </div>
+          <div className="ar-row">
+            <button
+              type="button"
+              className="ar-go"
+              onClick={() => setSaved((prev) => ({ ...prev, paused: false }))}
+            >
+              Start day {step.day}
+            </button>
+            <button
+              type="button"
+              className="ar-quiet"
+              onClick={() =>
+                setSaved((prev) => ({ ...prev, pace: "one", paused: false }))
+              }
+            >
+              Finish it all now
+            </button>
+          </div>
+          <p className="ar-fine">
+            Riff can&rsquo;t remind you yet, so set yourself a reminder.
+          </p>
+        </div>
+      </main>
+    );
+  }
   const isLast = index === STEPS.length - 1;
   // Whether this screen has anything on it yet (Next, or Skip)
   const hasAnswer =
@@ -787,7 +898,7 @@ export default function AnnualReview({ year }: { year: number }) {
 
   return (
     <main
-      className="ar ar-step"
+      className={`ar ar-step${look}`}
       style={{ "--ar-accent": step.accent } as CSSProperties}
     >
       <header className="ar-bar">
@@ -800,6 +911,7 @@ export default function AnnualReview({ year }: { year: number }) {
           ←
         </button>
         <span className="ar-where">
+          {saved.pace === "days" && `Day ${step.day} of ${DAYS.length} · `}
           {index + 1} / {STEPS.length}
         </span>
         <span className="ar-meter" aria-hidden="true">

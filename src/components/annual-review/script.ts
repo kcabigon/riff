@@ -44,6 +44,8 @@ export const DEFAULT_SCORE = 5;
 
 interface StepBase {
   id: string;
+  // Which sitting it belongs to, for a writer spreading the review out
+  day: number;
   chapter: string;
   accent: string;
   question: string;
@@ -73,6 +75,7 @@ export const STEPS: Step[] = [
   {
     kind: "words",
     id: "words",
+    day: 1,
     chapter: "Three Words",
     accent: ACCENTS.yellow,
     question: "Your year in three words.",
@@ -81,6 +84,7 @@ export const STEPS: Step[] = [
   {
     kind: "ballot",
     id: "awards",
+    day: 1,
     chapter: "The Awards",
     accent: ACCENTS.green,
     question: "Hand out your awards.",
@@ -89,6 +93,7 @@ export const STEPS: Step[] = [
   {
     kind: "photo",
     id: "photo",
+    day: 1,
     chapter: "The Awards",
     accent: ACCENTS.green,
     question: "Photo of the year.",
@@ -98,6 +103,7 @@ export const STEPS: Step[] = [
   {
     kind: "scores",
     id: "scores",
+    day: 2,
     chapter: "The Scorecard",
     accent: ACCENTS.cyan,
     question: "Score your year.",
@@ -106,6 +112,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "well",
+    day: 2,
     chapter: "The Honest Part",
     accent: ACCENTS.purple,
     question: "What went well?",
@@ -117,6 +124,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "notwell",
+    day: 2,
     chapter: "The Honest Part",
     accent: ACCENTS.purple,
     question: "What didn't?",
@@ -128,6 +136,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "learned",
+    day: 3,
     chapter: "The Honest Part",
     accent: ACCENTS.purple,
     question: "What did you learn?",
@@ -139,6 +148,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "complaint",
+    day: 3,
     chapter: "The Same Old Complaint",
     accent: ACCENTS.pink,
     question: "What are you still complaining about?",
@@ -150,6 +160,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "grateful",
+    day: 3,
     chapter: "Thank You",
     accent: ACCENTS.yellow,
     question: "Who do you owe a thank-you?",
@@ -160,6 +171,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "misogi",
+    day: 4,
     chapter: "Next Year",
     accent: ACCENTS.orange,
     question: "One big thing for next year.",
@@ -172,6 +184,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "adventures",
+    day: 4,
     chapter: "Next Year",
     accent: ACCENTS.orange,
     question: "Six small adventures.",
@@ -183,6 +196,7 @@ export const STEPS: Step[] = [
   {
     kind: "text",
     id: "line",
+    day: 4,
     chapter: "One Line",
     accent: ACCENTS.green,
     question: "Your year in one sentence.",
@@ -220,6 +234,30 @@ export const OUTLINE = [
     title: "Look ahead",
     what: "The one big thing you'll do next year, and a few small adventures to plan.",
     minutes: 3,
+  },
+] as const;
+
+// The same review a little at a time: four short sittings
+export const DAYS = [
+  {
+    title: "Sum it up",
+    what: "Three words, your awards and your photo of the year.",
+    minutes: 6,
+  },
+  {
+    title: "Score it",
+    what: "Six scores, then what went well and what didn't.",
+    minutes: 6,
+  },
+  {
+    title: "Get honest",
+    what: "What you learned, your same old complaint, and who you owe a thank-you.",
+    minutes: 5,
+  },
+  {
+    title: "Look ahead",
+    what: "One big thing for next year, a few small adventures, and your year in a sentence.",
+    minutes: 4,
   },
 ] as const;
 
