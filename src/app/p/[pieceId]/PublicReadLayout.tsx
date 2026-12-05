@@ -5,6 +5,7 @@ import { getSharedExtensions } from "@/components/editor/extensions/sharedExtens
 import "@/app/write/[pieceId]/editor.css";
 import Image from "next/image";
 import Link from "next/link";
+import { isReviewTitle } from "@/components/annual-review/tracking";
 import { formatSubmittedDate } from "@/lib/timeAgo";
 
 interface PublicReadLayoutProps {
@@ -177,6 +178,61 @@ export default function PublicReadLayout({ piece }: PublicReadLayoutProps) {
 
         {/* Body */}
         <ReadOnlyContent content={piece.currentContent} />
+
+        {/* A shared annual review invites its reader to write their own */}
+        {isReviewTitle(piece.title) && (
+          <div
+            style={{
+              marginTop: "64px",
+              padding: "32px",
+              border: "2px solid #000000",
+              boxShadow: "8px 8px 0 0 #00FF66",
+              background: "#FFFFFF",
+            }}
+          >
+            <p
+              style={{
+                fontFamily: "var(--font-dm-serif-text)",
+                fontSize: "28px",
+                lineHeight: 1.1,
+                color: "#000000",
+                margin: "0 0 12px 0",
+              }}
+            >
+              Write your own annual review.
+            </p>
+            <p
+              style={{
+                fontFamily: "var(--font-dm-sans)",
+                fontSize: "16px",
+                fontWeight: 300,
+                color: "#000000",
+                margin: "0 0 24px 0",
+                lineHeight: 1.5,
+              }}
+            >
+              Bring a few photos, answer eleven questions, and leave with your
+              year in your own words. About forty minutes, no account needed to
+              start.
+            </p>
+            <Link
+              href="/annual-review?from=share"
+              style={{
+                display: "inline-block",
+                padding: "16px 28px",
+                border: "2px solid #000000",
+                background: "#000000",
+                color: "#FFFFFF",
+                fontFamily: "var(--font-dm-sans)",
+                fontSize: "16px",
+                fontWeight: 700,
+                textDecoration: "none",
+              }}
+            >
+              Start my review
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );
