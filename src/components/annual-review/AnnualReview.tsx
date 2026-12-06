@@ -535,7 +535,7 @@ export default function AnnualReview({ year }: { year: number }) {
       <div className="ar-start">
         <button type="button" className="ar-go" onClick={() => start("one")}>
           Do it in one sitting
-          <small>About 20 minutes</small>
+          <small>Start to finish, today</small>
         </button>
         <button
           type="button"
@@ -543,7 +543,7 @@ export default function AnnualReview({ year }: { year: number }) {
           onClick={() => start("days")}
         >
           Spread it over {DAYS.length} days
-          <small>About 5 minutes a day</small>
+          <small>One part a day</small>
         </button>
       </div>
     );
@@ -560,9 +560,9 @@ export default function AnnualReview({ year }: { year: number }) {
           in your own words.
         </h1>
         <p className="ar-lede">
-          Twenty minutes to look back on your year, in writing, and decide what
-          you want from the next one. You leave with a review that&rsquo;s yours
-          to keep and a card to share.
+          Look back on your year, in writing, and decide what you want from the
+          next one. Take as long as you like: it saves as you go. You leave with
+          a review that&rsquo;s yours to keep and a card to share.
         </p>
         {startButtons}
         <p className="ar-fine">
@@ -573,14 +573,13 @@ export default function AnnualReview({ year }: { year: number }) {
         <section className="ar-how">
           <h2>Here&rsquo;s what you&rsquo;ll do</h2>
           <ol>
-            {OUTLINE.map(({ title, what, minutes }, n) => (
+            {OUTLINE.map(({ title, what }, n) => (
               <li key={title}>
                 <span className="ar-how-n">{n + 1}</span>
                 <div>
                   <strong>{title}</strong>
                   <p>{what}</p>
                 </div>
-                <span className="ar-how-time">{minutes} min</span>
               </li>
             ))}
           </ol>
@@ -846,9 +845,7 @@ export default function AnnualReview({ year }: { year: number }) {
             tomorrow and you&rsquo;ll be right here.
           </p>
           <div className="ar-next">
-            <p className="ar-kicker">
-              Day {step.day} · about {day.minutes} minutes
-            </p>
+            <p className="ar-kicker">Day {step.day}</p>
             <strong>{day.title}</strong>
             <p>{day.what}</p>
           </div>

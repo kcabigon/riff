@@ -208,32 +208,27 @@ export const STEPS: Step[] = [
 ];
 
 // What the writer is about to do, told on the front door before they start:
-// each part in plain words, and about how long it takes
+// each part in plain words. No times: a review takes as long as it takes.
 export const OUTLINE = [
   {
     title: "Sum it up",
     what: "Three words for your year. First ones that come to mind.",
-    minutes: 1,
   },
   {
     title: "Hand out awards",
     what: "Person of the year, best day, best meal and seven more. One line each, skip any.",
-    minutes: 5,
   },
   {
     title: "Score it",
     what: "Rate six parts of your life out of ten and watch the shape of your year appear.",
-    minutes: 2,
   },
   {
     title: "Get honest",
     what: "What went well, what didn't, what you learned, and who you owe a thank-you.",
-    minutes: 8,
   },
   {
     title: "Look ahead",
     what: "The one big thing you'll do next year, and a few small adventures to plan.",
-    minutes: 3,
   },
 ] as const;
 
@@ -242,22 +237,18 @@ export const DAYS = [
   {
     title: "Sum it up",
     what: "Three words, your awards and your photo of the year.",
-    minutes: 6,
   },
   {
     title: "Score it",
     what: "Six scores, then what went well and what didn't.",
-    minutes: 6,
   },
   {
     title: "Get honest",
     what: "What you learned, your same old complaint, and who you owe a thank-you.",
-    minutes: 5,
   },
   {
     title: "Look ahead",
     what: "One big thing for next year, a few small adventures, and your year in a sentence.",
-    minutes: 4,
   },
 ] as const;
 

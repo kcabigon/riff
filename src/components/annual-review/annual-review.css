@@ -825,7 +825,7 @@
   padding: 16px 0;
   border-bottom: 2px solid #000000;
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 32px 1fr;
   align-items: baseline;
   gap: 12px;
 }
@@ -846,14 +846,6 @@
   margin: 4px 0 0;
   font-size: 15px;
   line-height: 1.45;
-}
-
-.ar-how-time {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .ar-leave {
@@ -1087,10 +1079,6 @@
   font-size: 16px;
   font-weight: 300;
   line-height: 1.6;
-}
-
-.ar-riff .ar-how-time {
-  color: #808080;
 }
 
 .ar-riff .ar-recap {
