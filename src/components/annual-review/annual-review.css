@@ -1114,3 +1114,67 @@
 .ar-riff.ar-done {
   padding-top: 24px;
 }
+
+/* ── Several short answers on one screen ─────────────────────────────── */
+
+.ar .ar-ballot textarea {
+  margin-top: 0;
+  padding: 4px 0;
+  border-width: 0 0 2px;
+  border-color: #e6e6e6;
+  box-shadow: none;
+  font-size: 18px;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+  min-height: 2.8em;
+}
+
+.ar .ar-ballot textarea:focus {
+  outline: none;
+  border-color: #000000;
+}
+
+.ar-riff .ar-ballot textarea {
+  border-width: 0 0 1px;
+  font-size: 16px;
+}
+
+.ar-riff .ar-ballot textarea:focus {
+  border-color: #00ff66;
+}
+
+/* A line of why under each score */
+.ar-scores .ar-why {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: -4px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.3);
+  border-radius: 0;
+  background: none;
+  color: #000000;
+  font-family: var(--font-playfair), serif;
+  font-size: 16px;
+}
+
+.ar-scores .ar-why::placeholder {
+  color: rgba(0, 0, 0, 0.5);
+}
+
+.ar-scores .ar-why:focus {
+  outline: none;
+  border-bottom-color: #000000;
+}
+
+.ar-riff .ar-scores .ar-why {
+  border-bottom: 1px solid #e6e6e6;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-weight: 300;
+}
+
+.ar-riff .ar-scores .ar-why:focus {
+  border-bottom-color: #00ff66;
+}

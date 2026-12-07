@@ -20,17 +20,16 @@ import { uploadImage } from "@/lib/upload-image";
 import {
   ACCENTS,
   AREAS,
-  AWARDS,
-  DAYS,
   DEFAULT_SCORE,
-  OUTLINE,
-  STEPS,
+  PARTS,
   answered,
-  awardsGiven,
+  given,
+  questionCount,
   reviewHtml,
-  threeWords,
+  stepsFor,
   wordCount,
   type Answers,
+  type Depth,
   type Scores,
 } from "./script";
 import { addPhoto, clearPhotos, loadPhoto } from "./photos";
@@ -59,20 +58,17 @@ interface Saved {
   photo: string | null;
   // Events already counted from this browser, so each counts once
   counted: string[];
-  // All in one sitting, or a little a day
-  pace: "one" | "days";
-  // Between sittings: the day's part is done and the next hasn't begun
+  // The essentials, or every question
+  depth: Depth;
+  // Between parts: one is done and the next hasn't begun. A place to stop.
   paused: boolean;
 }
 
 // A filled-in card, to show on the front door what the writer will make
 const SAMPLE: Saved = {
   answers: {
-    "word-1": "Loud",
-    "word-2": "Tender",
-    "word-3": "Unfinished",
-    line: "The year I stopped waiting to feel ready.",
-    misogi: "Run my first marathon.",
+    title: "The year I stopped waiting to feel ready.",
+    big: "Run my first marathon.",
   },
   scores: { health: 7, work: 8, money: 5, love: 9, friends: 6, fun: 4 },
   at: "intro",
@@ -80,7 +76,7 @@ const SAMPLE: Saved = {
   accent: 2,
   photo: null,
   counted: [],
-  pace: "one",
+  depth: "core",
   paused: false,
 };
 
@@ -92,7 +88,7 @@ const EMPTY: Saved = {
   accent: 0,
   photo: null,
   counted: [],
-  pace: "one",
+  depth: "core",
   paused: false,
 };
 
@@ -157,7 +153,7 @@ function YearShape({
   );
 }
 
-/** The card people share: the year, their words, their shape, the way in. */
+/** The card people share: the year, its title, its shape, the way in. */
 function ReviewCard({
   year,
   saved,
@@ -169,9 +165,8 @@ function ReviewCard({
   host: string;
   photoUrl: string | null;
 }) {
-  const line = (saved.answers.line ?? "").trim();
-  const misogi = (saved.answers.misogi ?? "").trim();
-  const words = threeWords(saved.answers);
+  const line = (saved.answers.title ?? "").trim();
+  const big = (saved.answers.big ?? "").trim();
   // A long line is set smaller so it always fits (less room under a photo)
   const lineSize = photoUrl
     ? line.length > 90
@@ -203,18 +198,15 @@ function ReviewCard({
       <div className="ar-card-body">
         <p className="ar-card-kicker">My annual review</p>
         <p className="ar-card-year">{year}</p>
-        {words.length > 0 && (
-          <p className="ar-card-words">{words.join(" · ")}</p>
-        )}
         <p className="ar-card-line" style={{ fontSize: lineSize }}>
           {line || "The year I…"}
         </p>
         <div className="ar-card-low">
           <div className="ar-card-facts">
-            {misogi && (
+            {big && (
               <p>
                 <span>The big one for {year + 1}</span>
-                {misogi}
+                {big}
               </p>
             )}
           </div>
@@ -284,8 +276,9 @@ export default function AnnualReview({ year }: { year: number }) {
   );
 
   const { answers, at, scores } = saved;
-  const index = STEPS.findIndex((s) => s.id === at);
-  const step = index >= 0 ? STEPS[index] : null;
+  const steps = stepsFor(saved.depth);
+  const index = steps.findIndex((s) => s.id === at);
+  const step = index >= 0 ? steps[index] : null;
 
   // Counts an event once per browser (see tracking.ts)
   const countedRef = useRef<string[]>([]);
@@ -309,15 +302,20 @@ export default function AnnualReview({ year }: { year: number }) {
   const goTo = useCallback((to: string) => {
     setSaved((prev) => ({ ...prev, at: to }));
   }, []);
-  const start = (pace: Saved["pace"]) => {
+  const start = (depth: Depth) => {
     count("started");
-    setSaved((prev) => ({ ...prev, pace, paused: false, at: STEPS[0].id }));
+    setSaved((prev) => ({
+      ...prev,
+      depth,
+      paused: false,
+      at: stepsFor(depth)[0].id,
+    }));
   };
   const next = () => {
     if (at === INTRO) {
-      // Picking up again, at the pace already chosen
+      // Picking up again, at the depth already chosen
       count("started");
-      goTo(STEPS[0].id);
+      goTo(steps[0].id);
       return;
     }
     // Leaving the scorecard keeps the scores as they stand, moved or not
@@ -327,20 +325,41 @@ export default function AnnualReview({ year }: { year: number }) {
         scores: Object.fromEntries(AREAS.map((a) => [a.id, DEFAULT_SCORE])),
       }));
     }
-    if (index === STEPS.length - 1) {
+    if (index === steps.length - 1) {
       count("finished");
       goTo(DONE);
     } else if (index >= 0) {
-      const upcoming = STEPS[index + 1];
-      // Spread out, the end of a day's part is a place to stop
-      const stop = saved.pace === "days" && upcoming.day !== STEPS[index].day;
+      const upcoming = steps[index + 1];
+      // The end of a part is a place to stop
+      const stop = upcoming.part !== steps[index].part;
       setSaved((prev) => ({ ...prev, at: upcoming.id, paused: stop }));
     }
   };
   const back = () => {
-    if (at === DONE) goTo(STEPS[STEPS.length - 1].id);
-    else if (index > 0) goTo(STEPS[index - 1].id);
+    if (at === DONE) goTo(steps[steps.length - 1].id);
+    else if (index > 0) goTo(steps[index - 1].id);
     else goTo(INTRO);
+  };
+  // After the essentials: the rest of the questions, from the first screen
+  // that still has one unanswered
+  const goDeeper = () => {
+    const all = stepsFor("full");
+    const first =
+      all.find((s) =>
+        s.kind === "group"
+          ? given(saved.answers, s.items).length < s.items.length
+          : s.kind === "text"
+            ? !answered(saved.answers, s.id)
+            : s.kind === "scores"
+              ? !saved.scores
+              : false
+      ) ?? all[0];
+    setSaved((prev) => ({
+      ...prev,
+      depth: "full",
+      paused: false,
+      at: first.id,
+    }));
   };
   // A step from an older version of the script
   useEffect(() => {
@@ -419,8 +438,6 @@ export default function AnnualReview({ year }: { year: number }) {
     setSaved((prev) => ({ ...prev, photo: null }));
   };
 
-  const words = threeWords(answers);
-  const awards = awardsGiven(answers);
   const started = Object.keys(answers).length > 0 || !!saved.photo;
 
   // ── The card image, ready before the tap (phones only open the share
@@ -524,7 +541,7 @@ export default function AnnualReview({ year }: { year: number }) {
 
   // ── Intro ──────────────────────────────────────────────────────────────
   if (at === INTRO) {
-    // Two ways in: all at once, or a little a day
+    // Two ways in: the essentials, or every question
     const startButtons = started ? (
       <div className="ar-start">
         <button type="button" className="ar-go" onClick={next}>
@@ -533,17 +550,17 @@ export default function AnnualReview({ year }: { year: number }) {
       </div>
     ) : (
       <div className="ar-start">
-        <button type="button" className="ar-go" onClick={() => start("one")}>
-          Do it in one sitting
-          <small>Start to finish, today</small>
+        <button type="button" className="ar-go" onClick={() => start("core")}>
+          Start with the essentials
+          <small>{questionCount("core")} questions</small>
         </button>
         <button
           type="button"
           className="ar-go ar-go-alt"
-          onClick={() => start("days")}
+          onClick={() => start("full")}
         >
-          Spread it over {DAYS.length} days
-          <small>One part a day</small>
+          Do the full review
+          <small>{questionCount("full")} questions</small>
         </button>
       </div>
     );
@@ -560,9 +577,9 @@ export default function AnnualReview({ year }: { year: number }) {
           in your own words.
         </h1>
         <p className="ar-lede">
-          Look back on your year, in writing, and decide what you want from the
-          next one. Take as long as you like: it saves as you go. You leave with
-          a review that&rsquo;s yours to keep and a card to share.
+          Remember the year you just had, work out what it meant, and decide
+          what you want from the next one. Take as long as you like, and stop
+          whenever: it saves as you go.
         </p>
         {startButtons}
         <p className="ar-fine">
@@ -573,7 +590,7 @@ export default function AnnualReview({ year }: { year: number }) {
         <section className="ar-how">
           <h2>Here&rsquo;s what you&rsquo;ll do</h2>
           <ol>
-            {OUTLINE.map(({ title, what }, n) => (
+            {PARTS.map(({ title, what }, n) => (
               <li key={title}>
                 <span className="ar-how-n">{n + 1}</span>
                 <div>
@@ -599,11 +616,14 @@ export default function AnnualReview({ year }: { year: number }) {
             <ul>
               <li>
                 <strong>Your review.</strong> Everything you wrote, put together
-                as one piece you can keep, polish and reread next December.
+                as one piece that&rsquo;s private until you decide otherwise.
+                Keep it, polish it, share the parts you want, and reread it next
+                December.
               </li>
               <li>
-                <strong>Your card.</strong> The year in three words, one line
-                and one shape, made to share. Nothing else you write goes on it.
+                <strong>Your card.</strong> The year&rsquo;s title, your one big
+                thing and the shape of your scores, made to share. Nothing else
+                you write goes on it.
               </li>
             </ul>
           </div>
@@ -622,34 +642,33 @@ export default function AnnualReview({ year }: { year: number }) {
     );
   }
 
-  // What's been said so far, to read back or to write from
-  const yearSoFar = (
-    <>
-      {words.length > 0 && (
-        <p className="ar-recap-words">{words.join(" · ")}</p>
-      )}
-      {awards.length > 0 && (
-        <ul className="ar-recap-awards">
-          {awards.map(({ id, label, winner }) => (
-            <li key={id}>
-              <span>{label}</span>
-              {winner}
-            </li>
-          ))}
-        </ul>
-      )}
-      {scores && (
-        <ul className="ar-recap-scores">
-          {AREAS.map((area) => (
-            <li key={area.id}>
-              <span>{area.label}</span>
-              {scores[area.id] ?? DEFAULT_SCORE}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+  // What was remembered in part one, to write from in part two
+  const remembered = stepsFor("full").flatMap((s) =>
+    s.kind === "group" && s.part === 0 ? given(answers, s.items) : []
   );
+  const recap = remembered.length > 0 && (
+    <ul className="ar-recap-awards">
+      {remembered.map((item) => (
+        <li key={item.id}>
+          <span>{item.label}</span>
+          {answers[item.id].trim()}
+        </li>
+      ))}
+    </ul>
+  );
+  const answeredCount = stepsFor("full").reduce(
+    (sum, s) =>
+      sum +
+      (s.kind === "group"
+        ? given(answers, s.items).length
+        : s.kind === "text" && answered(answers, s.id)
+          ? 1
+          : s.kind === "scores" && scores
+            ? 1
+            : 0),
+    0
+  );
+  const more = questionCount("full") - answeredCount;
 
   // ── Done ───────────────────────────────────────────────────────────────
   if (at === DONE) {
@@ -662,9 +681,9 @@ export default function AnnualReview({ year }: { year: number }) {
         <p className="ar-kicker">Riff · Annual Review</p>
         <h1>That&rsquo;s your {year}.</h1>
         <p className="ar-lede">
-          {awards.length} {awards.length === 1 ? "award" : "awards"} and{" "}
-          {wordCount(answers).toLocaleString("en-US")} words. You wrote that.
-          Here&rsquo;s your card, and the whole review underneath.
+          {answeredCount} {answeredCount === 1 ? "question" : "questions"}{" "}
+          answered, {wordCount(answers).toLocaleString("en-US")} words. You
+          wrote that. Here&rsquo;s your card, and the whole review underneath.
         </p>
 
         <section className="ar-share">
@@ -707,7 +726,7 @@ export default function AnnualReview({ year }: { year: number }) {
               {imageReady ? "Save my card" : "Making your card…"}
             </button>
             <p className="ar-fine">
-              The card shows your photo, three words, one line, your big thing
+              The card shows your photo, the year&rsquo;s title, your big thing
               for next year and the shape of your scores. Nothing else you wrote
               is on it.
             </p>
@@ -716,39 +735,51 @@ export default function AnnualReview({ year }: { year: number }) {
 
         <section className="ar-review">
           <h2>My {year} Annual Review</h2>
-          {answered(answers, "line") && (
-            <blockquote>{answers.line.trim()}</blockquote>
+          {answered(answers, "title") && (
+            <blockquote>{answers.title.trim()}</blockquote>
           )}
           {photoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img className="ar-review-shot" src={photoUrl} alt="" />
           )}
-          {words.length > 0 && (
-            <p>
-              <strong>In three words:</strong> {words.join(", ")}.
-            </p>
-          )}
-          {awards.length > 0 && (
-            <>
-              <h3>The awards</h3>
-              <ul className="ar-recap-awards">
-                {awards.map(({ id, label, winner }) => (
-                  <li key={id}>
-                    <span>{label}</span>
-                    {winner}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {scores && (
-            <>
-              <h3>The scorecard</h3>
-              <YearShape scores={scores} size={280} labels />
-            </>
-          )}
-          {STEPS.map((s) =>
-            s.kind === "text" && s.heading && answered(answers, s.id) ? (
+          {stepsFor("full").map((s) => {
+            if (s.kind === "group") {
+              const items = given(answers, s.items);
+              return items.length ? (
+                <div key={s.id}>
+                  <h3>{s.heading}</h3>
+                  <ul className="ar-recap-awards">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <span>{item.label}</span>
+                        {answers[item.id].trim()}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null;
+            }
+            if (s.kind === "scores") {
+              return scores ? (
+                <div key={s.id}>
+                  <h3>{s.heading}</h3>
+                  <YearShape scores={scores} size={280} labels />
+                  <ul className="ar-recap-awards">
+                    {AREAS.filter((a) => answered(answers, `why-${a.id}`)).map(
+                      (a) => (
+                        <li key={a.id}>
+                          <span>
+                            {a.label} · {scores[a.id] ?? DEFAULT_SCORE}
+                          </span>
+                          {answers[`why-${a.id}`].trim()}
+                        </li>
+                      )
+                    )}
+                  </ul>
+                </div>
+              ) : null;
+            }
+            return s.kind === "text" && s.heading && answered(answers, s.id) ? (
               <div key={s.id}>
                 <h3>{s.heading}</h3>
                 {answers[s.id]
@@ -758,9 +789,24 @@ export default function AnnualReview({ year }: { year: number }) {
                     <p key={part}>{part.trim()}</p>
                   ))}
               </div>
-            ) : null
-          )}
+            ) : null;
+          })}
         </section>
+
+        {more > 0 && (
+          <section className="ar-keep">
+            <h2>Go deeper.</h2>
+            <p>
+              There {more === 1 ? "is" : "are"} {more} more{" "}
+              {more === 1 ? "question" : "questions"} if you want the full
+              review: more to remember, more to make sense of. Everything
+              you&rsquo;ve written stays.
+            </p>
+            <button type="button" className="ar-go" onClick={goDeeper}>
+              Keep going
+            </button>
+          </section>
+        )}
 
         <section className="ar-keep">
           <h2>Keep it.</h2>
@@ -826,10 +872,10 @@ export default function AnnualReview({ year }: { year: number }) {
   // ── A step ─────────────────────────────────────────────────────────────
   if (!step) return null;
 
-  // Between sittings: today's part is done. The same screen greets the
+  // Between parts: one is done. A place to stop; the same screen greets the
   // writer when they come back.
-  if (saved.paused && saved.pace === "days") {
-    const day = DAYS[step.day - 1];
+  if (saved.paused) {
+    const part = PARTS[step.part];
     return (
       <main
         className={`ar ar-step${look}`}
@@ -837,17 +883,20 @@ export default function AnnualReview({ year }: { year: number }) {
       >
         <div className="ar-question ar-pause">
           <p className="ar-kicker">
-            Day {step.day - 1} of {DAYS.length} done
+            Part {step.part} of {PARTS.length} done ·{" "}
+            {PARTS[step.part - 1]?.title}
           </p>
-          <h1>That&rsquo;s it for today.</h1>
+          <h1>Good place to stop.</h1>
           <p className="ar-lede">
-            Your answers are saved on this device. Come back to this page
-            tomorrow and you&rsquo;ll be right here.
+            Or keep going. Your answers are saved on this device, so come back
+            to this page any time and you&rsquo;ll be right here.
           </p>
           <div className="ar-next">
-            <p className="ar-kicker">Day {step.day}</p>
-            <strong>{day.title}</strong>
-            <p>{day.what}</p>
+            <p className="ar-kicker">
+              Next · part {step.part + 1} of {PARTS.length}
+            </p>
+            <strong>{part.title}</strong>
+            <p>{part.what}</p>
           </div>
           <div className="ar-row">
             <button
@@ -855,37 +904,23 @@ export default function AnnualReview({ year }: { year: number }) {
               className="ar-go"
               onClick={() => setSaved((prev) => ({ ...prev, paused: false }))}
             >
-              Start day {step.day}
-            </button>
-            <button
-              type="button"
-              className="ar-quiet"
-              onClick={() =>
-                setSaved((prev) => ({ ...prev, pace: "one", paused: false }))
-              }
-            >
-              Finish it all now
+              Keep going
             </button>
           </div>
-          <p className="ar-fine">
-            Riff can&rsquo;t remind you yet, so set yourself a reminder.
-          </p>
         </div>
       </main>
     );
   }
-  const isLast = index === STEPS.length - 1;
+  const isLast = index === steps.length - 1;
   // Whether this screen has anything on it yet (Next, or Skip)
   const hasAnswer =
-    step.kind === "words"
-      ? words.length > 0
-      : step.kind === "ballot"
-        ? awards.length > 0
-        : step.kind === "photo"
-          ? !!saved.photo
-          : step.kind === "scores"
-            ? true
-            : answered(answers, step.id);
+    step.kind === "group"
+      ? given(answers, step.items).length > 0
+      : step.kind === "photo"
+        ? !!saved.photo
+        : step.kind === "scores"
+          ? true
+          : answered(answers, step.id);
   const onEnter = (event: React.KeyboardEvent) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
@@ -908,11 +943,10 @@ export default function AnnualReview({ year }: { year: number }) {
           ←
         </button>
         <span className="ar-where">
-          {saved.pace === "days" && `Day ${step.day} of ${DAYS.length} · `}
-          {index + 1} / {STEPS.length}
+          {PARTS[step.part].title} · {index + 1} / {steps.length}
         </span>
         <span className="ar-meter" aria-hidden="true">
-          <span style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} />
+          <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
         </span>
       </header>
 
@@ -922,39 +956,17 @@ export default function AnnualReview({ year }: { year: number }) {
         <h1>{step.question}</h1>
         <p className="ar-nudge">{step.nudge}</p>
 
-        {step.kind === "words" && (
-          <div className="ar-words">
-            {["word-1", "word-2", "word-3"].map((id, n) => (
-              <input
-                key={id}
-                ref={n === 0 ? firstInput : undefined}
-                type="text"
-                value={answers[id] ?? ""}
-                maxLength={24}
-                placeholder={["One", "Two", "Three"][n]}
-                aria-label={`Word ${n + 1}`}
-                onChange={(event) => setAnswer(id, event.target.value)}
-                onKeyDown={onEnter}
-              />
-            ))}
-          </div>
-        )}
-
-        {step.kind === "ballot" && (
+        {step.kind === "group" && (
           <ol className="ar-ballot">
-            {AWARDS.map((award, n) => (
-              <li key={award.id}>
-                <label htmlFor={`award-${award.id}`}>{award.label}</label>
-                <input
-                  id={`award-${award.id}`}
+            {step.items.map((item, n) => (
+              <li key={item.id}>
+                <label htmlFor={`q-${item.id}`}>{item.label}</label>
+                <textarea
+                  id={`q-${item.id}`}
                   ref={n === 0 ? firstInput : undefined}
-                  type="text"
-                  value={answers[`award-${award.id}`] ?? ""}
-                  maxLength={120}
-                  placeholder="And the winner is…"
-                  onChange={(event) =>
-                    setAnswer(`award-${award.id}`, event.target.value)
-                  }
+                  value={answers[item.id] ?? ""}
+                  rows={2}
+                  onChange={(event) => setAnswer(item.id, event.target.value)}
                   onKeyDown={onEnter}
                 />
               </li>
@@ -1016,6 +1028,17 @@ export default function AnnualReview({ year }: { year: number }) {
                       }
                     />
                     <output>{value}</output>
+                    <input
+                      type="text"
+                      className="ar-why"
+                      value={answers[`why-${area.id}`] ?? ""}
+                      maxLength={200}
+                      placeholder="Why?"
+                      aria-label={`Why ${area.label} scored ${value}`}
+                      onChange={(event) =>
+                        setAnswer(`why-${area.id}`, event.target.value)
+                      }
+                    />
                   </li>
                 );
               })}
@@ -1025,10 +1048,10 @@ export default function AnnualReview({ year }: { year: number }) {
 
         {step.kind === "text" && (
           <>
-            {step.showYear && (words.length > 0 || awards.length > 0) && (
-              <details className="ar-recap" open>
-                <summary>Your year so far</summary>
-                {yearSoFar}
+            {step.part === 1 && recap && (
+              <details className="ar-recap" open={step.id === "energy"}>
+                <summary>What you remembered</summary>
+                {recap}
               </details>
             )}
             <textarea
