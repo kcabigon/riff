@@ -252,13 +252,16 @@ export default function AnnualReview({ year }: { year: number }) {
     }
   }, [loaded, saved, storageKey]);
 
-  // ?look=riff shows the same review in the app's standard look (white page,
-  // standard type and buttons), to compare against the colour blocks
+  // Three looks to compare. The default is a block of colour on every
+  // screen. ?look=riff is the app's standard look throughout (white page,
+  // standard type and buttons). ?look=mix keeps the colour for the front
+  // door, the stop screens and the finish, and writes on the standard look.
   const [look, setLook] = useState("");
+  const [writeLook, setWriteLook] = useState("");
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("look") === "riff") {
-      setLook(" ar-riff");
-    }
+    const chosen = new URLSearchParams(window.location.search).get("look");
+    if (chosen === "riff") setLook(" ar-riff");
+    if (chosen === "riff" || chosen === "mix") setWriteLook(" ar-riff");
   }, []);
 
   // The app's own header for public pages, in the standard look only
@@ -930,7 +933,7 @@ export default function AnnualReview({ year }: { year: number }) {
 
   return (
     <main
-      className={`ar ar-step${look}`}
+      className={`ar ar-step${writeLook}`}
       style={{ "--ar-accent": step.accent } as CSSProperties}
     >
       <header className="ar-bar">
