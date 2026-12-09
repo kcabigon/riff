@@ -67,7 +67,13 @@ export default function EditPieceDateModal({
   );
 
   return (
-    <Modal isOpen onClose={onClose} title="Edit date" size="sm" footer={footer}>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Change date written"
+      size="sm"
+      footer={footer}
+    >
       <p
         style={{
           fontFamily: "var(--font-dm-sans)",

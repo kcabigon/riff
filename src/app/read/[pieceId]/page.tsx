@@ -29,6 +29,7 @@ function getPiece(pieceId: string) {
       wordCount: true,
       readLengthMin: true,
       publishedAt: true,
+      _count: { select: { riffs: true } },
       author: {
         select: {
           id: true,
@@ -277,6 +278,13 @@ export default async function ReadPage({
         publishedAt: piece.publishedAt ? piece.publishedAt.toISOString() : null,
         author: piece.author,
       }}
+      // Same rule as the PATCH route: only the author, and only a piece
+      // published outside any riff (riff dates are the riff's history).
+      canEditDate={
+        userId === piece.author.id &&
+        piece.publishedAt !== null &&
+        piece._count.riffs === 0
+      }
       riffId={validRiffId}
       clubId={clubId}
       clubName={pieceRiff?.riff.club?.name ?? null}

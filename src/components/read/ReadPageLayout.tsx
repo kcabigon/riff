@@ -14,6 +14,7 @@ import { useScrollDirection } from "@/hooks/useScrollDirection";
 import BackButton from "@/components/BackButton";
 import { canGoBackTo } from "@/lib/history-back";
 import { CommentAuthor } from "@/types";
+import EditPieceDateModal from "@/components/profile/EditPieceDateModal";
 
 // The "Riff in motion" experiment shows on a single piece, so its code is
 // only downloaded when that piece renders it, not on every piece page.
@@ -44,6 +45,8 @@ interface ReadPageLayoutProps {
     publishedAt: string | null;
     author: CommentAuthor;
   };
+  /** The author of a piece published outside a riff can change its date. */
+  canEditDate?: boolean;
   riffId: string | null;
   clubId: string | null;
   clubName?: string | null;
@@ -66,6 +69,7 @@ interface ReadPageLayoutProps {
 
 export default function ReadPageLayout({
   piece,
+  canEditDate,
   riffId,
   clubId,
   clubName,
@@ -87,6 +91,9 @@ export default function ReadPageLayout({
   const endRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [markedRead, setMarkedRead] = useState(isAlreadyRead);
+  const [publishedAt, setPublishedAt] = useState(piece.publishedAt);
+  const [isEditingDate, setIsEditingDate] = useState(false);
+  const displayDate = piece.submittedAt ?? publishedAt;
   const hasCalledReadApi = useRef(false);
   // Always start in read mode — activate riff mode only after the editor is
   // ready so marks are in the DOM before the sidebar mounts (prevents all
@@ -356,15 +363,59 @@ export default function ReadPageLayout({
               }}
             >
               {readMinutes} min read
-              {(piece.submittedAt || piece.publishedAt) && (
+              {displayDate && (
                 <>
                   {" \u2022 "}
-                  {formatSubmittedDate(
-                    (piece.submittedAt ?? piece.publishedAt) as string
+                  {canEditDate ? (
+                    <button
+                      type="button"
+                      className="read-date-edit"
+                      onClick={() => setIsEditingDate(true)}
+                      aria-label={`Change date written, currently ${formatSubmittedDate(displayDate)}`}
+                    >
+                      {formatSubmittedDate(displayDate)}
+                    </button>
+                  ) : (
+                    formatSubmittedDate(displayDate)
                   )}
                 </>
               )}
             </p>
+            {canEditDate && (
+              <style>{`
+                .read-date-edit {
+                  font: inherit;
+                  color: inherit;
+                  background: none;
+                  border: none;
+                  padding: 0;
+                  cursor: pointer;
+                  text-decoration: underline dotted;
+                  text-underline-offset: 3px;
+                }
+                .read-date-edit:hover,
+                .read-date-edit:focus-visible {
+                  color: #000000;
+                  text-decoration-style: solid;
+                }
+                .read-date-edit:focus-visible {
+                  outline: 2px solid #00FF66;
+                  outline-offset: 2px;
+                }
+              `}</style>
+            )}
+            {isEditingDate && (
+              <EditPieceDateModal
+                pieceId={piece.id}
+                pieceTitle={piece.title}
+                currentDate={publishedAt}
+                onClose={() => setIsEditingDate(false)}
+                onSaved={(newIsoDate) => {
+                  setPublishedAt(newIsoDate);
+                  router.refresh();
+                }}
+              />
+            )}
 
             {/* Author */}
             <div

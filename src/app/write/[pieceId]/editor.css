@@ -249,8 +249,12 @@
   color: #cccccc;
 }
 
-/* Selected image — green outline (write page only) */
-.write-editor .ProseMirror img.ProseMirror-selectednode {
+/* Selected image — green outline, only while writing. The read page shares
+   these styles, and a piece that opens with an image starts with that image
+   selected (no text before it for the cursor), so readers saw the outline. */
+.write-editor
+  .ProseMirror[contenteditable="true"]
+  img.ProseMirror-selectednode {
   outline: 2px solid #00ff66;
 }
 
