@@ -29,6 +29,7 @@ export interface MagazinePiece {
   content: string;
   coverImage: string | null;
   readLengthMin: number;
+  isPublic?: boolean;
   comments: MagazineComment[];
   author: { id: string; name: string; avatarUrl: string | null };
 }
@@ -169,6 +170,22 @@ function Article({
         clubId={issue.clubId}
         currentUser={currentUser}
         initialComments={piece.comments}
+        quoteContext={
+          currentUser.id === piece.author.id
+            ? {
+                pieceId: piece.id,
+                pieceTitle: piece.title,
+                authorName: piece.author.name,
+                authorAvatarUrl: piece.author.avatarUrl,
+                authorId: piece.author.id,
+                coverImage: piece.coverImage,
+                clubName: issue.clubName,
+                volumeNumber: issue.volumeNumber,
+                isPublic: Boolean(piece.isPublic),
+                isAuthor: true,
+              }
+            : undefined
+        }
         isRiffMode={isRiffMode}
         endRef={endRef}
         className="mag-reader"

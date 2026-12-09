@@ -46,6 +46,9 @@ interface ReadPageLayoutProps {
   };
   riffId: string | null;
   clubId: string | null;
+  clubName?: string | null;
+  volumeNumber?: number | null;
+  isPublic?: boolean;
   currentUser: CommentAuthor;
   initialComments: CommentData[];
   isAlreadyRead: boolean;
@@ -65,6 +68,9 @@ export default function ReadPageLayout({
   piece,
   riffId,
   clubId,
+  clubName,
+  volumeNumber,
+  isPublic,
   currentUser,
   initialComments,
   isAlreadyRead,
@@ -265,6 +271,23 @@ export default function ReadPageLayout({
         clubId={clubId}
         currentUser={currentUser}
         initialComments={initialComments}
+        quoteContext={
+          currentUser.id === piece.author.id
+            ? {
+                pieceId: piece.id,
+                pieceTitle: piece.title,
+                authorName:
+                  piece.author.name || piece.author.username || "Unknown",
+                authorAvatarUrl: piece.author.avatarUrl,
+                authorId: piece.author.id,
+                coverImage: piece.coverImage,
+                clubName,
+                volumeNumber,
+                isPublic: Boolean(isPublic),
+                isAuthor: true,
+              }
+            : undefined
+        }
         isRiffMode={isRiffMode}
         targetCommentId={targetCommentId}
         disableCommentCompose={disableCommentCompose}
