@@ -38,6 +38,11 @@ function getPiece(pieceId: string) {
           avatarUrl: true,
         },
       },
+      newShares: {
+        where: { shareType: "PUBLIC", isPublic: true, isVisible: true },
+        select: { id: true },
+        take: 1,
+      },
     },
   });
 }
@@ -111,7 +116,13 @@ export default async function ReadPage({
       select: {
         riffId: true,
         submittedAt: true,
-        riff: { select: { clubId: true } },
+        riff: {
+          select: {
+            clubId: true,
+            volumeNumber: true,
+            club: { select: { name: true } },
+          },
+        },
       },
     }),
     prisma.user.findUnique({
@@ -276,6 +287,9 @@ export default async function ReadPage({
       }
       riffId={validRiffId}
       clubId={clubId}
+      clubName={pieceRiff?.riff.club?.name ?? null}
+      volumeNumber={pieceRiff?.riff.volumeNumber ?? null}
+      isPublic={piece.newShares.length > 0}
       disableReadTracking={validRiffId === null || userId === piece.author.id}
       currentUser={
         currentUser ?? {

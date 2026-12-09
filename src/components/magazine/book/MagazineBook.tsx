@@ -1255,6 +1255,22 @@ export default function MagazineBook({
             clubId={issue.clubId}
             currentUser={currentUser}
             initialComments={piece.comments}
+            quoteContext={
+              currentUser.id === piece.author.id
+                ? {
+                    pieceId: piece.id,
+                    pieceTitle: piece.title,
+                    authorName: piece.author.name,
+                    authorAvatarUrl: piece.author.avatarUrl,
+                    authorId: piece.author.id,
+                    coverImage: piece.coverImage,
+                    clubName: issue.clubName,
+                    volumeNumber: issue.volumeNumber,
+                    isPublic: Boolean(piece.isPublic),
+                    isAuthor: true,
+                  }
+                : undefined
+            }
             isRiffMode={riffing}
             popups
             style={{ display: "none" }}

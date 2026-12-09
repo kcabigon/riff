@@ -14,6 +14,7 @@ import { ReactionAnchor } from "@/hooks/useCommentReactions";
 import ReplyThread, { ReplyData } from "./ReplyThread";
 import AvatarStack from "@/components/shared/AvatarStack";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
+import type { DropdownItem } from "@/components/shared/Dropdown";
 import CommentButton from "./CommentButton";
 import DestructiveButton from "@/components/DestructiveButton";
 import { AUTHOR_COLORS, buildAuthorColorMap } from "./ReadOnlyEditor";
@@ -51,6 +52,7 @@ interface PendingCommentProps {
     comment: Omit<CommentData, "replies"> & { replies?: ReplyData[] }
   ) => void;
   onReact: (emoji: string) => void;
+  onQuoteCard?: () => void;
   onClose: () => void;
 }
 
@@ -88,6 +90,10 @@ interface CommentSidebarProps {
   stickeredIds?: string[];
   onReact?: (anchor: ReactionAnchor, emoji: string) => void;
   onUnreact?: (removeIds: string[], remainingIds: string[]) => void;
+  onShareQuote?: (
+    quote: string,
+    range?: { start: number; end: number } | null
+  ) => void;
 }
 
 function CommentCard({
@@ -113,6 +119,7 @@ function CommentCard({
   color,
   showQuote,
   colorShadow = true,
+  onShareQuote,
 }: {
   comment: CommentData;
   isActive: boolean;
@@ -140,6 +147,10 @@ function CommentCard({
   color: string;
   showQuote?: boolean;
   colorShadow?: boolean;
+  onShareQuote?: (
+    quote: string,
+    range?: { start: number; end: number } | null
+  ) => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -266,29 +277,63 @@ function CommentCard({
           </span>
         </div>
 
-        {isOwn && !isEditing && !confirmingDelete && (
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              onActivate();
-            }}
-            style={{ flexShrink: 0 }}
-          >
-            <ThreeDotButton
-              variant="light"
-              align="right"
-              items={[
-                { type: "action", label: "Edit", onClick: startEdit },
-                {
-                  type: "action",
-                  label: "Delete",
-                  color: "#DC2626",
-                  onClick: () => setConfirmingDelete(true),
-                },
-              ]}
-            />
-          </div>
-        )}
+        {(() => {
+          const canQuote =
+            !!onShareQuote &&
+            !!comment.selectedText &&
+            comment.selectedText !== "[Image]";
+          const menuItems: DropdownItem[] = [
+            ...(canQuote
+              ? [
+                  {
+                    type: "action" as const,
+                    label: "Quote card",
+                    onClick: () =>
+                      onShareQuote(
+                        comment.selectedText,
+                        comment.selectionStart != null &&
+                          comment.selectionEnd != null
+                          ? {
+                              start: comment.selectionStart,
+                              end: comment.selectionEnd,
+                            }
+                          : null
+                      ),
+                  },
+                ]
+              : []),
+            ...(canQuote && isOwn ? [{ type: "divider" as const }] : []),
+            ...(isOwn
+              ? [
+                  {
+                    type: "action" as const,
+                    label: "Edit",
+                    onClick: startEdit,
+                  },
+                  {
+                    type: "action" as const,
+                    label: "Delete",
+                    color: "#DC2626",
+                    onClick: () => setConfirmingDelete(true),
+                  },
+                ]
+              : []),
+          ];
+          if (menuItems.length === 0 || isEditing || confirmingDelete) {
+            return null;
+          }
+          return (
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                onActivate();
+              }}
+              style={{ flexShrink: 0 }}
+            >
+              <ThreeDotButton variant="light" align="right" items={menuItems} />
+            </div>
+          );
+        })()}
       </div>
 
       {/* Comment content or edit mode */}
@@ -524,6 +569,7 @@ export default function CommentSidebar({
   stickeredIds = [],
   onReact,
   onUnreact,
+  onShareQuote,
 }: CommentSidebarProps) {
   const sidebarRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -811,15 +857,53 @@ export default function CommentSidebar({
             }}
           >
             {reactionGroups[comment.id] ? (
-              <ReactionRow
-                members={reactionGroups[comment.id]}
-                currentUserId={currentUserId}
-                onReact={(emoji) => onReact?.(comment, emoji)}
-                onUnreact={(removeIds, remainingIds) =>
-                  onUnreact?.(removeIds, remainingIds)
-                }
-                color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
-              />
+              <div>
+                <ReactionRow
+                  members={reactionGroups[comment.id]}
+                  currentUserId={currentUserId}
+                  onReact={(emoji) => onReact?.(comment, emoji)}
+                  onUnreact={(removeIds, remainingIds) =>
+                    onUnreact?.(removeIds, remainingIds)
+                  }
+                  color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
+                />
+                {isActive &&
+                  onShareQuote &&
+                  comment.selectedText &&
+                  comment.selectedText !== "[Image]" && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onShareQuote(
+                          comment.selectedText,
+                          comment.selectionStart != null &&
+                            comment.selectionEnd != null
+                            ? {
+                                start: comment.selectionStart,
+                                end: comment.selectionEnd,
+                              }
+                            : null
+                        );
+                      }}
+                      style={{
+                        marginTop: "6px",
+                        background: "none",
+                        border: "none",
+                        padding: "2px 0",
+                        cursor: "pointer",
+                        fontFamily: "var(--font-dm-sans)",
+                        fontSize: "11px",
+                        fontWeight: 500,
+                        color: "#808080",
+                        textDecoration: "underline",
+                        textUnderlineOffset: "3px",
+                      }}
+                    >
+                      Quote card
+                    </button>
+                  )}
+              </div>
             ) : (
               <CommentCard
                 comment={comment}
@@ -851,6 +935,7 @@ export default function CommentSidebar({
                 clubId={clubId}
                 disableReplies={disableReplies}
                 color={authorColors[comment.authorId] || AUTHOR_COLORS[0]}
+                onShareQuote={onShareQuote}
               />
             )}
           </div>
@@ -879,6 +964,7 @@ export default function CommentSidebar({
             clubId={pendingCommentProps.clubId}
             onSubmit={pendingCommentProps.onSubmit}
             onReact={pendingCommentProps.onReact}
+            onQuoteCard={pendingCommentProps.onQuoteCard}
             onClose={pendingCommentProps.onClose}
           />
         </div>
@@ -987,6 +1073,7 @@ export default function CommentSidebar({
                         }
                         showQuote
                         colorShadow={false}
+                        onShareQuote={onShareQuote}
                       />
                     )}
                   </div>
