@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Modal from "@/components/shared/Modal";
+import ShareLinkOptions from "@/components/shared/ShareLinkOptions";
 import InvitePieceModal from "@/components/shared/InvitePieceModal";
 
 interface EligiblePiece {
@@ -10,18 +11,32 @@ interface EligiblePiece {
 }
 
 interface InviteFriendModalProps {
+  hasEligiblePiece: boolean;
   onClose: () => void;
 }
 
 const INITIAL_VISIBLE = 3;
 
-// Entry point from the My Riffs Friends row "+" tile — invites always go
-// through a piece, so this picks one first (the tile itself only shows
-// once there's an eligible piece — see FriendsRow's canInvite prop). Once a
-// piece is picked (or auto-picked, if there's only one), hands off to the
-// shared InvitePieceModal — same screen ShareModal opens directly since it
-// already knows its piece.
-export default function InviteFriendModal({ onClose }: InviteFriendModalProps) {
+export default function InviteFriendModal({
+  onClose,
+  hasEligiblePiece,
+}: InviteFriendModalProps) {
+  if (!hasEligiblePiece)
+    return (
+      <Modal isOpen onClose={onClose} size="sm" title="Invite friends">
+        <p style={{ fontFamily: "var(--font-dm-sans)", margin: "0 0 16px" }}>
+          Send a friend a link to sign up for Riff.
+        </p>
+        <ShareLinkOptions
+          url={new URL("/login", window.location.origin).href}
+          shareText="Come write with me on Riff!"
+        />
+      </Modal>
+    );
+  return <PiecePicker onClose={onClose} />;
+}
+
+function PiecePicker({ onClose }: { onClose: () => void }) {
   const [pieces, setPieces] = useState<EligiblePiece[] | null>(null);
   const [selected, setSelected] = useState<EligiblePiece | null>(null);
   const [error, setError] = useState<string | null>(null);

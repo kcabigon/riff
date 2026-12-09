@@ -1,0 +1,125 @@
+.banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  min-height: 120px;
+  padding: 20px 76px 20px 24px;
+  border: 2px solid #000;
+  background: #000;
+  color: #fff;
+  box-shadow: 8px 8px #01effc;
+  text-decoration: none;
+  font-family: var(--font-dm-sans);
+}
+.banner img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 48%;
+}
+.banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    #000 0%,
+    rgba(0, 0, 0, 0.85) 32%,
+    rgba(0, 0, 0, 0.15)
+  );
+}
+.banner strong {
+  font: 400 32px/1.1 var(--font-dm-serif-text);
+}
+.arrow {
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 8px;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  box-shadow: 4px 4px #01effc;
+  font-size: 24px;
+}
+.banner:hover .arrow {
+  background: #01effc;
+}
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border: 2px solid #000;
+  padding: 20px 24px;
+  margin-top: 16px;
+  background: #fff;
+  box-shadow: 8px 8px #000;
+  font: 300 16px/1.5 var(--font-dm-sans);
+}
+.copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.copy h3 {
+  font: 400 24px/1.2 var(--font-dm-serif-text);
+  margin: 0;
+}
+.copy p {
+  max-width: 36ch;
+  margin: 4px 0 0;
+}
+.copy small {
+  font-size: 12px;
+}
+.clubLinks {
+  margin-top: 16px;
+  display: grid;
+  gap: 8px;
+}
+.clubLinks a {
+  padding: 12px 16px;
+  font-family: var(--font-dm-sans);
+  color: #000;
+  border: 2px solid #000;
+  overflow-wrap: anywhere;
+}
+.banner:focus-visible,
+.clubLinks a:focus-visible {
+  outline: 3px solid #00ff66;
+  outline-offset: 4px;
+}
+@media (max-width: 639px) {
+  .banner {
+    min-height: 96px;
+    padding: 16px 64px 16px 20px;
+  }
+  .banner strong {
+    font-size: 28px;
+  }
+  .card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+.singleDraft .card {
+  padding-top: 36px;
+}
+.singleDraft p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.singleDraft .card {
+  position: relative;
+}
+.singleDraft button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import NoiseBackground from "@/components/NoiseBackground";
 import CTAButton from "@/components/CTAButton";
 import Avatar from "@/components/shared/Avatar";
@@ -224,6 +225,19 @@ export default function MyRiffsEmptyState({
           fold. Smaller size + tighter margin leaves room for about 1.5
           cards to peek in under the hero. CSS avoids the flash-of-wrong-size
           a JS viewport check would cause pre-hydration. */}
+      <Link
+        href="/home?view=feed"
+        style={{
+          position: "relative",
+          zIndex: 1,
+          color: "#FFFFFF",
+          fontFamily: "var(--font-dm-sans)",
+          textDecoration: "underline",
+          marginBottom: 16,
+        }}
+      >
+        Go to Home
+      </Link>
       <h1
         className="hero-heading"
         style={{
