@@ -412,7 +412,9 @@ export default function QuoteCardModal({
   onClose,
 }: QuoteCardModalProps) {
   const hasCover = !!context.coverImage;
-  const [theme, setTheme] = useState<CardTheme>("paper");
+  const [theme, setTheme] = useState<CardTheme>(() =>
+    hasCover ? "photo" : "paper"
+  );
   const [accent, setAccent] = useState<string>("#00FF66");
   const [ratio, setRatio] = useState<CardRatio>("card");
   const [fontSize, setFontSize] = useState<number>(() =>
@@ -465,6 +467,12 @@ export default function QuoteCardModal({
     setErrorMsg(null);
     setPublicEnabled(Boolean(context.isPublic));
   }, [isOpen, quote, context.isPublic]);
+
+  // Reset default theme when opening or switching pieces
+  useEffect(() => {
+    if (!isOpen) return;
+    setTheme(hasCover ? "photo" : "paper");
+  }, [isOpen, context.pieceId, hasCover]);
 
   // Recalculate starting font size when the quote or aspect ratio changes
   useEffect(() => {
@@ -763,6 +771,15 @@ export default function QuoteCardModal({
           >
             {/* Theme pills */}
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {hasCover && !coverBroken && (
+                <button
+                  type="button"
+                  onClick={() => selectTheme("photo")}
+                  style={pillStyle(effectiveTheme === "photo")}
+                >
+                  Cover
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => selectTheme("paper")}
@@ -777,15 +794,6 @@ export default function QuoteCardModal({
               >
                 Poster
               </button>
-              {hasCover && !coverBroken && (
-                <button
-                  type="button"
-                  onClick={() => selectTheme("photo")}
-                  style={pillStyle(effectiveTheme === "photo")}
-                >
-                  Cover
-                </button>
-              )}
             </div>
 
             {/* Aspect ratio pills */}
