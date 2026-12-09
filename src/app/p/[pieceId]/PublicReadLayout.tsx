@@ -1,11 +1,19 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import "@/app/write/[pieceId]/editor.css";
 import Image from "next/image";
 import Link from "next/link";
 import { formatSubmittedDate } from "@/lib/timeAgo";
+
+interface HighlightedQuote {
+  text: string;
+  start: number;
+  end: number;
+  accent: string;
+}
 
 interface PublicReadLayoutProps {
   piece: {
@@ -23,9 +31,26 @@ interface PublicReadLayoutProps {
       avatarUrl: string | null;
     };
   };
+  highlightedQuote?: HighlightedQuote | null;
 }
 
-function ReadOnlyContent({ content }: { content: string }) {
+function hexToRgba(hex: string, alpha: number): string {
+  const cleaned = hex.replace(/^#/, "");
+  if (cleaned.length !== 6) return `rgba(0, 255, 102, ${alpha})`;
+  const r = parseInt(cleaned.slice(0, 2), 16);
+  const g = parseInt(cleaned.slice(2, 4), 16);
+  const b = parseInt(cleaned.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function ReadOnlyContent({
+  content,
+  highlightedQuote,
+}: {
+  content: string;
+  highlightedQuote?: HighlightedQuote | null;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: getSharedExtensions(),
@@ -33,16 +58,92 @@ function ReadOnlyContent({ content }: { content: string }) {
     editable: false,
   });
 
+  // Highlight and scroll directly to a shared quote when opened via a quote link
+  useEffect(() => {
+    if (!editor || !highlightedQuote || !containerRef.current) return;
+    const prose = containerRef.current.querySelector(".ProseMirror");
+    if (!prose) return;
+
+    prose.querySelectorAll("mark[data-quote-link]").forEach((mark) => {
+      const parent = mark.parentNode;
+      mark.replaceWith(...mark.childNodes);
+      parent?.normalize();
+    });
+
+    const spots: { node: Text; start: number; end: number }[] = [];
+    const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
+    let offset = 0;
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      spots.push({ node, start: offset, end: offset + node.length });
+      offset += node.length;
+    }
+
+    const fullText = spots.map((s) => s.node.data).join("");
+    let from = highlightedQuote.start;
+    let to = highlightedQuote.end;
+
+    // Fallback to text match if HTML/DOM whitespace shifts slightly
+    const needle = highlightedQuote.text.replace(/\s+/g, " ");
+    if (fullText.slice(from, to).trim().replace(/\s+/g, " ") !== needle) {
+      const idx = fullText.indexOf(needle);
+      if (idx >= 0) {
+        from = idx;
+        to = idx + needle.length;
+      } else {
+        const firstLine = highlightedQuote.text.split("\n")[0]?.trim() ?? "";
+        const lineIdx = firstLine ? fullText.indexOf(firstLine) : -1;
+        if (lineIdx >= 0) {
+          from = lineIdx;
+          to = Math.min(
+            fullText.length,
+            lineIdx + highlightedQuote.end - highlightedQuote.start
+          );
+        }
+      }
+    }
+
+    const bg = hexToRgba(highlightedQuote.accent, 0.32);
+    let firstMark: HTMLElement | null = null;
+
+    // Wrap matching text segments back-to-front so node offsets remain stable
+    for (let i = spots.length - 1; i >= 0; i--) {
+      const spot = spots[i];
+      if (spot.end <= from || spot.start >= to) continue;
+      const segStart = Math.max(0, from - spot.start);
+      const segEnd = Math.min(spot.node.length, to - spot.start);
+      if (segStart >= segEnd) continue;
+      const range = document.createRange();
+      range.setStart(spot.node, segStart);
+      range.setEnd(spot.node, segEnd);
+      const mark = document.createElement("mark");
+      mark.setAttribute("data-quote-link", "true");
+      mark.style.cssText = `background: ${bg}; color: inherit; padding: 1px 0;`;
+      range.surroundContents(mark);
+      firstMark = mark;
+    }
+
+    if (firstMark) {
+      const target = firstMark;
+      window.setTimeout(() => {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 120);
+    }
+  }, [editor, highlightedQuote]);
+
   if (!editor) return null;
 
   return (
-    <div className="write-editor">
+    <div ref={containerRef} className="write-editor">
       <EditorContent editor={editor} style={{ cursor: "default" }} />
     </div>
   );
 }
 
-export default function PublicReadLayout({ piece }: PublicReadLayoutProps) {
+export default function PublicReadLayout({
+  piece,
+  highlightedQuote,
+}: PublicReadLayoutProps) {
   const authorName = piece.author.name || piece.author.username || "Anonymous";
 
   return (
@@ -176,7 +277,10 @@ export default function PublicReadLayout({ piece }: PublicReadLayoutProps) {
         </div>
 
         {/* Body */}
-        <ReadOnlyContent content={piece.currentContent} />
+        <ReadOnlyContent
+          content={piece.currentContent}
+          highlightedQuote={highlightedQuote}
+        />
       </div>
     </div>
   );

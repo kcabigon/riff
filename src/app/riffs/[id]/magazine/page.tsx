@@ -86,6 +86,11 @@ export default async function RiffMagazinePage({
               avatarUrl: true,
             },
           },
+          newShares: {
+            where: { shareType: "PUBLIC", isPublic: true, isVisible: true },
+            select: { id: true },
+            take: 1,
+          },
         },
       },
     },
@@ -177,6 +182,7 @@ export default async function RiffMagazinePage({
           content: piece.currentContent,
           coverImage: piece.coverImage,
           readLengthMin: piece.readLengthMin,
+          isPublic: piece.newShares.length > 0,
           comments: commentsByPiece.get(piece.id) ?? [],
           author: {
             id: piece.author.id,
