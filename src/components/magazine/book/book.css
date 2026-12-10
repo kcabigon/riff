@@ -243,6 +243,7 @@ html:has(.mb-root) {
 /* A square of the piece's color between the number and the running title */
 .mb-folio-mark {
   align-self: center;
+  flex: none;
   width: 8px;
   height: 8px;
   box-sizing: border-box;
@@ -281,11 +282,20 @@ html:has(.mb-root) {
 /* Page numbers sit at the outer corners */
 .mb-left .mb-folio {
   left: var(--mb-margin-outer);
+  right: var(--mb-margin-inner);
 }
 
 .mb-right .mb-folio {
+  left: var(--mb-margin-inner);
   right: var(--mb-margin-outer);
   flex-direction: row-reverse;
+}
+
+/* A long running title is cut with an ellipsis, never run into the fold */
+.mb-folio span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mb-deck {
