@@ -37,11 +37,7 @@ export default function AvatarDropdown({ user }: AvatarDropdownProps) {
       label: "How Riff works",
       onClick: () => {
         if (pathname === "/home") {
-          window.history.pushState(
-            window.history.state,
-            "",
-            "/home?view=guide"
-          );
+          window.history.pushState(null, "", "/home?view=guide");
         } else {
           router.push("/home?view=guide");
         }

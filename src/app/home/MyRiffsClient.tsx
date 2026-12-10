@@ -536,10 +536,12 @@ export default function MyRiffsClient({
   const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
     e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
+  // Pass null, not window.history.state: Next only updates useSearchParams
+  // for a pushState whose state is not its own router state.
   const handleOpenGuide = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!isGuideOnly && isPlainLeftClick(e)) {
       e.preventDefault();
-      window.history.pushState(window.history.state, "", "/home?view=guide");
+      window.history.pushState(null, "", "/home?view=guide");
     }
   };
 
@@ -547,7 +549,7 @@ export default function MyRiffsClient({
     setVisitedFeed(true);
     if (!isGuideOnly && isPlainLeftClick(e)) {
       e.preventDefault();
-      window.history.pushState(window.history.state, "", "/home?view=feed");
+      window.history.pushState(null, "", "/home?view=feed");
     }
   };
 
