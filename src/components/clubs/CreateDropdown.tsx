@@ -13,15 +13,17 @@ import CreatePillButton from "./CreatePillButton";
 import CreateRiffOverlay from "@/components/riffs/CreateRiffOverlay";
 import CreateClubOverlay from "./CreateClubOverlay";
 
+// beforeCreate runs once the draft, riff or club exists, just before the
+// navigation to it. Home uses it to refresh itself when the writer comes back.
 export default function CreateDropdown({
-  beforeOpenDraft,
+  beforeCreate,
 }: {
-  beforeOpenDraft?: () => void;
+  beforeCreate?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const clubOverlay = useCreationOverlay(clubCreatedPath);
-  const { createDraft, isCreating } = useDraftCreation(beforeOpenDraft);
+  const { createDraft, isCreating } = useDraftCreation(beforeCreate);
 
   const items: DropdownItem[] = [
     {
@@ -62,12 +64,18 @@ export default function CreateDropdown({
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
         onClose={riffOverlay.close}
-        onCreated={riffOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate?.();
+          riffOverlay.onCreated(id);
+        }}
       />
       <CreateClubOverlay
         isOpen={clubOverlay.isOpen}
         onClose={clubOverlay.close}
-        onCreated={clubOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate?.();
+          clubOverlay.onCreated(id);
+        }}
       />
     </>
   );

@@ -38,6 +38,7 @@ export default function AvatarDropdown({ user }: AvatarDropdownProps) {
       onClick: () => {
         if (pathname === "/home") {
           window.history.pushState(null, "", "/home?view=guide");
+          window.scrollTo(0, 0);
         } else {
           router.push("/home?view=guide");
         }

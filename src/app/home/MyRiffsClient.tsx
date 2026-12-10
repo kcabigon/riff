@@ -548,8 +548,13 @@ export default function MyRiffsClient({
     "hide-banner",
     initialHideBanner
   );
+  // Set when the writer leaves the guide for something they just created, so
+  // the guide stays up until that page loads and the feed never flashes.
+  const [leavingGuide, setLeavingGuide] = useState(false);
   const showGuide =
-    view === "guide" || (isEmpty && view !== "feed" && !visitedFeed);
+    leavingGuide ||
+    view === "guide" ||
+    (isEmpty && view !== "feed" && !visitedFeed);
   // Graduate the "How Riff works" banner off Home once the writer has joined a
   // club, participated in a riff, or finished a piece (still reachable anytime
   // via the avatar menu).
@@ -579,6 +584,7 @@ export default function MyRiffsClient({
     if (!isGuideOnly && isPlainLeftClick(e)) {
       e.preventDefault();
       window.history.pushState(null, "", "/home?view=guide");
+      window.scrollTo(0, 0);
     }
   };
 
@@ -587,6 +593,7 @@ export default function MyRiffsClient({
     if (!isGuideOnly && isPlainLeftClick(e)) {
       e.preventDefault();
       window.history.pushState(null, "", "/home?view=feed");
+      window.scrollTo(0, 0);
     }
   };
 
@@ -601,6 +608,7 @@ export default function MyRiffsClient({
   function beforeLeavingToCreate() {
     if (showGuide) {
       window.history.replaceState(window.history.state, "", "/home?view=feed");
+      setLeavingGuide(true);
       setVisitedFeed(true);
     }
     pendingRefreshOwner = currentUserId;
@@ -958,13 +966,14 @@ export default function MyRiffsClient({
         clubs={userClubs}
         currentClub={currentClub}
         showCreateDropdown
-        beforeOpenDraft={beforeLeavingToCreate}
+        beforeCreate={beforeLeavingToCreate}
       />
 
       {showGuide ? (
         <MyRiffsEmptyState
           onGoToFeed={handleGoToFeed}
           onStartWriting={() => createDraft()}
+          beforeCreate={beforeLeavingToCreate}
           isCreatingDraft={isCreatingDraft}
         />
       ) : (

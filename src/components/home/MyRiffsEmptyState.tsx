@@ -104,11 +104,14 @@ const panelButtonStyle = {
 interface MyRiffsEmptyStateProps {
   onGoToFeed: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   onStartWriting: () => void;
+  // Runs once a riff or club exists, just before the navigation to it.
+  beforeCreate: () => void;
   isCreatingDraft: boolean;
 }
 
 export default function MyRiffsEmptyState({
   onStartWriting,
+  beforeCreate,
   onGoToFeed,
   isCreatingDraft,
 }: MyRiffsEmptyStateProps) {
@@ -545,12 +548,18 @@ export default function MyRiffsEmptyState({
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
         onClose={riffOverlay.close}
-        onCreated={riffOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate();
+          riffOverlay.onCreated(id);
+        }}
       />
       <CreateClubOverlay
         isOpen={clubOverlay.isOpen}
         onClose={clubOverlay.close}
-        onCreated={clubOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate();
+          clubOverlay.onCreated(id);
+        }}
       />
     </div>
   );
