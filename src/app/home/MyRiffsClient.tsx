@@ -24,7 +24,7 @@ import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
-import { useHomePreference } from "@/components/home/useHomePreference";
+import { useHomePreference } from "@/hooks/useHomePreference";
 import HomeStarterCard from "@/components/home/HomeStarterCard";
 import styles from "@/components/home/home-starters.module.css";
 import CreateClubOverlay from "@/components/clubs/CreateClubOverlay";
@@ -178,6 +178,9 @@ interface MyRiffsClientProps {
     firstName: string;
     openings: { text: string; cover: string | null }[];
   } | null;
+  // Server-read browser preferences so first paint matches saved state
+  initialVisitedFeed?: boolean;
+  initialHideBanner?: boolean;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -303,13 +306,14 @@ export default function MyRiffsClient({
   pastRiffsCursor,
   wrapped,
   personalWrapped,
+  initialVisitedFeed = false,
+  initialHideBanner = false,
 }: MyRiffsClientProps) {
   const router = useRouter();
   const view = useSearchParams().get("view");
   const clubOverlay = useCreationOverlay(clubCreatedPath);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const [allPieces, setAllPieces] = useState(pieces);
-
   const [allRiffs, setAllRiffs] = useState(riffs);
   // router.refresh() (join, reveal) delivers a fresh `riffs` prop — resync
   // local state to it so those flows still update Current/Unread/Past Riffs,
@@ -502,7 +506,8 @@ export default function MyRiffsClient({
 
   const [visitedFeed, setVisitedFeed] = useHomePreference(
     currentUserId,
-    "visited-feed"
+    "visited-feed",
+    initialVisitedFeed
   );
   const [clubsExpanded, setClubsExpanded] = useState(false);
   const showGuide =
@@ -876,7 +881,10 @@ export default function MyRiffsClient({
           }}
         >
           <SectionColumn maxWidth={FEED_WIDTH}>
-            <HomeGuideBanner userId={currentUserId} />
+            <HomeGuideBanner
+              userId={currentUserId}
+              initialCollapsed={initialHideBanner}
+            />
           </SectionColumn>
           {(wrapped || personalWrapped) && (
             <SectionColumn maxWidth={FEED_WIDTH}>

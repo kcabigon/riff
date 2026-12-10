@@ -1,10 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
-import { useHomePreference } from "./useHomePreference";
+import { useHomePreference } from "@/hooks/useHomePreference";
 import styles from "./home-starters.module.css";
 
-export default function HomeGuideBanner({ userId }: { userId: string }) {
-  const [collapsed, setCollapsed] = useHomePreference(userId, "hide-banner");
+export default function HomeGuideBanner({
+  userId,
+  initialCollapsed = false,
+}: {
+  userId: string;
+  initialCollapsed?: boolean;
+}) {
+  const [collapsed, setCollapsed] = useHomePreference(
+    userId,
+    "hide-banner",
+    initialCollapsed
+  );
   return (
     <div className={collapsed ? styles.compactGuide : styles.guide}>
       <Link
