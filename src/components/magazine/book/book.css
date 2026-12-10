@@ -101,10 +101,15 @@ html:has(.mb-root) {
   gap: 20px;
 }
 
-/* The room the book takes on screen (its size times how far it is shrunk) */
+/* The room the book takes on screen (its size times how far it is shrunk).
+   A page on its own (the cover, a lone last page) is moved to the middle of
+   the screen by --mb-shift, and slides back as the book opens, in step with
+   the page turn. */
 .mb-fit {
   position: relative;
   flex: none;
+  transform: translateX(var(--mb-shift, 0px));
+  transition: transform 800ms cubic-bezier(0.45, 0.05, 0.25, 1);
 }
 
 /* The book itself is always laid out at its one size and scaled from its
@@ -185,9 +190,18 @@ html:has(.mb-root) {
   display: flex;
   align-items: center;
   justify-content: center;
+  transform: translateX(var(--mb-shift, 0px));
   transition:
+    transform 800ms cubic-bezier(0.45, 0.05, 0.25, 1),
     background-color 0.2s,
     color 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-fit,
+  .mb-arrow {
+    transition: none;
+  }
 }
 
 .mb-arrow:hover {
@@ -324,7 +338,7 @@ html:has(.mb-root) {
 
 .mb-cover li button {
   width: 100%;
-  padding: 10px 0;
+  padding: 10px 8px;
   border: none;
   border-top: 2px solid #000000;
   background: none;
@@ -354,8 +368,21 @@ html:has(.mb-root) {
   white-space: nowrap;
 }
 
+/* Hovering a title turns its row black, the type the cover's color */
+.mb-cover li button {
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.mb-cover li button:hover,
+.mb-cover li button:focus-visible {
+  background: #000000;
+  color: var(--mb-accent);
+}
+
 .mb-cover-more {
-  padding-top: 10px;
+  padding: 10px 8px 0;
   border-top: 2px solid #000000;
 }
 
@@ -409,30 +436,61 @@ html:has(.mb-root) {
 
 .mb-contents li button {
   width: 100%;
-  padding: calc(12px * var(--fit, 1)) 0;
+  padding: calc(12px * var(--fit, 1)) 10px;
   border: none;
   border-bottom: 1px solid #e6e6e6;
-  background: none;
+  /* Hovering floods the row with the piece's color, left to right */
+  background: linear-gradient(var(--mb-accent), var(--mb-accent)) no-repeat 0
+    0 / 0 100%;
   color: inherit;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
   display: flex;
-  align-items: baseline;
-  gap: 16px;
+  align-items: center;
+  gap: 14px;
+  transition: background-size 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+.mb-contents li button:hover,
+.mb-contents li button:focus-visible {
+  background-size: 100% 100%;
+}
+
+/* The page number, on a stroke of the piece's color */
 .mb-contents-number {
   flex: none;
-  width: 36px;
+  width: 34px;
   font-family: var(--font-dm-serif-text), serif;
   font-size: calc(24px * var(--fit, 1));
-  color: #cccccc;
-  transition: color 0.2s;
+  line-height: 1;
 }
 
-.mb-contents li button:hover .mb-contents-number {
-  color: #000000;
+.mb-contents-number span {
+  padding: 0 2px;
+  background: linear-gradient(var(--mb-accent), var(--mb-accent)) no-repeat 0
+    88% / 100% 0.4em;
+}
+
+/* The piece's cover (a block of its color when it has none). On hover it
+   lifts onto a hard shadow. */
+.mb-contents-thumb {
+  position: relative;
+  flex: none;
+  width: calc(44px * var(--fit, 1));
+  height: calc(44px * var(--fit, 1));
+  border: 2px solid #000000;
+  background: var(--mb-accent);
+  overflow: hidden;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+.mb-contents li button:hover .mb-contents-thumb,
+.mb-contents li button:focus-visible .mb-contents-thumb {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 0 #000000;
 }
 
 .mb-contents-text {
@@ -441,28 +499,18 @@ html:has(.mb-root) {
 
 .mb-contents-text strong {
   display: block;
-  width: fit-content;
   font-family: var(--font-dm-serif-text), serif;
   font-size: max(13px, calc(20px * var(--fit, 1)));
   font-weight: 400;
   line-height: 1.2;
-  background-image: linear-gradient(var(--mb-accent), var(--mb-accent));
-  background-repeat: no-repeat;
-  background-position: 0 100%;
-  background-size: 0 0.35em;
-  transition: background-size 0.25s;
-}
-
-.mb-contents li button:hover strong {
-  background-size: 100% 0.35em;
 }
 
 /* A very long issue lists titles alone */
-.mb-contents-tight .mb-contents-text span {
+.mb-contents-tight .mb-contents-text > span {
   display: none;
 }
 
-.mb-contents-text span {
+.mb-contents-text > span {
   display: block;
   margin-top: calc(4px * var(--fit, 1));
   color: #808080;
@@ -470,6 +518,20 @@ html:has(.mb-root) {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  transition: color 0.2s;
+}
+
+/* (gray on a bright color is hard to read) */
+.mb-contents li button:hover .mb-contents-text > span,
+.mb-contents li button:focus-visible .mb-contents-text > span {
+  color: #000000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-contents li button,
+  .mb-contents-thumb {
+    transition: none;
+  }
 }
 
 .mb-prompt-text {
@@ -724,7 +786,15 @@ html:has(.mb-root) {
   margin: 4px 6px 0 0;
   font-family: var(--font-dm-serif-text), serif;
   font-size: 68px;
+  font-style: normal;
+  font-weight: 400;
   line-height: 0.82;
+}
+
+/* A two-line opening paragraph gets a two-line letter */
+.mb-col p.mb-lead.mb-lead-short::first-letter {
+  margin-top: 3px;
+  font-size: calc(var(--mb-line) * 2.1);
 }
 
 .mb-col h1,
@@ -740,6 +810,17 @@ html:has(.mb-root) {
 .mb-col > h1:first-child,
 .mb-col > h2:first-child,
 .mb-col > h3:first-child {
+  margin-top: 0;
+}
+
+/* A label the writer typed above a section ("INTRO", "Prologue"): a line of
+   its own with a line of space above, in the writer's own styling */
+.mb-col p.mb-label {
+  margin-top: var(--mb-line);
+  text-indent: 0;
+}
+
+.mb-col > p.mb-label:first-child {
   margin-top: 0;
 }
 
@@ -848,10 +929,33 @@ html:has(.mb-root) {
 
 /* A piece set in one wide column: larger type on a taller line, the full
    width of the page's text area */
+/* (--mb-type and --mb-wide-line: the book makes the type a little smaller
+   when that keeps a piece's last few lines off a page of their own) */
 .mb-col.mb-col-wide {
-  --mb-line: 24px;
+  --mb-line: var(--mb-wide-line, 24px);
   width: calc(var(--mb-col-w) * 2 + var(--mb-col-gap));
-  font-size: 15px;
+  font-size: calc(15px * var(--mb-type, 1));
+}
+
+/* A photo or Spotify player at the side of the page, the text in a narrower
+   column beside it (paginate.ts, rule 17) */
+.mb-aside {
+  flex: none;
+  padding-top: 5px;
+}
+
+.mb-aside img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #e6e6e6;
+  object-fit: cover;
+}
+
+.mb-aside iframe {
+  display: block;
+  width: 100%;
+  border: 0;
 }
 
 /* There a tall photo is held to part of the page and centred, not blown up
