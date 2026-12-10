@@ -57,6 +57,11 @@ const COLUMN_GAP = 24;
 const LINE_HEIGHT = 21;
 // A piece set in one wide column has larger type on a taller line
 const WIDE_LINE_HEIGHT = 24;
+// When such a piece ends with a few lines alone on a last page, its type is
+// made a little smaller, a step at a time, until they fit on the page
+// before. "A few lines" is at most this share of a page.
+const TYPE_STEPS = [0.94, 0.88, 0.82];
+const STUB_SHARE = 0.34;
 // Space between a piece's headline block and its first lines
 const HEADER_GAP = 28;
 
@@ -66,17 +71,17 @@ const WHEEL_COOLDOWN_MS = 900;
 const WHEEL_THRESHOLD = 24;
 // How long a piece's last page must stay open before it counts as read
 const READ_DWELL_MS = 1500;
-// Most piece titles listed on the cover
-const MAX_COVER_LINES = 5;
+// Most writers shown on the cover
+const MAX_COVER_LINES = 8;
 // The cover's club name is never shrunk below this share of the size at
 // which its longest word fits, and the contents rows never below this share
-// of their size: past that, titles come off the cover and the contents get
+// of their size: past that, writers come off the cover and the contents get
 // another page
 const MASTHEAD_FLOOR = 0.6;
 const CONTENTS_FLOOR = 0.75;
 // The contents page: room taken by its heading, and by one piece's row
 const CONTENTS_HEAD = 132;
-const CONTENTS_ROW = 68;
+const CONTENTS_ROW = 96;
 // Height of a page in the page strip
 const THUMB_HEIGHT = 132;
 // Give up waiting on a photo's size after this long and lay out without it
@@ -87,6 +92,16 @@ const twoDigits = (n: number) => String(n).padStart(2, "0");
 interface PageSize {
   width: number;
   height: number;
+}
+
+// How a piece ended up set: in one wide column or two, how tall they are,
+// and (one wide column only) its line height and how far its type was
+// scaled down to keep a few last lines off a page of their own
+interface PieceSetting {
+  columns: 1 | 2;
+  columnHeight: number;
+  line: number;
+  type: number;
 }
 
 const PAGE_SIZE: PageSize = {
@@ -251,6 +266,11 @@ export default function MagazineBook({
     ? `Volume ${twoDigits(issue.volumeNumber)}`
     : null;
   const headline = issue.riffTitle || issue.title;
+  // Everyone with a piece in the issue, once each, in the order they appear
+  const writers = useMemo(
+    () => [...new Map(pieces.map((p) => [p.author.id, p.author])).values()],
+    [pieces]
+  );
 
   // ── Page size ──────────────────────────────────────────────────────────
   // Set once the browser is here (the server draws no pages); it never
@@ -347,9 +367,7 @@ export default function MagazineBook({
   // Height of each piece's headline block, in whole lines
   const [headHeights, setHeadHeights] = useState<Record<string, number>>({});
   // How each piece is set: in one wide column or two, and how tall they are
-  const [formats, setFormats] = useState<
-    Record<string, { columns: 1 | 2; columnHeight: number }>
-  >({});
+  const [formats, setFormats] = useState<Record<string, PieceSetting>>({});
   const [layouts, setLayouts] = useState<Record<string, TextPage[]> | null>(
     null
   );
@@ -360,60 +378,99 @@ export default function MagazineBook({
     if (!size || !imageSizes || !sourcesReady || !column || !span) return;
     const next: Record<string, TextPage[]> = {};
     const heads: Record<string, number> = {};
-    const set: Record<string, { columns: 1 | 2; columnHeight: number }> = {};
+    const set: Record<string, PieceSetting> = {};
     pieces.forEach((piece) => {
       // One wide column or two, by what the piece is made of
       const format =
         guesses[piece.id]?.format ?? KINDS[kindOf(piece.id)].format;
       const { columns } = format;
-      const line = columns === 1 ? WIDE_LINE_HEIGHT : LINE_HEIGHT;
-      // A whole number of that piece's lines
-      const pieceHeight =
-        Math.floor((size.height - MARGIN_TOP - MARGIN_BOTTOM) / line) * line;
-      set[piece.id] = { columns, columnHeight: pieceHeight };
       column.classList.toggle("mb-col-wide", columns === 1);
-      column.style.setProperty("--mb-col-h", `${pieceHeight}px`);
 
-      // A piece with a photo carries its headline above its first columns
-      // (rounded up to whole lines, so those columns sit on the line grid)
-      const headlineHeight = piece.coverImage
-        ? Math.ceil(
-            ((headlineMeasurers.current[piece.id]?.offsetHeight ?? 0) +
-              HEADER_GAP) /
-              line
-          ) * line
-        : 0;
-      heads[piece.id] = headlineHeight;
-      const firstColumnHeight = pieceHeight - headlineHeight;
+      // Lays the piece out with its type at a given scale (1 is full size;
+      // only a piece in one wide column is ever scaled)
+      const layOut = (type: number) => {
+        const line =
+          columns === 1 ? Math.round(WIDE_LINE_HEIGHT * type) : LINE_HEIGHT;
+        // A whole number of that piece's lines
+        const pieceHeight =
+          Math.floor((size.height - MARGIN_TOP - MARGIN_BOTTOM) / line) * line;
+        column.style.setProperty("--mb-col-h", `${pieceHeight}px`);
+        column.style.setProperty("--mb-wide-line", `${line}px`);
+        column.style.setProperty("--mb-type", String(type));
 
-      const ending = document.createElement("span");
-      ending.className = "mb-endmark";
-      ending.setAttribute("aria-hidden", "true");
-      const after = document.createElement("p");
-      after.className = "mb-after";
-      // Turns commenting on (handled by the book's click listener); the link
-      // itself goes to the read page, for a reader without scripts
-      const link = document.createElement("a");
-      link.href = `/read/${piece.id}?riff=${issue.riffId}`;
-      link.dataset.mbComment = "";
-      link.textContent = "Comment on this piece";
-      after.appendChild(link);
+        // A piece with a photo carries its headline above its first columns
+        // (rounded up to whole lines, so those columns sit on the line grid)
+        const headlineHeight = piece.coverImage
+          ? Math.ceil(
+              ((headlineMeasurers.current[piece.id]?.offsetHeight ?? 0) +
+                HEADER_GAP) /
+                line
+            ) * line
+          : 0;
 
-      next[piece.id] = paginatePiece({
-        source: sources[piece.id],
-        columnMeasurer: column,
-        spanMeasurer: span,
-        columnHeight: pieceHeight,
-        firstColumnHeight,
-        lineHeight: line,
-        format,
-        imageSizes,
-        ending,
-        after,
-      });
+        const ending = document.createElement("span");
+        ending.className = "mb-endmark";
+        ending.setAttribute("aria-hidden", "true");
+        const after = document.createElement("p");
+        after.className = "mb-after";
+        // Turns commenting on (handled by the book's click listener); the
+        // link itself goes to the read page, for a reader without scripts
+        const link = document.createElement("a");
+        link.href = `/read/${piece.id}?riff=${issue.riffId}`;
+        link.dataset.mbComment = "";
+        link.textContent = "Comment on this piece";
+        after.appendChild(link);
+
+        const textPages = paginatePiece({
+          source: sources[piece.id],
+          columnMeasurer: column,
+          spanMeasurer: span,
+          columnHeight: pieceHeight,
+          firstColumnHeight: pieceHeight - headlineHeight,
+          lineHeight: line,
+          format,
+          imageSizes,
+          ending,
+          after,
+        });
+        return { textPages, line, pieceHeight, headlineHeight, type };
+      };
+
+      // Whether the piece's last page holds only a few lines of text.
+      // (Measured straight after laying out, at that layout's type size.)
+      const endsOnStub = (laid: ReturnType<typeof layOut>) => {
+        const last = laid.textPages.at(-1);
+        if (laid.textPages.length < 2 || !last || last.plate) return false;
+        if (last.sections.some((s) => s.spanner || s.aside)) return false;
+        column.replaceChildren(...last.sections.flatMap((s) => s.columns[0]));
+        const taken = column.getBoundingClientRect().height;
+        column.replaceChildren();
+        return taken <= laid.pieceHeight * STUB_SHARE;
+      };
+
+      let laid = layOut(1);
+      if (columns === 1 && endsOnStub(laid)) {
+        for (const type of TYPE_STEPS) {
+          const smaller = layOut(type);
+          if (smaller.textPages.length < laid.textPages.length) {
+            laid = smaller;
+            break;
+          }
+        }
+      }
+      next[piece.id] = laid.textPages;
+      heads[piece.id] = laid.headlineHeight;
+      set[piece.id] = {
+        columns,
+        columnHeight: laid.pieceHeight,
+        line: laid.line,
+        type: laid.type,
+      };
     });
     column.classList.remove("mb-col-wide");
     column.style.removeProperty("--mb-col-h");
+    column.style.removeProperty("--mb-wide-line");
+    column.style.removeProperty("--mb-type");
     setLayouts(next);
     setHeadHeights(heads);
     setFormats(set);
@@ -440,7 +497,7 @@ export default function MagazineBook({
     : Infinity;
 
   // What measuring the cover and contents has asked for at this page size:
-  // more contents pages than the first guess, fewer titles on the cover
+  // more contents pages than the first guess, fewer writers on the cover
   const fitKey = size ? `${size.width}x${size.height}:${pieces.length}` : "";
   const [asked, setAsked] = useState({
     key: "",
@@ -678,7 +735,7 @@ export default function MagazineBook({
       const coverFull = () =>
         !!foot && foot.offsetTop + foot.offsetHeight > floor + 1;
       const fits = fitToWidth(head);
-      // (With no titles left to take off, the name gives the rest)
+      // (With no writers left to take off, the name gives the rest)
       fitUntil(
         head,
         coverFull,
@@ -705,7 +762,7 @@ export default function MagazineBook({
         fitUntil(list, () => overfull(list), 0.45);
       });
     }
-    // Still too much at the smallest sizes allowed: take a title off the
+    // Still too much at the smallest sizes allowed: take a writer off the
     // cover, give the contents another page, and measure again
     const fewerLines = coverOverfull && tuned.coverLines > 0;
     if (fewerLines || contentsOverfull) {
@@ -849,23 +906,36 @@ export default function MagazineBook({
             <div className="mb-cover-foot">
               <p className="mb-cover-title">{headline}</p>
               {issue.prompt && <p className="mb-deck">{issue.prompt}</p>}
-              <ul>
-                {pieces.slice(0, tuned.coverLines).map((piece) => (
-                  <li key={piece.id}>
-                    <button type="button" onClick={() => openPiece(piece.id)}>
-                      <strong>{piece.title || "Untitled"}</strong>
-                      <span>{piece.author.name}</span>
-                    </button>
-                  </li>
-                ))}
-                {pieces.length > tuned.coverLines && (
-                  <li className="mb-cover-more">
-                    {tuned.coverLines > 0
-                      ? `and ${pieces.length - tuned.coverLines} more`
-                      : `${pieces.length} pieces`}
-                  </li>
-                )}
-              </ul>
+              {writers.length > 0 && (
+                <>
+                  {/* Who wrote the issue: faces and names. (The pieces are
+                      listed on the next page.) */}
+                  <p className="mb-kicker mb-cover-by">Written by</p>
+                  <ul>
+                    {writers.slice(0, tuned.coverLines).map((writer) => (
+                      <li key={writer.id}>
+                        <Avatar
+                          user={{
+                            id: writer.id,
+                            name: writer.name,
+                            username: null,
+                            avatarUrl: writer.avatarUrl,
+                          }}
+                          size={40}
+                        />
+                        <span>{writer.name}</span>
+                      </li>
+                    ))}
+                    {writers.length > tuned.coverLines && (
+                      <li className="mb-cover-more">
+                        {tuned.coverLines > 0
+                          ? `and ${writers.length - tuned.coverLines} more`
+                          : `${writers.length} writers`}
+                      </li>
+                    )}
+                  </ul>
+                </>
+              )}
             </div>
           </div>
         );
@@ -904,11 +974,15 @@ export default function MagazineBook({
                       }
                     >
                       <span className="mb-contents-number">
-                        {at >= 0 ? at + 1 : twoDigits(index + 1)}
+                        <span>{at >= 0 ? at + 1 : twoDigits(index + 1)}</span>
                       </span>
                       <span className="mb-contents-text">
                         <strong>{piece.title || "Untitled"}</strong>
-                        <span>{piece.author.name}</span>
+                        <span>
+                          {piece.author.name}
+                          <span className="mb-dot">·</span>
+                          {piece.readLengthMin} min
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -999,6 +1073,8 @@ export default function MagazineBook({
             style={
               {
                 "--mb-col-h": `${formats[page.piece.id]?.columnHeight ?? columnHeight}px`,
+                "--mb-wide-line": `${formats[page.piece.id]?.line ?? WIDE_LINE_HEIGHT}px`,
+                "--mb-type": formats[page.piece.id]?.type ?? 1,
               } as CSSProperties
             }
           >
@@ -1023,7 +1099,21 @@ export default function MagazineBook({
                   />
                 )}
                 <div className="mb-columns" style={{ height: section.height }}>
-                  {formats[page.piece.id]?.columns === 1 ? (
+                  {section.aside ? (
+                    // A photo or player at the side, the text beside it
+                    <>
+                      <Blocks
+                        nodes={section.columns[0]}
+                        className="mb-col mb-col-wide"
+                        style={{ width: section.aside.textWidth }}
+                      />
+                      <Blocks
+                        nodes={[section.aside.block]}
+                        className="mb-aside"
+                        style={{ width: section.aside.width }}
+                      />
+                    </>
+                  ) : formats[page.piece.id]?.columns === 1 ? (
                     <Blocks
                       nodes={section.columns[0]}
                       className="mb-col mb-col-wide"
@@ -1112,7 +1202,21 @@ export default function MagazineBook({
       </nav>
 
       {size && (
-        <div className="mb-stage">
+        <div
+          className="mb-stage"
+          style={
+            {
+              // A page on its own sits in the middle of the screen like a
+              // closed magazine: the cover (a right-hand page) moves half a
+              // page left, a lone last page half a page right
+              "--mb-shift": `${
+                (shown === 0 ? -0.5 : pages[2 * shown] ? 0 : 0.5) *
+                size.width *
+                scale
+              }px`,
+            } as CSSProperties
+          }
+        >
           {shown > 0 && (
             <button
               type="button"
