@@ -25,7 +25,7 @@ export default function DeleteClubConfirmModal({
   const [error, setError] = useState<string | null>(null);
   const [confirmText, setConfirmText] = useState("");
 
-  const isConfirmed = confirmText === clubName;
+  const isConfirmed = confirmText.trim().toUpperCase() === "DELETE";
 
   // Reset state when modal opens/closes
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function DeleteClubConfirmModal({
   }, [isOpen]);
 
   const handleDelete = async () => {
-    if (!isConfirmed) return;
+    if (!isConfirmed || isDeleting) return;
     setIsDeleting(true);
     setError(null);
 
@@ -82,7 +82,7 @@ export default function DeleteClubConfirmModal({
             lineHeight: 1.6,
           }}
         >
-          Members will lose access to the club and its riffs.
+          Members will lose access to <strong>{clubName}</strong> and its riffs.
         </p>
         <p
           style={{
@@ -108,6 +108,7 @@ export default function DeleteClubConfirmModal({
         }}
       >
         <label
+          htmlFor="delete-club-confirmation"
           style={{
             fontFamily: "var(--font-dm-sans)",
             fontSize: "12px",
@@ -115,15 +116,16 @@ export default function DeleteClubConfirmModal({
             color: "#000000",
           }}
         >
-          Type <strong>{clubName}</strong> to confirm
+          Type <strong>DELETE</strong> to confirm
         </label>
         <TextInput
+          id="delete-club-confirmation"
           autoFocus
           type="text"
           value={confirmText}
           onChange={(e) => setConfirmText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleDelete()}
-          placeholder={clubName}
+          placeholder="DELETE"
           autoComplete="off"
           style={isConfirmed ? { borderColor: "#DC2626" } : undefined} // override border to red when confirmed — TextInput's focus/blur handlers update it imperatively
         />
