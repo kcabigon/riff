@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import TextInput from "@/components/TextInput";
 import Tagline from "@/components/Tagline";
@@ -33,6 +34,7 @@ export default function CreateRiffOverlay({
   onClose,
   onCreated,
 }: CreateRiffOverlayProps) {
+  const router = useRouter();
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -53,7 +55,10 @@ export default function CreateRiffOverlay({
     setCreatedRiffId(null);
   };
 
+  // The riff already exists by the last step. If the writer closes there
+  // without pressing Done, refresh the page underneath so it shows the riff.
   const handleClose = () => {
+    if (createdRiffId) router.refresh();
     reset();
     onClose();
   };

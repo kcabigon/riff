@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { revealsAutomatically, type CadenceValue } from "@/lib/cadence";
@@ -319,24 +319,10 @@ export default function MyRiffsClient({
   const clubOverlay = useCreationOverlay(clubCreatedPath);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const [allPieces, setAllPieces] = useState(pieces);
-  // router.refresh() (back from the editor, join, reveal) delivers a fresh
-  // `pieces` prop: the first page of drafts and of finished pieces. Take it.
-  // Where "View all" has already fetched the rest of a list, keep that list's
-  // other items too, so an expanded section doesn't lose any.
+  // Which lists "View all" has loaded past the first page.
   const fetchedMore = useRef({ draft: false, submitted: false });
-  useEffect(() => {
-    setAllPieces((prev) => {
-      const fresh = new Set(pieces.map((p) => p.id));
-      return [
-        ...pieces,
-        ...prev.filter(
-          (p) =>
-            !fresh.has(p.id) &&
-            fetchedMore.current[isFinished(p) ? "submitted" : "draft"]
-        ),
-      ];
-    });
-  }, [pieces]);
+  // Bumped on every refresh so a slower, older fetch can't write stale items.
+  const piecesGeneration = useRef(0);
   const [allRiffs, setAllRiffs] = useState(riffs);
   // router.refresh() (join, reveal) delivers a fresh `riffs` prop — resync
   // local state to it so those flows still update Current/Unread/Past Riffs,
@@ -384,31 +370,19 @@ export default function MyRiffsClient({
     hasMore: hasMorePastRiffs,
     cursor: pastRiffsCursor,
   });
-  useEffect(() => {
-    if (!fetchedMore.current.draft) {
-      setDraftsMore({ hasMore: hasMoreDrafts, cursor: draftsCursor });
-    }
-  }, [hasMoreDrafts, draftsCursor]);
-  useEffect(() => {
-    if (!fetchedMore.current.submitted) {
-      setSubmittedMore({ hasMore: hasMoreSubmitted, cursor: submittedCursor });
-    }
-  }, [hasMoreSubmitted, submittedCursor]);
   const [loadingSection, setLoadingSection] = useState<
     "drafts" | "pieces" | "pastRiffs" | null
   >(null);
 
-  // Fetches everything past the initial cap in one page (generous limit —
-  // in practice this covers "the rest" for virtually every user) and
-  // appends into allPieces, so the existing drafts/submittedPieces filters
-  // below pick the new items up with no other changes.
-  const fetchMorePieces = async (kind: "draft" | "submitted") => {
-    const more = kind === "draft" ? draftsMore : submittedMore;
-    if (!more.hasMore) return;
-    setLoadingSection(kind === "draft" ? "drafts" : "pieces");
-    try {
+  // Fetches everything past the first page in one request (generous limit —
+  // in practice this covers "the rest" for virtually every user) and appends
+  // into allPieces, so the drafts/submittedPieces filters below pick the new
+  // items up with no other changes.
+  const loadRestOfPieces = useCallback(
+    async (kind: "draft" | "submitted", cursor: string | null) => {
+      const generation = piecesGeneration.current;
       const params = new URLSearchParams({ kind, limit: "100" });
-      if (more.cursor) params.set("cursor", more.cursor);
+      if (cursor) params.set("cursor", cursor);
       const res = await fetch(`/api/home/pieces?${params}`);
       if (!res.ok) throw new Error(await res.text());
       const data: {
@@ -416,10 +390,52 @@ export default function MyRiffsClient({
         nextCursor: string | null;
         hasMore: boolean;
       } = await res.json();
+      if (generation !== piecesGeneration.current) return;
       fetchedMore.current[kind] = true;
-      setAllPieces((prev) => [...prev, ...data.pieces]);
+      setAllPieces((prev) => {
+        const have = new Set(prev.map((p) => p.id));
+        return [...prev, ...data.pieces.filter((p) => !have.has(p.id))];
+      });
       const setMore = kind === "draft" ? setDraftsMore : setSubmittedMore;
       setMore({ hasMore: data.hasMore, cursor: data.nextCursor });
+    },
+    []
+  );
+
+  // router.refresh() (back from the editor, join, reveal) delivers a fresh
+  // `pieces` prop: the first page of drafts and of finished pieces. Rebuild
+  // from it, and load the rest again for any list "View all" had already
+  // loaded, so an expanded section stays complete and holds nothing stale.
+  useEffect(() => {
+    piecesGeneration.current += 1;
+    const reload = fetchedMore.current;
+    fetchedMore.current = { draft: false, submitted: false };
+    setAllPieces(pieces);
+    setDraftsMore({ hasMore: hasMoreDrafts, cursor: draftsCursor });
+    setSubmittedMore({ hasMore: hasMoreSubmitted, cursor: submittedCursor });
+    const logError = (err: unknown) =>
+      console.error("Error reloading pieces after refresh:", err);
+    if (reload.draft && hasMoreDrafts) {
+      loadRestOfPieces("draft", draftsCursor).catch(logError);
+    }
+    if (reload.submitted && hasMoreSubmitted) {
+      loadRestOfPieces("submitted", submittedCursor).catch(logError);
+    }
+  }, [
+    pieces,
+    hasMoreDrafts,
+    draftsCursor,
+    hasMoreSubmitted,
+    submittedCursor,
+    loadRestOfPieces,
+  ]);
+
+  const fetchMorePieces = async (kind: "draft" | "submitted") => {
+    const more = kind === "draft" ? draftsMore : submittedMore;
+    if (!more.hasMore) return;
+    setLoadingSection(kind === "draft" ? "drafts" : "pieces");
+    try {
+      await loadRestOfPieces(kind, more.cursor);
     } catch (err) {
       console.error(`Error fetching more ${kind} pieces:`, err);
     } finally {
