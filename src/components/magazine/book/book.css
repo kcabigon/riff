@@ -419,8 +419,6 @@ html:has(.mb-root) {
 .mb-contents li button {
   width: 100%;
   padding: calc(14px * var(--fit, 1)) 12px;
-  /* (as tall with a picture as without) */
-  min-height: calc(94px * var(--fit, 1));
   border: none;
   border-bottom: 1px solid #e6e6e6;
   /* Hovering floods the row with the piece's color, left to right */
@@ -454,29 +452,6 @@ html:has(.mb-root) {
   padding: 0 2px;
   background: linear-gradient(var(--mb-accent), var(--mb-accent)) no-repeat 0
     88% / 100% 0.4em;
-}
-
-/* The piece's cover, or its first photo (a piece with neither has no
-   picture). On hover it lifts onto a hard shadow. */
-.mb-contents-thumb {
-  position: relative;
-  flex: none;
-  /* (after the title, at the row's outer end) */
-  order: 1;
-  width: calc(92px * var(--fit, 1));
-  height: calc(68px * var(--fit, 1));
-  border: 2px solid #000000;
-  background: #e6e6e6;
-  overflow: hidden;
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-}
-
-.mb-contents li button:hover .mb-contents-thumb,
-.mb-contents li button:focus-visible .mb-contents-thumb {
-  transform: translate(-2px, -2px);
-  box-shadow: 4px 4px 0 0 #000000;
 }
 
 .mb-contents-text {
@@ -515,8 +490,7 @@ html:has(.mb-root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mb-contents li button,
-  .mb-contents-thumb {
+  .mb-contents li button {
     transition: none;
   }
 }

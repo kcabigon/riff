@@ -15,7 +15,6 @@ import Link from "next/link";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import Avatar from "@/components/shared/Avatar";
-import { extractImageUrls } from "@/lib/image-urls";
 import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
@@ -962,11 +961,6 @@ export default function MagazineBook({
             <ol>
               {page.items.map((piece, at0) => {
                 const index = page.from + at0;
-                // (Only a photo uploaded to Riff: one linked from another
-                // site can't be drawn here.)
-                const thumb =
-                  piece.coverImage ||
-                  extractImageUrls(piece.content).values().next().value;
                 const at = pages.findIndex(
                   (p) => p.kind === "opener" && p.piece.id === piece.id
                 );
@@ -982,19 +976,6 @@ export default function MagazineBook({
                       <span className="mb-contents-number">
                         <span>{at >= 0 ? at + 1 : twoDigits(index + 1)}</span>
                       </span>
-                      {/* The piece's cover, or failing that its first photo.
-                          A piece with neither gets no picture. */}
-                      {thumb && (
-                        <span className="mb-contents-thumb">
-                          <Image
-                            src={thumb}
-                            alt=""
-                            fill
-                            sizes="200px"
-                            style={{ objectFit: "cover" }}
-                          />
-                        </span>
-                      )}
                       <span className="mb-contents-text">
                         <strong>{piece.title || "Untitled"}</strong>
                         <span>
