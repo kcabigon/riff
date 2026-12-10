@@ -261,13 +261,6 @@ const PAST_RIFFS_CAP = 2;
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
 
-// TEMPORARY: card looks to compare on Home (see the switcher below).
-const LOOKS = [
-  { id: "current", label: "Current" },
-  { id: "slots", label: "Slots" },
-  { id: "colour", label: "Colour" },
-] as const;
-
 // The editor unmounts Home. Refresh its cached data on return, after the
 // editor navigation has finished, so Back includes the newly created draft.
 let pendingDraftOwner: string | null = null;
@@ -526,7 +519,6 @@ export default function MyRiffsClient({
     initialHideBanner
   );
   const [clubsExpanded, setClubsExpanded] = useState(false);
-  const [look, setLook] = useState<(typeof LOOKS)[number]["id"]>("current");
   const showGuide =
     view === "guide" || (isEmpty && view !== "feed" && !visitedFeed);
   // Graduate the "How Riff works" banner off Home once the writer has joined a
@@ -921,7 +913,6 @@ export default function MyRiffsClient({
         />
       ) : (
         <div
-          data-look={look}
           style={{
             display: "flex",
             flexDirection: "column",
@@ -929,21 +920,6 @@ export default function MyRiffsClient({
             padding: "32px 0 64px",
           }}
         >
-          {/* TEMPORARY: look options to compare. Pick one, then remove the
-              switcher, the `look` state and the [data-look] rules in
-              home-starters.module.css. */}
-          <div className={styles.lookSwitcher} role="group" aria-label="Look">
-            {LOOKS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={look === option.id}
-                onClick={() => setLook(option.id)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
           {showGuideBanner && (
             <SectionColumn maxWidth={FEED_WIDTH}>
               <HomeGuideBanner
@@ -1061,7 +1037,6 @@ export default function MyRiffsClient({
                 description="Bring the same friends together for a new riff every week or month."
                 action="Start a club"
                 onClick={clubOverlay.open}
-                accent="#955CB5"
               />
             )}
           </SectionColumn>
@@ -1074,7 +1049,6 @@ export default function MyRiffsClient({
                 description="Pick a prompt and a deadline. Everyone writes, then you read each other’s pieces."
                 action="Start a riff"
                 onClick={riffOverlay.open}
-                accent="#00FF66"
               />
             ) : (
               <div
@@ -1149,7 +1123,6 @@ export default function MyRiffsClient({
                 description="Start a piece of your own. Come back here to keep writing."
                 action="Start writing"
                 onClick={() => createDraft()}
-                accent="#EECF01"
                 loading={isCreatingDraft}
               />
             </SectionColumn>

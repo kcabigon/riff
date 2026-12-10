@@ -45,11 +45,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  border: 2px solid #000;
+  /* An empty place to fill, like the Invite friends circle. */
+  border: 2px dashed #ccc;
   padding: 20px 24px;
   margin-top: 16px;
   background: #fff;
-  box-shadow: 8px 8px #000;
   font: 300 16px/1.5 var(--font-dm-sans);
 }
 .copy {
@@ -144,6 +144,7 @@
   }
 }
 .singleDraft {
+  border: 2px solid #000;
   margin-top: 0;
   padding-top: 36px;
   color: #000;
@@ -171,43 +172,4 @@
 .singleDraft:focus-visible .continueWriting {
   background: #00ff66;
   box-shadow: 8px 8px #000;
-}
-
-/* TEMPORARY: look options to compare (switcher in MyRiffsClient). Keep the
-   winner's rules as the defaults above and delete the rest. */
-.lookSwitcher {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  z-index: 50;
-  display: flex;
-  transform: translateX(-50%);
-  border: 2px solid #000;
-  background: #fff;
-  box-shadow: 4px 4px 0 0 #000;
-  font: 300 14px/1 var(--font-dm-sans);
-}
-.lookSwitcher button {
-  padding: 10px 14px;
-  border: 0;
-  background: #fff;
-  cursor: pointer;
-}
-.lookSwitcher button[aria-pressed="true"] {
-  background: #000;
-  color: #fff;
-}
-
-/* Slots: an empty place to fill, like the Invite friends circle. */
-[data-look="slots"] .card:not(.singleDraft) {
-  border: 2px dashed #ccc;
-  box-shadow: none;
-}
-[data-look="slots"] .singleDraft {
-  box-shadow: none;
-}
-
-/* Colour: each card's shadow takes its section's colour. */
-[data-look="colour"] .card:not(.singleDraft) {
-  box-shadow: 8px 8px var(--accent, #000);
 }
