@@ -211,12 +211,3 @@
 [data-look="colour"] .card:not(.singleDraft) {
   box-shadow: 8px 8px var(--accent, #000);
 }
-
-/* Both: a slot whose dashes take its section's colour. */
-[data-look="both"] .card:not(.singleDraft) {
-  border: 2px dashed var(--accent, #ccc);
-  box-shadow: none;
-}
-[data-look="both"] .singleDraft {
-  box-shadow: none;
-}

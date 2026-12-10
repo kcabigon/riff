@@ -266,7 +266,6 @@ const LOOKS = [
   { id: "current", label: "Current" },
   { id: "slots", label: "Slots" },
   { id: "colour", label: "Colour" },
-  { id: "both", label: "Both" },
 ] as const;
 
 // The editor unmounts Home. Refresh its cached data on return, after the
