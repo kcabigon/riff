@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import Avatar from "@/components/shared/Avatar";
-import { extractFirstImage } from "@/lib/extract-first-image";
+import { extractImageUrls } from "@/lib/image-urls";
 import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
@@ -958,8 +958,11 @@ export default function MagazineBook({
             <ol>
               {page.items.map((piece, at0) => {
                 const index = page.from + at0;
+                // (Only a photo uploaded to Riff: one linked from another
+                // site can't be drawn here.)
                 const thumb =
-                  piece.coverImage ?? extractFirstImage(piece.content);
+                  piece.coverImage ||
+                  extractImageUrls(piece.content).values().next().value;
                 const at = pages.findIndex(
                   (p) => p.kind === "opener" && p.piece.id === piece.id
                 );

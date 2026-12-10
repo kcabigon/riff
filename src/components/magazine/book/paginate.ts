@@ -922,9 +922,10 @@ export function paginatePiece({
         const room = tops.filter(
           (top) => top - measurerTop + lineHeight / 2 <= height
         ).length;
-        // (Beside a photo the rest carries on in a wider column, where its
-        // lines run together: one line may be carried there)
-        const carried = section.aside ? 1 : MIN_LINES;
+        // (Beside a photo, when the rest carries on beneath it in a wider
+        // column, its lines run together: one line may be carried there)
+        const carried =
+          section.aside && underAside >= lines(MIN_LINES) ? 1 : MIN_LINES;
         const linesHere =
           tops.length - room < carried ? tops.length - carried : room;
         if (linesHere >= MIN_LINES) {
