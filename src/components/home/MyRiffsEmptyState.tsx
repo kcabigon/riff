@@ -222,12 +222,6 @@ export default function MyRiffsEmptyState({
 
       <NoiseBackground fillMode="cover" style={{ opacity: 0.15 }} />
 
-      {/* Sized down hard on mobile via the .hero-heading media query below
-          (not a JS isMobile check) — at the desktop size this wrapped to
-          4-5 lines on a narrow screen and pushed every card below the
-          fold. Smaller size + tighter margin leaves room for about 1.5
-          cards to peek in under the hero. CSS avoids the flash-of-wrong-size
-          a JS viewport check would cause pre-hydration. */}
       {/* The way back to Home: an X in the corner, like the one on the
           Home banner that opens this guide. */}
       <Link
@@ -254,6 +248,12 @@ export default function MyRiffsEmptyState({
       >
         ×
       </Link>
+      {/* Sized down hard on mobile via the .hero-heading media query below
+          (not a JS isMobile check) — at the desktop size this wrapped to
+          4-5 lines on a narrow screen and pushed every card below the
+          fold. Smaller size + tighter margin leaves room for about 1.5
+          cards to peek in under the hero. CSS avoids the flash-of-wrong-size
+          a JS viewport check would cause pre-hydration. */}
       <h1
         className="hero-heading"
         style={{
