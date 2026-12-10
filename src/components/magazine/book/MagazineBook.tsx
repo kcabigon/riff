@@ -72,11 +72,11 @@ const WHEEL_COOLDOWN_MS = 900;
 const WHEEL_THRESHOLD = 24;
 // How long a piece's last page must stay open before it counts as read
 const READ_DWELL_MS = 1500;
-// Most piece titles listed on the cover
-const MAX_COVER_LINES = 5;
+// Most writers shown on the cover
+const MAX_COVER_LINES = 8;
 // The cover's club name is never shrunk below this share of the size at
 // which its longest word fits, and the contents rows never below this share
-// of their size: past that, titles come off the cover and the contents get
+// of their size: past that, writers come off the cover and the contents get
 // another page
 const MASTHEAD_FLOOR = 0.6;
 const CONTENTS_FLOOR = 0.75;
@@ -267,6 +267,11 @@ export default function MagazineBook({
     ? `Volume ${twoDigits(issue.volumeNumber)}`
     : null;
   const headline = issue.riffTitle || issue.title;
+  // Everyone with a piece in the issue, once each, in the order they appear
+  const writers = useMemo(
+    () => [...new Map(pieces.map((p) => [p.author.id, p.author])).values()],
+    [pieces]
+  );
 
   // ── Page size ──────────────────────────────────────────────────────────
   // Set once the browser is here (the server draws no pages); it never
@@ -493,7 +498,7 @@ export default function MagazineBook({
     : Infinity;
 
   // What measuring the cover and contents has asked for at this page size:
-  // more contents pages than the first guess, fewer titles on the cover
+  // more contents pages than the first guess, fewer writers on the cover
   const fitKey = size ? `${size.width}x${size.height}:${pieces.length}` : "";
   const [asked, setAsked] = useState({
     key: "",
@@ -731,7 +736,7 @@ export default function MagazineBook({
       const coverFull = () =>
         !!foot && foot.offsetTop + foot.offsetHeight > floor + 1;
       const fits = fitToWidth(head);
-      // (With no titles left to take off, the name gives the rest)
+      // (With no writers left to take off, the name gives the rest)
       fitUntil(
         head,
         coverFull,
@@ -758,7 +763,7 @@ export default function MagazineBook({
         fitUntil(list, () => overfull(list), 0.45);
       });
     }
-    // Still too much at the smallest sizes allowed: take a title off the
+    // Still too much at the smallest sizes allowed: take a writer off the
     // cover, give the contents another page, and measure again
     const fewerLines = coverOverfull && tuned.coverLines > 0;
     if (fewerLines || contentsOverfull) {
@@ -902,20 +907,29 @@ export default function MagazineBook({
             <div className="mb-cover-foot">
               <p className="mb-cover-title">{headline}</p>
               {issue.prompt && <p className="mb-deck">{issue.prompt}</p>}
+              {/* Who wrote the issue: faces and names. (The pieces are
+                  listed on the next page.) */}
+              <p className="mb-kicker mb-cover-by">Written by</p>
               <ul>
-                {pieces.slice(0, tuned.coverLines).map((piece) => (
-                  <li key={piece.id}>
-                    <button type="button" onClick={() => openPiece(piece.id)}>
-                      <strong>{piece.title || "Untitled"}</strong>
-                      <span>{piece.author.name}</span>
-                    </button>
+                {writers.slice(0, tuned.coverLines).map((writer) => (
+                  <li key={writer.id}>
+                    <Avatar
+                      user={{
+                        id: writer.id,
+                        name: writer.name,
+                        username: null,
+                        avatarUrl: writer.avatarUrl,
+                      }}
+                      size={40}
+                    />
+                    <span>{writer.name}</span>
                   </li>
                 ))}
-                {pieces.length > tuned.coverLines && (
+                {writers.length > tuned.coverLines && (
                   <li className="mb-cover-more">
                     {tuned.coverLines > 0
-                      ? `and ${pieces.length - tuned.coverLines} more`
-                      : `${pieces.length} pieces`}
+                      ? `and ${writers.length - tuned.coverLines} more`
+                      : `${writers.length} writers`}
                   </li>
                 )}
               </ul>

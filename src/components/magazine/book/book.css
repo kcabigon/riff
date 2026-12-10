@@ -330,60 +330,42 @@ html:has(.mb-root) {
   overflow: hidden;
 }
 
+/* The writers: faces and names, two to a row, under a rule */
+.mb-cover-by {
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 2px solid #000000;
+}
+
 .mb-cover ul {
-  margin: 28px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 20px;
 }
 
-.mb-cover li button {
-  width: 100%;
-  padding: 10px 8px;
-  border: none;
-  border-top: 2px solid #000000;
-  background: none;
-  color: inherit;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
+.mb-cover li {
+  min-width: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
 }
 
-.mb-cover li strong {
+.mb-cover li > span {
+  min-width: 0;
   font-family: var(--font-dm-serif-text), serif;
-  font-size: 18px;
-  font-weight: 400;
-  line-height: 1.2;
+  font-size: 19px;
+  line-height: 1.15;
 }
 
-.mb-cover li span,
-.mb-cover-more {
+.mb-cover li.mb-cover-more {
+  min-height: 40px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  white-space: nowrap;
-}
-
-/* Hovering a title turns its row black, the type the cover's color */
-.mb-cover li button {
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-
-.mb-cover li button:hover,
-.mb-cover li button:focus-visible {
-  background: #000000;
-  color: var(--mb-accent);
-}
-
-.mb-cover-more {
-  padding: 10px 8px 0;
-  border-top: 2px solid #000000;
 }
 
 /* ── Contents and prompt ─────────────────────────────────────────────── */
