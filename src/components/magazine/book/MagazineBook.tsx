@@ -244,23 +244,31 @@ function Byline({ piece }: { piece: MagazinePiece }) {
 /** A word longer than this may break across two lines, so it is never the one */
 const HIT_MAX_LETTERS = 12;
 
+/** Not part of a word: anything but letters, numbers and the marks on them */
+const NOT_WORD = /[^\p{L}\p{N}\p{M}]/gu;
+const WORD_EDGES = /^([^\p{L}\p{N}\p{M}]*)(.*?)([^\p{L}\p{N}\p{M}]*)$/u;
+
 /**
  * A piece's title with one word on the brush-stroke highlight in the piece's
  * color: the longest word (the last of them, on a tie), which is usually the
  * one that carries the title. Punctuation around the word stays outside the
- * stroke. A one-word or very short title is left plain.
+ * stroke; accents and vowel signs stay with their letters. A one-word or very
+ * short title, or one whose longest word is too long to highlight, is left
+ * plain.
  */
 function Title({ text }: { text: string }) {
   const words = text.split(/(\s+)/);
-  const lengths = words.map((w) => {
-    const letters = w.replace(/[^\p{L}\p{N}]/gu, "").length;
-    return letters > HIT_MAX_LETTERS ? 0 : letters;
-  });
+  const lengths = words.map((w) => [...w.replace(NOT_WORD, "")].length);
   const longest = Math.max(...lengths);
   const hit = lengths.lastIndexOf(longest);
-  if (words.filter((w) => w.trim()).length < 2 || longest < 4) return text;
-  const [, before, word, after] =
-    words[hit].match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u) ?? [];
+  if (
+    words.filter((w) => w.trim()).length < 2 ||
+    longest < 4 ||
+    longest > HIT_MAX_LETTERS
+  ) {
+    return text;
+  }
+  const [, before, word, after] = words[hit].match(WORD_EDGES) ?? [];
   return (
     <>
       {words.slice(0, hit).join("")}
