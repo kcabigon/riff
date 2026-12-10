@@ -101,12 +101,14 @@ const panelButtonStyle = {
 };
 
 interface MyRiffsEmptyStateProps {
+  onGoToFeed: () => void;
   onStartWriting: () => void;
   isCreatingDraft: boolean;
 }
 
 export default function MyRiffsEmptyState({
   onStartWriting,
+  onGoToFeed,
   isCreatingDraft,
 }: MyRiffsEmptyStateProps) {
   const [hoveredPanelId, setHoveredPanelId] = useState<Panel["id"] | null>(
@@ -227,12 +229,14 @@ export default function MyRiffsEmptyState({
           a JS viewport check would cause pre-hydration. */}
       <Link
         href="/home?view=feed"
+        onClick={onGoToFeed}
         style={{
           position: "relative",
           zIndex: 1,
           color: "#FFFFFF",
           fontFamily: "var(--font-dm-sans)",
           textDecoration: "underline",
+          fontWeight: 300,
           marginBottom: 16,
         }}
       >

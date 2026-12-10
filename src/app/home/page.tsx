@@ -260,6 +260,8 @@ export default async function MyRiffsPage() {
   ];
   const serializedJoinableRiffs = joinableRiffs.map(serializeRiff);
 
+  // Home seeds its paginated lists from these props. A new first draft after
+  // an editor visit must replace the cached lists when Home refreshes.
   return (
     <MyRiffsClient
       key={draftsPage.pieces[0]?.id ?? "no-drafts"}

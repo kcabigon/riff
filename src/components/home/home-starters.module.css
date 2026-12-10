@@ -73,7 +73,13 @@
   margin: 4px 0 0;
 }
 .copy small {
+  display: block;
+  color: #808080;
+  margin-top: 8px;
   font-size: 12px;
+}
+.dueDate {
+  color: #dc2626;
 }
 .clubLinks {
   margin-top: 16px;
@@ -81,12 +87,57 @@
   gap: 8px;
 }
 .clubLinks a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 500;
+  text-decoration: none;
   padding: 12px 16px;
   font-family: var(--font-dm-sans);
   color: #000;
   border: 2px solid #000;
   overflow-wrap: anywhere;
 }
+.clubLinks a:hover {
+  box-shadow: 4px 4px #01effc;
+}
+.sectionHeader,
+.compactGuide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guide {
+  position: relative;
+}
+.bannerToggle,
+.guideLink {
+  color: #000;
+  font: 300 14px/1.4 var(--font-dm-sans);
+}
+.bannerToggle {
+  cursor: pointer;
+  min-height: 44px;
+  border: 0;
+  padding: 4px 8px;
+  background: transparent;
+  text-decoration: underline;
+}
+.guide .bannerToggle {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  color: #fff;
+  text-shadow: 0 1px 3px #000;
+}
+.guide .arrow {
+  top: auto;
+  bottom: 12px;
+  transform: none;
+}
+.singleDraft:focus-visible,
 .banner:focus-visible,
 .clubLinks a:focus-visible {
   outline: 3px solid #00ff66;
@@ -106,8 +157,11 @@
     gap: 12px;
   }
 }
-.singleDraft .card {
+.singleDraft {
+  margin-top: 0;
   padding-top: 36px;
+  color: #000;
+  text-decoration: none;
 }
 .singleDraft p {
   display: -webkit-box;
@@ -115,11 +169,15 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.singleDraft .card {
-  position: relative;
+.continueWriting {
+  flex-shrink: 0;
+  border: 2px solid #000;
+  padding: 8px 16px;
+  min-height: 44px;
+  box-shadow: 8px 8px #00ff66;
 }
-.singleDraft button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.singleDraft:hover .continueWriting,
+.singleDraft:focus-visible .continueWriting {
+  background: #00ff66;
+  box-shadow: 8px 8px #000;
 }

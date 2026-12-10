@@ -6,7 +6,6 @@ interface HomeStarterCardProps {
   description: string;
   action: string;
   onClick: () => void;
-  metadata?: string;
   loading?: boolean;
 }
 
@@ -15,7 +14,6 @@ export default function HomeStarterCard({
   description,
   action,
   onClick,
-  metadata,
   loading,
 }: HomeStarterCardProps) {
   return (
@@ -23,7 +21,6 @@ export default function HomeStarterCard({
       <div className={styles.copy}>
         <h3>{title}</h3>
         {description && <p>{description}</p>}
-        {metadata && <small>{metadata}</small>}
       </div>
       <CTAButton
         onClick={onClick}
