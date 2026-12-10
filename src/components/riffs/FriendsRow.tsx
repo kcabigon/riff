@@ -73,8 +73,8 @@ function FriendTile({
 // circular avatar + name-below layout borrows from Instagram Stories, kept
 // flat and minimal (no gradients, no "seen" state) to match Substack Home's
 // plainer people row and this app's neo-brutalist palette. The trailing "+"
-// tile is the one entry point into inviting someone (shown whenever the
-// user can actually invite, even with zero friends yet).
+// tile is the one entry point into inviting someone (always shown, even with
+// zero friends yet).
 export default function FriendsRow({ friends, onInvite }: FriendsRowProps) {
   const handleClick = useProfileNavigation();
   const scrollerRef = useRef<HTMLDivElement>(null);

@@ -532,13 +532,12 @@ export default function MyRiffsClient({
     pastRiffs.length === 0;
   const showGuideBanner = isNewWriter && !bannerDismissed;
   // Placeholder cards are for people still finding their way in. Anyone who
-  // has been through a reveal (a revealed piece, or a riff that has been
-  // revealed) sees Home as it was: an empty section is simply left out.
-  const isEstablished =
-    hasAnyRevealedPiece ||
-    allPieces.some(isPieceRevealed) ||
-    readingRiffs.length > 0 ||
-    pastRiffs.length > 0;
+  // has been in a riff through its reveal sees Home as it was: an empty
+  // section is simply left out. Publishing a piece on its own doesn't count,
+  // so a solo writer still gets pointed at riffs and clubs.
+  const isEstablished = allRiffs.some(
+    (r) => r.status === "REVEALED" || r.status === "COMPLETED"
+  );
   const showStarters = !isEstablished;
 
   const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
