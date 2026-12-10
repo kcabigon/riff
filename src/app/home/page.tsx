@@ -342,11 +342,11 @@ export default async function MyRiffsPage({
     cookieStore.get(homePreferenceCookieName(userId, "hide-banner"))?.value ===
     "1";
 
-  // Home seeds its paginated lists from these props. A new first draft after
-  // an editor visit must replace the cached lists when Home refreshes.
+  // The key only separates this from the guide-only render above, so real
+  // data always mounts fresh. Refreshes resync the lists inside the client.
   return (
     <MyRiffsClient
-      key={draftsPage.pieces[0]?.id ?? "no-drafts"}
+      key="feed"
       user={user}
       userClubs={userClubs}
       currentClub={currentClub}

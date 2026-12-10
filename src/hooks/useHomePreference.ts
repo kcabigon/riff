@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   homePreferenceCookieName,
   type HomePreference,
@@ -18,6 +18,16 @@ export function useHomePreference(
 ) {
   const name = homePreferenceCookieName(userId, preference);
   const [enabled, setEnabled] = useState(initialValue);
+
+  // The browser's Back button can restore Home with props from before the
+  // cookie was written. The cookie is the truth, so read it on mount.
+  useEffect(() => {
+    try {
+      setEnabled(document.cookie.split("; ").includes(`${name}=1`));
+    } catch {
+      // Cookies blocked: keep the server's value.
+    }
+  }, [name]);
 
   function update(value: boolean) {
     setEnabled(value);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { revealsAutomatically, type CadenceValue } from "@/lib/cadence";
@@ -22,6 +22,7 @@ import DeletePieceModal from "@/components/profile/DeletePieceModal";
 import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
+import HomeLoading from "./loading";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
 import { useHomePreference } from "@/hooks/useHomePreference";
@@ -318,6 +319,22 @@ export default function MyRiffsClient({
   const clubOverlay = useCreationOverlay(clubCreatedPath);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const [allPieces, setAllPieces] = useState(pieces);
+  // router.refresh() (back from the editor, join, reveal) delivers a fresh
+  // `pieces` prop. Take it, and keep whatever "View all" fetched beyond it so
+  // an expanded section doesn't lose its pages.
+  const fetchedPieceIds = useRef(new Set<string>());
+  const fetchedMore = useRef({ draft: false, submitted: false });
+  useEffect(() => {
+    setAllPieces((prev) => {
+      const fresh = new Set(pieces.map((p) => p.id));
+      return [
+        ...pieces,
+        ...prev.filter(
+          (p) => fetchedPieceIds.current.has(p.id) && !fresh.has(p.id)
+        ),
+      ];
+    });
+  }, [pieces]);
   const [allRiffs, setAllRiffs] = useState(riffs);
   // router.refresh() (join, reveal) delivers a fresh `riffs` prop — resync
   // local state to it so those flows still update Current/Unread/Past Riffs,
@@ -365,6 +382,16 @@ export default function MyRiffsClient({
     hasMore: hasMorePastRiffs,
     cursor: pastRiffsCursor,
   });
+  useEffect(() => {
+    if (!fetchedMore.current.draft) {
+      setDraftsMore({ hasMore: hasMoreDrafts, cursor: draftsCursor });
+    }
+  }, [hasMoreDrafts, draftsCursor]);
+  useEffect(() => {
+    if (!fetchedMore.current.submitted) {
+      setSubmittedMore({ hasMore: hasMoreSubmitted, cursor: submittedCursor });
+    }
+  }, [hasMoreSubmitted, submittedCursor]);
   const [loadingSection, setLoadingSection] = useState<
     "drafts" | "pieces" | "pastRiffs" | null
   >(null);
@@ -387,6 +414,8 @@ export default function MyRiffsClient({
         nextCursor: string | null;
         hasMore: boolean;
       } = await res.json();
+      data.pieces.forEach((p) => fetchedPieceIds.current.add(p.id));
+      fetchedMore.current[kind] = true;
       setAllPieces((prev) => [...prev, ...data.pieces]);
       const setMore = kind === "draft" ? setDraftsMore : setSubmittedMore;
       setMore({ hasMore: data.hasMore, cursor: data.nextCursor });
@@ -559,6 +588,14 @@ export default function MyRiffsClient({
       window.history.pushState(null, "", "/home?view=feed");
     }
   };
+
+  // The guide-only page holds no feed data. If it is ever asked to show the
+  // feed (Back after starting a draft from it), fetch the real Home and show
+  // the loading skeleton meanwhile, never an empty feed.
+  const needsFeedData = isGuideOnly && !showGuide;
+  useEffect(() => {
+    if (needsFeedData) router.refresh();
+  }, [needsFeedData, router]);
 
   function beforeOpenDraft() {
     if (showGuide) {
@@ -821,6 +858,8 @@ export default function MyRiffsClient({
       })}
     </div>
   );
+
+  if (needsFeedData) return <HomeLoading />;
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}>
