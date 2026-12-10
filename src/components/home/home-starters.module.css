@@ -198,11 +198,6 @@
   color: #fff;
 }
 
-/* Quiet: no card shadow, like draft cards. The button is the only accent. */
-[data-look="quiet"] .card {
-  box-shadow: none;
-}
-
 /* Slots: an empty place to fill, like the Invite friends circle. */
 [data-look="slots"] .card:not(.singleDraft) {
   border: 2px dashed #ccc;
@@ -215,4 +210,13 @@
 /* Colour: each card's shadow takes its section's colour. */
 [data-look="colour"] .card:not(.singleDraft) {
   box-shadow: 8px 8px var(--accent, #000);
+}
+
+/* Both: a slot whose dashes take its section's colour. */
+[data-look="both"] .card:not(.singleDraft) {
+  border: 2px dashed var(--accent, #ccc);
+  box-shadow: none;
+}
+[data-look="both"] .singleDraft {
+  box-shadow: none;
 }
