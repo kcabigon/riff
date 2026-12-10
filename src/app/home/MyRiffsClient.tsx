@@ -251,6 +251,7 @@ const PAST_RIFFS_CAP = 2;
 // Every section starts pinned to the 680px feed width for visual consistency.
 // Drafts/Pieces/Past Riffs cap at 2 there; "View all" widens just that
 // section to 1000px and switches its grid to 3 columns.
+let refreshHomeAfterDraft = false;
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
 
@@ -304,6 +305,7 @@ export default function MyRiffsClient({
   const clubOverlay = useCreationOverlay(clubCreatedPath);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const [allPieces, setAllPieces] = useState(pieces);
+
   const [allRiffs, setAllRiffs] = useState(riffs);
   // router.refresh() (join, reveal) delivers a fresh `riffs` prop — resync
   // local state to it so those flows still update Current/Unread/Past Riffs,
@@ -324,8 +326,19 @@ export default function MyRiffsClient({
     // Returning from the editor should land on the feed, even if this draft
     // was started by replaying the welcome guide.
     window.history.replaceState(null, "", "/home?view=feed");
-    router.refresh();
+    refreshHomeAfterDraft = true;
   });
+  useEffect(() => {
+    function refreshAfterCreation() {
+      if (refreshHomeAfterDraft && window.location.pathname === "/home") {
+        refreshHomeAfterDraft = false;
+        router.refresh();
+      }
+    }
+    refreshAfterCreation();
+    window.addEventListener("pageshow", refreshAfterCreation);
+    return () => window.removeEventListener("pageshow", refreshAfterCreation);
+  }, [router]);
 
   // Pagination state for the three "View all" sections — each starts from
   // whatever the initial (capped) server fetch reported, and updates once

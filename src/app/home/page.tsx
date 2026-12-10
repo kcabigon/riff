@@ -262,6 +262,7 @@ export default async function MyRiffsPage() {
 
   return (
     <MyRiffsClient
+      key={draftsPage.pieces[0]?.id ?? "no-drafts"}
       user={user}
       userClubs={userClubs}
       currentClub={currentClub}
