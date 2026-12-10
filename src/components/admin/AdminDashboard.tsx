@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import StatCard from "./StatCard";
@@ -13,6 +13,7 @@ export interface AdminUserRow {
   joined: string;
   onboarded: boolean;
   emailNotifications: boolean;
+  emailMarketing: boolean;
   lastLogin: string | null;
   lastActive: { at: string; kind: string } | null;
   lastNotification: { at: string; label: string } | null;
@@ -94,8 +95,15 @@ export default function AdminDashboard({
   const [filter, setFilter] = useState<UserFilter>("all");
   const [sortField, setSortField] = useState<SortField>("joined");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [copiedCount, setCopiedCount] = useState<number | null>(null);
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const conversionRate =
     overview.users > 0
@@ -153,16 +161,22 @@ export default function AdminDashboard({
     }
   };
 
+  const emailableFilteredUsers = useMemo(
+    () => filteredUsers.filter((u) => u.emailMarketing),
+    [filteredUsers]
+  );
+
   const handleCopyEmails = async () => {
-    const emails = filteredUsers.map((u) => u.email).join(", ");
+    const emails = emailableFilteredUsers.map((u) => u.email).join(", ");
     if (!emails) return;
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     try {
       await navigator.clipboard.writeText(emails);
-      setCopiedCount(filteredUsers.length);
-      setTimeout(() => setCopiedCount(null), 2000);
+      setCopyStatus(`Copied ${emailableFilteredUsers.length}`);
     } catch {
-      // Clipboard unavailable
+      setCopyStatus("Couldn't copy");
     }
+    copyTimerRef.current = setTimeout(() => setCopyStatus(null), 2000);
   };
 
   const filterCounts = useMemo(() => {
@@ -187,21 +201,32 @@ export default function AdminDashboard({
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}>
+      <style>{`
+        .admin-focusable:focus-visible {
+          outline: 3px solid #00ff66;
+          outline-offset: 2px;
+        }
+        .admin-user-link:hover {
+          text-decoration: underline;
+        }
+      `}</style>
       {/* Header — matches Riff's real navbar lockup */}
       <header
         style={{
-          height: "70px",
+          minHeight: "70px",
           backgroundColor: "#000000",
-          padding: "0 24px",
+          padding: "12px 24px",
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: "16px",
+          gap: "12px 16px",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <Link
             href="/home"
+            className="admin-focusable"
             style={{
               display: "flex",
               alignItems: "center",
@@ -250,13 +275,13 @@ export default function AdminDashboard({
             fontSize: "12px",
             fontWeight: 300,
             color: "#CCCCCC",
+            whiteSpace: "nowrap",
           }}
         >
           {new Date(generatedAt).toLocaleDateString("en-US", {
-            weekday: "long",
-            year: "numeric",
-            month: "long",
+            month: "short",
             day: "numeric",
+            year: "numeric",
           })}
         </span>
       </header>
@@ -335,7 +360,8 @@ export default function AdminDashboard({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))",
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(400px, 100%), 1fr))",
             gap: "32px",
           }}
         >
@@ -608,6 +634,7 @@ export default function AdminDashboard({
                   <button
                     key={item.id}
                     type="button"
+                    className="admin-focusable"
                     onClick={() => setFilter(item.id)}
                     style={{
                       padding: "6px 12px",
@@ -628,28 +655,38 @@ export default function AdminDashboard({
 
               <button
                 type="button"
+                className="admin-focusable"
                 onClick={handleCopyEmails}
-                disabled={filteredUsers.length === 0}
+                disabled={emailableFilteredUsers.length === 0}
+                title="Copies filtered users who have reminder emails enabled"
                 style={{
                   padding: "6px 12px",
                   border: "2px solid #000000",
-                  backgroundColor: copiedCount !== null ? "#00FF66" : "#FFFFFF",
-                  color: filteredUsers.length === 0 ? "#9C9C9C" : "#000000",
+                  backgroundColor:
+                    copyStatus && copyStatus.startsWith("Copied")
+                      ? "#00FF66"
+                      : "#FFFFFF",
+                  color:
+                    emailableFilteredUsers.length === 0
+                      ? "#9C9C9C"
+                      : copyStatus === "Couldn't copy"
+                        ? "#DC2626"
+                        : "#000000",
                   boxShadow:
-                    filteredUsers.length === 0
+                    emailableFilteredUsers.length === 0
                       ? undefined
                       : "4px 4px 0px 0px #01EFFC",
                   fontFamily: "var(--font-dm-sans)",
                   fontSize: "12px",
                   fontWeight: 700,
                   cursor:
-                    filteredUsers.length === 0 ? "not-allowed" : "pointer",
+                    emailableFilteredUsers.length === 0
+                      ? "not-allowed"
+                      : "pointer",
                   whiteSpace: "nowrap",
                 }}
               >
-                {copiedCount !== null
-                  ? `Copied ${copiedCount}`
-                  : `Copy emails (${filteredUsers.length})`}
+                {copyStatus ?? `Copy emails (${emailableFilteredUsers.length})`}
               </button>
             </div>
           </div>
@@ -685,6 +722,7 @@ export default function AdminDashboard({
                   <button
                     key={field}
                     type="button"
+                    className="admin-focusable"
                     onClick={() => handleSort(field)}
                     style={{
                       background: "none",
@@ -743,20 +781,23 @@ export default function AdminDashboard({
                         gap: "8px",
                       }}
                     >
-                      <span
+                      <Link
+                        href={`/profile/${user.id}`}
+                        className="admin-focusable admin-user-link"
                         style={{
                           fontFamily: "var(--font-dm-sans)",
                           fontSize: "14px",
                           fontWeight: 500,
                           color: "#000000",
+                          textDecoration: "none",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
                         }}
                       >
                         {user.name}
-                      </span>
-                      {!user.emailNotifications && (
+                      </Link>
+                      {(!user.emailNotifications || !user.emailMarketing) && (
                         <span
                           style={{
                             fontFamily: "var(--font-dm-sans)",
@@ -768,7 +809,11 @@ export default function AdminDashboard({
                             flexShrink: 0,
                           }}
                         >
-                          Emails off
+                          {!user.emailNotifications && !user.emailMarketing
+                            ? "Emails off"
+                            : !user.emailMarketing
+                              ? "Reminders off"
+                              : "Alerts off"}
                         </span>
                       )}
                     </div>

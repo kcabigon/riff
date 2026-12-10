@@ -83,6 +83,7 @@ export default async function AdminPage() {
         email: true,
         emailVerified: true,
         emailNotifications: true,
+        emailMarketing: true,
         createdAt: true,
         onboardingCompleted: true,
       },
@@ -229,6 +230,7 @@ export default async function AdminPage() {
           joined: u.createdAt.toISOString(),
           onboarded: u.onboardingCompleted,
           emailNotifications: u.emailNotifications,
+          emailMarketing: u.emailMarketing,
           lastLogin: u.emailVerified ? u.emailVerified.toISOString() : null,
           lastActive: latestActivity
             ? { at: latestActivity.at.toISOString(), kind: latestActivity.kind }
