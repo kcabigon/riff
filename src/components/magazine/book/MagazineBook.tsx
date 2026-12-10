@@ -241,12 +241,34 @@ function Byline({ piece }: { piece: MagazinePiece }) {
   );
 }
 
+/**
+ * A piece's title with one word on the brush-stroke highlight in the piece's color: the
+ * longest word (the last of them, on a tie), which is usually the one that
+ * carries the title. A one-word or very short title is left plain.
+ */
+function Title({ text }: { text: string }) {
+  const words = text.split(/(\s+)/);
+  const lengths = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, "").length);
+  const longest = Math.max(...lengths);
+  const hit = lengths.lastIndexOf(longest);
+  if (words.filter((w) => w.trim()).length < 2 || longest < 4) return text;
+  return (
+    <>
+      {words.slice(0, hit).join("")}
+      <span className="mb-hit">{words[hit]}</span>
+      {words.slice(hit + 1).join("")}
+    </>
+  );
+}
+
 /** The headline block above a piece's first columns (pieces with a photo). */
 function Headline({ piece, index }: { piece: MagazinePiece; index: number }) {
   return (
     <header className="mb-headline">
       <p className="mb-kicker">No. {twoDigits(index + 1)}</p>
-      <h2>{piece.title || "Untitled"}</h2>
+      <h2>
+        <Title text={piece.title || "Untitled"} />
+      </h2>
       {piece.subtitle && <p className="mb-deck">{piece.subtitle}</p>}
       <Byline piece={piece} />
     </header>
@@ -879,6 +901,7 @@ export default function MagazineBook({
   const folio = (pageIndex: number, label: string) => (
     <footer className="mb-folio">
       <strong>{pageIndex + 1}</strong>
+      <i className="mb-folio-mark" aria-hidden="true" />
       <span>{label}</span>
     </footer>
   );
@@ -978,6 +1001,7 @@ export default function MagazineBook({
                       </span>
                       <span className="mb-contents-text">
                         <strong>{piece.title || "Untitled"}</strong>
+                        {piece.subtitle && <em>{piece.subtitle}</em>}
                         <span>
                           {piece.author.name}
                           <span className="mb-dot">·</span>
@@ -1046,7 +1070,9 @@ export default function MagazineBook({
         ) : (
           <div className="mb-opener-type">
             <p className="mb-kicker">No. {twoDigits(page.index + 1)}</p>
-            <h2>{page.piece.title || "Untitled"}</h2>
+            <h2>
+              <Title text={page.piece.title || "Untitled"} />
+            </h2>
             {page.piece.subtitle && (
               <p className="mb-deck">{page.piece.subtitle}</p>
             )}
@@ -1109,7 +1135,14 @@ export default function MagazineBook({
                       />
                       <Blocks
                         nodes={[section.aside.block]}
-                        className="mb-aside"
+                        className={
+                          // A player sits on the left, a photo on the right
+                          section.aside.block.classList.contains(
+                            "spotify-embed-wrapper"
+                          )
+                            ? "mb-aside mb-aside-left"
+                            : "mb-aside"
+                        }
                         style={{ width: section.aside.width }}
                       />
                     </>
@@ -1127,7 +1160,10 @@ export default function MagazineBook({
                 </div>
               </Fragment>
             ))}
-            {folio(pageIndex, page.piece.title || "Untitled")}
+            {folio(
+              pageIndex,
+              `${page.piece.title || "Untitled"} · ${page.piece.author.name}`
+            )}
           </div>
         );
       case "colophon":
