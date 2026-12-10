@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function useDraftCreation() {
+export function useDraftCreation(beforeOpen?: () => void) {
   const [isCreating, setIsCreating] = useState(false);
   const router = useRouter();
 
@@ -21,6 +21,7 @@ export function useDraftCreation() {
       const data = await res.json();
 
       if (data.success && data.piece) {
+        beforeOpen?.();
         router.push(`/write/${data.piece.id}`);
       }
     } catch (error) {
