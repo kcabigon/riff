@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth-utils";
+import { homePreferenceCookieName } from "@/lib/home-preferences";
 import { prisma } from "@/lib/prisma";
 import { getFriends } from "@/lib/friends";
 import {
@@ -260,8 +262,19 @@ export default async function MyRiffsPage() {
   ];
   const serializedJoinableRiffs = joinableRiffs.map(serializeRiff);
 
+  const cookieStore = await cookies();
+  const initialVisitedFeed =
+    cookieStore.get(homePreferenceCookieName(userId, "visited-feed"))?.value ===
+    "1";
+  const initialHideBanner =
+    cookieStore.get(homePreferenceCookieName(userId, "hide-banner"))?.value ===
+    "1";
+
+  // Home seeds its paginated lists from these props. A new first draft after
+  // an editor visit must replace the cached lists when Home refreshes.
   return (
     <MyRiffsClient
+      key={draftsPage.pieces[0]?.id ?? "no-drafts"}
       user={user}
       userClubs={userClubs}
       currentClub={currentClub}
@@ -282,6 +295,8 @@ export default async function MyRiffsPage() {
       pastRiffsCursor={pastRiffsPage.nextCursor}
       wrapped={wrapped}
       personalWrapped={personalWrapped}
+      initialVisitedFeed={initialVisitedFeed}
+      initialHideBanner={initialHideBanner}
     />
   );
 }
