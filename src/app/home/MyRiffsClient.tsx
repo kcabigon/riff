@@ -518,7 +518,6 @@ export default function MyRiffsClient({
     "hide-banner",
     initialHideBanner
   );
-  const [clubsExpanded, setClubsExpanded] = useState(false);
   const showGuide =
     view === "guide" || (isEmpty && view !== "feed" && !visitedFeed);
   // Graduate the "How Riff works" banner off Home once the writer has joined a
@@ -532,6 +531,15 @@ export default function MyRiffsClient({
     currentRiffs.length === 0 &&
     pastRiffs.length === 0;
   const showGuideBanner = isNewWriter && !bannerDismissed;
+  // Placeholder cards are for people still finding their way in. Anyone who
+  // has been through a reveal (a revealed piece, or a riff that has been
+  // revealed) sees Home as it was: an empty section is simply left out.
+  const isEstablished =
+    hasAnyRevealedPiece ||
+    allPieces.some(isPieceRevealed) ||
+    readingRiffs.length > 0 ||
+    pastRiffs.length > 0;
+  const showStarters = !isEstablished;
 
   const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
     e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -1007,125 +1015,113 @@ export default function MyRiffsClient({
             </SectionColumn>
           )}
 
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <div className={styles.sectionHeader}>
+          {/* Clubs — only the invitation to start one. People with clubs
+              reach them from My Clubs in the nav bar. */}
+          {showStarters && userClubs.length === 0 && (
+            <SectionColumn maxWidth={FEED_WIDTH}>
               <SectionHeading text="CLUBS" color="#955CB5" width={66} />
-              {userClubs.length > 2 && (
-                <button
-                  style={viewAllButtonStyle}
-                  aria-expanded={clubsExpanded}
-                  onClick={() => setClubsExpanded(!clubsExpanded)}
-                >
-                  {clubsExpanded ? "View less" : "View all"}
-                </button>
-              )}
-            </div>
-            {userClubs.length ? (
-              <div className={styles.clubLinks}>
-                {(clubsExpanded ? userClubs : userClubs.slice(0, 2)).map(
-                  (club) => (
-                    <Link key={club.id} href={`/clubs/${club.id}`}>
-                      {club.name}
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  )
-                )}
-              </div>
-            ) : (
               <HomeStarterCard
                 title="Riffs on repeat."
                 description="Bring the same friends together for a new riff every week or month."
                 action="Start a club"
                 onClick={clubOverlay.open}
               />
-            )}
-          </SectionColumn>
+            </SectionColumn>
+          )}
           {/* Riffs — active riffs you're writing for, plus ones you can join */}
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <SectionHeading text="CURRENT RIFFS" color="#00FF66" width={129} />
-            {currentRiffs.length === 0 ? (
-              <HomeStarterCard
-                title="Write with friends."
-                description="Pick a prompt and a deadline. Everyone writes, then you read each other’s pieces."
-                action="Start a riff"
-                onClick={riffOverlay.open}
+          {(currentRiffs.length > 0 || showStarters) && (
+            <SectionColumn maxWidth={FEED_WIDTH}>
+              <SectionHeading
+                text="CURRENT RIFFS"
+                color="#00FF66"
+                width={129}
               />
-            ) : (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "20px",
-                  marginTop: "16px",
-                }}
-              >
-                {currentRiffs.map(({ riff, isJoined }) => {
-                  const hasSubmitted = riff.pieces.some(
-                    (p) =>
-                      p.piece.authorId === currentUserId &&
-                      p.submittedAt !== null
-                  );
-                  const hasDraft = riff.pieces.some(
-                    (p) => p.piece.authorId === currentUserId
-                  );
-                  return (
-                    <RiffEventCard
-                      key={riff.id}
-                      riff={{
-                        id: riff.id,
-                        title: riff.title,
-                        volumeNumber: riff.volumeNumber,
-                        status: riff.status,
-                        deadline: riff.deadline
-                          ? new Date(riff.deadline)
-                          : null,
-                        creator: riff.creator,
-                        participants: riff.participants,
-                        pieces: riff.pieces,
-                      }}
-                      club={{
-                        id: riff.club?.id ?? null,
-                        name: riff.club?.name ?? "",
-                        bannerImage: riff.club?.bannerImage ?? null,
-                      }}
-                      isClubless={!riff.club}
-                      clubMembers={riff.club?.members ?? null}
-                      autoReveals={
-                        !!riff.club && revealsAutomatically(riff.club.cadence)
-                      }
-                      isJoined={isJoined}
-                      hasDraft={hasDraft}
-                      hasSubmitted={hasSubmitted}
-                      hasStandaloneDrafts={hasStandaloneDrafts}
-                      currentUserId={currentUserId}
-                      isAdmin={isRiffAdmin(riff)}
-                      onJoin={handleJoinRiff}
-                      onReveal={() => setRevealRiffId(riff.id)}
-                      predictedVolumeNumber={
-                        riff.club
-                          ? predictedVolumeByClub[riff.club.id]
-                          : undefined
-                      }
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </SectionColumn>
+              {currentRiffs.length === 0 ? (
+                <HomeStarterCard
+                  title="Write with friends."
+                  description="Pick a prompt and a deadline. Everyone writes, then you read each other’s pieces."
+                  action="Start a riff"
+                  onClick={riffOverlay.open}
+                />
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "20px",
+                    marginTop: "16px",
+                  }}
+                >
+                  {currentRiffs.map(({ riff, isJoined }) => {
+                    const hasSubmitted = riff.pieces.some(
+                      (p) =>
+                        p.piece.authorId === currentUserId &&
+                        p.submittedAt !== null
+                    );
+                    const hasDraft = riff.pieces.some(
+                      (p) => p.piece.authorId === currentUserId
+                    );
+                    return (
+                      <RiffEventCard
+                        key={riff.id}
+                        riff={{
+                          id: riff.id,
+                          title: riff.title,
+                          volumeNumber: riff.volumeNumber,
+                          status: riff.status,
+                          deadline: riff.deadline
+                            ? new Date(riff.deadline)
+                            : null,
+                          creator: riff.creator,
+                          participants: riff.participants,
+                          pieces: riff.pieces,
+                        }}
+                        club={{
+                          id: riff.club?.id ?? null,
+                          name: riff.club?.name ?? "",
+                          bannerImage: riff.club?.bannerImage ?? null,
+                        }}
+                        isClubless={!riff.club}
+                        clubMembers={riff.club?.members ?? null}
+                        autoReveals={
+                          !!riff.club && revealsAutomatically(riff.club.cadence)
+                        }
+                        isJoined={isJoined}
+                        hasDraft={hasDraft}
+                        hasSubmitted={hasSubmitted}
+                        hasStandaloneDrafts={hasStandaloneDrafts}
+                        currentUserId={currentUserId}
+                        isAdmin={isRiffAdmin(riff)}
+                        onJoin={handleJoinRiff}
+                        onReveal={() => setRevealRiffId(riff.id)}
+                        predictedVolumeNumber={
+                          riff.club
+                            ? predictedVolumeByClub[riff.club.id]
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </SectionColumn>
+          )}
 
           {/* Drafts — starts at feed width capped to 2, "View all" widens the
             section to the 1000px 3-column grid. */}
           {drafts.length === 0 ? (
-            <SectionColumn maxWidth={FEED_WIDTH}>
-              <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-              <HomeStarterCard
-                title="Write something."
-                description="Start a piece of your own. Come back here to keep writing."
-                action="Start writing"
-                onClick={() => createDraft()}
-                loading={isCreatingDraft}
-              />
-            </SectionColumn>
+            showStarters && (
+              <SectionColumn maxWidth={FEED_WIDTH}>
+                <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
+                <HomeStarterCard
+                  title="Write something."
+                  description="Start a piece of your own. Come back here to keep writing."
+                  action="Start writing"
+                  onClick={() => createDraft()}
+                  loading={isCreatingDraft}
+                />
+              </SectionColumn>
+            )
           ) : (
             <SectionColumn
               maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}

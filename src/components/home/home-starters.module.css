@@ -73,33 +73,6 @@
 .dueDate {
   color: #dc2626;
 }
-.clubLinks {
-  margin-top: 16px;
-  display: grid;
-  gap: 8px;
-}
-.clubLinks a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-weight: 500;
-  text-decoration: none;
-  padding: 12px 16px;
-  font-family: var(--font-dm-sans);
-  color: #000;
-  border: 2px solid #000;
-  overflow-wrap: anywhere;
-}
-.clubLinks a:hover {
-  box-shadow: 4px 4px #01effc;
-}
-.sectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 .guide {
   position: relative;
 }
@@ -124,8 +97,7 @@
 }
 .singleDraft:focus-visible,
 .banner:focus-visible,
-.bannerDismiss:focus-visible,
-.clubLinks a:focus-visible {
+.bannerDismiss:focus-visible {
   outline: 3px solid #00ff66;
   outline-offset: 4px;
 }
@@ -145,6 +117,7 @@
 }
 .singleDraft {
   border: 2px solid #000;
+  box-shadow: 8px 8px 0 0 #000;
   margin-top: 0;
   padding-top: 36px;
   color: #000;
