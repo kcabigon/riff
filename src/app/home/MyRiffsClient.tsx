@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { revealsAutomatically, type CadenceValue } from "@/lib/cadence";
 import NavBar from "@/components/clubs/NavBar";
 import RiffEventCard from "@/components/riffs/RiffEventCard";
@@ -23,17 +22,6 @@ import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
-import HomeGuideBanner from "@/components/home/HomeGuideBanner";
-import { useHomePreference } from "@/hooks/useHomePreference";
-import HomeStarterCard from "@/components/home/HomeStarterCard";
-import styles from "@/components/home/home-starters.module.css";
-import CreateClubOverlay from "@/components/clubs/CreateClubOverlay";
-import CreateRiffOverlay from "@/components/riffs/CreateRiffOverlay";
-import {
-  useCreationOverlay,
-  clubCreatedPath,
-  riffCreatedPath,
-} from "@/hooks/useCreationOverlay";
 import WrappedBanner from "@/components/wrapped/WrappedBanner";
 import type { WrappedCard } from "@/lib/wrapped";
 import {
@@ -41,7 +29,6 @@ import {
   hasUnreadPieces,
   getRiffDisplayTitle,
   getPieceDisplayDate,
-  formatDateShort,
   getRevealRoster,
 } from "@/lib/riff-utils";
 import { formatSubmittedDate } from "@/lib/timeAgo";
@@ -178,9 +165,6 @@ interface MyRiffsClientProps {
     firstName: string;
     openings: { text: string; cover: string | null }[];
   } | null;
-  // Server-read browser preferences so first paint matches saved state
-  initialVisitedFeed?: boolean;
-  initialHideBanner?: boolean;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -258,10 +242,6 @@ const PAST_RIFFS_CAP = 2;
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
 
-// The editor unmounts Home. Refresh its cached data on return, after the
-// editor navigation has finished, so Back includes the newly created draft.
-let pendingDraftOwner: string | null = null;
-
 function SectionColumn({
   maxWidth,
   children,
@@ -306,13 +286,8 @@ export default function MyRiffsClient({
   pastRiffsCursor,
   wrapped,
   personalWrapped,
-  initialVisitedFeed = false,
-  initialHideBanner = false,
 }: MyRiffsClientProps) {
   const router = useRouter();
-  const view = useSearchParams().get("view");
-  const clubOverlay = useCreationOverlay(clubCreatedPath);
-  const riffOverlay = useCreationOverlay(riffCreatedPath);
   const [allPieces, setAllPieces] = useState(pieces);
   const [allRiffs, setAllRiffs] = useState(riffs);
   // router.refresh() (join, reveal) delivers a fresh `riffs` prop — resync
@@ -330,20 +305,7 @@ export default function MyRiffsClient({
   const [pastRiffsExpanded, setPastRiffsExpanded] = useState(false);
   const [revealRiffId, setRevealRiffId] = useState<string | null>(null);
   const { revealRiff, isRevealing } = useRevealRiff();
-  useEffect(() => {
-    function refreshAfterCreation() {
-      if (
-        pendingDraftOwner === currentUserId &&
-        window.location.pathname === "/home"
-      ) {
-        pendingDraftOwner = null;
-        router.refresh();
-      }
-    }
-    refreshAfterCreation();
-    window.addEventListener("pageshow", refreshAfterCreation);
-    return () => window.removeEventListener("pageshow", refreshAfterCreation);
-  }, [router, currentUserId]);
+  const { createDraft, isCreating: isCreatingDraft } = useDraftCreation();
 
   // Pagination state for the three "View all" sections — each starts from
   // whatever the initial (capped) server fetch reported, and updates once
@@ -487,6 +449,17 @@ export default function MyRiffsClient({
 
   const drafts = allPieces.filter((p) => !isFinished(p));
   const submittedPieces = allPieces.filter(isFinished);
+  // Gate for the Friends section: show it once there's either an existing
+  // friend to display, or a published/revealed piece to invite with —
+  // drafts don't count. A user can have friends (via club/riff) with no
+  // eligible piece yet — the Friends row still shows them, just without
+  // the "+" tile (FriendsRow's canInvite prop, also driven by this flag).
+  // The server answers for the whole account — allPieces is only the capped
+  // page — and loaded pieces cover anything revealed since the page rendered.
+  const hasRevealedPiece =
+    hasAnyRevealedPiece || allPieces.some(isPieceRevealed);
+  const showFriendsSection = friends.length > 0 || hasRevealedPiece;
+
   const visibleDrafts = draftsExpanded ? drafts : drafts.slice(0, DRAFTS_CAP);
   const visiblePieces = piecesExpanded
     ? submittedPieces
@@ -496,32 +469,12 @@ export default function MyRiffsClient({
     : pastRiffs.slice(0, PAST_RIFFS_CAP);
 
   const isEmpty =
-    userClubs.length === 0 &&
     friends.length === 0 &&
     readingRiffs.length === 0 &&
     currentRiffs.length === 0 &&
     drafts.length === 0 &&
     submittedPieces.length === 0 &&
     pastRiffs.length === 0;
-
-  const [visitedFeed, setVisitedFeed] = useHomePreference(
-    currentUserId,
-    "visited-feed",
-    initialVisitedFeed
-  );
-  const [clubsExpanded, setClubsExpanded] = useState(false);
-  const showGuide =
-    view === "guide" || (isEmpty && view !== "feed" && !visitedFeed);
-
-  function beforeOpenDraft() {
-    if (showGuide) {
-      window.history.replaceState(window.history.state, "", "/home?view=feed");
-      setVisitedFeed(true);
-    }
-    pendingDraftOwner = currentUserId;
-  }
-  const { createDraft, isCreating: isCreatingDraft } =
-    useDraftCreation(beforeOpenDraft);
 
   const handleDeleted = (pieceId: string) => {
     setAllPieces((prev) => prev.filter((p) => p.id !== pieceId));
@@ -599,25 +552,14 @@ export default function MyRiffsClient({
     );
   };
 
-  const singleDraft =
-    drafts.length === 1 && !draftsMore.hasMore ? drafts[0] : null;
   const renderPieceGrid = (
     list: WritingPiece[],
     variant: "draft" | "piece",
     expanded: boolean
   ) => (
-    <div
-      className={
-        variant === "draft" && singleDraft
-          ? undefined
-          : expanded
-            ? "card-grid-expanded"
-            : "card-grid-collapsed"
-      }
-    >
+    <div className={expanded ? "card-grid-expanded" : "card-grid-collapsed"}>
       {list.map((piece) => {
         const label = pieceLabel(piece, predictedVolumeByClub);
-        const dueDate = pieceDueDate(piece);
         const dateLabel = getPieceDisplayDate(
           piece.publishedAt,
           piece.riffs.map((r) => r.submittedAt)
@@ -676,7 +618,6 @@ export default function MyRiffsClient({
             <p
               style={{
                 ...cardLabelStyle,
-                display: !label && piece === singleDraft ? "none" : undefined,
                 visibility: label ? "visible" : "hidden",
               }}
             >
@@ -720,30 +661,7 @@ export default function MyRiffsClient({
                     <HiddenFromProfileIcon />
                   </div>
                 )}
-              {piece === singleDraft ? (
-                <Link
-                  href={`/write/${piece.id}`}
-                  className={`${styles.card} ${styles.singleDraft}`}
-                >
-                  <div className={styles.copy}>
-                    <h3>{piece.title || "Untitled"}</h3>
-                    {piece.preview && <p>{piece.preview}</p>}
-                    <small>
-                      <span className={dueDate ? styles.dueDate : undefined}>
-                        {dueDate
-                          ? `Due by ${formatDateShort(dueDate)}`
-                          : `Created on ${formatDateShort(piece.createdAt)}`}
-                      </span>
-                      {" · "}
-                      {piece.wordCount.toLocaleString()}{" "}
-                      {piece.wordCount === 1 ? "word" : "words"}
-                    </small>
-                  </div>
-                  <span className={styles.continueWriting}>
-                    Continue writing
-                  </span>
-                </Link>
-              ) : variant === "draft" ? (
+              {variant === "draft" ? (
                 <DraftCard
                   piece={{
                     id: piece.id,
@@ -751,7 +669,7 @@ export default function MyRiffsClient({
                     preview: piece.preview,
                     wordCount: piece.wordCount,
                     createdAt: piece.createdAt,
-                    dueDate,
+                    dueDate: pieceDueDate(piece),
                   }}
                   onClick={() => router.push(`/write/${piece.id}`)}
                 />
@@ -814,12 +732,7 @@ export default function MyRiffsClient({
       )}
 
       {showInviteModal && (
-        <InviteFriendModal
-          hasEligiblePiece={
-            hasAnyRevealedPiece || allPieces.some(isPieceRevealed)
-          }
-          onClose={() => setShowInviteModal(false)}
-        />
+        <InviteFriendModal onClose={() => setShowInviteModal(false)} />
       )}
 
       {deleteTarget && (
@@ -862,12 +775,10 @@ export default function MyRiffsClient({
         clubs={userClubs}
         currentClub={currentClub}
         showCreateDropdown
-        beforeOpenDraft={beforeOpenDraft}
       />
 
-      {showGuide ? (
+      {isEmpty ? (
         <MyRiffsEmptyState
-          onGoToFeed={() => setVisitedFeed(true)}
           onStartWriting={() => createDraft()}
           isCreatingDraft={isCreatingDraft}
         />
@@ -880,12 +791,6 @@ export default function MyRiffsClient({
             padding: "32px 0 64px",
           }}
         >
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <HomeGuideBanner
-              userId={currentUserId}
-              initialCollapsed={initialHideBanner}
-            />
-          </SectionColumn>
           {(wrapped || personalWrapped) && (
             <SectionColumn maxWidth={FEED_WIDTH}>
               <div
@@ -919,15 +824,24 @@ export default function MyRiffsClient({
             </SectionColumn>
           )}
 
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <SectionHeading text="FRIENDS" color="#01EFFC" width={78} />
-            <div style={{ marginTop: 16 }}>
-              <FriendsRow
-                friends={friends}
-                onInvite={() => setShowInviteModal(true)}
-              />
-            </div>
-          </SectionColumn>
+          {/* Friends — anyone you've shared a club or riff with, plus the
+              "+" tile to invite someone new via a piece. Shown once there's
+              either an existing friend to display or a revealed piece to
+              invite with — not gated on friends.length alone, so the invite
+              entry point is discoverable as soon as you publish your first
+              piece, even with zero friends yet. */}
+          {showFriendsSection && (
+            <SectionColumn maxWidth={FEED_WIDTH}>
+              <SectionHeading text="FRIENDS" color="#01EFFC" width={78} />
+              <div style={{ marginTop: "16px" }}>
+                <FriendsRow
+                  friends={friends}
+                  onInvite={() => setShowInviteModal(true)}
+                  canInvite={hasRevealedPiece}
+                />
+              </div>
+            </SectionColumn>
+          )}
 
           {/* Unread — revealed riffs with pieces you haven't read yet. Full width
             of the page column (flexes with it — 602px on desktop, whatever's
@@ -965,50 +879,14 @@ export default function MyRiffsClient({
             </SectionColumn>
           )}
 
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <div className={styles.sectionHeader}>
-              <SectionHeading text="CLUBS" color="#955CB5" width={66} />
-              {userClubs.length > 2 && (
-                <button
-                  style={viewAllButtonStyle}
-                  aria-expanded={clubsExpanded}
-                  onClick={() => setClubsExpanded(!clubsExpanded)}
-                >
-                  {clubsExpanded ? "View less" : "View all"}
-                </button>
-              )}
-            </div>
-            {userClubs.length ? (
-              <div className={styles.clubLinks}>
-                {(clubsExpanded ? userClubs : userClubs.slice(0, 2)).map(
-                  (club) => (
-                    <Link key={club.id} href={`/clubs/${club.id}`}>
-                      {club.name}
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  )
-                )}
-              </div>
-            ) : (
-              <HomeStarterCard
-                title="Riffs on repeat."
-                description="Bring the same friends together for a new riff every week or month."
-                action="Start a club"
-                onClick={clubOverlay.open}
-              />
-            )}
-          </SectionColumn>
           {/* Riffs — active riffs you're writing for, plus ones you can join */}
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <SectionHeading text="CURRENT RIFFS" color="#00FF66" width={129} />
-            {currentRiffs.length === 0 ? (
-              <HomeStarterCard
-                title="Write with friends."
-                description="Pick a prompt and a deadline. Everyone writes, then you read each other’s pieces."
-                action="Start a riff"
-                onClick={riffOverlay.open}
+          {currentRiffs.length > 0 && (
+            <SectionColumn maxWidth={FEED_WIDTH}>
+              <SectionHeading
+                text="CURRENT RIFFS"
+                color="#00FF66"
+                width={129}
               />
-            ) : (
               <div
                 style={{
                   display: "flex",
@@ -1068,23 +946,12 @@ export default function MyRiffsClient({
                   );
                 })}
               </div>
-            )}
-          </SectionColumn>
+            </SectionColumn>
+          )}
 
           {/* Drafts — starts at feed width capped to 2, "View all" widens the
             section to the 1000px 3-column grid. */}
-          {drafts.length === 0 ? (
-            <SectionColumn maxWidth={FEED_WIDTH}>
-              <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-              <HomeStarterCard
-                title="Write something."
-                description="Start a piece of your own. Come back here to keep writing."
-                action="Start writing"
-                onClick={() => createDraft()}
-                loading={isCreatingDraft}
-              />
-            </SectionColumn>
-          ) : (
+          {drafts.length > 0 && (
             <SectionColumn
               maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
             >
@@ -1220,16 +1087,6 @@ export default function MyRiffsClient({
           )}
         </div>
       )}
-      <CreateClubOverlay
-        isOpen={clubOverlay.isOpen}
-        onClose={clubOverlay.close}
-        onCreated={clubOverlay.onCreated}
-      />
-      <CreateRiffOverlay
-        isOpen={riffOverlay.isOpen}
-        onClose={riffOverlay.close}
-        onCreated={riffOverlay.onCreated}
-      />
     </div>
   );
 }

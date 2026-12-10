@@ -19,8 +19,7 @@ A private essay-sharing platform for creative communities. People write together
 ### What's Working
 
 **Home & navigation**
-- `/home` shows the welcome guide to empty accounts until they choose **Go to Home**. `?view=guide` reopens the guide and `?view=feed` opens the feed directly. Starting a draft from the guide or its Create menu returns the writer to their updated feed on Back.
-- Feed order is How Riff works, Wrapped, Friends, Unread Riffs, Clubs, Current Riffs, Drafts, Pieces, Past Riffs. Friends always offers an invite. Clubs, Current Riffs, and Drafts provide starter actions when empty. Wrapped, Unread Riffs, Pieces, and Past Riffs appear with content. The guide banner can collapse to a link. Home remembers the writer’s guide preferences in this browser.
+- `/home` (formerly `/my-riffs`) — unified feed: current riffs, joinable club riffs, ready-to-reveal, drafts, pieces, past riffs, friends row
 - Global Create dropdown (New draft / New riff / New club), redesigned navbar, empty state for new users
 - Skeleton loading screens (`loading.tsx` + `shared/Skeleton`) on Home, club, riff, read, write, profile and account pages; cards show a pressed state the moment they're tapped (`useTapFeedback`), and on desktop a card's page starts loading on hover
 - **Creating a riff or club** opens a full-screen, multi-step overlay (`CreateRiffOverlay`, `CreateClubOverlay`, built on `HeroCardOverlay`). It's opened from the Create menu, the club switcher and the Home empty state, and `useCreationOverlay` sends you to the new riff or club when it's done. Riff creation offers one **Quick start** prompt (`TemplatePicker` + `src/lib/riff-quick-start.ts`): deliberately a single open-ended prompt, not a menu of topics, because topics put riffs in a box
@@ -169,7 +168,7 @@ src/components/
 │                  # MobileCardCarousel, HorizontalScrollRow, RiffMark, EnvironmentBadge, ActionRow,
 │                  # FullScreenOverlay, HeroCardOverlay, OverlayStepHeader, BrushWordHero (creation flows),
 │                  # ImageUploadModal/Flow, ImageDropZone, Skeleton (loading screens), icons
-├── home/          # MyRiffsEmptyState welcome guide, HomeGuideBanner and HomeStarterCard
+├── home/          # MyRiffsEmptyState
 ├── clubs/         # ClubPageLayout, NavBar, ClubDropdown, AvatarDropdown, CreateDropdown, CreatePillButton,
 │                  # ClubSettingsModal, JoinClubClient, AssignCoHostModal, TransferHostModal,
 │                  # LeaveClubConfirmModal, DeleteClubConfirmModal, RiffPromptEditor, CreateClubOverlay,
