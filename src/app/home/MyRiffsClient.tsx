@@ -509,9 +509,25 @@ export default function MyRiffsClient({
     "visited-feed",
     initialVisitedFeed
   );
+  const [bannerDismissed, setBannerDismissed] = useHomePreference(
+    currentUserId,
+    "hide-banner",
+    initialHideBanner
+  );
   const [clubsExpanded, setClubsExpanded] = useState(false);
   const showGuide =
     view === "guide" || (isEmpty && view !== "feed" && !visitedFeed);
+  // Graduate the "How Riff works" banner off Home once the writer has joined a
+  // club, participated in a riff, or finished a piece (still reachable anytime
+  // via the avatar menu).
+  const isNewWriter =
+    !hasAnyRevealedPiece &&
+    submittedPieces.length === 0 &&
+    userClubs.length === 0 &&
+    readingRiffs.length === 0 &&
+    currentRiffs.length === 0 &&
+    pastRiffs.length === 0;
+  const showGuideBanner = isNewWriter && !bannerDismissed;
 
   function beforeOpenDraft() {
     if (showGuide) {
@@ -880,12 +896,11 @@ export default function MyRiffsClient({
             padding: "32px 0 64px",
           }}
         >
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <HomeGuideBanner
-              userId={currentUserId}
-              initialCollapsed={initialHideBanner}
-            />
-          </SectionColumn>
+          {showGuideBanner && (
+            <SectionColumn maxWidth={FEED_WIDTH}>
+              <HomeGuideBanner onDismiss={() => setBannerDismissed(true)} />
+            </SectionColumn>
+          )}
           {(wrapped || personalWrapped) && (
             <SectionColumn maxWidth={FEED_WIDTH}>
               <div
