@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import CTAButton from "@/components/CTAButton";
 import Modal from "@/components/shared/Modal";
-import ShareLinkOptions from "@/components/shared/ShareLinkOptions";
 import InvitePieceModal from "@/components/shared/InvitePieceModal";
 
 interface EligiblePiece {
@@ -12,73 +10,37 @@ interface EligiblePiece {
 }
 
 interface InviteFriendModalProps {
-  hasEligiblePiece: boolean;
   onClose: () => void;
 }
 
 const INITIAL_VISIBLE = 3;
 
-export default function InviteFriendModal({
-  onClose,
-  hasEligiblePiece,
-}: InviteFriendModalProps) {
-  return hasEligiblePiece ? (
-    <PiecePicker onClose={onClose} />
-  ) : (
-    <SignupInvite onClose={onClose} />
-  );
-}
-
-function SignupInvite({ onClose }: { onClose: () => void }) {
-  return (
-    <Modal isOpen onClose={onClose} size="sm" title="Invite friends">
-      <p
-        style={{
-          fontFamily: "var(--font-dm-sans)",
-          fontWeight: 300,
-          margin: "0 0 16px",
-        }}
-      >
-        Send a friend a link to sign up for Riff.
-      </p>
-      <ShareLinkOptions
-        url={new URL("/login", window.location.origin).href}
-        shareText="Come write with me on Riff!"
-      />
-    </Modal>
-  );
-}
-
-function PiecePicker({ onClose }: { onClose: () => void }) {
+// Entry point from the My Riffs Friends row "+" tile — invites always go
+// through a piece, so this picks one first (the tile itself only shows
+// once there's an eligible piece — see FriendsRow's canInvite prop). Once a
+// piece is picked (or auto-picked, if there's only one), hands off to the
+// shared InvitePieceModal — same screen ShareModal opens directly since it
+// already knows its piece.
+export default function InviteFriendModal({ onClose }: InviteFriendModalProps) {
   const [pieces, setPieces] = useState<EligiblePiece[] | null>(null);
   const [selected, setSelected] = useState<EligiblePiece | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
 
-  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/pieces?revealed=true", { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error("Could not load pieces");
-        return res.json();
-      })
+    fetch("/api/pieces?revealed=true")
+      .then((res) => res.json())
       .then((data) => {
-        if (!Array.isArray(data?.pieces)) throw new Error("Missing pieces");
-        if (controller.signal.aborted) return;
-        const eligible: EligiblePiece[] = data.pieces;
+        const eligible: EligiblePiece[] = data.pieces ?? [];
         setPieces(eligible);
         // Exactly one option — skip the picker, there's nothing to choose.
         if (eligible.length === 1) setSelected(eligible[0]);
       })
       .catch(() => {
-        if (controller.signal.aborted) return;
         setError("Couldn't load your pieces. Please try again.");
+        setPieces([]);
       });
-    return () => controller.abort();
-  }, [attempt]);
-
-  if (pieces?.length === 0) return <SignupInvite onClose={onClose} />;
+  }, []);
 
   if (selected) {
     return (
@@ -101,7 +63,7 @@ function PiecePicker({ onClose }: { onClose: () => void }) {
       size="sm"
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {pieces === null && !error && (
+        {pieces === null && (
           <div
             style={{ display: "flex", flexDirection: "column", gap: "20px" }}
           >
@@ -128,20 +90,21 @@ function PiecePicker({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        {error && (
-          <>
-            <p role="alert" style={errorTextStyle}>
-              {error}
-            </p>
-            <CTAButton
-              onClick={() => {
-                setError(null);
-                setAttempt((value) => value + 1);
-              }}
-            >
-              Try again
-            </CTAButton>
-          </>
+        {error && <p style={errorTextStyle}>{error}</p>}
+
+        {pieces && pieces.length === 0 && !error && (
+          <p
+            style={{
+              fontFamily: "var(--font-dm-sans)",
+              fontSize: "16px",
+              fontWeight: 300,
+              color: "#000000",
+              margin: 0,
+              lineHeight: 1.6,
+            }}
+          >
+            Nothing to invite with right now — refresh and try again.
+          </p>
         )}
 
         {pieces && pieces.length > 1 && (

@@ -13,15 +13,11 @@ import CreatePillButton from "./CreatePillButton";
 import CreateRiffOverlay from "@/components/riffs/CreateRiffOverlay";
 import CreateClubOverlay from "./CreateClubOverlay";
 
-export default function CreateDropdown({
-  beforeOpenDraft,
-}: {
-  beforeOpenDraft?: () => void;
-}) {
+export default function CreateDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const clubOverlay = useCreationOverlay(clubCreatedPath);
-  const { createDraft, isCreating } = useDraftCreation(beforeOpenDraft);
+  const { createDraft, isCreating } = useDraftCreation();
 
   const items: DropdownItem[] = [
     {
