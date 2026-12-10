@@ -137,6 +137,9 @@ const PLATE_MAX_ASPECT = 0.85;
 const PLATE_MIN_WIDTH = 1000;
 // A label (rule 16) is at most this many words
 const LABEL_MAX_WORDS = 4;
+// A label in plain capitals must be followed by a paragraph of at least this
+// many words
+const LABEL_LEADS_WORDS = 8;
 // Height of Spotify's compact player
 const SPOTIFY_HEIGHT = 152;
 // Rule 17: the share of the page's width a photo or player takes at the
@@ -180,25 +183,29 @@ const isText = (block: HTMLElement) =>
   !isLabel(block) &&
   !block.classList.contains("mb-after");
 
-// Rule 16: a short paragraph that is all bold or all capitals is a label the
-// writer typed above a section, not a paragraph of the piece
-function looksLikeLabel(block: HTMLElement): boolean {
+// Rule 16: a short paragraph that is all bold or all capitals may be a label
+// the writer typed above a section, not a paragraph of the piece. Says which
+// of the two it is (bold is the surer sign), or null if it's neither.
+function labelStyleOf(block: HTMLElement): "bold" | "capitals" | null {
   if (block.tagName !== "P" || block.querySelector("img, iframe, br")) {
-    return false;
+    return null;
   }
   const text = block.textContent?.trim() ?? "";
-  if (!text || !LETTER.test(text)) return false;
+  if (!text || !LETTER.test(text)) return null;
   // (a short sentence is a sentence, however it's styled)
-  if (/[.!?,;…]$/.test(text)) return false;
-  if (text.split(/\s+/).length > LABEL_MAX_WORDS) return false;
-  if (text === text.toUpperCase() && text !== text.toLowerCase()) return true;
+  if (/[.!?,;…]$/.test(text)) return null;
+  if (text.split(/\s+/).length > LABEL_MAX_WORDS) return null;
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
+  let bold = true;
+  while (bold && walker.nextNode()) {
     const node = walker.currentNode as Text;
     if (!node.data.trim()) continue;
-    if (!node.parentElement?.closest("strong, b")) return false;
+    if (!node.parentElement?.closest("strong, b")) bold = false;
   }
-  return true;
+  if (bold) return "bold";
+  return text === text.toUpperCase() && text !== text.toLowerCase()
+    ? "capitals"
+    : null;
 }
 
 function imageOf(block: HTMLElement): HTMLImageElement | null {
@@ -401,10 +408,29 @@ function prepare(
         .querySelector("iframe")
         ?.setAttribute("height", String(SPOTIFY_HEIGHT));
     }
-    // Rule 16 (not in a poem, where a short line is a line of the poem)
-    if (format.indent !== "none" && looksLikeLabel(block)) {
+  }
+
+  // Rule 16 (not in a poem, where a short line is a line of the poem). A
+  // label has to introduce something: it is never the last thing in a
+  // piece or followed by another label or subhead. Capitals alone are
+  // weaker evidence than bold ("LOL" is not a section), so a label in plain
+  // capitals must be followed by a real paragraph.
+  if (format.indent !== "none") {
+    const styles = blocks.map(labelStyleOf);
+    blocks.forEach((block, index) => {
+      const style = styles[index];
+      if (!style) return;
+      const nextAt = blocks.findIndex((b, at) => at > index && !isBlank(b));
+      const next = nextAt < 0 ? undefined : blocks[nextAt];
+      if (!next || HEADINGS.has(next.tagName) || styles[nextAt]) return;
+      if (
+        style === "capitals" &&
+        !(next.tagName === "P" && wordsIn(next) >= LABEL_LEADS_WORDS)
+      ) {
+        return;
+      }
       block.classList.add("mb-label");
-    }
+    });
   }
 
   // Blank lines at the start and end add nothing on a page
@@ -846,14 +872,22 @@ export function paginatePiece({
           ? 0
           : Math.ceil((used() - 0.5) / lineHeight) * lineHeight;
         const room = height - usedNow;
+        // Nothing on the page yet and no text still to come: waiting would
+        // only leave an empty page behind, so it is set in the column
+        const alone =
+          columnIsEmpty &&
+          page.sections.length === 1 &&
+          !queue.some((b) => !isBlank(b) && !isBreak(b));
         if (!section.aside && room >= Math.max(tall, lines(MIN_LINES_BESIDE))) {
           if (columnIsEmpty) page.sections.pop();
           else section.height = usedNow;
           openAside(room, block, aside);
-        } else {
-          asides.push(block);
+          continue;
         }
-        continue;
+        if (!alone) {
+          asides.push(block);
+          continue;
+        }
       }
       if (spanning && isSpanning(block)) {
         block.classList.add("mb-spanner");

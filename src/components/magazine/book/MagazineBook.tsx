@@ -907,32 +907,36 @@ export default function MagazineBook({
             <div className="mb-cover-foot">
               <p className="mb-cover-title">{headline}</p>
               {issue.prompt && <p className="mb-deck">{issue.prompt}</p>}
-              {/* Who wrote the issue: faces and names. (The pieces are
-                  listed on the next page.) */}
-              <p className="mb-kicker mb-cover-by">Written by</p>
-              <ul>
-                {writers.slice(0, tuned.coverLines).map((writer) => (
-                  <li key={writer.id}>
-                    <Avatar
-                      user={{
-                        id: writer.id,
-                        name: writer.name,
-                        username: null,
-                        avatarUrl: writer.avatarUrl,
-                      }}
-                      size={40}
-                    />
-                    <span>{writer.name}</span>
-                  </li>
-                ))}
-                {writers.length > tuned.coverLines && (
-                  <li className="mb-cover-more">
-                    {tuned.coverLines > 0
-                      ? `and ${writers.length - tuned.coverLines} more`
-                      : `${writers.length} writers`}
-                  </li>
-                )}
-              </ul>
+              {writers.length > 0 && (
+                <>
+                  {/* Who wrote the issue: faces and names. (The pieces are
+                      listed on the next page.) */}
+                  <p className="mb-kicker mb-cover-by">Written by</p>
+                  <ul>
+                    {writers.slice(0, tuned.coverLines).map((writer) => (
+                      <li key={writer.id}>
+                        <Avatar
+                          user={{
+                            id: writer.id,
+                            name: writer.name,
+                            username: null,
+                            avatarUrl: writer.avatarUrl,
+                          }}
+                          size={40}
+                        />
+                        <span>{writer.name}</span>
+                      </li>
+                    ))}
+                    {writers.length > tuned.coverLines && (
+                      <li className="mb-cover-more">
+                        {tuned.coverLines > 0
+                          ? `and ${writers.length - tuned.coverLines} more`
+                          : `${writers.length} writers`}
+                      </li>
+                    )}
+                  </ul>
+                </>
+              )}
             </div>
           </div>
         );
