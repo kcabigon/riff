@@ -101,23 +101,6 @@ const panelButtonStyle = {
   fontSize: "17px",
 };
 
-// TEMPORARY: where the way back to Home sits on the guide (see the switcher).
-const EXITS = [
-  { id: "above", label: "Above (current)" },
-  { id: "below", label: "Below cards" },
-  { id: "corner", label: "Back link" },
-  { id: "close", label: "Close X" },
-] as const;
-
-const exitLinkStyle: React.CSSProperties = {
-  position: "relative",
-  zIndex: 1,
-  color: "#FFFFFF",
-  fontFamily: "var(--font-dm-sans)",
-  textDecoration: "underline",
-  fontWeight: 300,
-};
-
 interface MyRiffsEmptyStateProps {
   onGoToFeed: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   onStartWriting: () => void;
@@ -191,7 +174,6 @@ export default function MyRiffsEmptyState({
 
   const isQuipShown = (id: Panel["id"]) =>
     isTouch ? arrivedPanelIds.has(id) : hoveredPanelId === id;
-  const [exit, setExit] = useState<(typeof EXITS)[number]["id"]>("above");
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const clubOverlay = useCreationOverlay(clubCreatedPath);
 
@@ -246,90 +228,32 @@ export default function MyRiffsEmptyState({
           fold. Smaller size + tighter margin leaves room for about 1.5
           cards to peek in under the hero. CSS avoids the flash-of-wrong-size
           a JS viewport check would cause pre-hydration. */}
-      {/* TEMPORARY: places for the way back to Home, to compare. Pick one,
-          then remove the switcher, the exit state and the losers. */}
-      <div
-        role="group"
-        aria-label="Exit placement"
+      {/* The way back to Home: an X in the corner, like the one on the
+          Home banner that opens this guide. */}
+      <Link
+        href="/home?view=feed"
+        onClick={onGoToFeed}
+        aria-label="Go to Home"
         style={{
-          position: "fixed",
-          left: "50%",
-          bottom: 16,
-          zIndex: 50,
+          position: "absolute",
+          zIndex: 1,
+          top: 16,
+          right: 24,
+          width: 44,
+          height: 44,
           display: "flex",
-          transform: "translateX(-50%)",
-          border: "2px solid #000",
-          background: "#fff",
-          boxShadow: "4px 4px 0 0 #000",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#FFFFFF",
           fontFamily: "var(--font-dm-sans)",
-          fontSize: 14,
+          fontWeight: 300,
+          fontSize: 32,
+          lineHeight: 1,
+          textDecoration: "none",
         }}
       >
-        {EXITS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={exit === option.id}
-            onClick={() => setExit(option.id)}
-            style={{
-              padding: "10px 14px",
-              border: 0,
-              cursor: "pointer",
-              background: exit === option.id ? "#000" : "#fff",
-              color: exit === option.id ? "#fff" : "#000",
-            }}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-      {exit === "above" && (
-        <Link
-          href="/home?view=feed"
-          onClick={onGoToFeed}
-          style={{ ...exitLinkStyle, marginBottom: 16 }}
-        >
-          Go to Home
-        </Link>
-      )}
-      {exit === "corner" && (
-        <Link
-          href="/home?view=feed"
-          onClick={onGoToFeed}
-          style={{
-            ...exitLinkStyle,
-            position: "absolute",
-            top: 24,
-            left: 24,
-            textDecoration: "none",
-          }}
-        >
-          ← Home
-        </Link>
-      )}
-      {exit === "close" && (
-        <Link
-          href="/home?view=feed"
-          onClick={onGoToFeed}
-          aria-label="Go to Home"
-          style={{
-            ...exitLinkStyle,
-            position: "absolute",
-            top: 16,
-            right: 24,
-            width: 44,
-            height: 44,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 32,
-            lineHeight: 1,
-            textDecoration: "none",
-          }}
-        >
-          ×
-        </Link>
-      )}
+        ×
+      </Link>
       <h1
         className="hero-heading"
         style={{
@@ -576,15 +500,6 @@ export default function MyRiffsEmptyState({
           </div>
         ))}
       </div>
-      {exit === "below" && (
-        <Link
-          href="/home?view=feed"
-          onClick={onGoToFeed}
-          style={{ ...exitLinkStyle, marginTop: 64 }}
-        >
-          Go to Home
-        </Link>
-      )}
 
       <style>{`
         /* Stacked, each card needs room above it for its bubble (~66px
