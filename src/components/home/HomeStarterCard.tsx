@@ -7,6 +7,8 @@ interface HomeStarterCardProps {
   action: string;
   onClick: () => void;
   loading?: boolean;
+  // The card's section colour. Only the "colour" look option uses it.
+  accent?: string;
 }
 
 export default function HomeStarterCard({
@@ -15,9 +17,13 @@ export default function HomeStarterCard({
   action,
   onClick,
   loading,
+  accent,
 }: HomeStarterCardProps) {
   return (
-    <div className={styles.card}>
+    <div
+      className={styles.card}
+      style={accent ? { ["--accent" as string]: accent } : undefined}
+    >
       <div className={styles.copy}>
         <h3>{title}</h3>
         {description && <p>{description}</p>}

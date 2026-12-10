@@ -172,3 +172,65 @@
   background: #00ff66;
   box-shadow: 8px 8px #000;
 }
+
+/* TEMPORARY: look options to compare (switcher in MyRiffsClient). Keep the
+   winner's rules as the defaults above and delete the rest. */
+.lookSwitcher {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  transform: translateX(-50%);
+  border: 2px solid #000;
+  background: #fff;
+  box-shadow: 4px 4px 0 0 #000;
+  font: 300 14px/1 var(--font-dm-sans);
+}
+.lookSwitcher button {
+  padding: 10px 14px;
+  border: 0;
+  background: #fff;
+  cursor: pointer;
+}
+.lookSwitcher button[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+
+/* All three options: the banner's shadow is a colour, so it reads against
+   the dark photo. */
+[data-look="quiet"] .banner,
+[data-look="slots"] .banner,
+[data-look="colour"] .banner {
+  box-shadow: 8px 8px 0 0 #01effc;
+}
+[data-look="quiet"] .banner:hover,
+[data-look="slots"] .banner:hover,
+[data-look="colour"] .banner:hover {
+  box-shadow: 8px 8px 0 0 #00ff66;
+}
+[data-look="quiet"] .banner:active,
+[data-look="slots"] .banner:active,
+[data-look="colour"] .banner:active {
+  box-shadow: 4px 4px 0 0 #00ff66;
+}
+
+/* Quiet: no card shadow, like draft cards. The button is the only accent. */
+[data-look="quiet"] .card {
+  box-shadow: none;
+}
+
+/* Slots: an empty place to fill, like the Invite friends circle. */
+[data-look="slots"] .card:not(.singleDraft) {
+  border: 2px dashed #ccc;
+  box-shadow: none;
+}
+[data-look="slots"] .singleDraft {
+  box-shadow: none;
+}
+
+/* Colour: each card's shadow takes its section's colour. */
+[data-look="colour"] .card:not(.singleDraft) {
+  box-shadow: 8px 8px var(--accent, #000);
+}
