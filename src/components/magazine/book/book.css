@@ -437,6 +437,8 @@ html:has(.mb-root) {
 .mb-contents li button {
   width: 100%;
   padding: calc(12px * var(--fit, 1)) 10px;
+  /* (as tall with a picture as without) */
+  min-height: calc(69px * var(--fit, 1));
   border: none;
   border-bottom: 1px solid #e6e6e6;
   /* Hovering floods the row with the piece's color, left to right */
@@ -472,15 +474,15 @@ html:has(.mb-root) {
     88% / 100% 0.4em;
 }
 
-/* The piece's cover (a block of its color when it has none). On hover it
-   lifts onto a hard shadow. */
+/* The piece's cover, or its first photo (a piece with neither has no
+   picture). On hover it lifts onto a hard shadow. */
 .mb-contents-thumb {
   position: relative;
   flex: none;
   width: calc(44px * var(--fit, 1));
   height: calc(44px * var(--fit, 1));
   border: 2px solid #000000;
-  background: var(--mb-accent);
+  background: #e6e6e6;
   overflow: hidden;
   transition:
     transform 0.2s,

@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import Avatar from "@/components/shared/Avatar";
+import { extractFirstImage } from "@/lib/extract-first-image";
 import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
 import type { MagazineIssueData, MagazinePiece } from "../MagazineIssue";
@@ -943,6 +944,8 @@ export default function MagazineBook({
             <ol>
               {page.items.map((piece, at0) => {
                 const index = page.from + at0;
+                const thumb =
+                  piece.coverImage ?? extractFirstImage(piece.content);
                 const at = pages.findIndex(
                   (p) => p.kind === "opener" && p.piece.id === piece.id
                 );
@@ -958,18 +961,19 @@ export default function MagazineBook({
                       <span className="mb-contents-number">
                         <span>{at >= 0 ? at + 1 : twoDigits(index + 1)}</span>
                       </span>
-                      {/* The piece's cover, or a block of its color */}
-                      <span className="mb-contents-thumb">
-                        {piece.coverImage && (
+                      {/* The piece's cover, or failing that its first photo.
+                          A piece with neither gets no picture. */}
+                      {thumb && (
+                        <span className="mb-contents-thumb">
                           <Image
-                            src={piece.coverImage}
+                            src={thumb}
                             alt=""
                             fill
                             sizes="64px"
                             style={{ objectFit: "cover" }}
                           />
-                        )}
-                      </span>
+                        </span>
+                      )}
                       <span className="mb-contents-text">
                         <strong>{piece.title || "Untitled"}</strong>
                         <span>
