@@ -237,7 +237,33 @@ html:has(.mb-root) {
 
 .mb-folio strong {
   color: #000000;
-  font-size: 11px;
+  font-size: 13px;
+}
+
+/* A square of the piece's color between the number and the running title */
+.mb-folio-mark {
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  background: var(--mb-accent, #000000);
+  border: 1.5px solid #000000;
+}
+
+/* One word of a title, set on a block of the piece's color */
+.mb-hit {
+  /* (a box exactly one line tall, so it never touches the line above) */
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.08em;
+  line-height: 1;
+  background: var(--mb-accent);
+}
+
+/* (on a page that is already that color: black, with the word in color) */
+.mb-opener-type .mb-hit {
+  background: #000000;
+  color: var(--mb-accent);
 }
 
 /* Page numbers sit at the outer corners */
@@ -467,6 +493,22 @@ html:has(.mb-root) {
   line-height: 1.1;
 }
 
+/* The piece's own summary line, when it has one */
+.mb-contents-text em {
+  display: block;
+  margin-top: calc(4px * var(--fit, 1));
+  font-family: var(--font-playfair), serif;
+  font-size: max(11px, calc(14px * var(--fit, 1)));
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mb-contents-tight .mb-contents-text em {
+  display: none;
+}
+
 /* A very long issue lists titles alone */
 .mb-contents-tight .mb-contents-text > span {
   display: none;
@@ -574,7 +616,8 @@ html:has(.mb-root) {
   font-family: var(--font-dm-serif-text), serif;
   font-size: clamp(44px, calc(var(--mb-pw) * 0.13), 96px);
   font-weight: 400;
-  line-height: 0.95;
+  /* (room for the block behind one word, clear of the line above) */
+  line-height: 1.08;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -641,7 +684,7 @@ html:has(.mb-root) {
   font-family: var(--font-dm-serif-text), serif;
   font-size: clamp(36px, calc(var(--mb-pw) * 0.085), 64px);
   font-weight: 400;
-  line-height: 1;
+  line-height: 1.08;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -742,14 +785,25 @@ html:has(.mb-root) {
   text-indent: 0;
 }
 
+/* The opening paragraph: a letter four lines tall, and its first line in
+   small bold capitals leading into the text */
+.mb-col p.mb-lead::first-line {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 0.74em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .mb-col p.mb-lead::first-letter {
   float: left;
-  margin: 4px 6px 0 0;
+  margin: 1px 8px 0 0;
   font-family: var(--font-dm-serif-text), serif;
-  font-size: 68px;
+  font-size: calc(var(--mb-line) * 5.3);
   font-style: normal;
   font-weight: 400;
-  line-height: 0.82;
+  letter-spacing: 0;
+  line-height: 0.72;
 }
 
 /* A two-line opening paragraph gets a two-line letter */
@@ -903,6 +957,10 @@ html:has(.mb-root) {
 .mb-aside {
   flex: none;
   padding-top: 5px;
+}
+
+.mb-aside.mb-aside-left {
+  order: -1;
 }
 
 .mb-aside img {
@@ -1256,9 +1314,24 @@ html:has(.mb-root) {
   cursor: pointer;
 }
 
+/* Hovering lifts a spread onto a hard shadow in the brand green */
 .mb-thumb:hover,
 .mb-thumb:focus-visible {
-  border-color: #808080;
+  border-color: #ffffff;
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 0 #00ff66;
+}
+
+.mb-thumb {
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-thumb {
+    transition: none;
+  }
 }
 
 .mb-thumb.mb-thumb-on {
@@ -1282,4 +1355,57 @@ html:has(.mb-root) {
 
 .mb-thumb-pages .mb-page-copy.mb-right {
   left: calc(var(--mb-pw) * var(--mb-thumb));
+}
+
+/* ── More color on hover ─────────────────────────────────────────────── */
+
+/* A writer's name on the cover floods black, the name in the cover's color */
+.mb-cover li > span {
+  padding: 2px 4px;
+  margin-left: -4px;
+  background: linear-gradient(#000000, #000000) no-repeat 0 0 / 0 100%;
+  transition:
+    background-size 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    color 0.2s;
+}
+
+.mb-cover li:not(.mb-cover-more):hover > span {
+  background-size: 100% 100%;
+  color: var(--mb-accent);
+}
+
+/* Bar links pick up a stroke of green */
+.mb-bar > a,
+.mb-bar-tools > button {
+  background: linear-gradient(#00ff66, #00ff66) no-repeat 0 100% / 0 3px;
+  transition: background-size 0.25s;
+}
+
+.mb-bar > a:hover,
+.mb-bar-tools > button:hover,
+.mb-bar > a:focus-visible,
+.mb-bar-tools > button:focus-visible {
+  background-size: 100% 3px;
+}
+
+/* The "comment on this piece" link at a piece's end floods with its color */
+.mb-col p.mb-after a {
+  padding: 2px 4px;
+  margin-left: -4px;
+  background: linear-gradient(var(--mb-accent), var(--mb-accent)) no-repeat 0
+    0 / 0 100%;
+  transition: background-size 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.mb-col p.mb-after a:hover {
+  background-size: 100% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-cover li > span,
+  .mb-bar > a,
+  .mb-bar-tools > button,
+  .mb-col p.mb-after a {
+    transition: none;
+  }
 }
