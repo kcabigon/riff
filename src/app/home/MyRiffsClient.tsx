@@ -319,8 +319,9 @@ export default function MyRiffsClient({
   const clubOverlay = useCreationOverlay(clubCreatedPath);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const [allPieces, setAllPieces] = useState(pieces);
-  // Which lists "View all" has loaded past the first page.
-  const fetchedMore = useRef({ draft: false, submitted: false });
+  // Which lists "View all" has asked for in full. Set when the request
+  // starts, so a refresh that lands mid-request knows to load the rest again.
+  const wantsRest = useRef({ draft: false, submitted: false });
   // Bumped on every refresh so a slower, older fetch can't write stale items.
   const piecesGeneration = useRef(0);
   const [allRiffs, setAllRiffs] = useState(riffs);
@@ -381,6 +382,7 @@ export default function MyRiffsClient({
   const loadRestOfPieces = useCallback(
     async (kind: "draft" | "submitted", cursor: string | null) => {
       const generation = piecesGeneration.current;
+      wantsRest.current[kind] = true;
       const params = new URLSearchParams({ kind, limit: "100" });
       if (cursor) params.set("cursor", cursor);
       const res = await fetch(`/api/home/pieces?${params}`);
@@ -390,8 +392,8 @@ export default function MyRiffsClient({
         nextCursor: string | null;
         hasMore: boolean;
       } = await res.json();
+      // Superseded by a refresh, which has already asked again.
       if (generation !== piecesGeneration.current) return;
-      fetchedMore.current[kind] = true;
       setAllPieces((prev) => {
         const have = new Set(prev.map((p) => p.id));
         return [...prev, ...data.pieces.filter((p) => !have.has(p.id))];
@@ -408,18 +410,24 @@ export default function MyRiffsClient({
   // loaded, so an expanded section stays complete and holds nothing stale.
   useEffect(() => {
     piecesGeneration.current += 1;
-    const reload = fetchedMore.current;
-    fetchedMore.current = { draft: false, submitted: false };
+    const generation = piecesGeneration.current;
     setAllPieces(pieces);
     setDraftsMore({ hasMore: hasMoreDrafts, cursor: draftsCursor });
     setSubmittedMore({ hasMore: hasMoreSubmitted, cursor: submittedCursor });
-    const logError = (err: unknown) =>
+    // If the rest can't be loaded, collapse the section so it never sits
+    // expanded with only its first page. View all will try again.
+    const giveUp = (kind: "draft" | "submitted") => (err: unknown) => {
       console.error("Error reloading pieces after refresh:", err);
-    if (reload.draft && hasMoreDrafts) {
-      loadRestOfPieces("draft", draftsCursor).catch(logError);
+      if (generation !== piecesGeneration.current) return;
+      wantsRest.current[kind] = false;
+      if (kind === "draft") setDraftsExpanded(false);
+      else setPiecesExpanded(false);
+    };
+    if (wantsRest.current.draft && hasMoreDrafts) {
+      loadRestOfPieces("draft", draftsCursor).catch(giveUp("draft"));
     }
-    if (reload.submitted && hasMoreSubmitted) {
-      loadRestOfPieces("submitted", submittedCursor).catch(logError);
+    if (wantsRest.current.submitted && hasMoreSubmitted) {
+      loadRestOfPieces("submitted", submittedCursor).catch(giveUp("submitted"));
     }
   }, [
     pieces,
@@ -432,12 +440,15 @@ export default function MyRiffsClient({
 
   const fetchMorePieces = async (kind: "draft" | "submitted") => {
     const more = kind === "draft" ? draftsMore : submittedMore;
-    if (!more.hasMore) return;
+    if (!more.hasMore) return true;
     setLoadingSection(kind === "draft" ? "drafts" : "pieces");
     try {
       await loadRestOfPieces(kind, more.cursor);
+      return true;
     } catch (err) {
       console.error(`Error fetching more ${kind} pieces:`, err);
+      wantsRest.current[kind] = false;
+      return false;
     } finally {
       setLoadingSection(null);
     }
@@ -467,13 +478,11 @@ export default function MyRiffsClient({
 
   const handleExpandDrafts = async () => {
     if (draftsExpanded) return setDraftsExpanded(false);
-    if (draftsMore.hasMore) await fetchMorePieces("draft");
-    setDraftsExpanded(true);
+    if (await fetchMorePieces("draft")) setDraftsExpanded(true);
   };
   const handleExpandPieces = async () => {
     if (piecesExpanded) return setPiecesExpanded(false);
-    if (submittedMore.hasMore) await fetchMorePieces("submitted");
-    setPiecesExpanded(true);
+    if (await fetchMorePieces("submitted")) setPiecesExpanded(true);
   };
   const handleExpandPastRiffs = async () => {
     if (pastRiffsExpanded) return setPastRiffsExpanded(false);
