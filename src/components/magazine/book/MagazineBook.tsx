@@ -241,21 +241,32 @@ function Byline({ piece }: { piece: MagazinePiece }) {
   );
 }
 
+/** A word longer than this may break across two lines, so it is never the one */
+const HIT_MAX_LETTERS = 12;
+
 /**
- * A piece's title with one word on the brush-stroke highlight in the piece's color: the
- * longest word (the last of them, on a tie), which is usually the one that
- * carries the title. A one-word or very short title is left plain.
+ * A piece's title with one word on the brush-stroke highlight in the piece's
+ * color: the longest word (the last of them, on a tie), which is usually the
+ * one that carries the title. Punctuation around the word stays outside the
+ * stroke. A one-word or very short title is left plain.
  */
 function Title({ text }: { text: string }) {
   const words = text.split(/(\s+)/);
-  const lengths = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, "").length);
+  const lengths = words.map((w) => {
+    const letters = w.replace(/[^\p{L}\p{N}]/gu, "").length;
+    return letters > HIT_MAX_LETTERS ? 0 : letters;
+  });
   const longest = Math.max(...lengths);
   const hit = lengths.lastIndexOf(longest);
   if (words.filter((w) => w.trim()).length < 2 || longest < 4) return text;
+  const [, before, word, after] =
+    words[hit].match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u) ?? [];
   return (
     <>
       {words.slice(0, hit).join("")}
-      <span className="mb-hit">{words[hit]}</span>
+      {before}
+      <span className="mb-hit">{word}</span>
+      {after}
       {words.slice(hit + 1).join("")}
     </>
   );
