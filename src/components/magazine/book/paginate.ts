@@ -154,7 +154,7 @@ const ASIDE_TOP = 5;
 const MIN_LINES_BESIDE = 4;
 // A drop cap needs this many lines beside it; a paragraph with fewer gets a
 // smaller one, and a one-line paragraph none
-const DROP_CAP_LINES = 4;
+const DROP_CAP_LINES = 3;
 
 const HEADINGS = new Set(["H1", "H2", "H3"]);
 const isLabel = (block: HTMLElement) => block.classList.contains("mb-label");
@@ -549,9 +549,9 @@ export function paginatePiece({
   const marginBelow = (block: Element | null | undefined) =>
     block ? parseFloat(getComputedStyle(block).marginBottom) || 0 : 0;
 
-  // Rule 16: the drop cap is four lines tall, so the opening paragraph
-  // needs four lines to hold it. With two or three it gets a two-line one;
-  // with one, none.
+  // Rule 16: the drop cap is three lines tall, so the opening paragraph
+  // needs three lines to hold it. With two it gets a smaller one; with one,
+  // none.
   const opening = blocks.find((block) => block.classList.contains("mb-lead"));
   if (opening) {
     opening.classList.remove("mb-lead");
@@ -559,7 +559,7 @@ export function paginatePiece({
     const count = lineTops(opening).length;
     columnMeasurer.replaceChildren();
     if (count >= DROP_CAP_LINES) opening.classList.add("mb-lead");
-    else if (count >= 2) opening.classList.add("mb-lead", "mb-lead-short");
+    else if (count === 2) opening.classList.add("mb-lead", "mb-lead-short");
   }
 
   // Rule 17: the width of the page's text area, and how a block would sit

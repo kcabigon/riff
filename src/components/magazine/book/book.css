@@ -785,7 +785,7 @@ html:has(.mb-root) {
   text-indent: 0;
 }
 
-/* The opening paragraph: a letter four lines tall, and its first line in
+/* The opening paragraph: a letter three lines tall, and its first line in
    small bold capitals leading into the text */
 .mb-col p.mb-lead::first-line {
   font-family: var(--font-dm-sans), sans-serif;
@@ -797,13 +797,13 @@ html:has(.mb-root) {
 
 .mb-col p.mb-lead::first-letter {
   float: left;
-  margin: 1px 8px 0 0;
+  margin: 4px 6px 0 0;
   font-family: var(--font-dm-serif-text), serif;
-  font-size: calc(var(--mb-line) * 5.3);
+  font-size: 68px;
   font-style: normal;
   font-weight: 400;
   letter-spacing: 0;
-  line-height: 0.72;
+  line-height: 0.82;
 }
 
 /* A two-line opening paragraph gets a two-line letter */
