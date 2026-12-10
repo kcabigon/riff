@@ -242,7 +242,7 @@ function Byline({ piece }: { piece: MagazinePiece }) {
 }
 
 /**
- * A piece's title with one word set on a block of the piece's color: the
+ * A piece's title with one word on the brush-stroke highlight in the piece's color: the
  * longest word (the last of them, on a tie), which is usually the one that
  * carries the title. A one-word or very short title is left plain.
  */

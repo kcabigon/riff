@@ -250,22 +250,34 @@ html:has(.mb-root) {
   border: 1.5px solid #000000;
 }
 
-/* One word of a title, set on a block of the piece's color */
+/* One word of a title, on Riff's brush-stroke highlight (the shape the
+   Tagline component uses) in the piece's color */
 .mb-hit {
-  /* (a box exactly one line tall, so it never touches the line above) */
+  position: relative;
+  z-index: 0;
   display: inline-block;
   max-width: 100%;
-  padding: 0 0.08em;
   line-height: 1;
-  background: var(--mb-accent);
 }
 
-/* (on a page that is already that color: black, with the word in color) */
+.mb-hit::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2% -0.14em -2%;
+  background: var(--mb-accent);
+  -webkit-mask: url("/images/tagline_vector.svg") center / 100% 100% no-repeat;
+  mask: url("/images/tagline_vector.svg") center / 100% 100% no-repeat;
+}
+
+/* (on a page that is already that color: a black stroke, the word in color) */
 .mb-opener-type .mb-hit {
-  background: #000000;
   color: var(--mb-accent);
 }
 
+.mb-opener-type .mb-hit::before {
+  background: #000000;
+}
 /* Page numbers sit at the outer corners */
 .mb-left .mb-folio {
   left: var(--mb-margin-outer);
