@@ -82,7 +82,7 @@ const MASTHEAD_FLOOR = 0.6;
 const CONTENTS_FLOOR = 0.75;
 // The contents page: room taken by its heading, and by one piece's row
 const CONTENTS_HEAD = 132;
-const CONTENTS_ROW = 72;
+const CONTENTS_ROW = 96;
 // Height of a page in the page strip
 const THUMB_HEIGHT = 132;
 // Give up waiting on a photo's size after this long and lay out without it
@@ -983,7 +983,7 @@ export default function MagazineBook({
                             src={thumb}
                             alt=""
                             fill
-                            sizes="64px"
+                            sizes="200px"
                             style={{ objectFit: "cover" }}
                           />
                         </span>
