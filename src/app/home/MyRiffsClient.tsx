@@ -262,9 +262,9 @@ const PAST_RIFFS_CAP = 2;
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
 
-// The editor unmounts Home. Refresh its cached data on return, after the
-// editor navigation has finished, so Back includes the newly created draft.
-let pendingDraftOwner: string | null = null;
+// Creating a draft, riff or club leaves Home. Refresh its cached data on
+// return, after that navigation has finished, so Back includes what was made.
+let pendingRefreshOwner: string | null = null;
 
 function SectionColumn({
   maxWidth,
@@ -320,9 +320,9 @@ export default function MyRiffsClient({
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const [allPieces, setAllPieces] = useState(pieces);
   // router.refresh() (back from the editor, join, reveal) delivers a fresh
-  // `pieces` prop. Take it, and keep whatever "View all" fetched beyond it so
-  // an expanded section doesn't lose its pages.
-  const fetchedPieceIds = useRef(new Set<string>());
+  // `pieces` prop: the first page of drafts and of finished pieces. Take it.
+  // Where "View all" has already fetched the rest of a list, keep that list's
+  // other items too, so an expanded section doesn't lose any.
   const fetchedMore = useRef({ draft: false, submitted: false });
   useEffect(() => {
     setAllPieces((prev) => {
@@ -330,7 +330,9 @@ export default function MyRiffsClient({
       return [
         ...pieces,
         ...prev.filter(
-          (p) => fetchedPieceIds.current.has(p.id) && !fresh.has(p.id)
+          (p) =>
+            !fresh.has(p.id) &&
+            fetchedMore.current[isFinished(p) ? "submitted" : "draft"]
         ),
       ];
     });
@@ -354,10 +356,10 @@ export default function MyRiffsClient({
   useEffect(() => {
     function refreshAfterCreation() {
       if (
-        pendingDraftOwner === currentUserId &&
+        pendingRefreshOwner === currentUserId &&
         window.location.pathname === "/home"
       ) {
-        pendingDraftOwner = null;
+        pendingRefreshOwner = null;
         router.refresh();
       }
     }
@@ -414,7 +416,6 @@ export default function MyRiffsClient({
         nextCursor: string | null;
         hasMore: boolean;
       } = await res.json();
-      data.pieces.forEach((p) => fetchedPieceIds.current.add(p.id));
       fetchedMore.current[kind] = true;
       setAllPieces((prev) => [...prev, ...data.pieces]);
       const setMore = kind === "draft" ? setDraftsMore : setSubmittedMore;
@@ -597,15 +598,24 @@ export default function MyRiffsClient({
     if (needsFeedData) router.refresh();
   }, [needsFeedData, router]);
 
-  function beforeOpenDraft() {
+  function beforeLeavingToCreate() {
     if (showGuide) {
       window.history.replaceState(window.history.state, "", "/home?view=feed");
       setVisitedFeed(true);
     }
-    pendingDraftOwner = currentUserId;
+    pendingRefreshOwner = currentUserId;
   }
-  const { createDraft, isCreating: isCreatingDraft } =
-    useDraftCreation(beforeOpenDraft);
+  const { createDraft, isCreating: isCreatingDraft } = useDraftCreation(
+    beforeLeavingToCreate
+  );
+  const handleClubCreated = (id: string) => {
+    beforeLeavingToCreate();
+    clubOverlay.onCreated(id);
+  };
+  const handleRiffCreated = (id: string) => {
+    beforeLeavingToCreate();
+    riffOverlay.onCreated(id);
+  };
 
   const handleDeleted = (pieceId: string) => {
     setAllPieces((prev) => prev.filter((p) => p.id !== pieceId));
@@ -948,7 +958,7 @@ export default function MyRiffsClient({
         clubs={userClubs}
         currentClub={currentClub}
         showCreateDropdown
-        beforeOpenDraft={beforeOpenDraft}
+        beforeOpenDraft={beforeLeavingToCreate}
       />
 
       {showGuide ? (
@@ -1299,12 +1309,12 @@ export default function MyRiffsClient({
       <CreateClubOverlay
         isOpen={clubOverlay.isOpen}
         onClose={clubOverlay.close}
-        onCreated={clubOverlay.onCreated}
+        onCreated={handleClubCreated}
       />
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
         onClose={riffOverlay.close}
-        onCreated={riffOverlay.onCreated}
+        onCreated={handleRiffCreated}
       />
     </div>
   );
