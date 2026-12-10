@@ -1,10 +1,25 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import StatCard from "./StatCard";
 import RiffStatusBar from "./RiffStatusBar";
 
+export interface AdminUserRow {
+  id: string;
+  name: string;
+  email: string;
+  joined: string;
+  onboarded: boolean;
+  emailNotifications: boolean;
+  lastLogin: string | null;
+  lastActive: { at: string; kind: string } | null;
+  lastNotification: { at: string; label: string } | null;
+}
+
 interface AdminDashboardProps {
+  generatedAt: string;
   overview: {
     users: number;
     onboarded: number;
@@ -20,13 +35,7 @@ interface AdminDashboardProps {
     revealed: number;
     completed: number;
   };
-  recentUsers: Array<{
-    id: string;
-    name: string;
-    email: string;
-    joined: string;
-    onboarded: boolean;
-  }>;
+  users: AdminUserRow[];
   topClubs: Array<{
     id: string;
     name: string;
@@ -42,69 +51,193 @@ interface AdminDashboardProps {
   }>;
 }
 
-function formatNumber(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return n.toLocaleString();
-}
+type UserFilter = "all" | "quiet14" | "quiet30" | "pending";
+type SortField =
+  | "name"
+  | "joined"
+  | "lastLogin"
+  | "lastActive"
+  | "lastNotification";
 
-function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function timeAgo(dateStr: string, nowMs: number): string {
+  const diff = nowMs - new Date(dateStr).getTime();
+  if (diff < 60_000) return "just now";
   const mins = Math.floor(diff / 60_000);
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(dateStr).toLocaleDateString();
+  return new Date(dateStr).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function toTimestamp(iso: string | null | undefined): number {
+  return iso ? new Date(iso).getTime() : 0;
 }
 
 export default function AdminDashboard({
+  generatedAt,
   overview,
   riffsByStatus,
-  recentUsers,
+  users,
   topClubs,
   recentPieces,
 }: AdminDashboardProps) {
+  const nowMs = new Date(generatedAt).getTime();
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<UserFilter>("all");
+  const [sortField, setSortField] = useState<SortField>("joined");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [copiedCount, setCopiedCount] = useState<number | null>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+
   const conversionRate =
     overview.users > 0
       ? Math.round((overview.onboarded / overview.users) * 100)
       : 0;
 
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    const list = users.filter((u) => {
+      if (
+        q &&
+        !u.name.toLowerCase().includes(q) &&
+        !u.email.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      if (filter === "pending") return !u.onboarded;
+      if (filter === "quiet14") {
+        const last = toTimestamp(u.lastActive?.at ?? u.lastLogin);
+        return last === 0 || nowMs - last >= 14 * DAY_MS;
+      }
+      if (filter === "quiet30") {
+        const last = toTimestamp(u.lastActive?.at ?? u.lastLogin);
+        return last === 0 || nowMs - last >= 30 * DAY_MS;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      if (sortField === "name") {
+        const cmp = a.name.localeCompare(b.name);
+        return sortDir === "asc" ? cmp : -cmp;
+      }
+      const getVal = (row: AdminUserRow) => {
+        if (sortField === "joined") return toTimestamp(row.joined);
+        if (sortField === "lastLogin") return toTimestamp(row.lastLogin);
+        if (sortField === "lastActive") return toTimestamp(row.lastActive?.at);
+        return toTimestamp(row.lastNotification?.at);
+      };
+      const diff = getVal(a) - getVal(b);
+      return sortDir === "asc" ? diff : -diff;
+    });
+
+    return list;
+  }, [users, search, filter, sortField, sortDir, nowMs]);
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
+    } else {
+      setSortField(field);
+      // Name defaults A→Z; dates default newest→oldest
+      setSortDir(field === "name" ? "asc" : "desc");
+    }
+  };
+
+  const handleCopyEmails = async () => {
+    const emails = filteredUsers.map((u) => u.email).join(", ");
+    if (!emails) return;
+    try {
+      await navigator.clipboard.writeText(emails);
+      setCopiedCount(filteredUsers.length);
+      setTimeout(() => setCopiedCount(null), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const filterCounts = useMemo(() => {
+    let quiet14 = 0;
+    let quiet30 = 0;
+    let pending = 0;
+    for (const u of users) {
+      if (!u.onboarded) pending++;
+      const last = toTimestamp(u.lastActive?.at ?? u.lastLogin);
+      if (last === 0 || nowMs - last >= 14 * DAY_MS) quiet14++;
+      if (last === 0 || nowMs - last >= 30 * DAY_MS) quiet30++;
+    }
+    return { all: users.length, quiet14, quiet30, pending };
+  }, [users, nowMs]);
+
+  const sortIndicator = (field: SortField) => {
+    if (sortField !== field) return "";
+    return sortDir === "asc" ? " ↑" : " ↓";
+  };
+
+  const tableGridColumns = "minmax(210px, 1.4fr) 105px 115px 140px 155px 84px";
+
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}>
-      {/* Header */}
-      <div
+      {/* Header — matches Riff's real navbar lockup */}
+      <header
         style={{
-          borderBottom: "2px solid #000000",
-          padding: "16px 24px",
+          height: "70px",
+          backgroundColor: "#000000",
+          padding: "0 24px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: "16px",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <Link
-            href="/"
+            href="/home"
             style={{
-              fontFamily: "var(--font-playfair)",
-              fontSize: "24px",
-              fontWeight: 700,
-              color: "#000000",
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
               textDecoration: "none",
             }}
           >
-            riff
+            <Image
+              src="/images/landing/riff_logo.svg"
+              alt="Riff"
+              width={55}
+              height={36}
+              priority
+            />
+            <span
+              style={{
+                fontFamily: "var(--font-playfair)",
+                fontSize: "32px",
+                fontWeight: 900,
+                fontStyle: "italic",
+                color: "#FFFFFF",
+                lineHeight: 1,
+              }}
+            >
+              Riff
+            </span>
           </Link>
           <span
             style={{
               fontFamily: "var(--font-dm-sans)",
-              fontSize: "12px",
+              fontSize: "11px",
               fontWeight: 700,
-              color: "#FFFFFF",
-              backgroundColor: "#000000",
-              padding: "4px 12px",
-              letterSpacing: "0.05em",
+              color: "#000000",
+              backgroundColor: "#00FF66",
+              padding: "4px 10px",
+              letterSpacing: "0.06em",
               textTransform: "uppercase",
             }}
           >
@@ -116,17 +249,17 @@ export default function AdminDashboard({
             fontFamily: "var(--font-dm-sans)",
             fontSize: "12px",
             fontWeight: 300,
-            color: "#808080",
+            color: "#CCCCCC",
           }}
         >
-          {new Date().toLocaleDateString("en-US", {
+          {new Date(generatedAt).toLocaleDateString("en-US", {
             weekday: "long",
             year: "numeric",
             month: "long",
             day: "numeric",
           })}
         </span>
-      </div>
+      </header>
 
       {/* Content */}
       <div
@@ -167,11 +300,7 @@ export default function AdminDashboard({
             />
             <StatCard label="Clubs" value={overview.clubs} accent="#01EFFC" />
             <StatCard label="Riffs" value={overview.riffs} accent="#EECF01" />
-            <StatCard
-              label="Pieces"
-              value={overview.pieces}
-              accent="#FF6B35"
-            />
+            <StatCard label="Pieces" value={overview.pieces} accent="#FF6B35" />
             <StatCard
               label="Comments"
               value={overview.comments}
@@ -199,10 +328,7 @@ export default function AdminDashboard({
           >
             Riff Pipeline
           </h2>
-          <RiffStatusBar
-            statuses={riffsByStatus}
-            total={overview.riffs}
-          />
+          <RiffStatusBar statuses={riffsByStatus} total={overview.riffs} />
         </section>
 
         {/* Two-column layout: Top Clubs + Recent Pieces */}
@@ -241,9 +367,7 @@ export default function AdminDashboard({
                     alignItems: "center",
                     justifyContent: "space-between",
                     borderBottom:
-                      i < topClubs.length - 1
-                        ? "1px solid #E6E6E6"
-                        : undefined,
+                      i < topClubs.length - 1 ? "1px solid #E6E6E6" : undefined,
                   }}
                 >
                   <span
@@ -360,7 +484,7 @@ export default function AdminDashboard({
                       }}
                     >
                       {piece.author} &middot; {piece.wordCount.toLocaleString()}{" "}
-                      words &middot; {timeAgo(piece.created)}
+                      words &middot; {timeAgo(piece.created, nowMs)}
                     </p>
                   </div>
                 </div>
@@ -385,35 +509,203 @@ export default function AdminDashboard({
 
         {/* All Users */}
         <section>
-          <h2
+          <div
             style={{
-              fontFamily: "var(--font-dm-serif-text)",
-              fontSize: "24px",
-              fontWeight: 400,
-              color: "#000000",
-              margin: "0 0 24px 0",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              gap: "12px",
+              marginBottom: "16px",
             }}
           >
-            All Users
-          </h2>
+            <h2
+              style={{
+                fontFamily: "var(--font-dm-serif-text)",
+                fontSize: "24px",
+                fontWeight: 400,
+                color: "#000000",
+                margin: 0,
+              }}
+            >
+              All Users ({users.length})
+            </h2>
+            <span
+              style={{
+                fontFamily: "var(--font-dm-sans)",
+                fontSize: "12px",
+                fontWeight: 300,
+                color: "#808080",
+              }}
+            >
+              Showing {filteredUsers.length} of {users.length} &middot; Last
+              Login = magic link sign-in
+            </span>
+          </div>
+
+          {/* Search, filters & Copy emails */}
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+              marginBottom: "16px",
+            }}
+          >
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              placeholder="Search name or email..."
+              aria-label="Search users"
+              style={{
+                flex: "1 1 220px",
+                maxWidth: "300px",
+                padding: "8px 12px",
+                fontFamily: "var(--font-dm-sans)",
+                fontSize: "14px",
+                fontWeight: 300,
+                color: "#000000",
+                backgroundColor: "#FFFFFF",
+                border: searchFocused
+                  ? "2px solid #00FF66"
+                  : "2px solid #000000",
+                outline: "none",
+              }}
+            />
+
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: "8px",
+              }}
+            >
+              {(
+                [
+                  { id: "all", label: `All (${filterCounts.all})` },
+                  {
+                    id: "quiet14",
+                    label: `Quiet 14d+ (${filterCounts.quiet14})`,
+                  },
+                  {
+                    id: "quiet30",
+                    label: `Quiet 30d+ (${filterCounts.quiet30})`,
+                  },
+                  {
+                    id: "pending",
+                    label: `Pending (${filterCounts.pending})`,
+                  },
+                ] as const
+              ).map((item) => {
+                const active = filter === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setFilter(item.id)}
+                    style={{
+                      padding: "6px 12px",
+                      border: "2px solid #000000",
+                      backgroundColor: active ? "#000000" : "#FFFFFF",
+                      color: active ? "#FFFFFF" : "#000000",
+                      fontFamily: "var(--font-dm-sans)",
+                      fontSize: "12px",
+                      fontWeight: active ? 700 : 300,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={handleCopyEmails}
+                disabled={filteredUsers.length === 0}
+                style={{
+                  padding: "6px 12px",
+                  border: "2px solid #000000",
+                  backgroundColor: copiedCount !== null ? "#00FF66" : "#FFFFFF",
+                  color: filteredUsers.length === 0 ? "#9C9C9C" : "#000000",
+                  boxShadow:
+                    filteredUsers.length === 0
+                      ? undefined
+                      : "4px 4px 0px 0px #01EFFC",
+                  fontFamily: "var(--font-dm-sans)",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor:
+                    filteredUsers.length === 0 ? "not-allowed" : "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {copiedCount !== null
+                  ? `Copied ${copiedCount}`
+                  : `Copy emails (${filteredUsers.length})`}
+              </button>
+            </div>
+          </div>
+
+          {/* Table */}
           <div
             style={{
               border: "2px solid #000000",
-              overflow: "hidden",
+              overflowX: "auto",
             }}
           >
-            {/* Table header */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr 120px 100px",
-                padding: "12px 20px",
-                backgroundColor: "#000000",
-              }}
-            >
-              {["Name", "Email", "Joined", "Status"].map((col) => (
+            <div style={{ minWidth: "820px" }}>
+              {/* Table header */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: tableGridColumns,
+                  gap: "12px",
+                  padding: "12px 20px",
+                  backgroundColor: "#000000",
+                  alignItems: "center",
+                }}
+              >
+                {(
+                  [
+                    { field: "name", label: "User" },
+                    { field: "joined", label: "Joined" },
+                    { field: "lastLogin", label: "Last Login" },
+                    { field: "lastActive", label: "Last Active" },
+                    { field: "lastNotification", label: "Last Notification" },
+                  ] as const
+                ).map(({ field, label }) => (
+                  <button
+                    key={field}
+                    type="button"
+                    onClick={() => handleSort(field)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      textAlign: "left",
+                      cursor: "pointer",
+                      fontFamily: "var(--font-dm-sans)",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: sortField === field ? "#00FF66" : "#FFFFFF",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.05em",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {label}
+                    {sortIndicator(field)}
+                  </button>
+                ))}
                 <span
-                  key={col}
                   style={{
                     fontFamily: "var(--font-dm-sans)",
                     fontSize: "12px",
@@ -423,73 +715,191 @@ export default function AdminDashboard({
                     letterSpacing: "0.05em",
                   }}
                 >
-                  {col}
+                  Status
                 </span>
+              </div>
+
+              {/* Table rows */}
+              {filteredUsers.map((user, i) => (
+                <div
+                  key={user.id}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: tableGridColumns,
+                    gap: "12px",
+                    padding: "12px 20px",
+                    borderBottom:
+                      i < filteredUsers.length - 1
+                        ? "1px solid #E6E6E6"
+                        : undefined,
+                    alignItems: "center",
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: "var(--font-dm-sans)",
+                          fontSize: "14px",
+                          fontWeight: 500,
+                          color: "#000000",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {user.name}
+                      </span>
+                      {!user.emailNotifications && (
+                        <span
+                          style={{
+                            fontFamily: "var(--font-dm-sans)",
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            color: "#808080",
+                            backgroundColor: "#E6E6E6",
+                            padding: "1px 6px",
+                            flexShrink: 0,
+                          }}
+                        >
+                          Emails off
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-dm-sans)",
+                        fontSize: "12px",
+                        fontWeight: 300,
+                        color: "#808080",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {user.email}
+                    </div>
+                  </div>
+
+                  <span
+                    style={{
+                      fontFamily: "var(--font-dm-sans)",
+                      fontSize: "12px",
+                      fontWeight: 300,
+                      color: "#808080",
+                    }}
+                  >
+                    {timeAgo(user.joined, nowMs)}
+                  </span>
+
+                  <span
+                    style={{
+                      fontFamily: "var(--font-dm-sans)",
+                      fontSize: "12px",
+                      fontWeight: 300,
+                      color: user.lastLogin ? "#000000" : "#9C9C9C",
+                    }}
+                  >
+                    {user.lastLogin ? timeAgo(user.lastLogin, nowMs) : "Never"}
+                  </span>
+
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-dm-sans)",
+                        fontSize: "12px",
+                        fontWeight: 300,
+                        color: user.lastActive ? "#000000" : "#9C9C9C",
+                      }}
+                    >
+                      {user.lastActive
+                        ? timeAgo(user.lastActive.at, nowMs)
+                        : "Never"}
+                    </div>
+                    {user.lastActive && (
+                      <div
+                        style={{
+                          fontFamily: "var(--font-dm-sans)",
+                          fontSize: "11px",
+                          fontWeight: 300,
+                          color: "#808080",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {user.lastActive.kind}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-dm-sans)",
+                        fontSize: "12px",
+                        fontWeight: 300,
+                        color: user.lastNotification ? "#000000" : "#9C9C9C",
+                      }}
+                    >
+                      {user.lastNotification
+                        ? timeAgo(user.lastNotification.at, nowMs)
+                        : "Never"}
+                    </div>
+                    {user.lastNotification && (
+                      <div
+                        style={{
+                          fontFamily: "var(--font-dm-sans)",
+                          fontSize: "11px",
+                          fontWeight: 300,
+                          color: "#808080",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {user.lastNotification.label}
+                      </div>
+                    )}
+                  </div>
+
+                  <span
+                    style={{
+                      fontFamily: "var(--font-dm-sans)",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: user.onboarded ? "#000000" : "#808080",
+                      backgroundColor: user.onboarded ? "#00FF66" : "#E6E6E6",
+                      padding: "2px 8px",
+                      textAlign: "center",
+                    }}
+                  >
+                    {user.onboarded ? "Active" : "Pending"}
+                  </span>
+                </div>
               ))}
-            </div>
-            {/* Table rows */}
-            {recentUsers.map((user, i) => (
-              <div
-                key={user.id}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr 120px 100px",
-                  padding: "12px 20px",
-                  borderBottom:
-                    i < recentUsers.length - 1
-                      ? "1px solid #E6E6E6"
-                      : undefined,
-                  alignItems: "center",
-                }}
-              >
-                <span
+
+              {filteredUsers.length === 0 && (
+                <div
                   style={{
-                    fontFamily: "var(--font-dm-sans)",
-                    fontSize: "14px",
-                    fontWeight: 300,
-                    color: "#000000",
-                  }}
-                >
-                  {user.name}
-                </span>
-                <span
-                  style={{
+                    padding: "24px 20px",
                     fontFamily: "var(--font-dm-sans)",
                     fontSize: "14px",
                     fontWeight: 300,
                     color: "#808080",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {user.email}
-                </span>
-                <span
-                  style={{
-                    fontFamily: "var(--font-dm-sans)",
-                    fontSize: "12px",
-                    fontWeight: 300,
-                    color: "#808080",
-                  }}
-                >
-                  {timeAgo(user.joined)}
-                </span>
-                <span
-                  style={{
-                    fontFamily: "var(--font-dm-sans)",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    color: user.onboarded ? "#000000" : "#808080",
-                    backgroundColor: user.onboarded ? "#00FF66" : "#E6E6E6",
-                    padding: "2px 8px",
                     textAlign: "center",
                   }}
                 >
-                  {user.onboarded ? "Active" : "Pending"}
-                </span>
-              </div>
-            ))}
+                  No users match your filter
+                </div>
+              )}
+            </div>
           </div>
         </section>
       </div>
