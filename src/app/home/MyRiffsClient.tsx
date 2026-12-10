@@ -923,6 +923,14 @@ export default function MyRiffsClient({
             hasAnyRevealedPiece || allPieces.some(isPieceRevealed)
           }
           onClose={() => setShowInviteModal(false)}
+          onStartRiff={() => {
+            setShowInviteModal(false);
+            riffOverlay.open();
+          }}
+          onStartClub={() => {
+            setShowInviteModal(false);
+            clubOverlay.open();
+          }}
         />
       )}
 
