@@ -444,7 +444,8 @@ export default function MyRiffsClient({
     setLoadingSection(kind === "draft" ? "drafts" : "pieces");
     try {
       await loadRestOfPieces(kind, more.cursor);
-      return true;
+      // False if a refresh took over this request and its own load failed.
+      return wantsRest.current[kind];
     } catch (err) {
       console.error(`Error fetching more ${kind} pieces:`, err);
       wantsRest.current[kind] = false;
