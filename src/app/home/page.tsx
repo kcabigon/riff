@@ -64,7 +64,12 @@ export default async function MyRiffsPage() {
     }),
     prisma.club.findMany({
       where: { members: { some: { userId } }, isArchived: false },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        bannerImage: true,
+        _count: { select: { members: true } },
+      },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.user.findUnique({

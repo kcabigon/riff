@@ -33,6 +33,11 @@ export default function AvatarDropdown({ user }: AvatarDropdownProps) {
     },
     {
       type: "action",
+      label: "How Riff works",
+      onClick: () => router.push("/home?view=guide"),
+    },
+    {
+      type: "action",
       label: "Log out",
       onClick: () => signOut({ callbackUrl: "/" }),
     },
