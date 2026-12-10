@@ -181,6 +181,9 @@ interface MyRiffsClientProps {
   // Server-read browser preferences so first paint matches saved state
   initialVisitedFeed?: boolean;
   initialHideBanner?: boolean;
+  // True when /home?view=guide loaded via the lightweight server path (no feed
+  // queries yet), so "Go to Home" must perform a real navigation to fetch data.
+  isGuideOnly?: boolean;
 }
 
 function isFinished(piece: WritingPiece): boolean {
@@ -308,6 +311,7 @@ export default function MyRiffsClient({
   personalWrapped,
   initialVisitedFeed = false,
   initialHideBanner = false,
+  isGuideOnly = false,
 }: MyRiffsClientProps) {
   const router = useRouter();
   const view = useSearchParams().get("view");
@@ -528,6 +532,24 @@ export default function MyRiffsClient({
     currentRiffs.length === 0 &&
     pastRiffs.length === 0;
   const showGuideBanner = isNewWriter && !bannerDismissed;
+
+  const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
+    e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+  const handleOpenGuide = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isGuideOnly && isPlainLeftClick(e)) {
+      e.preventDefault();
+      window.history.pushState(window.history.state, "", "/home?view=guide");
+    }
+  };
+
+  const handleGoToFeed = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    setVisitedFeed(true);
+    if (!isGuideOnly && isPlainLeftClick(e)) {
+      e.preventDefault();
+      window.history.pushState(window.history.state, "", "/home?view=feed");
+    }
+  };
 
   function beforeOpenDraft() {
     if (showGuide) {
@@ -883,7 +905,7 @@ export default function MyRiffsClient({
 
       {showGuide ? (
         <MyRiffsEmptyState
-          onGoToFeed={() => setVisitedFeed(true)}
+          onGoToFeed={handleGoToFeed}
           onStartWriting={() => createDraft()}
           isCreatingDraft={isCreatingDraft}
         />
@@ -898,7 +920,10 @@ export default function MyRiffsClient({
         >
           {showGuideBanner && (
             <SectionColumn maxWidth={FEED_WIDTH}>
-              <HomeGuideBanner onDismiss={() => setBannerDismissed(true)} />
+              <HomeGuideBanner
+                onOpenGuide={handleOpenGuide}
+                onDismiss={() => setBannerDismissed(true)}
+              />
             </SectionColumn>
           )}
           {(wrapped || personalWrapped) && (

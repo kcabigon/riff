@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import Avatar from "@/components/shared/Avatar";
 import Dropdown from "@/components/shared/Dropdown";
@@ -18,6 +18,7 @@ interface AvatarDropdownProps {
 
 export default function AvatarDropdown({ user }: AvatarDropdownProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const handleProfileClick = useProfileNavigation();
 
   const items: DropdownItem[] = [
@@ -34,7 +35,17 @@ export default function AvatarDropdown({ user }: AvatarDropdownProps) {
     {
       type: "action",
       label: "How Riff works",
-      onClick: () => router.push("/home?view=guide"),
+      onClick: () => {
+        if (pathname === "/home") {
+          window.history.pushState(
+            window.history.state,
+            "",
+            "/home?view=guide"
+          );
+        } else {
+          router.push("/home?view=guide");
+        }
+      },
     },
     {
       type: "action",

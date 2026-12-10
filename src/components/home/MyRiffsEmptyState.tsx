@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -101,7 +102,7 @@ const panelButtonStyle = {
 };
 
 interface MyRiffsEmptyStateProps {
-  onGoToFeed: () => void;
+  onGoToFeed: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   onStartWriting: () => void;
   isCreatingDraft: boolean;
 }
