@@ -26,6 +26,7 @@ interface NavBarProps {
   } | null;
   showClubDropdown?: boolean;
   showCreateDropdown?: boolean;
+  beforeCreate?: () => void;
   // Single-action "Let's Riff" button for club pages — the club context is
   // implicit (this page's club), so unlike showCreateDropdown there's no
   // menu, just one button that opens the club's riff creation flow. Caller
@@ -39,6 +40,7 @@ export default function NavBar({
   currentClub,
   showClubDropdown = true,
   showCreateDropdown = false,
+  beforeCreate,
   onNewRiff,
 }: NavBarProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -110,7 +112,7 @@ export default function NavBar({
             </span>
           </Link>
 
-          {showCreateDropdown && <CreateDropdown />}
+          {showCreateDropdown && <CreateDropdown beforeCreate={beforeCreate} />}
           {onNewRiff && (
             <CreatePillButton
               label="Let's Riff"

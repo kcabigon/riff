@@ -1,7 +1,9 @@
 "use client";
 
+import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import NoiseBackground from "@/components/NoiseBackground";
 import CTAButton from "@/components/CTAButton";
 import Avatar from "@/components/shared/Avatar";
@@ -100,12 +102,17 @@ const panelButtonStyle = {
 };
 
 interface MyRiffsEmptyStateProps {
+  onGoToFeed: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   onStartWriting: () => void;
+  // Runs once a riff or club exists, just before the navigation to it.
+  beforeCreate: () => void;
   isCreatingDraft: boolean;
 }
 
 export default function MyRiffsEmptyState({
   onStartWriting,
+  beforeCreate,
+  onGoToFeed,
   isCreatingDraft,
 }: MyRiffsEmptyStateProps) {
   const [hoveredPanelId, setHoveredPanelId] = useState<Panel["id"] | null>(
@@ -218,6 +225,32 @@ export default function MyRiffsEmptyState({
 
       <NoiseBackground fillMode="cover" style={{ opacity: 0.15 }} />
 
+      {/* The way back to Home: an X in the corner, like the one on the
+          Home banner that opens this guide. */}
+      <Link
+        href="/home?view=feed"
+        onClick={onGoToFeed}
+        aria-label="Go to Home"
+        style={{
+          position: "absolute",
+          zIndex: 1,
+          top: 16,
+          right: 24,
+          width: 44,
+          height: 44,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#FFFFFF",
+          fontFamily: "var(--font-dm-sans)",
+          fontWeight: 300,
+          fontSize: 32,
+          lineHeight: 1,
+          textDecoration: "none",
+        }}
+      >
+        ×
+      </Link>
       {/* Sized down hard on mobile via the .hero-heading media query below
           (not a JS isMobile check) — at the desktop size this wrapped to
           4-5 lines on a narrow screen and pushed every card below the
@@ -515,12 +548,18 @@ export default function MyRiffsEmptyState({
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
         onClose={riffOverlay.close}
-        onCreated={riffOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate();
+          riffOverlay.onCreated(id);
+        }}
       />
       <CreateClubOverlay
         isOpen={clubOverlay.isOpen}
         onClose={clubOverlay.close}
-        onCreated={clubOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate();
+          clubOverlay.onCreated(id);
+        }}
       />
     </div>
   );
