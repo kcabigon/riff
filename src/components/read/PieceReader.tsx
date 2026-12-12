@@ -10,7 +10,10 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import type { Mention } from "@/lib/comment-mentions";
+import type { QuoteCardContext } from "./QuoteCardModal";
 import ReadOnlyEditor, {
   buildAuthorColorMap,
   AUTHOR_COLORS,
@@ -62,6 +65,14 @@ export interface WritingSurfaceProps {
   pendingSelection: PendingSelection | null;
   currentUserId: string;
   onSelection: (selection: PendingSelection) => void;
+  onReadQuoteSelection?: (
+    selection: {
+      text: string;
+      start: number;
+      end: number;
+      rect: DOMRect;
+    } | null
+  ) => void;
   onHighlightClick: (commentIds: string[]) => void;
   onClearHighlight: () => void;
   // A photo's place: the text length before it, and that plus its position
@@ -75,6 +86,11 @@ export interface WritingSurfaceProps {
   onStickersDrawn: (ids: string[]) => void;
 }
 
+// Loaded on demand so modern-screenshot stays out of the initial read bundle
+const QuoteCardModal = dynamic(() => import("./QuoteCardModal"), {
+  ssr: false,
+});
+
 // Sent when a reader starts a comment on one piece, so that any other piece
 // on the same page (the magazine shows several) drops its own unfinished one
 const COMPOSE_EVENT = "riff:comment-compose";
@@ -85,6 +101,8 @@ export interface PieceReaderProps {
   clubId: string | null;
   currentUser: CommentAuthor;
   initialComments: CommentData[];
+  // Optional metadata for turning highlighted lines into shareable quote cards
+  quoteContext?: QuoteCardContext;
   // Read mode shows the writing alone; riff mode adds highlights, the margin
   // of comments (a pop-up on phones) and commenting on a selection
   isRiffMode: boolean;
@@ -124,6 +142,7 @@ export default function PieceReader({
   clubId,
   currentUser,
   initialComments,
+  quoteContext,
   isRiffMode,
   targetCommentId,
   disableCommentCompose,
@@ -145,6 +164,105 @@ export default function PieceReader({
   const [activeHighlightIds, setActiveHighlightIds] = useState<string[]>([]);
   const [pendingSelection, setPendingSelection] =
     useState<PendingSelection | null>(null);
+  const [readQuotePill, setReadQuotePill] = useState<{
+    text: string;
+    start: number;
+    end: number;
+    rect: DOMRect;
+  } | null>(null);
+  const [quotePillHovered, setQuotePillHovered] = useState(false);
+  const [quoteCardSelection, setQuoteCardSelection] = useState<{
+    text: string;
+    range: { start: number; end: number } | null;
+  } | null>(null);
+  const [publicOverride, setPublicOverride] = useState(false);
+
+  const openQuoteCard = useCallback(
+    (text: string, range?: { start: number; end: number } | null) => {
+      const trimmed = text.trim();
+      if (!trimmed || trimmed === "[Image]") return;
+      setPendingSelection(null);
+      setReadQuotePill(null);
+      setActiveHighlightIds([]);
+      window.getSelection()?.removeAllRanges();
+      setQuoteCardSelection({ text: trimmed, range: range ?? null });
+    },
+    []
+  );
+
+  // In plain Read mode, drag-selecting any passage pops a floating "Quote card"
+  // pill right above the selection so sharing a line never requires Riff mode.
+  useEffect(() => {
+    if (isRiffMode || !quoteContext) {
+      setReadQuotePill(null);
+      return;
+    }
+
+    const dismiss = () => setReadQuotePill(null);
+    const onSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+        setReadQuotePill(null);
+      }
+    };
+    const onPointerUp = () => {
+      if (renderWriting) return;
+      // Wait one tick so the browser finalizes click-to-deselect
+      window.setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+          setReadQuotePill(null);
+          return;
+        }
+        const prose = contentColumnRef.current?.querySelector(".ProseMirror");
+        if (!prose) return;
+        const range = sel.getRangeAt(0);
+        if (
+          !prose.contains(range.startContainer) ||
+          !prose.contains(range.endContainer)
+        ) {
+          setReadQuotePill(null);
+          return;
+        }
+        const raw = sel.toString();
+        const text = raw.trim();
+        const rect = range.getBoundingClientRect();
+        if (!text || (rect.width === 0 && rect.height === 0)) {
+          setReadQuotePill(null);
+          return;
+        }
+        const beforeStart = document.createRange();
+        beforeStart.selectNodeContents(prose);
+        beforeStart.setEnd(range.startContainer, range.startOffset);
+        const beforeEnd = document.createRange();
+        beforeEnd.selectNodeContents(prose);
+        beforeEnd.setEnd(range.endContainer, range.endOffset);
+        // Use range.toString() (not sel.toString()) for trim offsets so they
+        // match Range/textContent without browser-inserted paragraph newlines
+        const rangeRaw = range.toString();
+        const lead = rangeRaw.length - rangeRaw.trimStart().length;
+        const trail = rangeRaw.length - rangeRaw.trimEnd().length;
+        const start = beforeStart.toString().length + lead;
+        const end = Math.max(start + 1, beforeEnd.toString().length - trail);
+        setReadQuotePill({ text, start, end, rect });
+      }, 10);
+    };
+
+    document.addEventListener("mouseup", onPointerUp);
+    document.addEventListener("touchend", onPointerUp);
+    document.addEventListener("selectionchange", onSelectionChange);
+    window.addEventListener("scroll", dismiss, { passive: true });
+    window.addEventListener("wheel", dismiss, { passive: true });
+    window.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("mouseup", onPointerUp);
+      document.removeEventListener("touchend", onPointerUp);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      window.removeEventListener("scroll", dismiss);
+      window.removeEventListener("wheel", dismiss);
+      window.removeEventListener("keydown", dismiss);
+    };
+  }, [isRiffMode, quoteContext, renderWriting]);
 
   // Every reaction on the same passage shows as one group, led by the
   // earliest. Highlights, stickers, cards and active state use the lead's id.
@@ -495,6 +613,7 @@ export default function PieceReader({
       if (isMobile) keyboardTriggerRef.current?.focus();
       setPendingSelection(sel);
     },
+    onReadQuoteSelection: quoteContext ? setReadQuotePill : undefined,
     onHighlightClick: handleHighlightClick,
     onClearHighlight: handleClearHighlight,
     onImageComment: isMobile ? undefined : handleImageComment,
@@ -576,6 +695,7 @@ export default function PieceReader({
             stickeredIds={stickeredIds}
             onReact={react}
             onUnreact={handleUnreact}
+            onShareQuote={quoteContext ? openQuoteCard : undefined}
             pendingCommentProps={
               pendingSelection
                 ? {
@@ -586,6 +706,13 @@ export default function PieceReader({
                     clubId,
                     onSubmit: handleNewComment,
                     onReact: reactToSelection,
+                    onQuoteCard: quoteContext
+                      ? () =>
+                          openQuoteCard(pendingSelection.text, {
+                            start: pendingSelection.start,
+                            end: pendingSelection.end,
+                          })
+                      : undefined,
                     onClose: () => setPendingSelection(null),
                   }
                 : null
@@ -605,6 +732,15 @@ export default function PieceReader({
           quoteColor={currentUserColor}
           onSubmit={handleNewComment}
           onReact={reactToSelection}
+          onQuoteCard={
+            quoteContext
+              ? () =>
+                  openQuoteCard(pendingSelection.text, {
+                    start: pendingSelection.start,
+                    end: pendingSelection.end,
+                  })
+              : undefined
+          }
           onClose={() => setPendingSelection(null)}
         />
       )}
@@ -628,6 +764,105 @@ export default function PieceReader({
           reactionGroups={reactionGroups}
           onReact={react}
           onUnreact={handleUnreact}
+          onShareQuote={quoteContext ? openQuoteCard : undefined}
+        />
+      )}
+
+      {/* Floating Quote card pill on Read-mode text selection */}
+      {!isRiffMode &&
+        quoteContext &&
+        readQuotePill &&
+        typeof document !== "undefined" &&
+        createPortal(
+          (() => {
+            const { rect } = readQuotePill;
+            const placeBelow = rect.top < 72;
+            const centerX = Math.max(
+              84,
+              Math.min(window.innerWidth - 84, rect.left + rect.width / 2)
+            );
+            const top = placeBelow ? rect.bottom + 10 : rect.top - 10;
+            return (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() =>
+                  openQuoteCard(readQuotePill.text, {
+                    start: readQuotePill.start,
+                    end: readQuotePill.end,
+                  })
+                }
+                onMouseEnter={() => setQuotePillHovered(true)}
+                onMouseLeave={() => setQuotePillHovered(false)}
+                style={{
+                  position: "fixed",
+                  top: `${top}px`,
+                  left: `${centerX}px`,
+                  transform: placeBelow
+                    ? "translate(-50%, 0)"
+                    : "translate(-50%, -100%)",
+                  zIndex: 80,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "7px 14px",
+                  backgroundColor: quotePillHovered ? "#00FF66" : "#FFFFFF",
+                  color: "#000000",
+                  border: "2px solid #000000",
+                  boxShadow: quotePillHovered
+                    ? "4px 4px 0px 0px #000000"
+                    : "4px 4px 0px 0px #00FF66",
+                  fontFamily: "var(--font-dm-sans), sans-serif",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  lineHeight: 1,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  transition:
+                    "background-color 0.12s ease, box-shadow 0.12s ease",
+                }}
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="1.5"
+                    y="1.5"
+                    width="13"
+                    height="13"
+                    stroke="#000000"
+                    strokeWidth="1.5"
+                  />
+                  <path
+                    d="M4.5 6.5H11.5M4.5 9.5H9"
+                    stroke="#000000"
+                    strokeWidth="1.5"
+                    strokeLinecap="square"
+                  />
+                </svg>
+                Quote card
+              </button>
+            );
+          })(),
+          document.body
+        )}
+
+      {/* Shareable quote card composer */}
+      {quoteContext && quoteCardSelection && (
+        <QuoteCardModal
+          isOpen
+          quote={quoteCardSelection.text}
+          range={quoteCardSelection.range}
+          context={{
+            ...quoteContext,
+            isPublic: Boolean(quoteContext.isPublic || publicOverride),
+          }}
+          onPublicEnabled={() => setPublicOverride(true)}
+          onClose={() => setQuoteCardSelection(null)}
         />
       )}
     </>

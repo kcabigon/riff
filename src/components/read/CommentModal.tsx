@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "@/components/shared/Avatar";
 import ReplyThread, { ReplyData, ReplyThreadHandle } from "./ReplyThread";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
+import type { DropdownItem } from "@/components/shared/Dropdown";
 import CommentButton from "./CommentButton";
 import ReactionRow from "./ReactionRow";
 import { passageKey } from "@/lib/reactions";
@@ -60,6 +61,10 @@ interface CommentModalProps {
   reactionGroups?: Record<string, CommentData[]>;
   onReact?: (anchor: ReactionAnchor, emoji: string) => void;
   onUnreact?: (removeIds: string[], remainingIds: string[]) => void;
+  onShareQuote?: (
+    quote: string,
+    range?: { start: number; end: number } | null
+  ) => void;
 }
 
 export default function CommentModal({
@@ -79,6 +84,7 @@ export default function CommentModal({
   reactionGroups = {},
   onReact,
   onUnreact,
+  onShareQuote,
 }: CommentModalProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
@@ -388,25 +394,91 @@ export default function CommentModal({
             }}
           >
             {comment && reactionMembers ? (
-              <ReactionRow
-                // By passage, not the lead reaction's id: taking back the
-                // first reaction hands the lead to the next one, and keying
-                // by id would replay the row's opening motion
-                key={passageKey(
-                  comment.selectionStart,
-                  comment.selectedText,
-                  comment.selectionEnd
-                )}
-                variant="modal"
-                members={reactionMembers}
-                currentUserId={currentUserId}
-                onReact={(emoji) => onReact?.(comment, emoji)}
-                onUnreact={(removeIds, remainingIds) =>
-                  onUnreact?.(removeIds, remainingIds)
-                }
-                color={authorColorMap[comment.authorId] ?? "#01EFFC"}
-                quote={comment.selectedText}
-              />
+              <div>
+                <ReactionRow
+                  // By passage, not the lead reaction's id: taking back the
+                  // first reaction hands the lead to the next one, and keying
+                  // by id would replay the row's opening motion
+                  key={passageKey(
+                    comment.selectionStart,
+                    comment.selectedText,
+                    comment.selectionEnd
+                  )}
+                  variant="modal"
+                  members={reactionMembers}
+                  currentUserId={currentUserId}
+                  onReact={(emoji) => onReact?.(comment, emoji)}
+                  onUnreact={(removeIds, remainingIds) =>
+                    onUnreact?.(removeIds, remainingIds)
+                  }
+                  color={authorColorMap[comment.authorId] ?? "#01EFFC"}
+                  quote={comment.selectedText}
+                />
+                {onShareQuote &&
+                  comment.selectedText &&
+                  comment.selectedText !== "[Image]" && (
+                    <div
+                      style={{
+                        marginTop: "12px",
+                        paddingTop: "10px",
+                        borderTop: "1px solid #E6E6E6",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onShareQuote(
+                            comment.selectedText,
+                            comment.selectionStart != null &&
+                              comment.selectionEnd != null
+                              ? {
+                                  start: comment.selectionStart,
+                                  end: comment.selectionEnd,
+                                }
+                              : null
+                          )
+                        }
+                        style={{
+                          background: "none",
+                          border: "none",
+                          padding: "4px 0",
+                          cursor: "pointer",
+                          fontFamily: "var(--font-dm-sans)",
+                          fontSize: "12px",
+                          fontWeight: 500,
+                          color: "#000000",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px",
+                        }}
+                      >
+                        <svg
+                          width="13"
+                          height="13"
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <rect
+                            x="1.5"
+                            y="1.5"
+                            width="13"
+                            height="13"
+                            stroke="#000000"
+                            strokeWidth="1.5"
+                          />
+                          <path
+                            d="M4.5 6.5H11.5M4.5 9.5H9"
+                            stroke="#000000"
+                            strokeWidth="1.5"
+                            strokeLinecap="square"
+                          />
+                        </svg>
+                        Quote card
+                      </button>
+                    </div>
+                  )}
+              </div>
             ) : (
               comment && (
                 <>
@@ -445,33 +517,68 @@ export default function CommentModal({
                         {timeAgo(comment.createdAt)}
                       </span>
                     </div>
-                    {comment.authorId === currentUserId && !isEditing && (
-                      <ThreeDotButton
-                        variant="light"
-                        align="right"
-                        size="sm"
-                        items={[
-                          {
-                            type: "action",
-                            label: "Edit",
-                            onClick: () => {
-                              keyboardTriggerRef.current?.focus();
-                              editDraft.update({
-                                text: comment.content,
-                                mentions: comment.mentions ?? [],
-                              });
-                              setIsEditing(true);
-                            },
-                          },
-                          {
-                            type: "action",
-                            label: "Delete",
-                            color: "#DC2626",
-                            onClick: () => setConfirmingDelete(true),
-                          },
-                        ]}
-                      />
-                    )}
+                    {(() => {
+                      const canQuote =
+                        !!onShareQuote &&
+                        !!comment.selectedText &&
+                        comment.selectedText !== "[Image]";
+                      const isOwn = comment.authorId === currentUserId;
+                      const menuItems: DropdownItem[] = [
+                        ...(canQuote
+                          ? [
+                              {
+                                type: "action" as const,
+                                label: "Quote card",
+                                onClick: () =>
+                                  onShareQuote(
+                                    comment.selectedText,
+                                    comment.selectionStart != null &&
+                                      comment.selectionEnd != null
+                                      ? {
+                                          start: comment.selectionStart,
+                                          end: comment.selectionEnd,
+                                        }
+                                      : null
+                                  ),
+                              },
+                            ]
+                          : []),
+                        ...(canQuote && isOwn
+                          ? [{ type: "divider" as const }]
+                          : []),
+                        ...(isOwn
+                          ? [
+                              {
+                                type: "action" as const,
+                                label: "Edit",
+                                onClick: () => {
+                                  keyboardTriggerRef.current?.focus();
+                                  editDraft.update({
+                                    text: comment.content,
+                                    mentions: comment.mentions ?? [],
+                                  });
+                                  setIsEditing(true);
+                                },
+                              },
+                              {
+                                type: "action" as const,
+                                label: "Delete",
+                                color: "#DC2626",
+                                onClick: () => setConfirmingDelete(true),
+                              },
+                            ]
+                          : []),
+                      ];
+                      if (menuItems.length === 0 || isEditing) return null;
+                      return (
+                        <ThreeDotButton
+                          variant="light"
+                          align="right"
+                          size="sm"
+                          items={menuItems}
+                        />
+                      );
+                    })()}
                   </div>
 
                   <p
