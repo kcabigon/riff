@@ -20,26 +20,31 @@ import { uploadImage } from "@/lib/upload-image";
 import {
   ACCENTS,
   AREAS,
+  CHAPTERS,
   DEFAULT_SCORE,
   PARTS,
+  STEPS,
   answered,
-  given,
-  questionCount,
+  essaySections,
+  fill,
+  lowQuestions,
+  lowestArea,
+  noteParagraphs,
+  reelLines,
   reviewHtml,
-  stepsFor,
   wordCount,
   type Answers,
-  type Depth,
   type Scores,
 } from "./script";
 import { addPhoto, clearPhotos, loadPhoto } from "./photos";
 import { PENDING_KEY, reviewTitle, track, type ReviewEvent } from "./tracking";
 import "./annual-review.css";
 
-// PROTOTYPE. The Annual Review: a guided look back at your year that ends in
-// a written review (a normal Riff piece) and a card to share. Answers and
-// the photo are kept in this browser only until the writer chooses to keep
-// the review in Riff, so anyone can start without an account.
+// PROTOTYPE. The Annual Review: a short warm-up, then eight chapters the
+// writer writes, ending in an essay (a normal Riff piece, private) and a
+// card made to share. Answers and the photo are kept in this browser only
+// until the writer chooses to keep the review in Riff, so anyone can start
+// without an account.
 
 const INTRO = "intro";
 const DONE = "done";
@@ -58,10 +63,13 @@ interface Saved {
   photo: string | null;
   // Events already counted from this browser, so each counts once
   counted: string[];
-  // The essentials, or every question
-  depth: Depth;
-  // Between parts: one is done and the next hasn't begun. A place to stop.
+  // At a stop point: a place to put it down. The same screen greets the
+  // writer when they come back.
   paused: boolean;
+  // The area chapter 5 is about: the lowest score when the writer got there
+  lowArea: string | null;
+  // What the writer has taken off the card: photo, title, scores, big
+  hide: string[];
 }
 
 // A filled-in card, to show on the front door what the writer will make
@@ -76,8 +84,9 @@ const SAMPLE: Saved = {
   accent: 2,
   photo: null,
   counted: [],
-  depth: "core",
   paused: false,
+  lowArea: null,
+  hide: [],
 };
 
 const EMPTY: Saved = {
@@ -88,8 +97,15 @@ const EMPTY: Saved = {
   accent: 0,
   photo: null,
   counted: [],
-  depth: "core",
   paused: false,
+  lowArea: null,
+  hide: [],
+};
+
+// The big thing as one line for the card: its first sentence, kept short
+const cardLine = (text: string) => {
+  const first = text.trim().split(/\n|(?<=[.!?])\s/)[0] ?? "";
+  return first.length > 90 ? `${first.slice(0, 88).trimEnd()}…` : first;
 };
 
 /** The shape of a year: the six scores as a hexagon, one corner each. */
@@ -165,8 +181,11 @@ function ReviewCard({
   host: string;
   photoUrl: string | null;
 }) {
-  const line = (saved.answers.title ?? "").trim();
-  const big = (saved.answers.big ?? "").trim();
+  // The writer chooses what goes on the card
+  const shown = (part: string) => !saved.hide.includes(part);
+  if (!shown("photo")) photoUrl = null;
+  const line = shown("title") ? (saved.answers.title ?? "").trim() : "";
+  const big = shown("big") ? cardLine(saved.answers.big ?? "") : "";
   // A long line is set smaller so it always fits (less room under a photo)
   const lineSize = photoUrl
     ? line.length > 90
@@ -198,9 +217,11 @@ function ReviewCard({
       <div className="ar-card-body">
         <p className="ar-card-kicker">My annual review</p>
         <p className="ar-card-year">{year}</p>
-        <p className="ar-card-line" style={{ fontSize: lineSize }}>
-          {line || "The year I…"}
-        </p>
+        {shown("title") && (
+          <p className="ar-card-line" style={{ fontSize: lineSize }}>
+            {line || "The year I…"}
+          </p>
+        )}
         <div className="ar-card-low">
           <div className="ar-card-facts">
             {big && (
@@ -210,7 +231,9 @@ function ReviewCard({
               </p>
             )}
           </div>
-          {saved.scores && <YearShape scores={saved.scores} size={84} />}
+          {saved.scores && shown("scores") && (
+            <YearShape scores={saved.scores} size={84} />
+          )}
         </div>
         <div className="ar-card-foot">
           <span>{saved.name.trim() || "Riff"}</span>
@@ -227,7 +250,8 @@ function ReviewCard({
 
 export default function AnnualReview({ year }: { year: number }) {
   const router = useRouter();
-  const storageKey = `riff:annual-review:${year}`;
+  // v2: the warm-up and eight chapters (older answers don't carry over)
+  const storageKey = `riff:annual-review:${year}:v2`;
 
   // Loaded from this browser after the first paint (the server has none)
   const [saved, setSaved] = useState<Saved>(EMPTY);
@@ -235,6 +259,14 @@ export default function AnnualReview({ year }: { year: number }) {
   const [host, setHost] = useState("letsriff.app");
   useEffect(() => {
     try {
+      // ?new=1 hands the page to the next person with nothing on it
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("new") === "1") {
+        window.localStorage.removeItem(storageKey);
+        void clearPhotos().catch(() => {});
+        url.searchParams.delete("new");
+        window.history.replaceState(null, "", url);
+      }
       const stored = window.localStorage.getItem(storageKey);
       if (stored) setSaved({ ...EMPTY, ...(JSON.parse(stored) as Saved) });
     } catch {
@@ -279,9 +311,8 @@ export default function AnnualReview({ year }: { year: number }) {
   );
 
   const { answers, at, scores } = saved;
-  const steps = stepsFor(saved.depth);
-  const index = steps.findIndex((s) => s.id === at);
-  const step = index >= 0 ? steps[index] : null;
+  const index = STEPS.findIndex((s) => s.id === at);
+  const step = index >= 0 ? STEPS[index] : null;
 
   // Counts an event once per browser (see tracking.ts)
   const countedRef = useRef<string[]>([]);
@@ -303,22 +334,12 @@ export default function AnnualReview({ year }: { year: number }) {
   );
 
   const goTo = useCallback((to: string) => {
-    setSaved((prev) => ({ ...prev, at: to }));
+    setSaved((prev) => ({ ...prev, at: to, paused: false }));
   }, []);
-  const start = (depth: Depth) => {
-    count("started");
-    setSaved((prev) => ({
-      ...prev,
-      depth,
-      paused: false,
-      at: stepsFor(depth)[0].id,
-    }));
-  };
   const next = () => {
     if (at === INTRO) {
-      // Picking up again, at the depth already chosen
       count("started");
-      goTo(steps[0].id);
+      goTo(STEPS[0].id);
       return;
     }
     // Leaving the scorecard keeps the scores as they stand, moved or not
@@ -328,42 +349,43 @@ export default function AnnualReview({ year }: { year: number }) {
         scores: Object.fromEntries(AREAS.map((a) => [a.id, DEFAULT_SCORE])),
       }));
     }
-    if (index === steps.length - 1) {
+    if (index === STEPS.length - 1) {
       count("finished");
       goTo(DONE);
     } else if (index >= 0) {
-      const upcoming = steps[index + 1];
-      // The end of a part is a place to stop
-      const stop = upcoming.part !== steps[index].part;
-      setSaved((prev) => ({ ...prev, at: upcoming.id, paused: stop }));
+      const upcoming = STEPS[index + 1];
+      // Some screens are reached by way of a place to stop
+      setSaved((prev) => ({
+        ...prev,
+        at: upcoming.id,
+        paused: !!upcoming.pause,
+      }));
     }
   };
   const back = () => {
-    if (at === DONE) goTo(steps[steps.length - 1].id);
-    else if (index > 0) goTo(steps[index - 1].id);
+    if (at === DONE) goTo(STEPS[STEPS.length - 1].id);
+    else if (index > 0) goTo(STEPS[index - 1].id);
     else goTo(INTRO);
   };
-  // After the essentials: the rest of the questions, from the first screen
-  // that still has one unanswered
-  const goDeeper = () => {
-    const all = stepsFor("full");
-    const first =
-      all.find((s) =>
-        s.kind === "group"
-          ? given(saved.answers, s.items).length < s.items.length
-          : s.kind === "text"
-            ? !answered(saved.answers, s.id)
-            : s.kind === "scores"
-              ? !saved.scores
-              : false
-      ) ?? all[0];
+  // Chapter 5 is about the lowest score. Which one is settled on arriving,
+  // and stays put once the writer has started on it.
+  useEffect(() => {
+    if (at !== "low") return;
+    setSaved((prev) => {
+      if (answered(prev.answers, "low") || answered(prev.answers, "low2")) {
+        return prev;
+      }
+      const lowest = lowestArea(prev.scores);
+      return prev.lowArea === lowest ? prev : { ...prev, lowArea: lowest };
+    });
+  }, [at]);
+  const toggleHide = (part: string) =>
     setSaved((prev) => ({
       ...prev,
-      depth: "full",
-      paused: false,
-      at: first.id,
+      hide: prev.hide.includes(part)
+        ? prev.hide.filter((p) => p !== part)
+        : [...prev.hide, part],
     }));
-  };
   // A step from an older version of the script
   useEffect(() => {
     if (loaded && at !== INTRO && at !== DONE && !step) goTo(INTRO);
@@ -441,7 +463,7 @@ export default function AnnualReview({ year }: { year: number }) {
     setSaved((prev) => ({ ...prev, photo: null }));
   };
 
-  const started = Object.keys(answers).length > 0 || !!saved.photo;
+  const started = Object.keys(answers).length > 0 || !!saved.photo || !!scores;
 
   // ── The card image, ready before the tap (phones only open the share
   // sheet straight from one) ──────────────────────────────────────────────
@@ -465,7 +487,7 @@ export default function AnnualReview({ year }: { year: number }) {
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [at, answers, scores, saved.name, saved.accent, photoUrl]);
+  }, [at, answers, scores, saved.name, saved.accent, saved.hide, photoUrl]);
 
   const saveCard = async () => {
     if (!blobRef.current) return;
@@ -514,8 +536,14 @@ export default function AnnualReview({ year }: { year: number }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: reviewTitle(year),
-          content: reviewHtml(saved.answers, saved.scores, uploaded),
-          excerpt: (saved.answers.line ?? "").trim(),
+          content: reviewHtml(
+            saved.answers,
+            saved.scores,
+            saved.lowArea,
+            uploaded,
+            year
+          ),
+          excerpt: (saved.answers.title ?? "").trim(),
         }),
       });
       if (!response.ok) throw new Error("create failed");
@@ -530,7 +558,15 @@ export default function AnnualReview({ year }: { year: number }) {
     } catch {
       setKeeping("failed");
     }
-  }, [saved.photo, saved.answers, saved.scores, year, count, router]);
+  }, [
+    saved.photo,
+    saved.answers,
+    saved.scores,
+    saved.lowArea,
+    year,
+    count,
+    router,
+  ]);
 
   // Back from signing in (Riff's home sends them here with ?keep=1): finish
   // the save they asked for
@@ -544,26 +580,11 @@ export default function AnnualReview({ year }: { year: number }) {
 
   // ── Intro ──────────────────────────────────────────────────────────────
   if (at === INTRO) {
-    // Two ways in: the essentials, or every question
-    const startButtons = started ? (
+    // One way in
+    const startButton = (
       <div className="ar-start">
         <button type="button" className="ar-go" onClick={next}>
-          Pick up where you left off
-        </button>
-      </div>
-    ) : (
-      <div className="ar-start">
-        <button type="button" className="ar-go" onClick={() => start("core")}>
-          Start with the essentials
-          <small>{questionCount("core")} questions</small>
-        </button>
-        <button
-          type="button"
-          className="ar-go ar-go-alt"
-          onClick={() => start("full")}
-        >
-          Do the full review
-          <small>{questionCount("full")} questions</small>
+          {started ? "Pick up where you left off" : "Start"}
         </button>
       </div>
     );
@@ -580,14 +601,18 @@ export default function AnnualReview({ year }: { year: number }) {
           in your own words.
         </h1>
         <p className="ar-lede">
-          Remember the year you just had, work out what it meant, and decide
-          what you want from the next one. Take as long as you like, and stop
-          whenever: it saves as you go.
+          A few quick questions to bring the year back, then eight short
+          chapters you write yourself. You leave with an essay about your year
+          and a card you can share.
         </p>
-        {startButtons}
+        <p className="ar-lede">
+          Everything you write is private. Only the card is made for sharing,
+          and you choose what goes on it.
+        </p>
+        {startButton}
         <p className="ar-fine">
-          No account needed to start. Your answers stay on this device until you
-          choose to keep them.
+          No account needed. It saves on this device as you go, so you can stop
+          and come back.
         </p>
 
         <section className="ar-how">
@@ -598,7 +623,7 @@ export default function AnnualReview({ year }: { year: number }) {
                 <span className="ar-how-n">{n + 1}</span>
                 <div>
                   <strong>{title}</strong>
-                  <p>{what}</p>
+                  <p>{fill(what, year)}</p>
                 </div>
               </li>
             ))}
@@ -618,63 +643,40 @@ export default function AnnualReview({ year }: { year: number }) {
             </div>
             <ul>
               <li>
-                <strong>Your review.</strong> Everything you wrote, put together
-                as one piece that&rsquo;s private until you decide otherwise.
-                Keep it, polish it, share the parts you want, and reread it next
-                December.
+                <strong>Your essay.</strong> Eight chapters in your own words,
+                with your photo and your scorecard. It&rsquo;s private until you
+                decide otherwise, and it&rsquo;s there to reread next December.
               </li>
               <li>
-                <strong>Your card.</strong> The year&rsquo;s title, your one big
-                thing and the shape of your scores, made to share. Nothing else
-                you write goes on it.
+                <strong>Your card.</strong> The year&rsquo;s title, your photo,
+                the shape of your scores and your one big thing for {year + 1}.
+                Take off anything you&rsquo;d rather not share.
               </li>
             </ul>
           </div>
-        </section>
-
-        <section className="ar-how">
-          <h2>Why bother</h2>
-          <p className="ar-lede">
-            Most years blur. Writing one down is how you find out what actually
-            mattered, and it means next year&rsquo;s plans come from what
-            happened, not from what you wish had.
-          </p>
-          {startButtons}
+          {startButton}
         </section>
       </main>
     );
   }
 
-  // What was remembered in part one, to write from in part two
-  const remembered = stepsFor("full").flatMap((s) =>
-    s.kind === "group" && s.part === 0 ? given(answers, s.items) : []
-  );
-  const recap = remembered.length > 0 && (
-    <ul className="ar-recap-awards">
-      {remembered.map((item) => (
-        <li key={item.id}>
-          <span>{item.label}</span>
-          {answers[item.id].trim()}
-        </li>
-      ))}
-    </ul>
-  );
-  const answeredCount = stepsFor("full").reduce(
-    (sum, s) =>
-      sum +
-      (s.kind === "group"
-        ? given(answers, s.items).length
-        : s.kind === "text" && answered(answers, s.id)
-          ? 1
-          : s.kind === "scores" && scores
-            ? 1
-            : 0),
-    0
-  );
-  const more = questionCount("full") - answeredCount;
-
   // ── Done ───────────────────────────────────────────────────────────────
   if (at === DONE) {
+    const sections = essaySections(answers, scores, saved.lowArea, year);
+    const reel = reelLines(answers);
+    const note = noteParagraphs(answers);
+    const words = wordCount(answers);
+    // What can go on the card, and so what can be taken off it
+    const onCard = [
+      { id: "photo", label: "Photo", has: !!saved.photo },
+      { id: "title", label: "Title", has: answered(answers, "title") },
+      { id: "scores", label: "Scorecard shape", has: !!scores },
+      {
+        id: "big",
+        label: `Big thing for ${year + 1}`,
+        has: answered(answers, "big"),
+      },
+    ].filter((part) => part.has);
     return (
       <main
         className={`ar ar-done${look}`}
@@ -684,59 +686,13 @@ export default function AnnualReview({ year }: { year: number }) {
         <p className="ar-kicker">Riff · Annual Review</p>
         <h1>That&rsquo;s your {year}.</h1>
         <p className="ar-lede">
-          {answeredCount} {answeredCount === 1 ? "question" : "questions"}{" "}
-          answered, {wordCount(answers).toLocaleString("en-US")} words. You
-          wrote that. Here&rsquo;s your card, and the whole review underneath.
+          {words.toLocaleString("en-US")} {words === 1 ? "word" : "words"}. You
+          wrote that. Your essay is below and it&rsquo;s private. Your card,
+          under it, is the part made for sharing.
         </p>
 
-        <section className="ar-share">
-          <div className="ar-card-frame">
-            <ReviewCard
-              year={year}
-              saved={saved}
-              host={host}
-              photoUrl={photoUrl}
-            />
-          </div>
-          <div className="ar-share-tools">
-            <label className="ar-field">
-              <span>Your name on the card</span>
-              <input
-                type="text"
-                value={saved.name}
-                maxLength={40}
-                placeholder="Optional"
-                onChange={(event) =>
-                  setSaved((prev) => ({ ...prev, name: event.target.value }))
-                }
-              />
-            </label>
-            <button
-              type="button"
-              className="ar-quiet"
-              onClick={() =>
-                setSaved((prev) => ({ ...prev, accent: prev.accent + 1 }))
-              }
-            >
-              Change color
-            </button>
-            <button
-              type="button"
-              className="ar-go"
-              disabled={!imageReady}
-              onClick={saveCard}
-            >
-              {imageReady ? "Save my card" : "Making your card…"}
-            </button>
-            <p className="ar-fine">
-              The card shows your photo, the year&rsquo;s title, your big thing
-              for next year and the shape of your scores. Nothing else you wrote
-              is on it.
-            </p>
-          </div>
-        </section>
-
         <section className="ar-review">
+          <p className="ar-kicker">Your essay · private</p>
           <h2>My {year} Annual Review</h2>
           {answered(answers, "title") && (
             <blockquote>{answers.title.trim()}</blockquote>
@@ -745,78 +701,124 @@ export default function AnnualReview({ year }: { year: number }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img className="ar-review-shot" src={photoUrl} alt="" />
           )}
-          {stepsFor("full").map((s) => {
-            if (s.kind === "group") {
-              const items = given(answers, s.items);
-              return items.length ? (
-                <div key={s.id}>
-                  <h3>{s.heading}</h3>
-                  <ul className="ar-recap-awards">
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        <span>{item.label}</span>
-                        {answers[item.id].trim()}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null;
-            }
-            if (s.kind === "scores") {
-              return scores ? (
-                <div key={s.id}>
-                  <h3>{s.heading}</h3>
-                  <YearShape scores={scores} size={280} labels />
-                  <ul className="ar-recap-awards">
-                    {AREAS.filter((a) => answered(answers, `why-${a.id}`)).map(
-                      (a) => (
-                        <li key={a.id}>
-                          <span>
-                            {a.label} · {scores[a.id] ?? DEFAULT_SCORE}
-                          </span>
-                          {answers[`why-${a.id}`].trim()}
-                        </li>
-                      )
-                    )}
-                  </ul>
-                </div>
-              ) : null;
-            }
-            return s.kind === "text" && s.heading && answered(answers, s.id) ? (
-              <div key={s.id}>
-                <h3>{s.heading}</h3>
-                {answers[s.id]
-                  .split(/\n\s*\n/)
-                  .filter((part) => part.trim())
-                  .map((part) => (
-                    <p key={part}>{part.trim()}</p>
-                  ))}
-              </div>
-            ) : null;
-          })}
+          {sections.length === 0 && (
+            <p>
+              Nothing written yet. Go back and write a chapter, and it shows up
+              here.
+            </p>
+          )}
+          {sections.map((section) => (
+            <div key={section.id}>
+              <h3>{section.heading}</h3>
+              {section.paragraphs.map((part) => (
+                <p key={part}>{part}</p>
+              ))}
+            </div>
+          ))}
+          {scores && (
+            <div>
+              <h3>The scorecard</h3>
+              <YearShape scores={scores} size={280} labels />
+            </div>
+          )}
+          {reel.length > 0 && (
+            <div>
+              <h3>The highlight reel</h3>
+              <ul className="ar-recap-awards">
+                {reel.map((item) => (
+                  <li key={item.id}>
+                    <span>{item.label}</span>
+                    {answers[item.id].trim()}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {note.length > 0 && (
+            <div>
+              <h3>A note to myself, for next December</h3>
+              {note.map((part) => (
+                <p key={part}>{part}</p>
+              ))}
+            </div>
+          )}
+          <div className="ar-row">
+            <button type="button" className="ar-quiet" onClick={back}>
+              Edit my answers
+            </button>
+          </div>
         </section>
 
-        {more > 0 && (
-          <section className="ar-keep">
-            <h2>Go deeper.</h2>
-            <p>
-              There {more === 1 ? "is" : "are"} {more} more{" "}
-              {more === 1 ? "question" : "questions"} if you want the full
-              review: more to remember, more to make sense of. Everything
-              you&rsquo;ve written stays.
-            </p>
-            <button type="button" className="ar-go" onClick={goDeeper}>
-              Keep going
-            </button>
-          </section>
-        )}
+        <section>
+          <p className="ar-kicker">Your card · made to share</p>
+          <div className="ar-share">
+            <div className="ar-card-frame">
+              <ReviewCard
+                year={year}
+                saved={saved}
+                host={host}
+                photoUrl={photoUrl}
+              />
+            </div>
+            <div className="ar-share-tools">
+              {onCard.length > 0 && (
+                <fieldset className="ar-onoff">
+                  <legend>On your card</legend>
+                  {onCard.map((part) => (
+                    <label key={part.id}>
+                      <input
+                        type="checkbox"
+                        checked={!saved.hide.includes(part.id)}
+                        onChange={() => toggleHide(part.id)}
+                      />
+                      {part.label}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              <label className="ar-field">
+                <span>Your name on the card</span>
+                <input
+                  type="text"
+                  value={saved.name}
+                  maxLength={40}
+                  placeholder="Optional"
+                  onChange={(event) =>
+                    setSaved((prev) => ({ ...prev, name: event.target.value }))
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="ar-quiet"
+                onClick={() =>
+                  setSaved((prev) => ({ ...prev, accent: prev.accent + 1 }))
+                }
+              >
+                Change color
+              </button>
+              <button
+                type="button"
+                className="ar-go"
+                disabled={!imageReady}
+                onClick={saveCard}
+              >
+                {imageReady ? "Save my card" : "Making your card…"}
+              </button>
+              <p className="ar-fine">
+                Only what&rsquo;s ticked is on the card. Nothing else you wrote
+                goes on it.
+              </p>
+            </div>
+          </div>
+        </section>
 
         <section className="ar-keep">
           <h2>Keep it.</h2>
           <p>
-            Put this in your Riff as a draft. Polish it, share it with the
-            people you write with, or publish it and send the link. Next
-            December you&rsquo;ll want to read it.
+            This is a first draft of something worth finishing. Put it in your
+            Riff as a private draft, polish it, and share it only if you want
+            to. Next December you&rsquo;ll want to read it.
           </p>
           <button
             type="button"
@@ -839,9 +841,6 @@ export default function AnnualReview({ year }: { year: number }) {
             </p>
           )}
           <div className="ar-row">
-            <button type="button" className="ar-quiet" onClick={back}>
-              Edit my answers
-            </button>
             <button
               type="button"
               className="ar-quiet"
@@ -875,31 +874,28 @@ export default function AnnualReview({ year }: { year: number }) {
   // ── A step ─────────────────────────────────────────────────────────────
   if (!step) return null;
 
-  // Between parts: one is done. A place to stop; the same screen greets the
-  // writer when they come back.
-  if (saved.paused) {
-    const part = PARTS[step.part];
+  // A place to stop, kept calm: the same screen greets the writer when they
+  // come back
+  if (saved.paused && step.pause) {
     return (
       <main
         className={`ar ar-step${look}`}
-        style={{ "--ar-accent": step.accent } as CSSProperties}
+        style={{ "--ar-accent": "#FFFFFF" } as CSSProperties}
       >
         <div className="ar-question ar-pause">
-          <p className="ar-kicker">
-            Part {step.part} of {PARTS.length} done ·{" "}
-            {PARTS[step.part - 1]?.title}
-          </p>
-          <h1>Good place to stop.</h1>
-          <p className="ar-lede">
-            Or keep going. Your answers are saved on this device, so come back
-            to this page any time and you&rsquo;ll be right here.
-          </p>
+          <p className="ar-kicker">Saved on this device</p>
+          <h1>{step.pause.title}</h1>
+          <p className="ar-lede">{step.pause.body}</p>
           <div className="ar-next">
-            <p className="ar-kicker">
-              Next · part {step.part + 1} of {PARTS.length}
-            </p>
-            <strong>{part.title}</strong>
-            <p>{part.what}</p>
+            <p className="ar-kicker">Next</p>
+            <strong>
+              {step.kind === "chapter" && step.n > 1
+                ? `Chapter ${step.n} of ${CHAPTERS} · ${step.chapter}`
+                : PARTS[step.part].title}
+            </strong>
+            {!(step.kind === "chapter" && step.n > 1) && (
+              <p>{fill(PARTS[step.part].what, year)}</p>
+            )}
           </div>
           <div className="ar-row">
             <button
@@ -914,22 +910,49 @@ export default function AnnualReview({ year }: { year: number }) {
       </main>
     );
   }
-  const isLast = index === steps.length - 1;
+
+  const isLast = index === STEPS.length - 1;
   // Whether this screen has anything on it yet (Next, or Skip)
   const hasAnswer =
-    step.kind === "group"
-      ? given(answers, step.items).length > 0
+    step.kind === "reel"
+      ? step.items.some((item) => answered(answers, item.id))
       : step.kind === "photo"
         ? !!saved.photo
         : step.kind === "scores"
           ? true
-          : answered(answers, step.id);
+          : step.kind === "chapter"
+            ? answered(answers, step.id) || answered(answers, `${step.id}2`)
+            : answered(answers, step.id);
   const onEnter = (event: React.KeyboardEvent) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       next();
     }
   };
+
+  // Chapter 5 is written from the scorecard; chapter 2 opens on the best
+  // day from the highlight reel
+  const low =
+    step.id === "low"
+      ? lowQuestions(saved.lowArea ?? lowestArea(scores), scores, year)
+      : null;
+  const setup =
+    step.kind !== "chapter"
+      ? ""
+      : low
+        ? low.setup
+        : step.id === "best" && answered(answers, "bestday")
+          ? `Your best day: “${answers.bestday.trim()}”`
+          : fill(step.setup, year);
+  const question = low ? low.question : fill(step.question, year);
+
+  // Progress, as the three parts: each one's share of its own screens
+  const partFill = PARTS.map((_, part) => {
+    if (part < step.part) return 1;
+    if (part > step.part) return 0;
+    const inPart = STEPS.filter((s) => s.part === part);
+    return (inPart.findIndex((s) => s.id === step.id) + 1) / inPart.length;
+  });
 
   return (
     <main
@@ -946,29 +969,47 @@ export default function AnnualReview({ year }: { year: number }) {
           ←
         </button>
         <span className="ar-where">
-          {PARTS[step.part].title} · {index + 1} / {steps.length}
+          {PARTS[step.part].title}
+          {step.kind === "chapter" && ` · ${step.n} of ${CHAPTERS}`}
         </span>
-        <span className="ar-meter" aria-hidden="true">
-          <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+        <span className="ar-parts" aria-hidden="true">
+          {partFill.map((share, part) => (
+            <span
+              key={PARTS[part].title}
+              style={{ flexGrow: STEPS.filter((s) => s.part === part).length }}
+            >
+              <i style={{ width: `${share * 100}%` }} />
+            </span>
+          ))}
         </span>
       </header>
 
       {/* Keyed so each screen arrives fresh */}
-      <div className="ar-question" key={step.id}>
-        <p className="ar-kicker">{step.chapter}</p>
-        <h1>{step.question}</h1>
-        <p className="ar-nudge">{step.nudge}</p>
+      <div
+        className={
+          step.kind === "chapter" ? "ar-question ar-chapter" : "ar-question"
+        }
+        key={step.id}
+      >
+        <p className="ar-kicker">
+          {step.kind === "chapter" && `Chapter ${step.n} · `}
+          {step.chapter}
+        </p>
+        {setup && <p className="ar-setup">{setup}</p>}
+        <h1>{question}</h1>
+        <p className="ar-nudge">{fill(step.nudge, year)}</p>
 
-        {step.kind === "group" && (
+        {step.kind === "reel" && (
           <ol className="ar-ballot">
             {step.items.map((item, n) => (
               <li key={item.id}>
                 <label htmlFor={`q-${item.id}`}>{item.label}</label>
-                <textarea
+                <input
                   id={`q-${item.id}`}
+                  type="text"
                   ref={n === 0 ? firstInput : undefined}
                   value={answers[item.id] ?? ""}
-                  rows={2}
+                  maxLength={140}
                   onChange={(event) => setAnswer(item.id, event.target.value)}
                   onKeyDown={onEnter}
                 />
@@ -1031,17 +1072,6 @@ export default function AnnualReview({ year }: { year: number }) {
                       }
                     />
                     <output>{value}</output>
-                    <input
-                      type="text"
-                      className="ar-why"
-                      value={answers[`why-${area.id}`] ?? ""}
-                      maxLength={200}
-                      placeholder="Why?"
-                      aria-label={`Why ${area.label} scored ${value}`}
-                      onChange={(event) =>
-                        setAnswer(`why-${area.id}`, event.target.value)
-                      }
-                    />
                   </li>
                 );
               })}
@@ -1049,23 +1079,44 @@ export default function AnnualReview({ year }: { year: number }) {
           </div>
         )}
 
-        {step.kind === "text" && (
+        {step.kind === "chapter" && (
           <>
-            {step.part === 1 && recap && (
-              <details className="ar-recap" open={step.id === "energy"}>
-                <summary>What you remembered</summary>
-                {recap}
-              </details>
-            )}
             <textarea
               ref={firstInput}
               value={answers[step.id] ?? ""}
-              rows={step.short ? 2 : 6}
+              rows={5}
               placeholder={step.placeholder}
+              aria-label={question}
               onChange={(event) => setAnswer(step.id, event.target.value)}
               onKeyDown={onEnter}
             />
+            <h2 className="ar-beat">
+              {low ? low.second : fill(step.second.question, year)}
+            </h2>
+            {step.second.nudge && (
+              <p className="ar-nudge">{fill(step.second.nudge, year)}</p>
+            )}
+            <textarea
+              value={answers[`${step.id}2`] ?? ""}
+              rows={4}
+              placeholder={step.second.placeholder}
+              aria-label={low ? low.second : fill(step.second.question, year)}
+              onChange={(event) => setAnswer(`${step.id}2`, event.target.value)}
+              onKeyDown={onEnter}
+            />
           </>
+        )}
+
+        {step.kind === "text" && (
+          <textarea
+            ref={firstInput}
+            value={answers[step.id] ?? ""}
+            rows={step.short ? 2 : 6}
+            placeholder={step.placeholder}
+            aria-label={question}
+            onChange={(event) => setAnswer(step.id, event.target.value)}
+            onKeyDown={onEnter}
+          />
         )}
 
         <div className="ar-row">

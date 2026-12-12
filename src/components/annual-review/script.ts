@@ -1,14 +1,16 @@
-// The Annual Review's script: every question, in order, in three parts.
+// The Annual Review's script: every screen, in order, in three parts.
 //
-//   Remember    pull the year back up before judging it (short answers)
-//   Make sense  what it meant: this is where the writing is
-//   Decide      a few choices for the year ahead
+//   Warm-up     a photo, six scores and a highlight reel, to bring the year
+//               back. Quick, nothing to write yet.
+//   The essay   eight chapters. Each asks one question and then a second
+//               beat, and each answer is a paragraph.
+//   The finish  title the year and leave a note for next December.
 //
-// Remembering goes by kind of memory (people, firsts, highs, lows), never by
-// walking the calendar. The questions marked `core` are the essentials: the
-// shorter path, for someone who has never done one of these. The rest are
-// there to go deeper. Nothing says how long it takes: a review takes as long
-// as it takes.
+// What the writer leaves with is an essay (private) and a card (made to
+// share). There is one way through, and nothing says how long it takes.
+//
+// Text may use {year} for the year being reviewed and {next} for the one
+// after it.
 
 // Riff's accents
 export const ACCENTS = {
@@ -22,16 +24,16 @@ export const ACCENTS = {
 
 export const PARTS = [
   {
-    title: "Remember",
-    what: "Pull the year back up before you judge it: the people, the firsts, the best days and the hard ones. Short answers, skip freely.",
+    title: "Warm-up",
+    what: "A photo, six scores and a highlight reel. Quick answers to bring the year back before you write about it.",
   },
   {
-    title: "Make sense",
-    what: "What gave you energy and what drained it, what worked, what didn't, and what the year taught you. This is where the writing is.",
+    title: "The essay",
+    what: "Eight short chapters, a paragraph or two each: your people, the best of it, the hardest part, and what you want from {next}.",
   },
   {
-    title: "Decide",
-    what: "A few choices for next year: what to keep, stop and start, and the one big thing.",
+    title: "The finish",
+    what: "Give the year a title, leave a note for next December, and get your essay and your card.",
   },
 ] as const;
 
@@ -47,318 +49,256 @@ export const AREAS = [
 
 export const DEFAULT_SCORE = 5;
 
-// One short question on a screen of several
+// One line of the highlight reel
 export interface Item {
   id: string;
   label: string;
-  core?: boolean;
+}
+
+// A calm place to stop, shown before the screen that carries it
+export interface Pause {
+  title: string;
+  body: string;
 }
 
 interface StepBase {
   id: string;
   // Index into PARTS
   part: number;
+  // The small line above the question
   chapter: string;
   accent: string;
   question: string;
   // A line under the question
   nudge: string;
-  // Heading for this screen's answers in the finished review
-  heading: string;
+  pause?: Pause;
 }
 
 export type Step = StepBase &
   (
-    | { kind: "group"; items: Item[] } // several short answers
-    | { kind: "photo"; core?: boolean } // one photo
-    | { kind: "scores"; core?: boolean } // sliders, with a why for each
+    | { kind: "photo" } // one photo
+    | { kind: "scores" } // six sliders
+    | { kind: "reel"; items: Item[] } // one line each
     | {
-        kind: "text";
+        kind: "chapter";
+        // 1 to 8
+        n: number;
+        // The line that opens the chapter
+        setup: string;
         placeholder: string;
-        core?: boolean;
-        // A one-line answer, not a paragraph
-        short?: boolean;
+        // The second beat: its answer is kept under `${id}2`
+        second: { question: string; nudge?: string; placeholder: string };
+        // The chapter's heading in the finished essay
+        heading: string;
       }
+    | { kind: "text"; placeholder: string; short?: boolean }
   );
 
-const ALL_STEPS: Step[] = [
-  // ── Remember ──────────────────────────────────────────────────────────
-  {
-    kind: "group",
-    id: "people",
-    part: 0,
-    chapter: "People",
-    accent: ACCENTS.yellow,
-    question: "Who was in your year?",
-    nudge: "Names are enough. Add a few words if they come.",
-    heading: "People",
-    items: [
-      { id: "most", label: "Who did you spend the most time with?" },
-      { id: "new", label: "Who came into your life?" },
-      { id: "lost", label: "Who did you lose, or drift from?" },
-      {
-        id: "person",
-        label: "Your person of the year, and why",
-        core: true,
-      },
-    ],
-  },
-  {
-    kind: "group",
-    id: "firsts",
-    part: 0,
-    chapter: "Places and firsts",
-    accent: ACCENTS.cyan,
-    question: "Where you went, and what was new.",
-    nudge: "Big or small. A country counts, so does a new route to work.",
-    heading: "Places and firsts",
-    items: [
-      { id: "went", label: "Where did you go?" },
-      {
-        id: "first",
-        label: "What did you do for the first time?",
-        core: true,
-      },
-      { id: "ended", label: "What ended this year?" },
-    ],
-  },
-  {
-    kind: "group",
-    id: "highs",
-    part: 0,
-    chapter: "Highs",
-    accent: ACCENTS.green,
-    question: "The good stuff.",
-    nudge: "Whatever comes to mind first is usually right.",
-    heading: "Highs",
-    items: [
-      { id: "days", label: "Your best days", core: true },
-      {
-        id: "bests",
-        label:
-          "Best meal, best thing you read or watched, best thing you bought",
-      },
-      { id: "made", label: "What did you make or finish?" },
-    ],
-  },
+export const CHAPTERS = 8;
+
+export const STEPS: Step[] = [
+  // ── Warm-up ───────────────────────────────────────────────────────────
   {
     kind: "photo",
     id: "photo",
     part: 0,
-    chapter: "Highs",
+    chapter: "Photo of the year",
     accent: ACCENTS.green,
-    question: "Photo of the year.",
+    question: "Pick the one photo that says {year}.",
     nudge:
-      "One photo. It goes on your card and at the top of your review, and stays on this device until you choose to keep it.",
-    heading: "",
-    core: true,
-  },
-  {
-    kind: "group",
-    id: "lows",
-    part: 0,
-    chapter: "Lows",
-    accent: ACCENTS.purple,
-    question: "The hard stuff.",
-    nudge: "Nobody sees this unless you decide to share it.",
-    heading: "Lows",
-    items: [
-      {
-        id: "hardest",
-        label: "The hardest day, or the hardest stretch",
-        core: true,
-      },
-      { id: "gaveup", label: "What did you give up on?" },
-      { id: "scared", label: "What scared you?" },
-    ],
-  },
-  {
-    kind: "group",
-    id: "surprises",
-    part: 0,
-    chapter: "Surprises",
-    accent: ACCENTS.orange,
-    question: "What you didn't expect.",
-    nudge: "The year never goes to plan. Where did it leave the plan?",
-    heading: "Surprises",
-    items: [
-      { id: "unseen", label: "What didn't you see coming?" },
-      { id: "mind", label: "What did you change your mind about?" },
-    ],
-  },
-
-  // ── Make sense ────────────────────────────────────────────────────────
-  {
-    kind: "text",
-    id: "energy",
-    part: 1,
-    chapter: "Energy",
-    accent: ACCENTS.green,
-    question: "What gave you energy, and what drained it?",
-    nudge:
-      "People, work, habits, places. Look back at what you remembered and sort it into two piles.",
-    placeholder: "What you'd want more of, and what you'd want less of.",
-    heading: "What gave me energy, and what drained it",
-    core: true,
-  },
-  {
-    kind: "text",
-    id: "well",
-    part: 1,
-    chapter: "What worked",
-    accent: ACCENTS.cyan,
-    question: "What went well, and why did it work?",
-    nudge: "Brag a little. Then say what you did that made it happen.",
-    placeholder: "What you're proud of, and why it worked.",
-    heading: "What went well",
-    core: true,
-  },
-  {
-    kind: "text",
-    id: "notwell",
-    part: 1,
-    chapter: "What didn't",
-    accent: ACCENTS.purple,
-    question: "What didn't, and what was your part in it?",
-    nudge: "No spin. Just what happened, and where you come into it.",
-    placeholder: "What you'd do over.",
-    heading: "What didn't go well",
-    core: true,
-  },
-  {
-    kind: "text",
-    id: "complaint",
-    part: 1,
-    chapter: "The same old complaint",
-    accent: ACCENTS.pink,
-    question: "What did you keep complaining about?",
-    nudge:
-      "The thing you griped about this year and last year too. Then the honest part: how are you in your own way?",
-    placeholder: "The complaint, then your part in it.",
-    heading: "The complaint I keep repeating",
-  },
-  {
-    kind: "text",
-    id: "quiet",
-    part: 1,
-    chapter: "Unseen",
-    accent: ACCENTS.yellow,
-    question: "What are you proud of that nobody saw?",
-    nudge: "The thing that took effort and got no applause.",
-    placeholder: "What you did when no one was watching.",
-    heading: "Proud of, though nobody saw it",
-  },
-  {
-    kind: "text",
-    id: "grateful",
-    part: 1,
-    chapter: "Thank you",
-    accent: ACCENTS.orange,
-    question: "Who do you owe a thank-you, and for what?",
-    nudge: "Names first. Then what they did.",
-    placeholder: "The people who showed up for you.",
-    heading: "Thank you",
+      "Scroll your camera roll. It goes at the top of your essay and on your card, and stays on this device until you choose to keep it.",
   },
   {
     kind: "scores",
     id: "scores",
-    part: 1,
+    part: 0,
     chapter: "The scorecard",
     accent: ACCENTS.cyan,
     question: "Score your year.",
-    nudge: "Out of ten, gut feel. Then a line on why.",
-    heading: "The scorecard",
+    nudge: "Out of ten, gut feel. Don't explain yet. That comes later.",
   },
   {
-    kind: "text",
-    id: "learned",
-    part: 1,
-    chapter: "The lesson",
-    accent: ACCENTS.purple,
-    question: "What did this year teach you?",
-    nudge: "The thing you know now that you didn't in January.",
-    placeholder: "If you had to hand it to a friend in a few sentences.",
-    heading: "What this year taught me",
-    core: true,
-  },
-  {
-    kind: "text",
-    id: "title",
-    part: 1,
-    chapter: "The title",
-    accent: ACCENTS.green,
-    question: "Give the year a title.",
-    nudge: "If this year were a chapter in a book. It goes on your card.",
-    placeholder: "The year I…",
-    heading: "",
-    short: true,
-    core: true,
-  },
-
-  // ── Decide ────────────────────────────────────────────────────────────
-  {
-    kind: "group",
-    id: "kss",
-    part: 2,
-    chapter: "Keep, stop, start",
-    accent: ACCENTS.orange,
-    question: "Keep, stop, start.",
-    nudge: "One or two of each. A short list you'll actually follow.",
-    heading: "Keep, stop, start",
+    kind: "reel",
+    id: "reel",
+    part: 0,
+    chapter: "The highlight reel",
+    accent: ACCENTS.yellow,
+    question: "The highlight reel.",
+    nudge: "One line each. First thing that comes to mind. Skip any.",
     items: [
-      { id: "keep", label: "Keep doing", core: true },
-      { id: "stop", label: "Stop doing", core: true },
-      { id: "start", label: "Start doing", core: true },
+      { id: "bestday", label: "Best day" },
+      { id: "bestmeal", label: "Best meal" },
+      { id: "bestbuy", label: "Best thing you bought" },
+      { id: "newperson", label: "Favourite new person" },
+      { id: "song", label: "Song of the year" },
+      { id: "surprise", label: "Biggest surprise" },
     ],
   },
+
+  // ── The essay ─────────────────────────────────────────────────────────
   {
-    kind: "text",
-    id: "big",
-    part: 2,
-    chapter: "The big one",
+    kind: "chapter",
+    n: 1,
+    id: "people",
+    part: 1,
+    chapter: "Your people",
     accent: ACCENTS.yellow,
-    question: "One big thing for next year.",
+    setup: "A year is mostly who you spent it with.",
+    question: "Who mattered most this year, and what did they do?",
+    nudge: "A name, then the moment you'd tell them about.",
+    placeholder: "Start with a name.",
+    second: {
+      question: "Who did you lose or drift from? What happened?",
+      placeholder: "Someone who was in last year and isn't in this one.",
+    },
+    heading: "My people",
+    pause: {
+      title: "Take a breath.",
+      body: "That's the warm-up. Next is the writing, and it's saved here whenever you're ready.",
+    },
+  },
+  {
+    kind: "chapter",
+    n: 2,
+    id: "best",
+    part: 1,
+    chapter: "The best of it",
+    accent: ACCENTS.green,
+    // The writer's best day from the reel goes in front of this (see the
+    // component); this line stands when they skipped it
+    setup: "Pick the best day of your year.",
+    question: "Tell the story of that day.",
+    nudge: "Where you were, who was there, what happened. Put us in it.",
+    placeholder: "It started…",
+    second: {
+      question: "Why did it hit? What made it possible?",
+      placeholder: "What had to be true for that day to happen.",
+    },
+    heading: "The best of it",
+  },
+  {
+    kind: "chapter",
+    n: 3,
+    id: "hardest",
+    part: 1,
+    chapter: "The hardest part",
+    accent: ACCENTS.purple,
+    setup: "Every year has one.",
+    question: "What was the hardest stretch of {year}?",
+    nudge: "Nobody sees this unless you decide to share it.",
+    placeholder: "What happened.",
+    second: {
+      question: "What did it cost you, and what got you through?",
+      placeholder: "The price, and the people or things that carried you.",
+    },
+    heading: "The hardest part",
+  },
+  {
+    kind: "chapter",
+    n: 4,
+    id: "energy",
+    part: 1,
+    chapter: "Energy",
+    accent: ACCENTS.orange,
+    setup: "Your year follows your energy.",
+    question: "What gave you energy this year?",
+    nudge:
+      "Think of the days you felt your best. What was almost always part of them?",
+    placeholder: "People, work, habits, places.",
+    second: {
+      question: "What drained it?",
+      nudge:
+        "What got your best hours this year, and what only got the leftovers?",
+      placeholder: "What you'd want less of.",
+    },
+    heading: "What gave me energy, and what drained it",
+  },
+  {
+    kind: "chapter",
+    n: 5,
+    id: "low",
+    part: 1,
+    chapter: "Your lowest score",
+    accent: ACCENTS.cyan,
+    // The setup, question and second beat are written from the writer's own
+    // scorecard (see lowQuestions)
+    setup: "",
+    question: "",
+    nudge: "No spin. Just what happened, and where you come into it.",
+    placeholder: "What happened.",
+    second: { question: "", placeholder: "Be specific. What's different?" },
+    heading: "",
+    pause: {
+      title: "Halfway.",
+      body: "Four chapters written, four to go. Take a breath, or take a day. It's saved here whenever you're ready.",
+    },
+  },
+  {
+    kind: "chapter",
+    n: 6,
+    id: "avoided",
+    part: 1,
+    chapter: "What you avoided",
+    accent: ACCENTS.pink,
+    setup: "The thing you put off is usually the thing.",
+    question: "What didn't you do this year because you were afraid?",
+    nudge: "The conversation, the leap, the ask.",
+    placeholder: "The thing you kept not doing.",
+    second: {
+      question: "What would have happened if you had?",
+      placeholder: "Best case, worst case, most likely.",
+    },
+    heading: "What I avoided",
+  },
+  {
+    kind: "chapter",
+    n: 7,
+    id: "mind",
+    part: 1,
+    chapter: "What changed your mind",
+    accent: ACCENTS.purple,
+    setup: "If nothing did, that's worth noticing too.",
+    question: "What did you believe in January that you don't now?",
+    nudge: "About work, a person, yourself, how things go.",
+    placeholder: "I used to think…",
+    second: {
+      question: "What did {year} teach you?",
+      placeholder: "If you had to hand it to a friend in a few sentences.",
+    },
+    heading: "What changed my mind",
+  },
+  {
+    kind: "chapter",
+    n: 8,
+    id: "big",
+    part: 1,
+    chapter: "Next year",
+    accent: ACCENTS.green,
+    setup: "One thing, not ten.",
+    question: "What's the one big thing for {next}?",
     nudge:
       "Hard enough that you might fail, big enough that next December you'll say: that was the year I did that.",
     placeholder: "Run it, write it, build it, launch it.",
-    heading: "My one big thing for next year",
-    short: true,
-    core: true,
+    second: {
+      question: "What are you done with? Name it.",
+      nudge:
+        "A bad habit, or a good one that belonged to an earlier season of your life.",
+      placeholder: "I'm done with…",
+    },
+    heading: "{next}",
   },
+
+  // ── The finish ────────────────────────────────────────────────────────
   {
     kind: "text",
-    id: "time",
+    id: "title",
     part: 2,
-    chapter: "Your people",
-    accent: ACCENTS.cyan,
-    question: "Who do you want more time with?",
-    nudge: "Names. Then tell them.",
-    placeholder: "The people you didn't see enough of.",
-    heading: "Who I want more time with",
-    short: true,
-  },
-  {
-    kind: "text",
-    id: "calendar",
-    part: 2,
-    chapter: "Make it happen",
-    accent: ACCENTS.green,
-    question: "What gets a date now, so it happens?",
+    chapter: "The title",
+    accent: ACCENTS.yellow,
+    question: "Give the year a title.",
     nudge:
-      "A trip, a first, a thing with a friend you keep postponing. If it has no date it stays a wish.",
-    placeholder: "What, and roughly when.",
-    heading: "What I'm planning now",
-  },
-  {
-    kind: "text",
-    id: "say",
-    part: 2,
-    chapter: "Next December",
-    accent: ACCENTS.purple,
-    question: "What do you want to be able to say next December?",
-    nudge: "One sentence, written as if it already happened.",
-    placeholder: "This was the year I…",
-    heading: "What I want to say next December",
+      "Now that you've written it: if {year} were a chapter in a book, what's it called? It goes on your card.",
+    placeholder: "The year I…",
     short: true,
   },
   {
@@ -367,72 +307,131 @@ const ALL_STEPS: Step[] = [
     part: 2,
     chapter: "A note to yourself",
     accent: ACCENTS.pink,
-    question: "A note to yourself, to open in a year.",
+    question: "Write to the you who opens this next December.",
     nudge: "What you'd want to be reminded of. What you hope is different.",
     placeholder: "Dear me,",
-    heading: "A note to myself, for next December",
   },
 ];
-
-export type Depth = "core" | "full";
-
-/** The screens for a depth: every one, or only the essentials. */
-export function stepsFor(depth: Depth): Step[] {
-  if (depth === "full") return ALL_STEPS;
-  return ALL_STEPS.flatMap((step): Step[] => {
-    if (step.kind !== "group") return step.core ? [step] : [];
-    const items = step.items.filter((item) => item.core);
-    return items.length ? [{ ...step, items }] : [];
-  });
-}
-
-/** How many questions a depth asks (the photo isn't one). */
-export const questionCount = (depth: Depth) =>
-  stepsFor(depth).reduce(
-    (sum, step) =>
-      sum +
-      (step.kind === "group"
-        ? step.items.length
-        : step.kind === "photo"
-          ? 0
-          : 1),
-    0
-  );
 
 export type Answers = Record<string, string>;
 export type Scores = Record<string, number>;
 
-const escapeHtml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-// A typed answer as paragraphs: a blank line starts a new one
-const paragraphs = (text: string) =>
+/** Puts the years into a line of the script. */
+export const fill = (text: string, year: number) =>
   text
-    .split(/\n\s*\n/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br>")}</p>`)
-    .join("");
+    .replace(/\{year\}/g, String(year))
+    .replace(/\{next\}/g, String(year + 1));
 
 export const answered = (answers: Answers, id: string) =>
   (answers[id] ?? "").trim().length > 0;
 
-/** A group's questions that have an answer. */
-export const given = (answers: Answers, items: Item[]) =>
-  items.filter((item) => answered(answers, item.id));
-
 export const wordCount = (answers: Answers) =>
   Object.values(answers).join(" ").trim().split(/\s+/).filter(Boolean).length;
 
+/** The area scored lowest (the first, when several tie). */
+export function lowestArea(scores: Scores | null): string {
+  let lowest: string = AREAS[0].id;
+  for (const area of AREAS) {
+    if (
+      (scores?.[area.id] ?? DEFAULT_SCORE) < (scores?.[lowest] ?? DEFAULT_SCORE)
+    ) {
+      lowest = area.id;
+    }
+  }
+  return lowest;
+}
+
+// "an 8", "a 7"
+const numbered = (n: number) => `${n === 8 ? "an" : "a"} ${n}`;
+
+/** Chapter 5, written from the scorecard: the area it is about. */
+export function lowQuestions(
+  areaId: string,
+  scores: Scores | null,
+  year: number
+) {
+  const area = AREAS.find((a) => a.id === areaId) ?? AREAS[0];
+  const score = scores?.[area.id] ?? DEFAULT_SCORE;
+  // Three better, as far as ten goes
+  const better = Math.min(10, score + 3);
+  return {
+    setup: `Your lowest score: ${area.label}, ${score} out of 10.`,
+    question: `You gave ${area.label.toLowerCase()} ${numbered(score)}. What happened there?`,
+    second:
+      score >= 10
+        ? `What would keep it a 10 in ${year + 1}?`
+        : `What would ${numbered(better)} look like in ${year + 1}?`,
+    heading: `${area.label}: ${score} out of 10`,
+  };
+}
+
+const split = (text: string) =>
+  text
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+export interface Section {
+  id: string;
+  heading: string;
+  paragraphs: string[];
+}
+
 /**
- * The finished review as a piece: the title as a pull quote, the photo, then
- * every answer under its heading, in the order it was asked. Only what was
- * answered.
+ * The essay's written sections, in order: each chapter under its heading,
+ * the answer and then its second beat, as the writer's own paragraphs. Only
+ * what was written.
+ */
+export function essaySections(
+  answers: Answers,
+  scores: Scores | null,
+  lowArea: string | null,
+  year: number
+): Section[] {
+  const sections: Section[] = [];
+  for (const step of STEPS) {
+    if (step.kind !== "chapter") continue;
+    const paragraphs = [
+      ...split(answers[step.id] ?? ""),
+      ...split(answers[`${step.id}2`] ?? ""),
+    ];
+    if (!paragraphs.length) continue;
+    const heading =
+      step.id === "low"
+        ? lowQuestions(lowArea ?? lowestArea(scores), scores, year).heading
+        : fill(step.heading, year);
+    sections.push({ id: step.id, heading, paragraphs });
+  }
+  return sections;
+}
+
+/** The note to self, as paragraphs. */
+export const noteParagraphs = (answers: Answers) => split(answers.note ?? "");
+
+/** The highlight reel's lines that were filled in. */
+export function reelLines(answers: Answers): Item[] {
+  const reel = STEPS.find((s) => s.kind === "reel");
+  return reel?.kind === "reel"
+    ? reel.items.filter((item) => answered(answers, item.id))
+    : [];
+}
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const paragraphHtml = (text: string) =>
+  `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>`;
+
+/**
+ * The finished review as a piece: the title as a pull quote, the photo, the
+ * eight chapters, then the scorecard, the highlight reel and the note.
  */
 export function reviewHtml(
   answers: Answers,
   scores: Scores | null,
-  photoUrl: string | null
+  lowArea: string | null,
+  photoUrl: string | null,
+  year: number
 ): string {
   let html = "";
   if (answered(answers, "title")) {
@@ -441,26 +440,27 @@ export function reviewHtml(
   if (photoUrl) {
     html += `<img src="${escapeHtml(photoUrl)}" data-align="center">`;
   }
-  for (const step of ALL_STEPS) {
-    if (step.kind === "group") {
-      const items = given(answers, step.items);
-      if (!items.length) continue;
-      html += `<h2>${escapeHtml(step.heading)}</h2>`;
-      for (const item of items) {
-        html += `<p><strong>${escapeHtml(item.label)}</strong></p>${paragraphs(answers[item.id])}`;
-      }
-    } else if (step.kind === "scores") {
-      if (!scores) continue;
-      html += `<h2>${escapeHtml(step.heading)}</h2><ul>`;
-      for (const area of AREAS) {
-        const why = (answers[`why-${area.id}`] ?? "").trim();
-        html += `<li><p><strong>${escapeHtml(area.label)}:</strong> ${scores[area.id] ?? DEFAULT_SCORE} out of 10${why ? `. ${escapeHtml(why)}` : ""}</p></li>`;
-      }
-      html += "</ul>";
-    } else if (step.kind === "text") {
-      if (!step.heading || !answered(answers, step.id)) continue;
-      html += `<h2>${escapeHtml(step.heading)}</h2>${paragraphs(answers[step.id])}`;
+  for (const section of essaySections(answers, scores, lowArea, year)) {
+    html += `<h2>${escapeHtml(section.heading)}</h2>${section.paragraphs.map(paragraphHtml).join("")}`;
+  }
+  if (scores) {
+    html += "<h2>The scorecard</h2><ul>";
+    for (const area of AREAS) {
+      html += `<li><p><strong>${escapeHtml(area.label)}:</strong> ${scores[area.id] ?? DEFAULT_SCORE} out of 10</p></li>`;
     }
+    html += "</ul>";
+  }
+  const reel = reelLines(answers);
+  if (reel.length) {
+    html += "<h2>The highlight reel</h2><ul>";
+    for (const item of reel) {
+      html += `<li><p><strong>${escapeHtml(item.label)}:</strong> ${escapeHtml(answers[item.id].trim())}</p></li>`;
+    }
+    html += "</ul>";
+  }
+  const note = noteParagraphs(answers);
+  if (note.length) {
+    html += `<h2>A note to myself, for next December</h2>${note.map(paragraphHtml).join("")}`;
   }
   return html;
 }
