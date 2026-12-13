@@ -48,7 +48,7 @@ import {
 import { formatSubmittedDate } from "@/lib/timeAgo";
 import type { FriendSummary } from "@/lib/friends";
 // integration: antenna
-import { useCreateAntenna } from "@/integrations/antenna";
+import { AntennaMark, useCreateAntenna } from "@/integrations/antenna";
 
 interface RiffPiece {
   submittedAt: string | null;
@@ -798,7 +798,8 @@ export default function MyRiffsClient({
             ? [
                 {
                   type: "action" as const,
-                  label: "Create Antenna",
+                  label: "Antenna",
+                  trailingIcon: <AntennaMark />,
                   onClick: () => antenna.createAntenna(piece.id),
                 },
               ]

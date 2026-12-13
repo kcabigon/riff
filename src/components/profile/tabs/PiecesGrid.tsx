@@ -7,7 +7,7 @@ import ThreeDotButton from "@/components/shared/ThreeDotButton";
 import type { DropdownItem } from "@/components/shared/Dropdown";
 import { formatSubmittedDate } from "@/lib/timeAgo";
 // integration: antenna
-import { useCreateAntenna } from "@/integrations/antenna";
+import { AntennaMark, useCreateAntenna } from "@/integrations/antenna";
 
 export interface Piece {
   id: string;
@@ -98,7 +98,8 @@ export default function PiecesGrid({
       ? [
           {
             type: "action" as const,
-            label: "Create Antenna",
+            label: "Antenna",
+            trailingIcon: <AntennaMark />,
             onClick: () => antenna.createAntenna(piece.id),
           },
         ]
