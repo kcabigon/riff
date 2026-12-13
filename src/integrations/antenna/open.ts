@@ -6,65 +6,32 @@
 // a piece's covers get it for free.
 
 import { createElement } from "react";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import type { AntennaStory } from "./story";
+import { HISTORY_KEY, openStory, storyOpened } from "./store";
+// Loaded with the covers, not on the first tap: nothing to fetch then, so
+// nothing that can fail (e.g. after a deploy replaces the old files)
+import StoryLayer from "./StoryLayer";
 
-// Marks the history entry pushed when a story opens
-export const HISTORY_KEY = "riffAntennaLayer";
+let root: Root | null = null;
 
-let current: AntennaStory | null = null;
-// Where the reader was in the piece when the story opened
-let scrollY = 0;
-const listeners = new Set<() => void>();
-
-/** The story showing, for StoryLayer (useSyncExternalStore). */
-export const openStory = {
-  get: () => current,
-  subscribe(listener: () => void) {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  },
-};
-
-function setStory(story: AntennaStory | null) {
-  current = story;
-  listeners.forEach((listener) => listener());
-}
-
-let root: Promise<Root> | null = null;
-
-function mountLayer(): Promise<Root> {
-  root ??= Promise.all([
-    import("react-dom/client"),
-    import("./StoryLayer"),
-  ]).then(([{ createRoot }, { default: StoryLayer }]) => {
-    const host = document.createElement("div");
-    host.setAttribute("data-antenna-layer", "");
-    document.body.append(host);
-    const layer = createRoot(host);
-    layer.render(createElement(StoryLayer));
-    return layer;
-  });
-  return root;
+function mountLayer() {
+  if (root) return;
+  const host = document.createElement("div");
+  host.setAttribute("data-antenna-layer", "");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(createElement(StoryLayer));
 }
 
 /**
  * Plays a story over the page. Pushes a history entry, so the browser's back
- * button closes it instead of leaving the piece.
+ * button closes it instead of leaving the piece. A tap while a story is
+ * already open does nothing (no second history entry to strand Back on).
  */
-export async function openAntennaStory(story: AntennaStory) {
-  scrollY = window.scrollY;
-  await mountLayer();
+export function openAntennaStory(story: AntennaStory) {
+  if (openStory.get()) return;
+  mountLayer();
   window.history.pushState({ [HISTORY_KEY]: true }, "");
-  setStory(story);
-}
-
-/** Closes the story (StoryLayer calls this on popstate). */
-export function storyClosed() {
-  setStory(null);
-  // Back where the reader left the piece
-  const top = scrollY;
-  requestAnimationFrame(() => window.scrollTo({ top, behavior: "instant" }));
+  storyOpened(story);
 }

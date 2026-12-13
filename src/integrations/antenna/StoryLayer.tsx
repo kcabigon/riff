@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import FullScreenOverlay from "@/components/shared/FullScreenOverlay";
-import { HISTORY_KEY, openStory, storyClosed } from "./open";
+import { HISTORY_KEY, openStory, storyClosed } from "./store";
 import {
   antennaStoryEmbedUrl,
   isAntennaMessage,
@@ -24,7 +24,7 @@ import {
  * - The story draws its own close button (`?close=1`) and tells us when it's
  *   tapped. Riff's X shows only until the story says it's ready, so there's
  *   always a way out if it fails to load.
- * - The browser's back button closes it (open.ts pushed a history entry).
+ * - The browser's back button closes it (openAntennaStory pushed a history entry).
  *   ESC closes it too (when the piece, not the story, has focus; inside the
  *   story, Antenna sends "close").
  * - No browser full screen: song links in the story open a new tab, which
@@ -41,7 +41,7 @@ export default function StoryLayer() {
   const frameRef = useRef<HTMLIFrameElement>(null);
 
   const close = useCallback(() => {
-    // Take back the entry open.ts pushed; popstate then closes the layer
+    // Take back the entry openAntennaStory pushed; popstate then closes the layer
     if (window.history.state?.[HISTORY_KEY]) window.history.back();
     else storyClosed();
   }, []);

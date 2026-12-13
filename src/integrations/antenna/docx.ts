@@ -1,7 +1,7 @@
 // integration: antenna
 
 import { ExternalHyperlink, Paragraph, TextRun } from "docx";
-import { parseAntennaStory } from "./story";
+import { readStoredStory } from "./story";
 
 /**
  * A story in Word export (tiptap-to-docx): "Antenna: <link>", like the other
@@ -9,8 +9,7 @@ import { parseAntennaStory } from "./story";
  * everything the piece holds.
  */
 export function antennaDocxParagraphs(link: string | undefined): Paragraph[] {
-  const story = parseAntennaStory(link);
-  const url = story?.url ?? link;
+  const url = readStoredStory(link)?.url;
   if (!url) return [];
   return [
     new Paragraph({

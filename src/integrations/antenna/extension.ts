@@ -3,7 +3,7 @@
 import { Node } from "@tiptap/core";
 import { ANTENNA_ENABLED } from "./config";
 import { openAntennaStory } from "./open";
-import { antennaCoverUrl, parseAntennaStory } from "./story";
+import { antennaCoverUrl, parseAntennaStory, readStoredStory } from "./story";
 import "./antenna.css";
 
 /** The embed's name in a piece's content (for leaving it out, e.g. the magazine). */
@@ -51,7 +51,8 @@ export const Antenna = Node.create({
       {
         tag: "div[data-antenna-embed]",
         getAttrs: (el) => {
-          const story = parseAntennaStory(
+          // Kept whatever Antenna it's on, so saving never drops it
+          const story = readStoredStory(
             (el as HTMLElement).getAttribute("data-story")
           );
           return story ? { story: story.url } : false;
@@ -61,8 +62,12 @@ export const Antenna = Node.create({
   },
 
   renderHTML({ node }) {
-    const story = parseAntennaStory(node.attrs.story);
+    const story = readStoredStory(node.attrs.story);
     if (!story) return ["div", { "data-antenna-embed": "" }];
+    // A story on another Antenna keeps its link but gets no frame: Riff only
+    // frames its own Antenna
+    if (!story.current)
+      return ["div", { "data-antenna-embed": "", "data-story": story.url }];
     return [
       "div",
       { "data-antenna-embed": "", "data-story": story.url },
@@ -80,14 +85,19 @@ export const Antenna = Node.create({
 
   addNodeView() {
     return ({ node, editor }) => {
-      const story = parseAntennaStory(node.attrs.story);
+      const story = readStoredStory(node.attrs.story);
 
-      if (!story || !ANTENNA_ENABLED) {
+      // Not shown: Antenna is off, or the story is on another Antenna (e.g.
+      // added on staging, opened locally). Readers see nothing; the writer
+      // sees a placeholder, and the story stays in the piece unless deleted.
+      if (!story || !ANTENNA_ENABLED || !story.current) {
         const dom = document.createElement("div");
         dom.setAttribute("data-antenna-embed", "");
         if (story && editor.isEditable) {
           dom.className = "antenna-embed-off";
-          dom.textContent = "Antenna story (Antenna is turned off)";
+          dom.textContent = !ANTENNA_ENABLED
+            ? "Antenna story (Antenna is turned off)"
+            : `Antenna story from another Antenna: ${story.url.replace(/^https?:\/\//, "")}`;
         } else {
           dom.hidden = true;
         }
@@ -120,7 +130,7 @@ export const Antenna = Node.create({
       button.className = "antenna-embed-cover";
       button.setAttribute("aria-label", "Read with Antenna");
       button.addEventListener("click", () => {
-        void openAntennaStory(story);
+        openAntennaStory(story);
       });
       dom.append(button);
 

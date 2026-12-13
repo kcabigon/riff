@@ -18,35 +18,29 @@ export interface AntennaStory {
   slug: string;
   /** The story's link, `<antenna>/<username>/<slug>`: what the piece stores */
   url: string;
+  /**
+   * Whether it's on the Antenna this build talks to (ANTENNA_URL). A piece
+   * can hold a story from another one: local and staging share a database
+   * but not an Antenna, and the production address could move.
+   */
+  current: boolean;
 }
 
-/**
- * The Antenna story a link points to, or null when it isn't exactly a story
- * on this Riff's Antenna (another site, another page, or anything after the
- * slug: a query, a fragment or more path).
- */
-export function parseAntennaStory(
+/** A story link's parts, on any host; null when it isn't one. */
+function storyParts(
   input: string | null | undefined
-): AntennaStory | null {
+): { link: URL; username: string; slug: string } | null {
   if (!input) return null;
   const trimmed = input.trim();
   const withScheme = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
-
   let link: URL;
-  let antenna: URL;
   try {
     link = new URL(withScheme);
-    antenna = new URL(ANTENNA_URL);
   } catch {
     return null;
   }
-
-  // Same host; http is only accepted when the setting itself is http (local)
-  if (link.host !== antenna.host) return null;
-  if (link.protocol !== antenna.protocol && antenna.protocol === "https:")
-    return null;
   if (link.search || link.hash || withScheme.includes("?")) return null;
 
   const parts = link.pathname.replace(/\/$/, "").split("/").slice(1);
@@ -54,8 +48,58 @@ export function parseAntennaStory(
   const [username, slug] = parts;
   if (!USERNAME.test(username) || NOT_STORIES.has(username)) return null;
   if (!SLUG.test(slug) || slug.length > MAX_SLUG) return null;
+  return { link, username, slug };
+}
 
-  return { username, slug, url: `${ANTENNA_URL}/${username}/${slug}` };
+/**
+ * The Antenna story a link points to, or null when it isn't exactly a story
+ * on this Riff's Antenna (another site, another page, or anything after the
+ * slug: a query, a fragment or more path). For links a writer adds: pasted
+ * or typed.
+ */
+export function parseAntennaStory(
+  input: string | null | undefined
+): AntennaStory | null {
+  const parts = storyParts(input);
+  if (!parts) return null;
+  let antenna: URL;
+  try {
+    antenna = new URL(ANTENNA_URL);
+  } catch {
+    return null;
+  }
+  // Same host; http is only accepted when the setting itself is http (local)
+  if (parts.link.host !== antenna.host) return null;
+  if (parts.link.protocol !== antenna.protocol && antenna.protocol === "https:")
+    return null;
+  const { username, slug } = parts;
+  return {
+    username,
+    slug,
+    url: `${ANTENNA_URL}/${username}/${slug}`,
+    current: true,
+  };
+}
+
+/**
+ * A story already saved in a piece, kept as it was written whatever its
+ * host, so opening and saving a piece never drops it. Only `current` stories
+ * are shown (Riff frames its own Antenna only); others stay in the piece.
+ */
+export function readStoredStory(
+  input: string | null | undefined
+): AntennaStory | null {
+  const current = parseAntennaStory(input);
+  if (current) return current;
+  const parts = storyParts(input);
+  if (!parts) return null;
+  const { link, username, slug } = parts;
+  return {
+    username,
+    slug,
+    url: `${link.origin}/${username}/${slug}`,
+    current: false,
+  };
 }
 
 /** Antenna's cover player: the story's cover, shown in the piece at rest. */
