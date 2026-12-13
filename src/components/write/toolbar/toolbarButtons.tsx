@@ -137,8 +137,10 @@ export const allButtons: ToolbarButtonConfig[] = [
       return (
         <svg
           width="16"
-          height="20"
-          viewBox="10 -26 120 151"
+          height="22"
+          // Room under the TV, so its bottom lines up with the image icon's
+          // and the headings' baseline
+          viewBox="10 -26 120 166"
           fill="none"
           stroke={color}
           strokeLinecap="round"
