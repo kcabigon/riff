@@ -5,30 +5,52 @@ import Modal from "@/components/shared/Modal";
 import PrimaryButton from "@/components/PrimaryButton";
 import TextInput from "@/components/TextInput";
 import FormErrorText from "@/components/shared/FormErrorText";
+import { ANTENNA_URL, parseAntennaStory } from "@/lib/antenna";
 
 interface MediaEmbedModalProps {
   isOpen: boolean;
   onClose: () => void;
-  type: "youtube" | "spotify";
+  type: MediaEmbedType;
   /** If provided, shows paste-confirm UI instead of URL input */
   prefilledUrl?: string;
   onEmbed: (url: string) => void;
 }
 
-const CONFIG = {
+export type MediaEmbedType = "youtube" | "spotify" | "antenna";
+
+const CONFIG: Record<
+  MediaEmbedType,
+  {
+    manualTitle: string;
+    confirmTitle: string;
+    placeholder: string;
+    validate: (url: string) => boolean;
+    errorMessage: string;
+  }
+> = {
   youtube: {
     manualTitle: "Add YouTube video",
     confirmTitle: "Embed this video?",
     placeholder: "https://youtube.com/watch?v=...",
-    validate: /(youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/)/,
+    validate: (url) =>
+      /(youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/)/.test(url),
     errorMessage: "Please enter a valid YouTube URL",
   },
   spotify: {
     manualTitle: "Add Spotify track",
     confirmTitle: "Embed this Spotify track?",
     placeholder: "https://open.spotify.com/track/...",
-    validate: /open\.spotify\.com\/(track|album|playlist|episode|show)\//,
+    validate: (url) =>
+      /open\.spotify\.com\/(track|album|playlist|episode|show)\//.test(url),
     errorMessage: "Please enter a valid Spotify URL",
+  },
+  antenna: {
+    manualTitle: "Add Antenna story",
+    confirmTitle: "Embed this Antenna story?",
+    placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/username/story`,
+    // Exactly a story's link: <antenna>/<username>/<slug>, nothing after
+    validate: (url) => parseAntennaStory(url) !== null,
+    errorMessage: "Please enter the link to an Antenna story",
   },
 };
 
@@ -55,7 +77,7 @@ export default function MediaEmbedModal({
 
   const validate = (value: string): boolean => {
     const normalized = /^https?:\/\//i.test(value) ? value : `https://${value}`;
-    return config.validate.test(normalized);
+    return config.validate(normalized);
   };
 
   const handleEmbed = () => {

@@ -1,0 +1,88 @@
+// Antenna stories embedded in a piece (`<antenna>/<username>/<slug>`).
+//
+// Which Antenna this Riff talks to is a setting: NEXT_PUBLIC_ANTENNA_URL.
+// Locally it defaults to Antenna's dev server on port 3001, in production to
+// antenna.page; staging sets it to Antenna's develop preview. Antenna only
+// lets Riff's own addresses frame it (letsriff.app in production,
+// staging.letsriff.app and localhost for previews and dev).
+
+export const ANTENNA_URL = (
+  process.env.NEXT_PUBLIC_ANTENNA_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://antenna.page"
+    : "http://localhost:3001")
+).replace(/\/+$/, "");
+
+// Antenna's own rules for the two parts of a story's link
+const USERNAME = /^[a-z][a-z0-9-]{1,28}[a-z0-9]$/;
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const MAX_SLUG = 60;
+// Antenna pages that look like a story's link but aren't one
+const NOT_STORIES = new Set(["embed", "import"]);
+
+export interface AntennaStory {
+  username: string;
+  slug: string;
+  /** The story's link, `<antenna>/<username>/<slug>`: what the piece stores */
+  url: string;
+}
+
+/**
+ * The Antenna story a link points to, or null when it isn't exactly a story
+ * on this Riff's Antenna (another site, another page, or anything after the
+ * slug: a query, a fragment or more path).
+ */
+export function parseAntennaStory(
+  input: string | null | undefined
+): AntennaStory | null {
+  if (!input) return null;
+  const trimmed = input.trim();
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+
+  let link: URL;
+  let antenna: URL;
+  try {
+    link = new URL(withScheme);
+    antenna = new URL(ANTENNA_URL);
+  } catch {
+    return null;
+  }
+
+  // Same host; http is only accepted when the setting itself is http (local)
+  if (link.host !== antenna.host) return null;
+  if (link.protocol !== antenna.protocol && antenna.protocol === "https:")
+    return null;
+  if (link.search || link.hash || withScheme.includes("?")) return null;
+
+  const parts = link.pathname.replace(/\/$/, "").split("/").slice(1);
+  if (parts.length !== 2) return null;
+  const [username, slug] = parts;
+  if (!USERNAME.test(username) || NOT_STORIES.has(username)) return null;
+  if (!SLUG.test(slug) || slug.length > MAX_SLUG) return null;
+
+  return { username, slug, url: `${ANTENNA_URL}/${username}/${slug}` };
+}
+
+/** Antenna's cover player: the story's cover, shown in the piece at rest. */
+export function antennaCoverUrl(story: AntennaStory): string {
+  return `${ANTENNA_URL}/embed/${story.username}/${story.slug}/cover`;
+}
+
+/** The whole story, for the full-screen layer. */
+export function antennaStoryEmbedUrl(story: AntennaStory): string {
+  return `${ANTENNA_URL}/embed/${story.username}/${story.slug}`;
+}
+
+/** A story's link without the scheme, for showing as text. */
+export function antennaDisplayUrl(story: AntennaStory): string {
+  return story.url.replace(/^https?:\/\//, "");
+}
+
+/** Sent by a cover's button; the page's AntennaStoryLayer opens the story. */
+export const ANTENNA_OPEN_EVENT = "riff:antenna-open";
+
+export interface AntennaOpenDetail {
+  story: AntennaStory;
+}

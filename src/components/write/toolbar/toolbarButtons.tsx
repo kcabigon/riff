@@ -13,6 +13,7 @@ export interface ToolbarButtonConfig {
       onOpenLinkModal?: () => void;
       onOpenYoutubeModal?: () => void;
       onOpenSpotifyModal?: () => void;
+      onOpenAntennaModal?: () => void;
     }
   ) => void;
   icon: (isActive: boolean) => React.ReactNode;
@@ -119,6 +120,46 @@ export const allButtons: ToolbarButtonConfig[] = [
         />
       </svg>
     ),
+  },
+  {
+    key: "antenna",
+    title: "Antenna story",
+    isActive: () => false,
+    action: (_editor, _fileInputRef, callbacks) => {
+      callbacks?.onOpenAntennaModal?.();
+    },
+    // The Antenna mark: a TV page with bent rabbit ears (Antenna's
+    // Wordmark.tsx), in one colour to sit with the other toolbar icons
+    icon: (active) => {
+      const color = active ? "#fff" : "#000";
+      return (
+        <svg
+          width="20"
+          height="24"
+          viewBox="10 -26 120 151"
+          fill="none"
+          stroke={color}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M58 42 a12 12 0 0 1 24 0 Z" fill={color} stroke="none" />
+          <rect x="14" y="42" width="112" height="80" rx="18" strokeWidth="9" />
+          <line x1="32" y1="64" x2="108" y2="64" strokeWidth="8" />
+          <line x1="32" y1="82" x2="108" y2="82" strokeWidth="8" />
+          <line x1="32" y1="100" x2="76" y2="100" strokeWidth="8" />
+          <circle cx="87" cy="96.5" r="7" fill={color} stroke="none" />
+          <line x1="70" y1="38" x2="50.7" y2="24.6" strokeWidth="9" />
+          <line x1="50.7" y1="24.6" x2="35.5" y2="14" strokeWidth="7" />
+          <line x1="35.5" y1="14" x2="24" y2="6" strokeWidth="5" />
+          <circle cx="24" cy="6" r="6" fill={color} stroke="none" />
+          <line x1="70" y1="38" x2="84.3" y2="14.5" strokeWidth="9" />
+          <line x1="84.3" y1="14.5" x2="95.5" y2="-4" strokeWidth="7" />
+          <line x1="95.5" y1="-4" x2="104" y2="-18" strokeWidth="5" />
+          <circle cx="104" cy="-18" r="6" fill={color} stroke="none" />
+        </svg>
+      );
+    },
   },
   // Headings + quote
   ...([1, 2, 3] as const).map(

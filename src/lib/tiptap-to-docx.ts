@@ -394,6 +394,23 @@ async function blockElementToParagraphs(el: Element): Promise<Paragraph[]> {
         ];
       }
 
+      // Antenna story: <div data-antenna-embed data-story="..."> (the story's link)
+      if ("data-antenna-embed" in el.attribs) {
+        const url = getAttr(el, "data-story");
+        if (!url) return [];
+        return [
+          new Paragraph({
+            children: [
+              new TextRun({ text: "Antenna: " }),
+              new ExternalHyperlink({
+                link: url,
+                children: [new TextRun({ text: url, style: "Hyperlink" })],
+              }),
+            ],
+          }),
+        ];
+      }
+
       // Generic div — recurse into children
       return htmlToParagraphs(el.children);
     }

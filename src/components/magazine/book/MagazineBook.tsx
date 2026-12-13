@@ -182,7 +182,8 @@ function PieceSource({
 }) {
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: getSharedExtensions(),
+    // Antenna stories can't play on a page: the book shows them as a link
+    extensions: getSharedExtensions({ antennaAsLink: true }),
     content: piece.content,
     editable: false,
   });

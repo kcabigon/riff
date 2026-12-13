@@ -8,6 +8,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import { FontFamily } from "@tiptap/extension-font-family";
 import { Spotify } from "@/components/editor/extensions/Spotify";
 import { Indent } from "@/components/editor/extensions/Indent";
+import { Antenna } from "@/components/editor/extensions/Antenna";
 
 /**
  * Shared Tiptap extensions used by both the write page (editable)
@@ -16,7 +17,13 @@ import { Indent } from "@/components/editor/extensions/Indent";
  * Note: The write page extends RiffImage with addNodeView() for resize handles
  * and the caption box. The read page uses RiffImage as-is since it's not editable.
  */
-export function getSharedExtensions() {
+export function getSharedExtensions({
+  antennaAsLink = false,
+}: {
+  // Show Antenna stories as a link instead of their cover, for places that
+  // can't play them (the magazine)
+  antennaAsLink?: boolean;
+} = {}) {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
@@ -54,6 +61,7 @@ export function getSharedExtensions() {
     Spotify.configure({
       HTMLAttributes: { style: "border-radius:12px" },
     }),
+    Antenna.configure({ asLink: antennaAsLink }),
     Indent,
   ];
 }
