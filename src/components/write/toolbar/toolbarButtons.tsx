@@ -123,7 +123,7 @@ export const allButtons: ToolbarButtonConfig[] = [
   },
   {
     key: "antenna",
-    title: "Link Antenna",
+    title: "Antenna",
     isActive: () => false,
     action: (_editor, _fileInputRef, callbacks) => {
       callbacks?.onOpenAntennaModal?.();

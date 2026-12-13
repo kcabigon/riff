@@ -52,24 +52,24 @@ const CONFIG: Record<
     errorMessage: "Please enter a valid Spotify URL",
   },
   antenna: {
-    // "Link": the story was made in Antenna and is connected here. "Add" or
-    // "Create" is kept for making an Antenna from the piece (the planned
+    // "Add", like the other embeds: adding a story that already exists.
+    // "Create Antenna" is kept for making one from the piece (the planned
     // export).
-    manualTitle: "Link Antenna story",
-    confirmTitle: "Link Antenna story",
+    manualTitle: "Add Antenna story",
+    confirmTitle: "Add Antenna story",
     // The logo in place of "story", and one title for both: pasting a link
     // reads the same as adding one
     manualHeading: (
       <>
-        Link Antenna <AntennaMark />
+        Add Antenna <AntennaMark />
       </>
     ),
     confirmHeading: (
       <>
-        Link Antenna <AntennaMark />
+        Add Antenna <AntennaMark />
       </>
     ),
-    actionLabel: "Link",
+    actionLabel: "Add",
     placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/username/story`,
     // Exactly a story's link: <antenna>/<username>/<slug>, nothing after
     validate: (url) => parseAntennaStory(url) !== null,
