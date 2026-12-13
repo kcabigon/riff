@@ -51,8 +51,9 @@ const CONFIG: Record<
   },
   antenna: {
     manualTitle: "Add Antenna story",
-    confirmTitle: "Embed this Antenna story?",
-    // The logo in place of "story"
+    confirmTitle: "Add Antenna story",
+    // The logo in place of "story", and one title for both: pasting a link
+    // reads the same as adding one
     manualHeading: (
       <>
         Add Antenna <AntennaMark />
@@ -60,7 +61,7 @@ const CONFIG: Record<
     ),
     confirmHeading: (
       <>
-        Embed this Antenna <AntennaMark />?
+        Add Antenna <AntennaMark />
       </>
     ),
     placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/username/story`,
