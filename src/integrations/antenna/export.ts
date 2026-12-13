@@ -78,10 +78,22 @@ const KEPT = new Set([
   "s",
   "br",
   "figure",
+]);
+// Never brought over, with everything inside them. Captions too: a story
+// shows the photo, and Antenna would make the caption a line of the story.
+const DROPPED = new Set([
+  "iframe",
+  "script",
+  "style",
+  "svg",
+  "video",
+  "audio",
   "figcaption",
 ]);
-// Never brought over, with everything inside them
-const DROPPED = new Set(["iframe", "script", "style", "svg", "video", "audio"]);
+// Headings keep their level, except that an <h1> goes as an <h2>: Antenna
+// takes an <h1> before any words as the story's title, but the title is
+// Riff's own (sent apart). Antenna only notes that a line is a heading.
+const RENAMED: Record<string, string> = { h1: "h2" };
 // Embeds (YouTube, Spotify, Antenna): Riff-only, dropped whole
 const isEmbed = (attribs: Record<string, string>) =>
   "data-youtube-video" in attribs ||
@@ -91,8 +103,9 @@ const isEmbed = (attribs: Record<string, string>) =>
 /**
  * A piece's saved HTML as clean HTML for Antenna: only the tags above, no
  * attributes but a photo's src and alt, every bit of text escaped. Links
- * become their text. Photos keep Riff's storage address (full size: the
- * largest Riff keeps); Antenna copies them in.
+ * become their text; captions are left out; an <h1> becomes an <h2>. Photos
+ * keep Riff's storage address (full size: the largest Riff keeps); Antenna
+ * copies them in.
  */
 export function antennaExportHtml(contentHtml: string): string {
   let out = "";
@@ -117,7 +130,8 @@ export function antennaExportHtml(contentHtml: string): string {
           return;
         }
         const kept = KEPT.has(name);
-        if (kept) out += name === "br" ? "<br>" : `<${name}>`;
+        const tag = RENAMED[name] ?? name;
+        if (kept) out += name === "br" ? "<br>" : `<${tag}>`;
         open.push(kept && name !== "br");
       },
       ontext(text) {
@@ -129,7 +143,7 @@ export function antennaExportHtml(contentHtml: string): string {
           dropDepth--;
           return;
         }
-        if (written) out += `</${name}>`;
+        if (written) out += `</${RENAMED[name] ?? name}>`;
       },
     },
     { decodeEntities: true }
