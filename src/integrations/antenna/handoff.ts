@@ -9,6 +9,7 @@
 //    { v: 1, piece, email, exp: now + 600 }, sig = HMAC(payload).
 // 2. Export (Antenna → Riff, server to server): Antenna asks
 //    `/api/antenna/piece?piece&email&exp&sig`, sig = HMAC("piece|email|exp").
+//    It answers { id, url, title, subtitle, cover, html, author } (export.ts).
 //
 // base64url: URL-safe base64 without padding. HMAC: HMAC-SHA256 with
 // RIFF_ANTENNA_SECRET, as base64url. Signatures compare in constant time.

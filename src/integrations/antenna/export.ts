@@ -8,12 +8,18 @@ import { Parser } from "htmlparser2";
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/env";
 import { escapeHtml } from "@/lib/html";
+import { isRiffImageUrl } from "@/lib/upload-image";
 
 export interface AntennaPieceExport {
   id: string;
   url: string;
   title: string;
   subtitle: string | null;
+  /**
+   * The piece's own cover, full size (as Riff keeps it), on Riff's photo
+   * storage; null when it has none. Antenna makes it the story's cover.
+   */
+  cover: string | null;
   html: string;
   author: { name: string | null; username: string | null };
 }
@@ -33,6 +39,7 @@ export async function exportPieceForAntenna(
       id: true,
       title: true,
       subtitle: true,
+      coverImage: true,
       currentContent: true,
       author: {
         select: {
@@ -55,6 +62,8 @@ export async function exportPieceForAntenna(
     url: `${getBaseUrl()}/read/${piece.id}`,
     title: piece.title?.trim() || "Untitled",
     subtitle: piece.subtitle?.trim() || null,
+    // Only a cover on Riff's own storage, the only photos Antenna accepts
+    cover: isRiffImageUrl(piece.coverImage) ? piece.coverImage : null,
     html: antennaExportHtml(piece.currentContent),
     author: { name: author.name, username: author.username },
   };
