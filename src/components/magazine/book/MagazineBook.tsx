@@ -182,8 +182,8 @@ function PieceSource({
 }) {
   const editor = useEditor({
     immediatelyRender: false,
-    // Antenna stories can't play on a page: the book shows them as a link
-    extensions: getSharedExtensions({ antennaAsLink: true }),
+    // No Antenna stories: the magazine is its own way to present the pieces
+    extensions: getSharedExtensions({ withAntenna: false }),
     content: piece.content,
     editable: false,
   });

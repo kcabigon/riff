@@ -75,11 +75,6 @@ export function antennaStoryEmbedUrl(story: AntennaStory): string {
   return `${ANTENNA_URL}/embed/${story.username}/${story.slug}`;
 }
 
-/** A story's link without the scheme, for showing as text. */
-export function antennaDisplayUrl(story: AntennaStory): string {
-  return story.url.replace(/^https?:\/\//, "");
-}
-
 /** Sent by a cover's button; the page's AntennaStoryLayer opens the story. */
 export const ANTENNA_OPEN_EVENT = "riff:antenna-open";
 

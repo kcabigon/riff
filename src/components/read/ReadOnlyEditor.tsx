@@ -133,8 +133,8 @@ interface PendingSelection {
 
 interface ReadOnlyEditorProps {
   content: string;
-  // Show Antenna stories as a link instead of their cover (the magazine)
-  antennaAsLink?: boolean;
+  // Leave out Antenna stories (the magazine)
+  withoutAntenna?: boolean;
   comments: CommentData[];
   isRiffMode: boolean;
   activeHighlightIds: string[];
@@ -241,7 +241,7 @@ function captionImage(node: Node | null): HTMLImageElement | null {
 
 export default function ReadOnlyEditor({
   content,
-  antennaAsLink = false,
+  withoutAntenna = false,
   comments,
   isRiffMode,
   activeHighlightIds,
@@ -304,7 +304,10 @@ export default function ReadOnlyEditor({
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [...getSharedExtensions({ antennaAsLink }), CommentHighlights],
+    extensions: [
+      ...getSharedExtensions({ withAntenna: !withoutAntenna }),
+      CommentHighlights,
+    ],
     content,
     editable: false,
   });

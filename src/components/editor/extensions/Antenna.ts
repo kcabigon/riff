@@ -2,18 +2,9 @@ import { Node } from "@tiptap/core";
 import {
   ANTENNA_OPEN_EVENT,
   antennaCoverUrl,
-  antennaDisplayUrl,
   parseAntennaStory,
   type AntennaOpenDetail,
 } from "@/lib/antenna";
-
-export interface AntennaOptions {
-  /**
-   * Show the story as a link instead of its cover: for places that can't
-   * play it (the magazine)
-   */
-  asLink: boolean;
-}
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -34,17 +25,14 @@ declare module "@tiptap/core" {
  * transparent button lies over the cover and asks the page's
  * AntennaStoryLayer to play the story full screen. In the editor the cover
  * is shown but not tappable: a click selects it, like the other embeds.
+ * The magazine leaves it out (getSharedExtensions' `withAntenna`).
  */
-export const Antenna = Node.create<AntennaOptions>({
+export const Antenna = Node.create({
   name: "antenna",
 
   group: "block",
 
   atom: true,
-
-  addOptions() {
-    return { asLink: false };
-  },
 
   addAttributes() {
     return {
@@ -85,7 +73,6 @@ export const Antenna = Node.create<AntennaOptions>({
   },
 
   addNodeView() {
-    const asLink = this.options.asLink;
     return ({ node, editor }) => {
       const story = parseAntennaStory(node.attrs.story);
 
@@ -93,20 +80,6 @@ export const Antenna = Node.create<AntennaOptions>({
         const dom = document.createElement("div");
         dom.setAttribute("data-antenna-embed", "");
         return { dom };
-      }
-
-      if (asLink) {
-        // A plain paragraph, so the magazine sets it like text
-        const dom = document.createElement("p");
-        dom.setAttribute("data-antenna-link", "");
-        dom.append("Read with Antenna: ");
-        const link = document.createElement("a");
-        link.href = story.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = antennaDisplayUrl(story);
-        dom.append(link);
-        return { dom, ignoreMutation: () => true };
       }
 
       const dom = document.createElement("div");

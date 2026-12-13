@@ -18,11 +18,13 @@ import { Antenna } from "@/components/editor/extensions/Antenna";
  * and the caption box. The read page uses RiffImage as-is since it's not editable.
  */
 export function getSharedExtensions({
-  antennaAsLink = false,
+  withAntenna = true,
 }: {
-  // Show Antenna stories as a link instead of their cover, for places that
-  // can't play them (the magazine)
-  antennaAsLink?: boolean;
+  // Leave Antenna stories out entirely. The magazine does: it and an Antenna
+  // story are two different ways to present the same piece, so one never
+  // shows inside the other. Without the extension the embed isn't parsed,
+  // and the piece reads as if it had none.
+  withAntenna?: boolean;
 } = {}) {
   return [
     StarterKit.configure({
@@ -61,7 +63,7 @@ export function getSharedExtensions({
     Spotify.configure({
       HTMLAttributes: { style: "border-radius:12px" },
     }),
-    Antenna.configure({ asLink: antennaAsLink }),
+    ...(withAntenna ? [Antenna] : []),
     Indent,
   ];
 }

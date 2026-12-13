@@ -187,7 +187,7 @@ function Article({
             : undefined
         }
         isRiffMode={isRiffMode}
-        antennaAsLink
+        withoutAntenna
         endRef={endRef}
         className="mag-reader"
         columnClassName="mag-body"
