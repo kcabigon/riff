@@ -28,6 +28,8 @@ const CONFIG: Record<
     // Shown in place of the titles above, which stay the dialog's name
     manualHeading?: ReactNode;
     confirmHeading?: ReactNode;
+    // The button, when not the usual "Add" (typed) / "Embed" (pasted)
+    actionLabel?: string;
     placeholder: string;
     validate: (url: string) => boolean;
     errorMessage: string;
@@ -50,20 +52,24 @@ const CONFIG: Record<
     errorMessage: "Please enter a valid Spotify URL",
   },
   antenna: {
-    manualTitle: "Add Antenna story",
-    confirmTitle: "Add Antenna story",
+    // "Link": the story was made in Antenna and is connected here. "Add" or
+    // "Create" is kept for making an Antenna from the piece (the planned
+    // export).
+    manualTitle: "Link Antenna story",
+    confirmTitle: "Link Antenna story",
     // The logo in place of "story", and one title for both: pasting a link
     // reads the same as adding one
     manualHeading: (
       <>
-        Add Antenna <AntennaMark />
+        Link Antenna <AntennaMark />
       </>
     ),
     confirmHeading: (
       <>
-        Add Antenna <AntennaMark />
+        Link Antenna <AntennaMark />
       </>
     ),
+    actionLabel: "Link",
     placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/username/story`,
     // Exactly a story's link: <antenna>/<username>/<slug>, nothing after
     validate: (url) => parseAntennaStory(url) !== null,
@@ -111,7 +117,11 @@ export default function MediaEmbedModal({
   };
 
   if (isPasteConfirm) {
-    const footer = <PrimaryButton onClick={handleEmbed}>Embed</PrimaryButton>;
+    const footer = (
+      <PrimaryButton onClick={handleEmbed}>
+        {config.actionLabel ?? "Embed"}
+      </PrimaryButton>
+    );
 
     return (
       <Modal
@@ -137,7 +147,7 @@ export default function MediaEmbedModal({
       }}
     >
       <PrimaryButton onClick={handleEmbed} disabled={!url.trim() || !!urlError}>
-        Add
+        {config.actionLabel ?? "Add"}
       </PrimaryButton>
       {type === "youtube" && (
         <p
