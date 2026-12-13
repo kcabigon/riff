@@ -47,6 +47,8 @@ import {
 } from "@/lib/riff-utils";
 import { formatSubmittedDate } from "@/lib/timeAgo";
 import type { FriendSummary } from "@/lib/friends";
+// integration: antenna
+import { useCreateAntenna } from "@/integrations/antenna";
 
 interface RiffPiece {
   submittedAt: string | null;
@@ -315,6 +317,8 @@ export default function MyRiffsClient({
   isGuideOnly = false,
 }: MyRiffsClientProps) {
   const router = useRouter();
+  // integration: antenna
+  const antenna = useCreateAntenna();
   const view = useSearchParams().get("view");
   const clubOverlay = useCreationOverlay(clubCreatedPath);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
@@ -789,6 +793,16 @@ export default function MyRiffsClient({
                 },
               ]
             : []),
+          // integration: antenna (finished pieces only, like Hide)
+          ...(variant === "piece" && antenna.enabled
+            ? [
+                {
+                  type: "action" as const,
+                  label: "Create Antenna",
+                  onClick: () => antenna.createAntenna(piece.id),
+                },
+              ]
+            : []),
           { type: "divider" },
           {
             type: "action",
@@ -907,6 +921,8 @@ export default function MyRiffsClient({
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}>
+      {/* integration: antenna */}
+      {antenna.toast}
       <style>{`
         .card-grid-collapsed {
           display: grid;

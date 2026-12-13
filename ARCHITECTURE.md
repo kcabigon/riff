@@ -266,7 +266,7 @@ src/integrations/antenna/
 ├── toolbar.tsx, embedModal.tsx, paste.ts # The write page: toolbar button, "Add Antenna" pop-up, pasting a link
 ├── docx.ts                    # Word export: "Antenna: <link>"
 ├── handoff.ts, export.ts, server.ts # "Create Antenna" (server only): signing the ticket and Antenna's requests, the piece as clean HTML
-├── useCreateAntenna.tsx, useAntennaReturn.ts # The profile menu's "Create Antenna"; back from Antenna with ?antenna= on the write page
+├── useCreateAntenna.tsx, useAntennaReturn.ts # "Create Antenna" in the piece menus; back from Antenna with ?antenna= on the write page
 └── AntennaMark.tsx            # Antenna's logo, inline in text
 ```
 
@@ -350,7 +350,7 @@ Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redi
 - **Settings** (build time): `NEXT_PUBLIC_ANTENNA_URL` — `http://localhost:3001` locally, Antenna's develop preview on staging, `https://antenna.page` in production. Antenna only lets Riff's addresses frame it (`letsriff.app`; `staging.letsriff.app` and `localhost`). `NEXT_PUBLIC_ANTENNA_ENABLED=false` turns it off: no toolbar button or paste, readers see nothing, pieces keep their stories (the editor shows a placeholder).
 - **Talking to Antenna**: Riff loads the story with `?close=1`; Antenna draws its own close button and posts `{ source: "antenna", type: "ready" | "close" }`. Riff accepts these only from Antenna's address and the story's own frame, and shows its own X until "ready", so there's always a way out.
 - **Removing it**: delete the folder, remove the marked lines, and remove the two settings from `.env.example`. Pieces that hold a story stay readable (the embed is skipped).
-- **Create Antenna**: the 3-dot menu on the author's own piece cards (their profile) sends the piece to Antenna to make a story from. Built to the handoff contract in the Antenna repo (`.claude/plans/riff-antenna-page.md`), summarized in `handoff.ts`:
+- **Create Antenna**: the 3-dot menu on the author's own finished piece cards (Home's pieces and their profile) sends the piece to Antenna to make a story from. Built to the handoff contract in the Antenna repo (`.claude/plans/riff-antenna-page.md`), summarized in `handoff.ts`:
   1. `POST /api/antenna/ticket` (author only, verified email) signs a 10-minute ticket with `RIFF_ANTENNA_SECRET` and the browser goes to `<antenna>/import/riff?ticket=…`.
   2. Antenna's server reads the piece from `GET /api/antenna/piece`, signed by Antenna (no session; `/api/` is outside the login check). Riff checks the signature, the time, and that the piece's author has that email, verified; any failure is the same 404. It returns the title, subtitle, author, the piece's `/read/` address and the writing as clean HTML (no embeds or captions, links as text, an `<h1>` sent as `<h2>` so Antenna keeps Riff's title, photos at their storage address, which Antenna copies).
   3. After publishing, Antenna's "Add to your Riff piece" opens `/write/<pieceId>?antenna=<story link>`; the write page puts the story at the top of the piece (once) and drops the parameter.
