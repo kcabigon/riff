@@ -9,9 +9,10 @@ import { ANTENNA_ENABLED } from "./config";
 /**
  * "Create Antenna" on one of the author's pieces: asks Riff for a signed
  * ticket (POST /api/antenna/ticket) and goes straight to Antenna's receive
- * page with it, in the same tab (Antenna's "Add to your Riff piece" brings
- * the writer back). `toast` shows "Opening Antenna…" meanwhile, or what went
- * wrong. `enabled` is false when Antenna is turned off: show no menu item.
+ * page with it, in a new tab (Antenna's "Add to your Riff piece" brings the
+ * writer back to the piece's write page). `toast` shows "Opening Antenna…"
+ * meanwhile, or what went wrong. `enabled` is false when Antenna is turned
+ * off: show no menu item.
  */
 export function useCreateAntenna() {
   const [status, setStatus] = useState<
@@ -26,6 +27,16 @@ export function useCreateAntenna() {
   }, [status]);
 
   const createAntenna = useCallback(async (pieceId: string) => {
+    // A new tab, opened now: browsers only allow it during the tap itself,
+    // before the ticket arrives. It's pointed at Antenna once it does (or
+    // closed, if it doesn't), and gets no handle back to this tab.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    const fail = (message: string) => {
+      tab?.close();
+      setStatus({ kind: "error", message });
+    };
+
     setStatus({ kind: "opening" });
     try {
       const res = await fetch("/api/antenna/ticket", {
@@ -35,21 +46,22 @@ export function useCreateAntenna() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || typeof data?.url !== "string") {
-        setStatus({
-          kind: "error",
-          message:
-            typeof data?.error === "string"
-              ? data.error
-              : "Couldn't open Antenna. Try again.",
-        });
+        fail(
+          typeof data?.error === "string"
+            ? data.error
+            : "Couldn't open Antenna. Try again."
+        );
         return;
       }
-      window.location.assign(data.url);
+      if (tab) {
+        tab.location.href = data.url;
+        setStatus(null);
+      } else {
+        // The browser blocked the new tab: go in this one instead
+        window.location.assign(data.url);
+      }
     } catch {
-      setStatus({
-        kind: "error",
-        message: "Couldn't open Antenna. Try again.",
-      });
+      fail("Couldn't open Antenna. Try again.");
     }
   }, []);
 
