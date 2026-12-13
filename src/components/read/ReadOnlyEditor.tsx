@@ -133,6 +133,8 @@ interface PendingSelection {
 
 interface ReadOnlyEditorProps {
   content: string;
+  // Editor extensions to leave out, by name (see PieceReader)
+  excludeExtensions?: string[];
   comments: CommentData[];
   isRiffMode: boolean;
   activeHighlightIds: string[];
@@ -239,6 +241,7 @@ function captionImage(node: Node | null): HTMLImageElement | null {
 
 export default function ReadOnlyEditor({
   content,
+  excludeExtensions,
   comments,
   isRiffMode,
   activeHighlightIds,
@@ -301,7 +304,10 @@ export default function ReadOnlyEditor({
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [...getSharedExtensions(), CommentHighlights],
+    extensions: [
+      ...getSharedExtensions({ exclude: excludeExtensions }),
+      CommentHighlights,
+    ],
     content,
     editable: false,
   });

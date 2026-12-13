@@ -1,0 +1,71 @@
+/* integration: antenna */
+
+/* Antenna stories: the cover player at the column's width, 16:9, clipped
+   round (Antenna's own corners; an exception to Riff's square ones, like
+   other overlays on artwork). Riff's transparent button lies over the frame:
+   Riff can't see taps inside another site's frame. */
+.write-editor .ProseMirror .antenna-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 32px auto;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #000;
+  /* Keeps the clip round in Safari while the frame composites */
+  isolation: isolate;
+}
+
+.write-editor .ProseMirror .antenna-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.write-editor .ProseMirror .antenna-embed-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.write-editor .ProseMirror .antenna-embed-cover:focus-visible {
+  outline: 2px solid #00ff66;
+  outline-offset: -2px;
+}
+
+/* Selected in the editor */
+.write-editor .ProseMirror .antenna-embed.ProseMirror-selectednode {
+  outline: 2px solid #00ff66;
+  outline-offset: 2px;
+}
+
+/* Not shown (Antenna turned off, or a story on another Antenna): the
+   editor's placeholder */
+.write-editor .ProseMirror .antenna-embed-off {
+  margin: 32px 0;
+  padding: 12px 16px;
+  border: 2px dashed #cccccc;
+  font-family: var(--font-dm-sans);
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+}
+
+.write-editor .ProseMirror .antenna-embed-off.ProseMirror-selectednode {
+  border-color: #00ff66;
+}
+
+/* First in the piece: no gap above, like the other embeds */
+.write-editor .ProseMirror > .antenna-embed:first-child {
+  margin-top: 0;
+}

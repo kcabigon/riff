@@ -207,7 +207,7 @@ All interactive elements: border/outline changes to green `#00FF66`.
 ### Layout & Display (`src/components/` and `src/components/shared/`)
 | Component | File | Use for |
 |-----------|------|---------|
-| **Modal** | `shared/Modal.tsx` | All modals/dialogs. Props: `isOpen`, `onClose`, `title`, `size` ("sm" 400px \| "md" 480px \| "lg" 600px), `footer` |
+| **Modal** | `shared/Modal.tsx` | All modals/dialogs. Props: `isOpen`, `onClose`, `title` (text, or text with an inline mark plus `ariaLabel`), `size` ("sm" 400px \| "md" 480px \| "lg" 600px), `footer` |
 | **Avatar** | `shared/Avatar.tsx` | User avatars everywhere. Props: `user` (AvatarUser), `size` (24\|32\|40\|48), `badge` ("admin"\|"moderator") |
 | **AvatarStack** | `shared/AvatarStack.tsx` | Overlapping avatar groups. Props: `users`, `size`, `onAvatarClick` |
 | **Dropdown** | `shared/Dropdown.tsx` | All dropdown menus. Props: `trigger`, `items`, `align` ("left"\|"right"). Styling: 2px black border, 4px black shadow, `#F5F5F5` hover, `#E6E6E6` dividers |
@@ -228,6 +228,7 @@ All interactive elements: border/outline changes to green `#00FF66`.
 | **NoiseBackground** | `NoiseBackground.tsx` | Fractal noise SVG backdrop. Props: `fillMode` |
 | **Tagline** | `Tagline.tsx` | Colored vector highlight text. Props: `text`, `color`, `width` (px, or `"fit"` to hug the text — use `"fit"` for form labels) |
 | **WelcomeNote** | `WelcomeNote.tsx` | Handwriting-font message box |
+| **AntennaMark** | `src/integrations/antenna/AntennaMark.tsx` (import from `@/integrations/antenna`) | Antenna's logo, inline in a line of text (e.g. a modal title): the TV runs cap height to baseline, ears above. Props: `label` (when it stands for the word) |
 | **RiffMark** | `shared/RiffMark.tsx` | Tiny (<1KB) redraw of the Riff logo for inline use — never the 500KB logo SVGs at icon size. Props: `width`, `variant` ("color" \| "progress": grays for a riff still being written), `caret` (blinks the last stroke like a text cursor, via `.riff-mark-caret`). On the club page it ends every riff title: gray + blinking for the current riff, color for revealed ones, re-writing its strokes on hover |
 
 ### Logo Assets (`public/images/`)

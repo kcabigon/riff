@@ -1,6 +1,6 @@
 # Riff — Architecture & Project Reference
 
-**Last Updated**: October 5, 2026
+**Last Updated**: December 13, 2026
 
 This file is the single source of truth for project context. The `/letsriff` slash command reads this automatically at the start of each session. For the design system, shared component catalog, and UI patterns, see `DESIGN-SYSTEM.md`.
 
@@ -255,6 +255,16 @@ src/lib/
 └── constants.ts               # Shared constants (length limits, etc.)
 
 src/middleware.ts              # Staging password gate + session-cookie protection for app routes
+
+src/integrations/antenna/
+├── index.ts                   # What Riff imports; lists every place Riff uses it, how to turn it off and remove it
+├── config.ts                  # NEXT_PUBLIC_ANTENNA_URL (which Antenna) and NEXT_PUBLIC_ANTENNA_ENABLED (the off switch)
+├── story.ts                   # Which links are Antenna stories; the cover and story embed addresses; Antenna's messages
+├── extension.ts, antenna.css  # The embed in a piece: the moving cover and the button over it
+├── open.ts, store.ts, StoryLayer.tsx # Plays a story over the page (mounts itself on the first tap): back button, Antenna's close
+├── toolbar.tsx, embedModal.tsx, paste.ts # The write page: toolbar button, "Add Antenna" pop-up, pasting a link
+├── docx.ts                    # Word export: "Antenna: <link>"
+└── AntennaMark.tsx            # Antenna's logo, inline in text
 ```
 
 ---
@@ -327,6 +337,17 @@ Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redi
 - One-time notification emails respect `User.emailNotifications` ("Notifications"); riff and reading reminders respect `emailMarketing`, repurposed as the "Reminders" toggle. Sign-in and welcome emails always send.
 
 ---
+
+## Antenna (integration)
+
+[Antenna](https://antenna.page) turns writing into scored, cinematic stories. A piece can embed a **Live Antenna story**: the writer pastes its link (`<antenna>/<username>/<slug>`, nothing after) or uses the toolbar's Antenna button ("Add Antenna"), and readers see the story's moving cover at the column's width (16:9, round corners). Tapping it plays the story over the piece, filling the window; the browser's back button, ESC or the story's own close button returns to the same spot. No browser full screen: the story's song links open a new tab, which would drop out of it.
+
+- **Lives in one folder**, `src/integrations/antenna/`. Riff touches it in a handful of places, each marked `integration: antenna` (search for it; the list is at the top of `index.ts`): registering the embed, the write page's paste, pop-up and toolbar button, leaving it out of the magazine, and Word export.
+- **No schema change**: the story lives in the piece's content, kept exactly as written, like Spotify. A story from another Antenna (local and staging share a database, not an Antenna) is never dropped on save; it just isn't shown, and the editor shows a placeholder (`<div data-antenna-embed data-story="…">` with the cover's iframe). Email previews drop it with the other embeds; Word export writes its link; **the magazine leaves it out** (the magazine and an Antenna story are two different ways to present the same pieces).
+- **Settings** (build time): `NEXT_PUBLIC_ANTENNA_URL` — `http://localhost:3001` locally, Antenna's develop preview on staging, `https://antenna.page` in production. Antenna only lets Riff's addresses frame it (`letsriff.app`; `staging.letsriff.app` and `localhost`). `NEXT_PUBLIC_ANTENNA_ENABLED=false` turns it off: no toolbar button or paste, readers see nothing, pieces keep their stories (the editor shows a placeholder).
+- **Talking to Antenna**: Riff loads the story with `?close=1`; Antenna draws its own close button and posts `{ source: "antenna", type: "ready" | "close" }`. Riff accepts these only from Antenna's address and the story's own frame, and shows its own X until "ready", so there's always a way out.
+- **Removing it**: delete the folder, remove the marked lines, and remove the two settings from `.env.example`. Pieces that hold a story stay readable (the embed is skipped).
+- **Next** (planned, not built): "Create Antenna" from a finished piece, handing it to Antenna with a signed ticket; plan in the Antenna repo, `.claude/plans/riff-antenna-page.md`.
 
 ## Experiments
 

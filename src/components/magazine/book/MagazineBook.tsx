@@ -14,6 +14,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
+// integration: antenna
+import { ANTENNA_NODE } from "@/integrations/antenna";
 import Avatar from "@/components/shared/Avatar";
 import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
@@ -182,7 +184,8 @@ function PieceSource({
 }) {
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: getSharedExtensions(),
+    // integration: antenna (a different way to present the pieces)
+    extensions: getSharedExtensions({ exclude: [ANTENNA_NODE] }),
     content: piece.content,
     editable: false,
   });

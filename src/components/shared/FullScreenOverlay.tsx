@@ -9,6 +9,9 @@ interface FullScreenOverlayProps {
   isOpen: boolean;
   onClose: () => void;
   ariaLabel: string;
+  // Hide the overlay's own close button, for content that draws its own
+  // (ESC still closes)
+  showClose?: boolean;
   children: React.ReactNode;
 }
 
@@ -22,6 +25,7 @@ export default function FullScreenOverlay({
   isOpen,
   onClose,
   ariaLabel,
+  showClose = true,
   children,
 }: FullScreenOverlayProps) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -73,9 +77,13 @@ export default function FullScreenOverlay({
         ...noiseTileStyle,
       }}
     >
-      <div style={{ position: "fixed", top: "24px", right: "24px", zIndex: 2 }}>
-        <CloseButton onClick={onClose} />
-      </div>
+      {showClose && (
+        <div
+          style={{ position: "fixed", top: "24px", right: "24px", zIndex: 2 }}
+        >
+          <CloseButton onClick={onClose} />
+        </div>
+      )}
 
       {children}
     </div>,
