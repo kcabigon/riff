@@ -5,7 +5,9 @@ import Modal from "@/components/shared/Modal";
 import PrimaryButton from "@/components/PrimaryButton";
 import TextInput from "@/components/TextInput";
 import FormErrorText from "@/components/shared/FormErrorText";
+import AntennaMark from "@/components/shared/AntennaMark";
 import { ANTENNA_URL, parseAntennaStory } from "@/lib/antenna";
+import type { ReactNode } from "react";
 
 interface MediaEmbedModalProps {
   isOpen: boolean;
@@ -23,6 +25,9 @@ const CONFIG: Record<
   {
     manualTitle: string;
     confirmTitle: string;
+    // Shown in place of the titles above, which stay the dialog's name
+    manualHeading?: ReactNode;
+    confirmHeading?: ReactNode;
     placeholder: string;
     validate: (url: string) => boolean;
     errorMessage: string;
@@ -47,6 +52,17 @@ const CONFIG: Record<
   antenna: {
     manualTitle: "Add Antenna story",
     confirmTitle: "Embed this Antenna story?",
+    // The logo in place of "story"
+    manualHeading: (
+      <>
+        Add Antenna <AntennaMark />
+      </>
+    ),
+    confirmHeading: (
+      <>
+        Embed this Antenna <AntennaMark />?
+      </>
+    ),
     placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/username/story`,
     // Exactly a story's link: <antenna>/<username>/<slug>, nothing after
     validate: (url) => parseAntennaStory(url) !== null,
@@ -100,7 +116,8 @@ export default function MediaEmbedModal({
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title={config.confirmTitle}
+        title={config.confirmHeading ?? config.confirmTitle}
+        ariaLabel={config.confirmTitle}
         size="sm"
         footer={footer}
       >
@@ -142,7 +159,8 @@ export default function MediaEmbedModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={config.manualTitle}
+      title={config.manualHeading ?? config.manualTitle}
+      ariaLabel={config.manualTitle}
       size="sm"
       footer={footer}
     >
