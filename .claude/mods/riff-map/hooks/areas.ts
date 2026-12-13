@@ -144,9 +144,9 @@ export const AREAS: Area[] = [
     id: 'antenna',
     label: 'Antenna (integration)',
     blurb:
-      'Antenna is a separate app that turns writing into scored, cinematic stories. A piece can show an Antenna story: readers tap its moving cover to play it over the piece. Everything about it lives in one folder, so it can be turned off or removed.',
+      'Antenna is a separate app that turns writing into scored, cinematic stories. A piece can show an Antenna story: readers tap its moving cover to play it over the piece, and "Create Antenna" hands a piece to Antenna to make one. Everything about it lives in one folder, so it can be turned off or removed.',
     summary: { section: 'Antenna' },
-    files: /integrations\/antenna/,
+    files: /integrations\/antenna|api\/antenna/,
     components: [],
     models: [],
     keywords: /\bantenna\b/gi,

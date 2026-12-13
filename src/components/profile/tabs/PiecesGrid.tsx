@@ -6,6 +6,8 @@ import PublicShareIndicator from "@/components/riffs/PublicShareIndicator";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
 import type { DropdownItem } from "@/components/shared/Dropdown";
 import { formatSubmittedDate } from "@/lib/timeAgo";
+// integration: antenna
+import { useCreateAntenna } from "@/integrations/antenna";
 
 export interface Piece {
   id: string;
@@ -68,6 +70,8 @@ export default function PiecesGrid({
   onHide: (pieceId: string) => void;
 }) {
   const router = useRouter();
+  // integration: antenna
+  const antenna = useCreateAntenna();
 
   const menuItems = (piece: Piece): DropdownItem[] => [
     ...(piece.isRevealed
@@ -89,6 +93,16 @@ export default function PiecesGrid({
       label: "Hide",
       onClick: () => onHide(piece.id),
     },
+    // integration: antenna (every piece here is submitted or published)
+    ...(antenna.enabled
+      ? [
+          {
+            type: "action" as const,
+            label: "Create Antenna",
+            onClick: () => antenna.createAntenna(piece.id),
+          },
+        ]
+      : []),
     { type: "divider" },
     {
       type: "action",
@@ -100,6 +114,8 @@ export default function PiecesGrid({
 
   return (
     <div style={{ padding: "24px 0" }}>
+      {/* integration: antenna */}
+      {antenna.toast}
       <style>{`
         .pieces-grid {
           display: grid;
