@@ -1,10 +1,13 @@
+// integration: antenna
+
 import { Node } from "@tiptap/core";
-import {
-  ANTENNA_OPEN_EVENT,
-  antennaCoverUrl,
-  parseAntennaStory,
-  type AntennaOpenDetail,
-} from "@/lib/antenna";
+import { ANTENNA_ENABLED } from "./config";
+import { openAntennaStory } from "./open";
+import { antennaCoverUrl, parseAntennaStory } from "./story";
+import "./antenna.css";
+
+/** The embed's name in a piece's content (for leaving it out, e.g. the magazine). */
+export const ANTENNA_NODE = "antenna";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -22,13 +25,16 @@ declare module "@tiptap/core" {
  *
  * On the page it shows Antenna's cover player, 16:9 at the column's width.
  * Riff can't see taps inside another site's frame, so in a read-only piece a
- * transparent button lies over the cover and asks the page's
- * AntennaStoryLayer to play the story full screen. In the editor the cover
- * is shown but not tappable: a click selects it, like the other embeds.
- * The magazine leaves it out (getSharedExtensions' `withAntenna`).
+ * transparent button lies over the cover and plays the story over the page
+ * (openAntennaStory). In the editor the cover is shown but not tappable: a
+ * click selects it, like the other embeds. The magazine leaves it out.
+ *
+ * Turned off (ANTENNA_ENABLED), the embed still loads and saves, so pieces
+ * keep their stories: readers see nothing, and the editor shows a quiet
+ * placeholder the writer can delete.
  */
 export const Antenna = Node.create({
-  name: "antenna",
+  name: ANTENNA_NODE,
 
   group: "block",
 
@@ -76,10 +82,16 @@ export const Antenna = Node.create({
     return ({ node, editor }) => {
       const story = parseAntennaStory(node.attrs.story);
 
-      if (!story) {
+      if (!story || !ANTENNA_ENABLED) {
         const dom = document.createElement("div");
         dom.setAttribute("data-antenna-embed", "");
-        return { dom };
+        if (story && editor.isEditable) {
+          dom.className = "antenna-embed-off";
+          dom.textContent = "Antenna story (Antenna is turned off)";
+        } else {
+          dom.hidden = true;
+        }
+        return { dom, ignoreMutation: () => true };
       }
 
       const dom = document.createElement("div");
@@ -108,11 +120,7 @@ export const Antenna = Node.create({
       button.className = "antenna-embed-cover";
       button.setAttribute("aria-label", "Read with Antenna");
       button.addEventListener("click", () => {
-        window.dispatchEvent(
-          new CustomEvent<AntennaOpenDetail>(ANTENNA_OPEN_EVENT, {
-            detail: { story },
-          })
-        );
+        void openAntennaStory(story);
       });
       dom.append(button);
 

@@ -11,6 +11,8 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import Avatar from "@/components/shared/Avatar";
+// integration: antenna
+import { ANTENNA_NODE } from "@/integrations/antenna";
 import PieceReader, { type CommentData } from "@/components/read/PieceReader";
 import ReadToggle from "@/components/read/ReadToggle";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -187,7 +189,8 @@ function Article({
             : undefined
         }
         isRiffMode={isRiffMode}
-        withoutAntenna
+        // integration: antenna (a different way to present the pieces)
+        excludeExtensions={[ANTENNA_NODE]}
         endRef={endRef}
         className="mag-reader"
         columnClassName="mag-body"

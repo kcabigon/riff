@@ -121,9 +121,9 @@ export interface PieceReaderProps {
   // Draws the writing somewhere else (the magazine's book pages) in place of
   // the read-only editor here
   renderWriting?: (surface: WritingSurfaceProps) => ReactNode;
-  // Leave out Antenna stories (the magazine: a different way to present the
-  // same pieces)
-  withoutAntenna?: boolean;
+  // Editor extensions to leave out, by name (the magazine leaves out embeds
+  // that are another way to present the piece)
+  excludeExtensions?: string[];
   // Attached to a 1px marker after the writing, for read tracking
   endRef?: RefObject<HTMLDivElement | null>;
   // The row holds the writing column and, in riff mode, the comment margin
@@ -155,7 +155,7 @@ export default function PieceReader({
   footer,
   popups,
   renderWriting,
-  withoutAntenna,
+  excludeExtensions,
   endRef,
   className,
   style,
@@ -663,7 +663,7 @@ export default function PieceReader({
             <ReadOnlyEditor
               {...surface}
               content={piece.currentContent}
-              withoutAntenna={withoutAntenna}
+              excludeExtensions={excludeExtensions}
               onEditorReady={onEditorReady}
               animateStickersOnSelect={!isMobile}
               celebrate={celebrate}

@@ -133,8 +133,8 @@ interface PendingSelection {
 
 interface ReadOnlyEditorProps {
   content: string;
-  // Leave out Antenna stories (the magazine)
-  withoutAntenna?: boolean;
+  // Editor extensions to leave out, by name (see PieceReader)
+  excludeExtensions?: string[];
   comments: CommentData[];
   isRiffMode: boolean;
   activeHighlightIds: string[];
@@ -241,7 +241,7 @@ function captionImage(node: Node | null): HTMLImageElement | null {
 
 export default function ReadOnlyEditor({
   content,
-  withoutAntenna = false,
+  excludeExtensions,
   comments,
   isRiffMode,
   activeHighlightIds,
@@ -305,7 +305,7 @@ export default function ReadOnlyEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      ...getSharedExtensions({ withAntenna: !withoutAntenna }),
+      ...getSharedExtensions({ exclude: excludeExtensions }),
       CommentHighlights,
     ],
     content,

@@ -8,7 +8,8 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import { FontFamily } from "@tiptap/extension-font-family";
 import { Spotify } from "@/components/editor/extensions/Spotify";
 import { Indent } from "@/components/editor/extensions/Indent";
-import { Antenna } from "@/components/editor/extensions/Antenna";
+// integration: antenna
+import { Antenna } from "@/integrations/antenna";
 
 /**
  * Shared Tiptap extensions used by both the write page (editable)
@@ -18,15 +19,14 @@ import { Antenna } from "@/components/editor/extensions/Antenna";
  * and the caption box. The read page uses RiffImage as-is since it's not editable.
  */
 export function getSharedExtensions({
-  withAntenna = true,
+  exclude = [],
 }: {
-  // Leave Antenna stories out entirely. The magazine does: it and an Antenna
-  // story are two different ways to present the same piece, so one never
-  // shows inside the other. Without the extension the embed isn't parsed,
-  // and the piece reads as if it had none.
-  withAntenna?: boolean;
+  // Extensions to leave out, by name. The magazine leaves out Antenna
+  // stories (a different way to present the same pieces). Content using a
+  // left-out embed isn't parsed, so the piece reads as if it had none.
+  exclude?: string[];
 } = {}) {
-  return [
+  const extensions = [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
     }),
@@ -63,7 +63,11 @@ export function getSharedExtensions({
     Spotify.configure({
       HTMLAttributes: { style: "border-radius:12px" },
     }),
-    ...(withAntenna ? [Antenna] : []),
+    // integration: antenna
+    Antenna,
     Indent,
   ];
+  return exclude.length
+    ? extensions.filter((extension) => !exclude.includes(extension.name))
+    : extensions;
 }

@@ -1,3 +1,5 @@
+// integration: antenna
+
 /**
  * The Antenna logo (from Antenna's Wordmark.tsx): a TV page with bent rabbit
  * ears and three lines of text ending in a dot, drawn in the text colour

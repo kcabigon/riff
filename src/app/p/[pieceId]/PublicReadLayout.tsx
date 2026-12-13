@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
 import "@/app/write/[pieceId]/editor.css";
-import AntennaStoryLayer from "@/components/read/AntennaStoryLayer";
 import Image from "next/image";
 import Link from "next/link";
 import { formatSubmittedDate } from "@/lib/timeAgo";
@@ -137,7 +136,6 @@ function ReadOnlyContent({
   return (
     <div ref={containerRef} className="write-editor">
       <EditorContent editor={editor} style={{ cursor: "default" }} />
-      <AntennaStoryLayer />
     </div>
   );
 }

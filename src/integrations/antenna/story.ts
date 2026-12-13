@@ -1,17 +1,10 @@
-// Antenna stories embedded in a piece (`<antenna>/<username>/<slug>`).
+// integration: antenna
 //
-// Which Antenna this Riff talks to is a setting: NEXT_PUBLIC_ANTENNA_URL.
-// Locally it defaults to Antenna's dev server on port 3001, in production to
-// antenna.page; staging sets it to Antenna's develop preview. Antenna only
-// lets Riff's own addresses frame it (letsriff.app in production,
-// staging.letsriff.app and localhost for previews and dev).
+// Antenna stories by their link (`<antenna>/<username>/<slug>`): which links
+// count, the addresses of a story's embeds, and the messages a story's
+// embed sends Riff.
 
-export const ANTENNA_URL = (
-  process.env.NEXT_PUBLIC_ANTENNA_URL ||
-  (process.env.NODE_ENV === "production"
-    ? "https://antenna.page"
-    : "http://localhost:3001")
-).replace(/\/+$/, "");
+import { ANTENNA_URL } from "./config";
 
 // Antenna's own rules for the two parts of a story's link
 const USERNAME = /^[a-z][a-z0-9-]{1,28}[a-z0-9]$/;
@@ -72,7 +65,7 @@ export function antennaCoverUrl(story: AntennaStory): string {
 
 /**
  * The whole story, for the full-screen layer. `close=1` asks Antenna to draw
- * its own close button, which tells Riff through ANTENNA_MESSAGE.
+ * its own close button, which tells Riff through an AntennaMessage.
  */
 export function antennaStoryEmbedUrl(story: AntennaStory): string {
   return `${ANTENNA_URL}/embed/${story.username}/${story.slug}?close=1`;
@@ -96,11 +89,4 @@ export function isAntennaMessage(event: MessageEvent): boolean {
     return false;
   }
   return event.origin === origin && event.data?.source === "antenna";
-}
-
-/** Sent by a cover's button; the page's AntennaStoryLayer opens the story. */
-export const ANTENNA_OPEN_EVENT = "riff:antenna-open";
-
-export interface AntennaOpenDetail {
-  story: AntennaStory;
 }

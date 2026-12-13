@@ -36,7 +36,8 @@ import EmbedModal from "@/components/write/EmbedModal";
 import MediaEmbedModal, {
   type MediaEmbedType,
 } from "@/components/write/MediaEmbedModal";
-import { parseAntennaStory } from "@/lib/antenna";
+// integration: antenna
+import { antennaPasteLink } from "@/integrations/antenna";
 import LinkPopover from "@/components/write/LinkPopover";
 import {
   uploadImage,
@@ -224,9 +225,10 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
             setMediaEmbed({ type: "spotify", prefilledUrl: text });
             return true;
           }
-          const antennaStory = parseAntennaStory(text);
-          if (antennaStory) {
-            setMediaEmbed({ type: "antenna", prefilledUrl: antennaStory.url });
+          // integration: antenna
+          const antennaLink = antennaPasteLink(text);
+          if (antennaLink) {
+            setMediaEmbed({ type: "antenna", prefilledUrl: antennaLink });
             return true;
           }
         }
@@ -693,6 +695,7 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
                 }}
                 onOpenYoutubeModal={() => setMediaEmbed({ type: "youtube" })}
                 onOpenSpotifyModal={() => setMediaEmbed({ type: "spotify" })}
+                // integration: antenna
                 onOpenAntennaModal={() => setMediaEmbed({ type: "antenna" })}
               />
             </div>
@@ -847,6 +850,7 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
           }}
           onOpenYoutubeModal={() => setMediaEmbed({ type: "youtube" })}
           onOpenSpotifyModal={() => setMediaEmbed({ type: "spotify" })}
+          // integration: antenna
           onOpenAntennaModal={() => setMediaEmbed({ type: "antenna" })}
         />
       )}
@@ -889,6 +893,7 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
           if (mediaEmbed?.type === "youtube") {
             editor.chain().focus().setYoutubeVideo({ src: url }).run();
           } else if (mediaEmbed?.type === "antenna") {
+            // integration: antenna
             editor.chain().focus().setAntennaEmbed({ story: url }).run();
           } else {
             editor.commands.setSpotifyEmbed({ src: url });

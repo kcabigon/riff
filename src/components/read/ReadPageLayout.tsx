@@ -7,7 +7,6 @@ import Avatar from "@/components/shared/Avatar";
 import dynamic from "next/dynamic";
 import ReadToggle from "./ReadToggle";
 import PieceReader, { type CommentData } from "./PieceReader";
-import AntennaStoryLayer from "./AntennaStoryLayer";
 import ReadingProgress from "./ReadingProgress";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { useThemeColor } from "@/hooks/useThemeColor";
@@ -454,7 +453,6 @@ export default function ReadPageLayout({
           </div>
         }
       />
-      <AntennaStoryLayer />
     </div>
   );
 }

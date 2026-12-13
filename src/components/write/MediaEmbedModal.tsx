@@ -5,9 +5,9 @@ import Modal from "@/components/shared/Modal";
 import PrimaryButton from "@/components/PrimaryButton";
 import TextInput from "@/components/TextInput";
 import FormErrorText from "@/components/shared/FormErrorText";
-import AntennaMark from "@/components/shared/AntennaMark";
-import { ANTENNA_URL, parseAntennaStory } from "@/lib/antenna";
 import type { ReactNode } from "react";
+// integration: antenna
+import { antennaEmbedConfig } from "@/integrations/antenna";
 
 interface MediaEmbedModalProps {
   isOpen: boolean;
@@ -18,23 +18,24 @@ interface MediaEmbedModalProps {
   onEmbed: (url: string) => void;
 }
 
+// integration: antenna ("antenna")
 export type MediaEmbedType = "youtube" | "spotify" | "antenna";
 
-const CONFIG: Record<
-  MediaEmbedType,
-  {
-    manualTitle: string;
-    confirmTitle: string;
-    // Shown in place of the titles above, which stay the dialog's name
-    manualHeading?: ReactNode;
-    confirmHeading?: ReactNode;
-    // The button, when not the usual "Add" (typed) / "Embed" (pasted)
-    actionLabel?: string;
-    placeholder: string;
-    validate: (url: string) => boolean;
-    errorMessage: string;
-  }
-> = {
+/** One kind of embed's pop-up: its titles, field and check. */
+export interface MediaEmbedConfig {
+  manualTitle: string;
+  confirmTitle: string;
+  // Shown in place of the titles above, which stay the dialog's name
+  manualHeading?: ReactNode;
+  confirmHeading?: ReactNode;
+  // The button, when not the usual "Add" (typed) / "Embed" (pasted)
+  actionLabel?: string;
+  placeholder: string;
+  validate: (url: string) => boolean;
+  errorMessage: string;
+}
+
+const CONFIG: Record<MediaEmbedType, MediaEmbedConfig> = {
   youtube: {
     manualTitle: "Add YouTube video",
     confirmTitle: "Embed this video?",
@@ -51,30 +52,8 @@ const CONFIG: Record<
       /open\.spotify\.com\/(track|album|playlist|episode|show)\//.test(url),
     errorMessage: "Please enter a valid Spotify URL",
   },
-  antenna: {
-    // "Add", like the other embeds: adding a story that already exists.
-    // "Create Antenna" is kept for making one from the piece (the planned
-    // export).
-    manualTitle: "Add Antenna story",
-    confirmTitle: "Add Antenna story",
-    // The logo in place of "story", and one title for both: pasting a link
-    // reads the same as adding one
-    manualHeading: (
-      <>
-        Add Antenna <AntennaMark />
-      </>
-    ),
-    confirmHeading: (
-      <>
-        Add Antenna <AntennaMark />
-      </>
-    ),
-    actionLabel: "Add",
-    placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/username/story`,
-    // Exactly a story's link: <antenna>/<username>/<slug>, nothing after
-    validate: (url) => parseAntennaStory(url) !== null,
-    errorMessage: "Please enter the link to an Antenna story",
-  },
+  // integration: antenna
+  antenna: antennaEmbedConfig,
 };
 
 export default function MediaEmbedModal({
