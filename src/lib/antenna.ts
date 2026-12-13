@@ -70,9 +70,32 @@ export function antennaCoverUrl(story: AntennaStory): string {
   return `${ANTENNA_URL}/embed/${story.username}/${story.slug}/cover`;
 }
 
-/** The whole story, for the full-screen layer. */
+/**
+ * The whole story, for the full-screen layer. `close=1` asks Antenna to draw
+ * its own close button, which tells Riff through ANTENNA_MESSAGE.
+ */
 export function antennaStoryEmbedUrl(story: AntennaStory): string {
-  return `${ANTENNA_URL}/embed/${story.username}/${story.slug}`;
+  return `${ANTENNA_URL}/embed/${story.username}/${story.slug}?close=1`;
+}
+
+/**
+ * What the story's embed tells the page around it (window.postMessage):
+ * "ready" once the reader is showing (it has its own close button then),
+ * "close" when the reader taps that button or presses Escape inside it.
+ */
+export interface AntennaMessage {
+  source: "antenna";
+  type: "ready" | "close";
+}
+
+export function isAntennaMessage(event: MessageEvent): boolean {
+  let origin: string;
+  try {
+    origin = new URL(ANTENNA_URL).origin;
+  } catch {
+    return false;
+  }
+  return event.origin === origin && event.data?.source === "antenna";
 }
 
 /** Sent by a cover's button; the page's AntennaStoryLayer opens the story. */
