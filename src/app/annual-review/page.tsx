@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import AnnualReview from "@/components/annual-review/AnnualReview";
 
-const TITLE = "Your year, in your own words";
+const TITLE = "Riff Annual Review";
 const DESCRIPTION =
   "A guided annual review you write yourself. Eight short chapters, an essay to keep and a card to share.";
 
