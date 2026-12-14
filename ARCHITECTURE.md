@@ -266,8 +266,9 @@ src/integrations/antenna/
 ├── toolbar.tsx, embedModal.tsx, paste.ts # The write page: toolbar button, "Add Antenna" pop-up, pasting a link
 ├── docx.ts                    # Word export: "Antenna: <link>"
 ├── handoff.ts, export.ts, server.ts # "Create Antenna" (server only): signing the ticket and Antenna's requests, the piece as clean HTML
+├── attach.ts                  # Back from Antenna (server only): adds the story to the top of the piece, then the write page opens the read page
 ├── eligibility.ts             # Which pieces get "Antenna": 3+ photos, at most 250 words per photo (two constants)
-├── useCreateAntenna.tsx, useAntennaReturn.ts # "Create Antenna" in the piece menus; back from Antenna with ?antenna= on the write page
+├── useCreateAntenna.tsx, useAntennaReturn.ts # "Create Antenna" in the piece menus; the editor's fallback for ?antenna= when attach.ts can't add it
 └── AntennaMark.tsx            # Antenna's logo, inline in text
 ```
 
@@ -354,7 +355,7 @@ Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redi
 - **Create Antenna**: "Antenna" + its logo in the 3-dot menu on the author's own finished piece cards (Home's pieces and their profile), **only for pieces Antenna can make something of**: at least 3 photos in the body (the cover doesn't count) and no more than 250 words per photo, so 750 words with 3 photos, 1,000 with 4, 2,000 with 8 (`eligibility.ts`; worked out on the server, checked again by the ticket route). It opens a new tab and sends the piece to Antenna to make a story from. Built to the handoff contract in the Antenna repo (`.claude/plans/riff-antenna-page.md`), summarized in `handoff.ts`:
   1. `POST /api/antenna/ticket` (author only, verified email) signs a 10-minute ticket with `RIFF_ANTENNA_SECRET` and the browser goes to `<antenna>/import/riff?ticket=…`.
   2. Antenna's server reads the piece from `GET /api/antenna/piece`, signed by Antenna (no session; `/api/` is outside the login check). Riff checks the signature, the time, and that the piece's author has that email, verified; any failure is the same 404. It returns the title, subtitle, author, the cover (on Riff's storage, or null), the piece's `/read/` address and the writing as clean HTML (no embeds or captions, links as text, an `<h1>` sent as `<h2>` so Antenna keeps Riff's title, photos at their storage address, which Antenna copies).
-  3. After publishing, Antenna's "Add to your Riff piece" opens `/write/<pieceId>?antenna=<story link>`; the write page puts the story at the top of the piece (once) and drops the parameter.
+  3. After publishing, Antenna's "Add to your Riff piece" opens `/write/<pieceId>?antenna=<story link>`. The write page's server adds the story at the top of the piece (once; passage comments shift down with it) and sends the author to the read page, or to the editor when the piece isn't readable yet (not published or revealed). If it can't add it, the editor does (useAntennaReturn).
   Nothing becomes public by creating: the story is a draft in Antenna until the writer publishes it there (Antenna's Publish sheet says what that means for a piece from a members-only riff). Riff doesn't look editions up on its own yet.
 
 ## Experiments

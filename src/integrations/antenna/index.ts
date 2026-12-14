@@ -14,11 +14,13 @@
 //
 //   src/components/editor/extensions/sharedExtensions.ts  registers the embed
 //   src/components/write/WritePage.tsx                    paste, pop-up, insert,
-//                                                         back from Antenna
+//                                                         back from Antenna (fallback)
 //   src/components/profile/tabs/PiecesGrid.tsx            "Create Antenna" (profile)
 //   src/app/home/MyRiffsClient.tsx                        "Create Antenna" (Home)
 //   src/lib/home-data.ts, src/app/profile/[userId]/page.tsx which pieces get it
 //                                                         (./eligibility)
+//   src/app/write/[pieceId]/page.tsx                      back from Antenna: adds
+//                                                         the story (./server)
 //   src/app/api/antenna/ticket/route.ts                   the ticket (./server)
 //   src/app/api/antenna/piece/route.ts                    the export (./server)
 //   src/components/write/MediaEmbedModal.tsx              the pop-up's settings
