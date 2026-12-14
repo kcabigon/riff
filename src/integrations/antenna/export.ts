@@ -132,7 +132,9 @@ export function antennaExportHtml(contentHtml: string): string {
         }
         if (name === "img") {
           const src = attribs.src ?? "";
-          if (/^https:\/\//i.test(src)) {
+          // Only photos on Riff's storage, as for the cover: Antenna copies
+          // them in, and shouldn't be sent to fetch any other address
+          if (isRiffImageUrl(src)) {
             out += `<img src="${escapeHtml(src)}" alt="${escapeHtml(attribs.alt ?? "")}">`;
           }
           open.push(false);

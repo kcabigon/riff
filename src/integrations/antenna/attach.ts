@@ -47,47 +47,38 @@ export async function attachAntennaStory(
   const story = parseAntennaStory(link);
   if (!story) return null;
 
-  const piece = await prisma.piece.findUnique({
-    where: { id: pieceId },
-    select: {
-      authorId: true,
-      currentContent: true,
-      publishedAt: true,
-      riffs: {
-        where: { riff: { status: "REVEALED" } },
-        select: { riffId: true },
-        take: 1,
-      },
-    },
-  });
-  if (!piece || piece.authorId !== userId) return null;
-  const readable = piece.publishedAt !== null || piece.riffs.length > 0;
-
-  const content = piece.currentContent ?? "";
-  if (content.includes(`data-story="${escapeAttr(story.url)}"`)) {
-    return { readable };
-  }
-
-  const embed = antennaEmbedHtml(story);
-  await prisma.$transaction([
-    prisma.piece.update({
+  // Read, check and write with the piece unchanged in between (updatedAt),
+  // so two returns at once can't both add it; the loser reads again
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const piece = await prisma.piece.findUnique({
       where: { id: pieceId },
-      data: { currentContent: embed + content },
-    }),
-    // Passage comments are anchored by their place in the HTML; everything
-    // moved down by the embed's length. Image comments ("[Image]") aren't
-    // anchored that way (see the autosave route), so they stay.
-    prisma.comment.updateMany({
-      where: {
-        pieceId,
-        selectionStart: { not: null },
-        selectedText: { not: "[Image]" },
+      select: {
+        authorId: true,
+        currentContent: true,
+        updatedAt: true,
+        publishedAt: true,
+        riffs: {
+          where: { riff: { status: "REVEALED" } },
+          select: { riffId: true },
+          take: 1,
+        },
       },
-      data: {
-        selectionStart: { increment: embed.length },
-        selectionEnd: { increment: embed.length },
-      },
-    }),
-  ]);
-  return { readable };
+    });
+    if (!piece || piece.authorId !== userId) return null;
+    const readable = piece.publishedAt !== null || piece.riffs.length > 0;
+
+    const content = piece.currentContent ?? "";
+    if (content.includes(`data-story="${escapeAttr(story.url)}"`)) {
+      return { readable };
+    }
+
+    // Passage comments are anchored by their place in the piece's visible
+    // text; the embed has none, so they don't move
+    const { count } = await prisma.piece.updateMany({
+      where: { id: pieceId, updatedAt: piece.updatedAt },
+      data: { currentContent: antennaEmbedHtml(story) + content },
+    });
+    if (count === 1) return { readable };
+  }
+  return null;
 }
