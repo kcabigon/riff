@@ -17,6 +17,8 @@
 //                                                         back from Antenna
 //   src/components/profile/tabs/PiecesGrid.tsx            "Create Antenna" (profile)
 //   src/app/home/MyRiffsClient.tsx                        "Create Antenna" (Home)
+//   src/lib/home-data.ts, src/app/profile/[userId]/page.tsx which pieces get it
+//                                                         (./eligibility)
 //   src/app/api/antenna/ticket/route.ts                   the ticket (./server)
 //   src/app/api/antenna/piece/route.ts                    the export (./server)
 //   src/components/write/MediaEmbedModal.tsx              the pop-up's settings

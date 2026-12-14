@@ -8,3 +8,4 @@
 export { ANTENNA_ENABLED } from "./config";
 export { createAntennaTicketUrl, verifyExportRequest } from "./handoff";
 export { exportPieceForAntenna } from "./export";
+export { ANTENNA_NOT_READY_MESSAGE, canCreateAntenna } from "./eligibility";

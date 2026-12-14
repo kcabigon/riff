@@ -123,6 +123,8 @@ interface WritingPiece {
   isPublic: boolean;
   publicShareId: string | null;
   hiddenFromProfile: boolean;
+  // integration: antenna
+  canCreateAntenna: boolean;
 }
 
 // Marker only (not a button) — the ⋯ menu is where you unhide. Padding and
@@ -793,8 +795,8 @@ export default function MyRiffsClient({
                 },
               ]
             : []),
-          // integration: antenna (finished pieces only, like Hide)
-          ...(variant === "piece" && antenna.enabled
+          // integration: antenna (finished pieces with enough photos)
+          ...(variant === "piece" && antenna.enabled && piece.canCreateAntenna
             ? [
                 {
                   type: "action" as const,

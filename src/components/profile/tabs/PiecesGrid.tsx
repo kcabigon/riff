@@ -18,6 +18,8 @@ export interface Piece {
   isPublic: boolean;
   publicShareId: string | null;
   displayDate: string | null;
+  // integration: antenna (enough photos for its words; own profile only)
+  canCreateAntenna: boolean;
 }
 
 function LockIcon({ style }: { style?: React.CSSProperties }) {
@@ -93,8 +95,8 @@ export default function PiecesGrid({
       label: "Hide",
       onClick: () => onHide(piece.id),
     },
-    // integration: antenna (every piece here is submitted or published)
-    ...(antenna.enabled
+    // integration: antenna (finished pieces with enough photos)
+    ...(antenna.enabled && piece.canCreateAntenna
       ? [
           {
             type: "action" as const,
