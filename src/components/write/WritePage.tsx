@@ -37,7 +37,7 @@ import MediaEmbedModal, {
   type MediaEmbedType,
 } from "@/components/write/MediaEmbedModal";
 // integration: antenna
-import { antennaPasteLink, useAntennaReturn } from "@/integrations/antenna";
+import { antennaPasteLink } from "@/integrations/antenna";
 import LinkPopover from "@/components/write/LinkPopover";
 import {
   uploadImage,
@@ -297,9 +297,6 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
       }, 500);
     },
   });
-
-  // integration: antenna (back from "Create Antenna": ?antenna=<story>)
-  useAntennaReturn(editor);
 
   useEffect(() => {
     editorRef.current = editor;

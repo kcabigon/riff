@@ -10,7 +10,10 @@ export default async function WritePageRoute({
   searchParams,
 }: {
   params: Promise<{ pieceId: string }>;
-  searchParams: Promise<{ antenna?: string | string[] }>;
+  searchParams: Promise<{
+    antenna?: string | string[];
+    sig?: string | string[];
+  }>;
 }) {
   const { pieceId } = await params;
   const session = await getSession();
@@ -22,13 +25,15 @@ export default async function WritePageRoute({
   const userId = session.user.id;
 
   // integration: antenna — back from Antenna with a published story: add it
-  // on the server and show the piece as readers see it (attach.ts)
-  const { antenna } = await searchParams;
-  if (typeof antenna === "string") {
-    const attached = await attachAntennaStory(pieceId, userId, antenna);
-    if (attached) {
-      redirect(attached.readable ? `/read/${pieceId}` : `/write/${pieceId}`);
-    }
+  // (only when Antenna signed it) and show the piece as readers see it, or
+  // open the editor with the link cleared (attach.ts)
+  const { antenna, sig } = await searchParams;
+  if (antenna !== undefined) {
+    const attached =
+      typeof antenna === "string" && typeof sig === "string"
+        ? await attachAntennaStory(pieceId, userId, antenna, sig)
+        : null;
+    redirect(attached?.readable ? `/read/${pieceId}` : `/write/${pieceId}`);
   }
 
   const [piece, friends] = await Promise.all([

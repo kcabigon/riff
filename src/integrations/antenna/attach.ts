@@ -2,15 +2,16 @@
 //
 // Server only. Coming back from Antenna: after publishing a story made with
 // "Create Antenna", Antenna's "Add to your Riff piece" opens
-// `/write/<pieceId>?antenna=<the story's link>` (the handoff contract,
-// handoff.ts). The write page calls attachAntennaStory first: it puts the
-// story at the top of the piece on the server, so the author can land on the
-// read page and see the piece as readers will. When it can't (not the
-// author, not a story link), the editor opens as usual and useAntennaReturn
-// is the fallback.
+// `/write/<pieceId>?antenna=<the story's link>&sig=<sig>` (the handoff
+// contract, handoff.ts). The write page calls attachAntennaStory first: it
+// puts the story at the top of the piece on the server, so the author lands
+// on the read page and sees the piece as readers will. Anything else (no or
+// a wrong signature, not the author, not a story link) adds nothing and the
+// editor opens as usual.
 
 import { prisma } from "@/lib/prisma";
 import { ANTENNA_ENABLED } from "./config";
+import { verifyReturnSignature } from "./handoff";
 import { antennaCoverUrl, parseAntennaStory, type AntennaStory } from "./story";
 
 function escapeAttr(value: string): string {
@@ -33,19 +34,20 @@ export function antennaEmbedHtml(story: AntennaStory): string {
 /**
  * Puts the story at the top of the author's piece, once (not again when the
  * piece already has it). Returns null when it doesn't apply: Antenna is off,
- * the link isn't a story on this Riff's Antenna, or the piece isn't this
- * user's. Otherwise `readable` says whether the author can open the piece's
+ * the link isn't a story on this Riff's Antenna, Antenna didn't sign it for
+ * this piece, or the piece isn't this user's. Otherwise `readable` says whether the author can open the piece's
  * read page (published, or in a revealed riff); if not, they go to the
  * editor.
  */
 export async function attachAntennaStory(
   pieceId: string,
   userId: string,
-  link: string
+  link: string,
+  sig: string
 ): Promise<{ readable: boolean } | null> {
   if (!ANTENNA_ENABLED) return null;
   const story = parseAntennaStory(link);
-  if (!story) return null;
+  if (!story || !verifyReturnSignature(pieceId, story, sig)) return null;
 
   // Read, check and write with the piece unchanged in between (updatedAt),
   // so two returns at once can't both add it; the loser reads again

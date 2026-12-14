@@ -10,6 +10,11 @@
 // 2. Export (Antenna → Riff, server to server): Antenna asks
 //    `/api/antenna/piece?piece&email&exp&sig`, sig = HMAC("piece|email|exp").
 //    It answers { id, url, title, subtitle, cover, html, author } (export.ts).
+// 3. Return (Antenna → Riff, in the browser): after publishing, "Add to your
+//    Riff piece" opens `/write/<piece>?antenna=<story link>&sig=<sig>`,
+//    sig = HMAC("return|piece|username/slug"). Riff adds the story only with
+//    a valid sig (attach.ts), so no one else's link can put a story in a
+//    piece. It doesn't expire: all it can do is add that story to that piece.
 //
 // base64url: URL-safe base64 without padding. HMAC: HMAC-SHA256 with
 // RIFF_ANTENNA_SECRET, as base64url. Signatures compare in constant time.
@@ -87,4 +92,21 @@ export function verifyExportRequest(
   if (expires < nowSeconds() || expires > nowSeconds() + 300) return null;
   if (!sameSignature(sig, hmac(key, `${piece}|${email}|${exp}`))) return null;
   return { pieceId: piece, email };
+}
+
+/**
+ * Whether Antenna signed this return: "add the story username/slug to this
+ * piece". False for anything else, and when the secret isn't set.
+ */
+export function verifyReturnSignature(
+  pieceId: string,
+  story: { username: string; slug: string },
+  sig: string
+): boolean {
+  const key = secret();
+  if (!key || !sig) return false;
+  return sameSignature(
+    sig,
+    hmac(key, `return|${pieceId}|${story.username}/${story.slug}`)
+  );
 }

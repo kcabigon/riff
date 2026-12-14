@@ -13,8 +13,7 @@
 // to find them all):
 //
 //   src/components/editor/extensions/sharedExtensions.ts  registers the embed
-//   src/components/write/WritePage.tsx                    paste, pop-up, insert,
-//                                                         back from Antenna (fallback)
+//   src/components/write/WritePage.tsx                    paste, pop-up, insert
 //   src/components/profile/tabs/PiecesGrid.tsx            "Create Antenna" (profile)
 //   src/app/home/MyRiffsClient.tsx                        "Create Antenna" (Home)
 //   src/lib/home-data.ts, src/app/profile/[userId]/page.tsx which pieces get it
@@ -49,6 +48,5 @@ export { Antenna, ANTENNA_NODE } from "./extension";
 export { antennaToolbarButtons } from "./toolbar";
 export { antennaEmbedConfig } from "./embedModal";
 export { antennaPasteLink } from "./paste";
-export { useAntennaReturn } from "./useAntennaReturn";
 export { useCreateAntenna } from "./useCreateAntenna";
 export { default as AntennaMark } from "./AntennaMark";
