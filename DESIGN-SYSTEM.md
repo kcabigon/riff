@@ -210,7 +210,7 @@ All interactive elements: border/outline changes to green `#00FF66`.
 | **Modal** | `shared/Modal.tsx` | All modals/dialogs. Props: `isOpen`, `onClose`, `title` (text, or text with an inline mark plus `ariaLabel`), `size` ("sm" 400px \| "md" 480px \| "lg" 600px), `footer` |
 | **Avatar** | `shared/Avatar.tsx` | User avatars everywhere. Props: `user` (AvatarUser), `size` (24\|32\|40\|48), `badge` ("admin"\|"moderator") |
 | **AvatarStack** | `shared/AvatarStack.tsx` | Overlapping avatar groups. Props: `users`, `size`, `onAvatarClick` |
-| **Dropdown** | `shared/Dropdown.tsx` | All dropdown menus. Props: `trigger`, `items`, `align` ("left"\|"right"). Styling: 2px black border, 4px black shadow, `#F5F5F5` hover, `#E6E6E6` dividers |
+| **Dropdown** | `shared/Dropdown.tsx` | All dropdown menus. Props: `trigger`, `items` (an item can have an `icon` before its label, or a `trailingIcon` inline after it, e.g. "Antenna" + its logo), `align` ("left"\|"right"). Styling: 2px black border, 4px black shadow, `#F5F5F5` hover, `#E6E6E6` dividers |
 | **ImageUploadModal** | `shared/ImageUploadModal.tsx` | **Go-to for all image uploads.** Crop, drag-drop, HEIC/GIF support. Use as a building block — wrap in a Modal, embed in a tab, or use standalone. Props: `isOpen`, `onClose`, `onSelect`, `title`, `aspectRatio` (16/9 covers, 1 avatars, 3/1 banners), `cropShape` ("rect"\|"round"), `currentImage`, `existingImages` |
 | **AdminBadge** | `shared/AdminBadge.tsx` | Host/moderator role indicator. Props: `type`, `size` |
 | **EnvironmentBadge** | `shared/EnvironmentBadge.tsx` | Dev/staging/prod label |

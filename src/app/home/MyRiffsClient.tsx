@@ -47,6 +47,8 @@ import {
 } from "@/lib/riff-utils";
 import { formatSubmittedDate } from "@/lib/timeAgo";
 import type { FriendSummary } from "@/lib/friends";
+// integration: antenna
+import { AntennaMark, useCreateAntenna } from "@/integrations/antenna";
 
 interface RiffPiece {
   submittedAt: string | null;
@@ -121,6 +123,8 @@ interface WritingPiece {
   isPublic: boolean;
   publicShareId: string | null;
   hiddenFromProfile: boolean;
+  // integration: antenna
+  canCreateAntenna: boolean;
 }
 
 // Marker only (not a button) — the ⋯ menu is where you unhide. Padding and
@@ -315,6 +319,8 @@ export default function MyRiffsClient({
   isGuideOnly = false,
 }: MyRiffsClientProps) {
   const router = useRouter();
+  // integration: antenna
+  const antenna = useCreateAntenna();
   const view = useSearchParams().get("view");
   const clubOverlay = useCreationOverlay(clubCreatedPath);
   const riffOverlay = useCreationOverlay(riffCreatedPath);
@@ -789,6 +795,17 @@ export default function MyRiffsClient({
                 },
               ]
             : []),
+          // integration: antenna (finished pieces with enough photos)
+          ...(variant === "piece" && antenna.enabled && piece.canCreateAntenna
+            ? [
+                {
+                  type: "action" as const,
+                  label: "Antenna",
+                  trailingIcon: <AntennaMark />,
+                  onClick: () => antenna.createAntenna(piece.id),
+                },
+              ]
+            : []),
           { type: "divider" },
           {
             type: "action",
@@ -907,6 +924,8 @@ export default function MyRiffsClient({
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}>
+      {/* integration: antenna */}
+      {antenna.toast}
       <style>{`
         .card-grid-collapsed {
           display: grid;

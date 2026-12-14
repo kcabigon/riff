@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { getContentPreview } from "@/lib/riff-utils";
+// integration: antenna
+import { canCreateAntenna } from "@/integrations/antenna/eligibility";
 
 // Shared between the initial home page load and the /api/home/* pagination
 // routes it calls on "View all" — same select/include, same serialization,
@@ -60,6 +62,8 @@ function serializePiece(p: RawPiece) {
     isPublic: p.newShares.length > 0,
     publicShareId: p.newShares[0]?.id ?? null,
     hiddenFromProfile: p.visibility?.visibility === "PRIVATE",
+    // integration: antenna (enough photos for its words)
+    canCreateAntenna: canCreateAntenna(p.currentContent, p.wordCount),
   };
 }
 

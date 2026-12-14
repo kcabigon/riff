@@ -8,6 +8,8 @@ interface DropdownActionItem {
   type: "action";
   label: string;
   icon?: ReactNode;
+  /** Shown right after the label, inline with its text (e.g. a logo sized in em). */
+  trailingIcon?: ReactNode;
   active?: boolean;
   /** Grays out the item and ignores clicks — for actions that are temporarily unavailable rather than removed. */
   disabled?: boolean;
@@ -175,7 +177,13 @@ export default function Dropdown({
                 }}
               >
                 {item.icon && item.icon}
-                {item.label}
+                {item.trailingIcon ? (
+                  <span>
+                    {item.label} {item.trailingIcon}
+                  </span>
+                ) : (
+                  item.label
+                )}
               </button>
             );
           })}

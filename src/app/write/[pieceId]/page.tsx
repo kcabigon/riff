@@ -3,11 +3,17 @@ import { getSession } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { getFriends } from "@/lib/friends";
 import WritePage from "@/components/write/WritePage";
+import { attachAntennaStory } from "@/integrations/antenna/server"; // integration: antenna
 
 export default async function WritePageRoute({
   params,
+  searchParams,
 }: {
   params: Promise<{ pieceId: string }>;
+  searchParams: Promise<{
+    antenna?: string | string[];
+    sig?: string | string[];
+  }>;
 }) {
   const { pieceId } = await params;
   const session = await getSession();
@@ -17,6 +23,18 @@ export default async function WritePageRoute({
   }
 
   const userId = session.user.id;
+
+  // integration: antenna — back from Antenna with a published story: add it
+  // (only when Antenna signed it) and show the piece as readers see it, or
+  // open the editor with the link cleared (attach.ts)
+  const { antenna, sig } = await searchParams;
+  if (antenna !== undefined) {
+    const attached =
+      typeof antenna === "string" && typeof sig === "string"
+        ? await attachAntennaStory(pieceId, userId, antenna, sig)
+        : null;
+    redirect(attached?.readable ? `/read/${pieceId}` : `/write/${pieceId}`);
+  }
 
   const [piece, friends] = await Promise.all([
     prisma.piece.findUnique({
