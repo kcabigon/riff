@@ -1,12 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import ProfileHeader from "./ProfileHeader";
 import PiecesGrid from "./tabs/PiecesGrid";
 import type { Piece } from "./tabs/PiecesGrid";
 import DeletePieceModal from "@/components/profile/DeletePieceModal";
-import EditPieceDateModal from "@/components/profile/EditPieceDateModal";
 import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 
 interface ProfilePageProps {
@@ -45,35 +43,15 @@ export default function ProfilePage({
   isOwnProfile,
   hasFriends,
 }: ProfilePageProps) {
-  const router = useRouter();
   const [pieces, setPieces] = useState(initialPieces);
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
     title: string | null;
   } | null>(null);
-  const [editDateTarget, setEditDateTarget] = useState<{
-    id: string;
-    title: string | null;
-    displayDate: string | null;
-  } | null>(null);
   const [shareTarget, setShareTarget] = useState<string | null>(null);
 
   const handleDeleted = (pieceId: string) => {
     setPieces((prev) => prev.filter((p) => p.id !== pieceId));
-  };
-
-  const handleDateSaved = (pieceId: string, newIsoDate: string) => {
-    setPieces((prev) => {
-      const updated = prev.map((p) =>
-        p.id === pieceId ? { ...p, displayDate: newIsoDate } : p
-      );
-      return [...updated].sort((a, b) => {
-        const timeA = a.displayDate ? new Date(a.displayDate).getTime() : 0;
-        const timeB = b.displayDate ? new Date(b.displayDate).getTime() : 0;
-        return timeB - timeA;
-      });
-    });
-    router.refresh();
   };
 
   const handleHide = async (pieceId: string) => {
@@ -117,18 +95,6 @@ export default function ProfilePage({
           pieceTitle={deleteTarget.title}
           onClose={() => setDeleteTarget(null)}
           onDeleted={() => handleDeleted(deleteTarget.id)}
-        />
-      )}
-
-      {editDateTarget && (
-        <EditPieceDateModal
-          pieceId={editDateTarget.id}
-          pieceTitle={editDateTarget.title}
-          currentDate={editDateTarget.displayDate}
-          onClose={() => setEditDateTarget(null)}
-          onSaved={(newIsoDate) =>
-            handleDateSaved(editDateTarget.id, newIsoDate)
-          }
         />
       )}
 
@@ -177,7 +143,6 @@ export default function ProfilePage({
             }
             onShare={(pieceId) => setShareTarget(pieceId)}
             onHide={handleHide}
-            onEditDate={(piece) => setEditDateTarget(piece)}
           />
         </div>
       ) : null}

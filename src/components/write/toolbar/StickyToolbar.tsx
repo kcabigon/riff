@@ -12,6 +12,8 @@ interface StickyToolbarProps {
   onOpenLinkModal?: () => void;
   onOpenYoutubeModal?: () => void;
   onOpenSpotifyModal?: () => void;
+  // integration: antenna
+  onOpenAntennaModal?: () => void;
 }
 
 export default function StickyToolbar({
@@ -21,6 +23,7 @@ export default function StickyToolbar({
   onOpenLinkModal,
   onOpenYoutubeModal,
   onOpenSpotifyModal,
+  onOpenAntennaModal, // integration: antenna
 }: StickyToolbarProps) {
   return (
     <div
@@ -50,6 +53,7 @@ export default function StickyToolbar({
                 onOpenLinkModal,
                 onOpenYoutubeModal,
                 onOpenSpotifyModal,
+                onOpenAntennaModal, // integration: antenna
               })
             }
             title={btn.title}

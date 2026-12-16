@@ -3,6 +3,8 @@ import fs from "fs/promises";
 import sizeOf from "image-size";
 import { parseDocument } from "htmlparser2";
 import { Element, Text, type ChildNode } from "domhandler";
+// integration: antenna
+import { antennaDocxParagraphs } from "@/integrations/antenna/docx";
 import {
   Document,
   Packer,
@@ -392,6 +394,11 @@ async function blockElementToParagraphs(el: Element): Promise<Paragraph[]> {
             ],
           }),
         ];
+      }
+
+      // integration: antenna
+      if ("data-antenna-embed" in el.attribs) {
+        return antennaDocxParagraphs(getAttr(el, "data-story"));
       }
 
       // Generic div — recurse into children

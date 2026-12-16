@@ -29,6 +29,7 @@ function getPiece(pieceId: string) {
       wordCount: true,
       readLengthMin: true,
       publishedAt: true,
+      _count: { select: { riffs: true } },
       author: {
         select: {
           id: true,
@@ -36,6 +37,11 @@ function getPiece(pieceId: string) {
           username: true,
           avatarUrl: true,
         },
+      },
+      newShares: {
+        where: { shareType: "PUBLIC", isPublic: true, isVisible: true },
+        select: { id: true },
+        take: 1,
       },
     },
   });
@@ -110,7 +116,13 @@ export default async function ReadPage({
       select: {
         riffId: true,
         submittedAt: true,
-        riff: { select: { clubId: true } },
+        riff: {
+          select: {
+            clubId: true,
+            volumeNumber: true,
+            club: { select: { name: true } },
+          },
+        },
       },
     }),
     prisma.user.findUnique({
@@ -266,8 +278,18 @@ export default async function ReadPage({
         publishedAt: piece.publishedAt ? piece.publishedAt.toISOString() : null,
         author: piece.author,
       }}
+      // Same rule as the PATCH route: only the author, and only a piece
+      // published outside any riff (riff dates are the riff's history).
+      canEditDate={
+        userId === piece.author.id &&
+        piece.publishedAt !== null &&
+        piece._count.riffs === 0
+      }
       riffId={validRiffId}
       clubId={clubId}
+      clubName={pieceRiff?.riff.club?.name ?? null}
+      volumeNumber={pieceRiff?.riff.volumeNumber ?? null}
+      isPublic={piece.newShares.length > 0}
       disableReadTracking={validRiffId === null || userId === piece.author.id}
       currentUser={
         currentUser ?? {
