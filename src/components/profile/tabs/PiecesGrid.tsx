@@ -6,6 +6,8 @@ import PublicShareIndicator from "@/components/riffs/PublicShareIndicator";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
 import type { DropdownItem } from "@/components/shared/Dropdown";
 import { formatSubmittedDate } from "@/lib/timeAgo";
+// integration: antenna
+import { AntennaMark, useCreateAntenna } from "@/integrations/antenna";
 
 export interface Piece {
   id: string;
@@ -15,8 +17,9 @@ export interface Piece {
   viewerHasAccess: boolean;
   isPublic: boolean;
   publicShareId: string | null;
-  canEditDate: boolean;
   displayDate: string | null;
+  // integration: antenna (enough photos for its words; own profile only)
+  canCreateAntenna: boolean;
 }
 
 function LockIcon({ style }: { style?: React.CSSProperties }) {
@@ -60,7 +63,6 @@ export default function PiecesGrid({
   onDelete,
   onShare,
   onHide,
-  onEditDate,
 }: {
   pieces: Piece[];
   isOwnProfile: boolean;
@@ -68,13 +70,10 @@ export default function PiecesGrid({
   onDelete: (id: string, title: string | null) => void;
   onShare: (pieceId: string) => void;
   onHide: (pieceId: string) => void;
-  onEditDate: (piece: {
-    id: string;
-    title: string | null;
-    displayDate: string | null;
-  }) => void;
 }) {
   const router = useRouter();
+  // integration: antenna
+  const antenna = useCreateAntenna();
 
   const menuItems = (piece: Piece): DropdownItem[] => [
     ...(piece.isRevealed
@@ -91,25 +90,22 @@ export default function PiecesGrid({
       label: "Edit",
       onClick: () => router.push(`/write/${piece.id}`),
     },
-    ...(piece.canEditDate && piece.displayDate
-      ? [
-          {
-            type: "action" as const,
-            label: "Edit date",
-            onClick: () =>
-              onEditDate({
-                id: piece.id,
-                title: piece.title,
-                displayDate: piece.displayDate,
-              }),
-          },
-        ]
-      : []),
     {
       type: "action",
       label: "Hide",
       onClick: () => onHide(piece.id),
     },
+    // integration: antenna (finished pieces with enough photos)
+    ...(antenna.enabled && piece.canCreateAntenna
+      ? [
+          {
+            type: "action" as const,
+            label: "Antenna",
+            trailingIcon: <AntennaMark />,
+            onClick: () => antenna.createAntenna(piece.id),
+          },
+        ]
+      : []),
     { type: "divider" },
     {
       type: "action",
@@ -121,6 +117,8 @@ export default function PiecesGrid({
 
   return (
     <div style={{ padding: "24px 0" }}>
+      {/* integration: antenna */}
+      {antenna.toast}
       <style>{`
         .pieces-grid {
           display: grid;

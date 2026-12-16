@@ -33,7 +33,11 @@ import { useThemeColor } from "@/hooks/useThemeColor";
 import { useScrollDirection } from "@/hooks/useScrollDirection";
 import { useReleaseRemovedImages } from "@/hooks/useReleaseRemovedImages";
 import EmbedModal from "@/components/write/EmbedModal";
-import MediaEmbedModal from "@/components/write/MediaEmbedModal";
+import MediaEmbedModal, {
+  type MediaEmbedType,
+} from "@/components/write/MediaEmbedModal";
+// integration: antenna
+import { antennaPasteLink } from "@/integrations/antenna";
 import LinkPopover from "@/components/write/LinkPopover";
 import {
   uploadImage,
@@ -102,7 +106,7 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
   const [showLinkModal, setShowLinkModal] = useState(false);
   const linkSelectionRef = useRef<{ from: number; to: number } | null>(null);
   const [mediaEmbed, setMediaEmbed] = useState<{
-    type: "youtube" | "spotify";
+    type: MediaEmbedType;
     prefilledUrl?: string;
   } | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -219,6 +223,12 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
             );
           if (isSpotify) {
             setMediaEmbed({ type: "spotify", prefilledUrl: text });
+            return true;
+          }
+          // integration: antenna
+          const antennaLink = antennaPasteLink(text);
+          if (antennaLink) {
+            setMediaEmbed({ type: "antenna", prefilledUrl: antennaLink });
             return true;
           }
         }
@@ -685,6 +695,8 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
                 }}
                 onOpenYoutubeModal={() => setMediaEmbed({ type: "youtube" })}
                 onOpenSpotifyModal={() => setMediaEmbed({ type: "spotify" })}
+                // integration: antenna
+                onOpenAntennaModal={() => setMediaEmbed({ type: "antenna" })}
               />
             </div>
           )}
@@ -838,6 +850,8 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
           }}
           onOpenYoutubeModal={() => setMediaEmbed({ type: "youtube" })}
           onOpenSpotifyModal={() => setMediaEmbed({ type: "spotify" })}
+          // integration: antenna
+          onOpenAntennaModal={() => setMediaEmbed({ type: "antenna" })}
         />
       )}
 
@@ -878,6 +892,9 @@ export default function WritePage({ piece, hasFriends }: WritePageProps) {
         onEmbed={(url) => {
           if (mediaEmbed?.type === "youtube") {
             editor.chain().focus().setYoutubeVideo({ src: url }).run();
+          } else if (mediaEmbed?.type === "antenna") {
+            // integration: antenna
+            editor.chain().focus().setAntennaEmbed({ story: url }).run();
           } else {
             editor.commands.setSpotifyEmbed({ src: url });
           }

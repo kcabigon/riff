@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { isFriendOf, getFriends } from "@/lib/friends";
 import { getPieceDisplayDate } from "@/lib/riff-utils";
 import ProfilePage from "@/components/profile/ProfilePage";
+// integration: antenna
+import { canCreateAntenna } from "@/integrations/antenna/eligibility";
 
 export async function generateMetadata({
   params,
@@ -103,15 +105,14 @@ export default async function ProfilePageRoute({
         coverImage: true,
         wordCount: true,
         publishedAt: true,
+        // integration: antenna (counting photos, on your own profile only)
+        currentContent: isOwnProfile,
         riffs: {
           where: { submittedAt: { not: null } },
           select: {
             submittedAt: true,
             riff: { select: { status: true } },
           },
-        },
-        _count: {
-          select: { riffs: true },
         },
         newShares: {
           where: { shareType: "PUBLIC" },
@@ -146,7 +147,9 @@ export default async function ProfilePageRoute({
     viewerHasAccess,
     isPublic: p.newShares.length > 0,
     publicShareId: p.newShares[0]?.id ?? null,
-    canEditDate: p.publishedAt !== null && p._count.riffs === 0,
+    // integration: antenna
+    canCreateAntenna:
+      isOwnProfile && canCreateAntenna(p.currentContent ?? "", p.wordCount),
     displayDate: getPieceDisplayDate(
       p.publishedAt,
       p.riffs.map((r) => r.submittedAt)

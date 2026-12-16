@@ -52,6 +52,7 @@ interface CommentComposeModalProps {
   // Reactions save in the background (see useCommentReactions), so the box
   // closes on tap instead of waiting for the save
   onReact: (emoji: string) => void;
+  onQuoteCard?: () => void;
   onClose: () => void;
 }
 
@@ -64,6 +65,7 @@ export default function CommentComposeModal({
   quoteColor = "#01EFFC",
   onSubmit,
   onReact,
+  onQuoteCard,
   onClose,
 }: CommentComposeModalProps) {
   const mentionDraft = useMentionDraft();
@@ -253,6 +255,52 @@ export default function CommentComposeModal({
             flexShrink: 0,
           }}
         >
+          {onQuoteCard && selection.text && selection.text !== "[Image]" && (
+            <button
+              type="button"
+              onClick={onQuoteCard}
+              title="Turn this line into a shareable quote card"
+              style={{
+                marginRight: "auto",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                fontFamily: "var(--font-dm-sans)",
+                fontSize: "12px",
+                fontWeight: 500,
+                color: "#000000",
+                padding: "4px 2px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <rect
+                  x="1.5"
+                  y="1.5"
+                  width="13"
+                  height="13"
+                  stroke="#000000"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M4.5 6.5H11.5M4.5 9.5H9"
+                  stroke="#000000"
+                  strokeWidth="1.5"
+                  strokeLinecap="square"
+                />
+              </svg>
+              Quote
+            </button>
+          )}
           <button
             onClick={onClose}
             style={{

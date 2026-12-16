@@ -42,9 +42,19 @@
 //     kind has its own format; this file only sees the format.
 //     A video piece, a list of short takes and a poem get one wide column
 //     in larger type (narrow columns would chop them up); prose gets two.
-// 14. A video or music embed runs the full width, like a landscape photo.
+// 14. A video runs the full width, like a landscape photo. A Spotify player
+//     is set at its compact size and sits in a column. Either one that
+//     doesn't fit where it falls waits like a photo (rule 8).
 // 15. A blank line next to a photo, embed, subhead or break is dropped: those
 //     carry their own space.
+// 16. A short line that is all bold or all capitals ("INTRO", "Prologue") is
+//     a label: it is set like a subhead, never as the opening paragraph. The
+//     drop cap goes on the first real paragraph, sized to how many lines
+//     that paragraph has.
+// 17. In a piece set in one wide column, a portrait or square photo, or a
+//     Spotify player, sits at the side of the page: the text runs down
+//     beside it in a narrower column and carries on at full width beneath.
+//     With no room left for it on the page, it waits for the next one.
 //
 // Every block carries where its text starts in the piece (data-mb-at, a
 // count of characters), which is how comments find their words on a page.
@@ -68,6 +78,9 @@ export interface TextSection {
   height: number;
   // Tells the page's bands apart when they're drawn
   key: string;
+  // Rule 17: a photo or player at the side of the band, with the text in one
+  // narrower column (the left one) beside it
+  aside?: { block: HTMLElement; width: number; textWidth: number };
 }
 
 export interface TextPage {
@@ -122,9 +135,33 @@ const MIN_LINES_UNDER_BAND = 4;
 // pixels wide, can take a page to itself
 const PLATE_MAX_ASPECT = 0.85;
 const PLATE_MIN_WIDTH = 1000;
+// A label (rule 16) is at most this many words
+const LABEL_MAX_WORDS = 4;
+// A label in plain capitals must be followed by a paragraph of at least this
+// many words
+const LABEL_LEADS_WORDS = 8;
+// Height of Spotify's compact player
+const SPOTIFY_HEIGHT = 152;
+// Rule 17: the share of the page's width a photo or player takes at the
+// side, the tallest a photo there may be (as a share of a column), the space
+// between it and the text, and the fewest lines of text worth setting
+// beside it or under it
+const ASIDE_PHOTO_SHARE = 0.44;
+const ASIDE_PLAYER_SHARE = 0.56;
+const ASIDE_MAX_HEIGHT_SHARE = 0.6;
+const ASIDE_GAP = 24;
+const ASIDE_TOP = 5;
+const MIN_LINES_BESIDE = 4;
+// A drop cap needs this many lines beside it; a paragraph with fewer gets a
+// smaller one, and a one-line paragraph none
+const DROP_CAP_LINES = 3;
 
 const HEADINGS = new Set(["H1", "H2", "H3"]);
-const isHeading = (block: HTMLElement) => HEADINGS.has(block.tagName);
+const isLabel = (block: HTMLElement) => block.classList.contains("mb-label");
+const isHeading = (block: HTMLElement) =>
+  HEADINGS.has(block.tagName) || isLabel(block);
+const isSpotify = (block: HTMLElement) =>
+  block.classList.contains("spotify-embed-wrapper");
 const isBreak = (block: HTMLElement) => block.classList.contains("mb-break");
 const isPullQuote = (block: HTMLElement) =>
   block.tagName === "BLOCKQUOTE" &&
@@ -143,7 +180,33 @@ function isBlank(block: HTMLElement): boolean {
 const isText = (block: HTMLElement) =>
   block.tagName === "P" &&
   !isBlank(block) &&
+  !isLabel(block) &&
   !block.classList.contains("mb-after");
+
+// Rule 16: a short paragraph that is all bold or all capitals may be a label
+// the writer typed above a section, not a paragraph of the piece. Says which
+// of the two it is (bold is the surer sign), or null if it's neither.
+function labelStyleOf(block: HTMLElement): "bold" | "capitals" | null {
+  if (block.tagName !== "P" || block.querySelector("img, iframe, br")) {
+    return null;
+  }
+  const text = block.textContent?.trim() ?? "";
+  if (!text || !LETTER.test(text)) return null;
+  // (a short sentence is a sentence, however it's styled)
+  if (/[.!?,;…]$/.test(text)) return null;
+  if (text.split(/\s+/).length > LABEL_MAX_WORDS) return null;
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let bold = true;
+  while (bold && walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (!node.data.trim()) continue;
+    if (!node.parentElement?.closest("strong, b")) bold = false;
+  }
+  if (bold) return "bold";
+  return text === text.toUpperCase() && text !== text.toLowerCase()
+    ? "capitals"
+    : null;
+}
 
 function imageOf(block: HTMLElement): HTMLImageElement | null {
   if (block.tagName === "IMG") return block as HTMLImageElement;
@@ -273,7 +336,7 @@ function splitAfterLines(
   // tail doesn't open one
   block.classList.add("mb-split-head");
   tail.classList.add("mb-split-tail");
-  tail.classList.remove("mb-lead", "mb-indent", "mb-stanza");
+  tail.classList.remove("mb-lead", "mb-lead-short", "mb-indent", "mb-stanza");
   return tail;
 }
 
@@ -339,6 +402,35 @@ function prepare(
       img.removeAttribute("width");
       img.removeAttribute("height");
     }
+    // Rule 14: Spotify's compact player, not the tall one the read page uses
+    if (isSpotify(block)) {
+      block
+        .querySelector("iframe")
+        ?.setAttribute("height", String(SPOTIFY_HEIGHT));
+    }
+  }
+
+  // Rule 16 (not in a poem, where a short line is a line of the poem). A
+  // label has to introduce something: it is never the last thing in a
+  // piece or followed by another label or subhead. Capitals alone are
+  // weaker evidence than bold ("LOL" is not a section), so a label in plain
+  // capitals must be followed by a real paragraph.
+  if (format.indent !== "none") {
+    const styles = blocks.map(labelStyleOf);
+    blocks.forEach((block, index) => {
+      const style = styles[index];
+      if (!style) return;
+      const nextAt = blocks.findIndex((b, at) => at > index && !isBlank(b));
+      const next = nextAt < 0 ? undefined : blocks[nextAt];
+      if (!next || HEADINGS.has(next.tagName) || styles[nextAt]) return;
+      if (
+        style === "capitals" &&
+        !(next.tagName === "P" && wordsIn(next) >= LABEL_LEADS_WORDS)
+      ) {
+        return;
+      }
+      block.classList.add("mb-label");
+    });
   }
 
   // Blank lines at the start and end add nothing on a page
@@ -368,8 +460,10 @@ function prepare(
 
   // The first paragraph opens with a drop cap; a paragraph that follows
   // another is indented
-  if (format.dropCap && blocks[0] && isText(blocks[0])) {
-    blocks[0].classList.add("mb-lead");
+  // (rule 16: the first paragraph after any label or subhead above it)
+  const opening = blocks.find((block) => !isHeading(block));
+  if (format.dropCap && opening && isText(opening)) {
+    opening.classList.add("mb-lead");
   }
   let previous: HTMLElement | null = null;
   for (const block of blocks) {
@@ -455,6 +549,45 @@ export function paginatePiece({
   const marginBelow = (block: Element | null | undefined) =>
     block ? parseFloat(getComputedStyle(block).marginBottom) || 0 : 0;
 
+  // Rule 16: the drop cap is three lines tall, so the opening paragraph
+  // needs three lines to hold it. With two it gets a smaller one; with one,
+  // none.
+  const opening = blocks.find((block) => block.classList.contains("mb-lead"));
+  if (opening) {
+    opening.classList.remove("mb-lead");
+    columnMeasurer.replaceChildren(opening);
+    const count = lineTops(opening).length;
+    columnMeasurer.replaceChildren();
+    if (count >= DROP_CAP_LINES) opening.classList.add("mb-lead");
+    else if (count === 2) opening.classList.add("mb-lead", "mb-lead-short");
+  }
+
+  // Rule 17: the width of the page's text area, and how a block would sit
+  // at the side of it (nothing, if it isn't one that does)
+  const fullWidth = spanMeasurer.getBoundingClientRect().width;
+  const asideOf = (
+    block: HTMLElement
+  ): { width: number; height: number } | null => {
+    if (columns !== 1) return null;
+    if (isSpotify(block)) {
+      return {
+        width: Math.round(fullWidth * ASIDE_PLAYER_SHARE),
+        height: SPOTIFY_HEIGHT,
+      };
+    }
+    if (block.tagName !== "IMG") return null;
+    const size = sizeOf(block);
+    if (!size || size.width / size.height >= SPANNER_MIN_ASPECT) return null;
+    const tallest = columnHeight * ASIDE_MAX_HEIGHT_SHARE;
+    let width = Math.round(fullWidth * ASIDE_PHOTO_SHARE);
+    let height = (width * size.height) / size.width;
+    if (height > tallest) {
+      height = tallest;
+      width = Math.round((height * size.width) / size.height);
+    }
+    return { width, height };
+  };
+
   // Rule 1: size a block that isn't running text to a whole number of lines.
   // `before` is the column's height without it. A photo is trimmed; anything
   // else gets the difference as space beneath.
@@ -518,7 +651,9 @@ export function paginatePiece({
   const isSpanning = (block: HTMLElement) => {
     // In one wide column everything already runs the full width
     if (columns === 1) return false;
-    if (isPullQuote(block) || isEmbed(block)) return true;
+    if (isPullQuote(block)) return true;
+    // Rule 14: a video does; a Spotify player sits in a column
+    if (isEmbed(block)) return !isSpotify(block);
     const size = sizeOf(block);
     return !!size && size.width / size.height >= SPANNER_MIN_ASPECT;
   };
@@ -552,6 +687,10 @@ export function paginatePiece({
     const floats: HTMLElement[] = [];
     // Rule 12: photos waiting for a page of their own
     const plates: HTMLElement[] = [];
+    // Rule 17: photos and players waiting for room at the side of a page,
+    // and the height left on the page under the one being set now
+    const asides: HTMLElement[] = [];
+    let underAside = 0;
     let page: TextPage = { sections: [] };
     let section: TextSection = {
       spanner: null,
@@ -577,6 +716,34 @@ export function paginatePiece({
       page.sections.push(section);
       column = 0;
       height = section.height;
+      columnMeasurer.style.width = "";
+      columnMeasurer.replaceChildren();
+    };
+    // Rule 17: starts a band with a photo or player at its side. It is as
+    // tall as that is (in whole lines), and its one column of text is
+    // measured at the narrower width. `avail` is the height left on the page.
+    const openAside = (
+      avail: number,
+      block: HTMLElement,
+      size: { width: number; height: number }
+    ) => {
+      const tall =
+        Math.ceil((size.height + ASIDE_TOP) / lineHeight) * lineHeight;
+      const textWidth = fullWidth - size.width - ASIDE_GAP;
+      block.classList.add("mb-aside-block");
+      sectionCount += 1;
+      section = {
+        spanner: null,
+        columns: [[], []],
+        height: tall,
+        key: `band-${sectionCount}`,
+        aside: { block, width: size.width, textWidth },
+      };
+      page.sections.push(section);
+      underAside = avail - tall;
+      column = 0;
+      height = tall;
+      columnMeasurer.style.width = `${textWidth}px`;
       columnMeasurer.replaceChildren();
     };
     const startPage = (mustTake = false) => {
@@ -602,14 +769,20 @@ export function paginatePiece({
       }
     };
     const nextColumn = () => {
-      if (column === 0 && columns === 2) {
+      if (section.aside && underAside >= lines(MIN_LINES)) {
+        // Rule 17: the text beside a photo carries on beneath it, full width
+        openSection(underAside, null);
+        // (the photo keeps its few pixels of space; no extra line above)
+        section.height = underAside;
+        height = underAside;
+      } else if (column === 0 && columns === 2) {
         column = 1;
         columnMeasurer.replaceChildren();
       } else {
         pushPage();
         startPage();
       }
-      queue.unshift(...floats.splice(0));
+      queue.unshift(...asides.splice(0), ...floats.splice(0));
     };
     // Rule 9: the gap under the last block doesn't count against the column
     const used = () =>
@@ -666,7 +839,7 @@ export function paginatePiece({
 
     startPage();
 
-    while (queue.length || floats.length) {
+    while (queue.length || floats.length || asides.length) {
       // A safety stop. Laying a piece out should never run away, but if a
       // case nobody thought of ever did, the reader would get a frozen tab;
       // an issue cut short is the lesser failure.
@@ -687,6 +860,34 @@ export function paginatePiece({
         block.classList.add("mb-plate");
         plates.push(block);
         continue;
+      }
+      // Rule 17: at the side of the page, with the text beside it, if the
+      // page has room for it under the text so far. Otherwise it waits for
+      // the next band or page and the text carries on.
+      const aside = spanning ? asideOf(block) : null;
+      if (aside) {
+        const tall =
+          Math.ceil((aside.height + ASIDE_TOP) / lineHeight) * lineHeight;
+        const usedNow = columnIsEmpty
+          ? 0
+          : Math.ceil((used() - 0.5) / lineHeight) * lineHeight;
+        const room = height - usedNow;
+        // Nothing on the page yet and no text still to come: waiting would
+        // only leave an empty page behind, so it is set in the column
+        const alone =
+          columnIsEmpty &&
+          page.sections.length === 1 &&
+          !queue.some((b) => !isBlank(b) && !isBreak(b));
+        if (!section.aside && room >= Math.max(tall, lines(MIN_LINES_BESIDE))) {
+          if (columnIsEmpty) page.sections.pop();
+          else section.height = usedNow;
+          openAside(room, block, aside);
+          continue;
+        }
+        if (!alone) {
+          asides.push(block);
+          continue;
+        }
       }
       if (spanning && isSpanning(block)) {
         block.classList.add("mb-spanner");
@@ -755,8 +956,12 @@ export function paginatePiece({
         const room = tops.filter(
           (top) => top - measurerTop + lineHeight / 2 <= height
         ).length;
+        // (Beside a photo, when the rest carries on beneath it in a wider
+        // column, its lines run together: one line may be carried there)
+        const carried =
+          section.aside && underAside >= lines(MIN_LINES) ? 1 : MIN_LINES;
         const linesHere =
-          tops.length - room < MIN_LINES ? tops.length - MIN_LINES : room;
+          tops.length - room < carried ? tops.length - carried : room;
         if (linesHere >= MIN_LINES) {
           const tail = splitBlock(block, linesHere);
           if (tail) {
@@ -773,7 +978,9 @@ export function paginatePiece({
         nextColumn();
         continue;
       }
-      if (img && !columnIsEmpty) {
+      // Rules 8 and 14: a photo or player that doesn't fit lets the text
+      // carry on and opens the next column
+      if ((img || isEmbed(block)) && !columnIsEmpty) {
         floats.push(block);
         continue;
       }
@@ -801,7 +1008,8 @@ export function paginatePiece({
 
     const hasContent = () =>
       page.sections.some(
-        (s) => s.spanner || s.columns[0].length || s.columns[1].length
+        (s) =>
+          s.spanner || s.aside || s.columns[0].length || s.columns[1].length
       );
     // The text has run out with bands still waiting. One goes under the
     // text if there's room on the page (the text balanced above it);
@@ -833,6 +1041,7 @@ export function paginatePiece({
     }
     if (hasContent()) pushPage();
     while (plates.length) pages.push({ sections: [], plate: plates.shift() });
+    columnMeasurer.style.width = "";
     columnMeasurer.replaceChildren();
     return pages;
   };
@@ -912,8 +1121,10 @@ export function paginatePiece({
     const end = endPage?.sections.findLast((sec) => sec.columns[0].length);
     if (end) {
       const under = end.columns[1].length ? end.columns[1] : end.columns[0];
+      columnMeasurer.style.width = end.aside ? `${end.aside.textWidth}px` : "";
       columnMeasurer.replaceChildren(...under, after);
       const fits = measuredHeight() <= end.height + 0.5;
+      columnMeasurer.style.width = "";
       columnMeasurer.replaceChildren();
       if (fits) under.push(after);
     }

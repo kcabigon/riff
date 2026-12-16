@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import CTAButton from "@/components/CTAButton";
 import Modal from "@/components/shared/Modal";
 import InvitePieceModal from "@/components/shared/InvitePieceModal";
 
@@ -9,38 +10,94 @@ interface EligiblePiece {
   title: string | null;
 }
 
-interface InviteFriendModalProps {
+interface StartProps {
   onClose: () => void;
+  onStartRiff: () => void;
+  onStartClub: () => void;
+}
+
+interface InviteFriendModalProps extends StartProps {
+  hasEligiblePiece: boolean;
 }
 
 const INITIAL_VISIBLE = 3;
 
-// Entry point from the My Riffs Friends row "+" tile — invites always go
-// through a piece, so this picks one first (the tile itself only shows
-// once there's an eligible piece — see FriendsRow's canInvite prop). Once a
-// piece is picked (or auto-picked, if there's only one), hands off to the
-// shared InvitePieceModal — same screen ShareModal opens directly since it
-// already knows its piece.
-export default function InviteFriendModal({ onClose }: InviteFriendModalProps) {
+export default function InviteFriendModal({
+  hasEligiblePiece,
+  ...start
+}: InviteFriendModalProps) {
+  return hasEligiblePiece ? (
+    <PiecePicker {...start} />
+  ) : (
+    <StartTogether {...start} />
+  );
+}
+
+// Friends on Riff come from writing together: a shared riff, a shared club,
+// or a shared piece. A writer with no revealed piece has nothing to share
+// yet, so point them at the two invitations that do connect people.
+function StartTogether({ onClose, onStartRiff, onStartClub }: StartProps) {
+  return (
+    <Modal isOpen onClose={onClose} size="sm" title="Invite friends">
+      <p
+        style={{
+          fontFamily: "var(--font-dm-sans)",
+          fontWeight: 300,
+          margin: "0 0 24px",
+        }}
+      >
+        Friends on Riff are the people you write with. Start a riff or a club,
+        then send them the invite.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
+        <CTAButton
+          onClick={onStartRiff}
+          style={{ padding: "8px 16px", minHeight: 44 }}
+        >
+          Start a riff
+        </CTAButton>
+        <CTAButton
+          onClick={onStartClub}
+          style={{ padding: "8px 16px", minHeight: 44 }}
+        >
+          Start a club
+        </CTAButton>
+      </div>
+    </Modal>
+  );
+}
+
+function PiecePicker(start: StartProps) {
+  const { onClose } = start;
   const [pieces, setPieces] = useState<EligiblePiece[] | null>(null);
   const [selected, setSelected] = useState<EligiblePiece | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    fetch("/api/pieces?revealed=true")
-      .then((res) => res.json())
+    const controller = new AbortController();
+    fetch("/api/pieces?revealed=true", { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load pieces");
+        return res.json();
+      })
       .then((data) => {
-        const eligible: EligiblePiece[] = data.pieces ?? [];
+        if (!Array.isArray(data?.pieces)) throw new Error("Missing pieces");
+        if (controller.signal.aborted) return;
+        const eligible: EligiblePiece[] = data.pieces;
         setPieces(eligible);
         // Exactly one option — skip the picker, there's nothing to choose.
         if (eligible.length === 1) setSelected(eligible[0]);
       })
       .catch(() => {
+        if (controller.signal.aborted) return;
         setError("Couldn't load your pieces. Please try again.");
-        setPieces([]);
       });
-  }, []);
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (pieces?.length === 0) return <StartTogether {...start} />;
 
   if (selected) {
     return (
@@ -63,7 +120,7 @@ export default function InviteFriendModal({ onClose }: InviteFriendModalProps) {
       size="sm"
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {pieces === null && (
+        {pieces === null && !error && (
           <div
             style={{ display: "flex", flexDirection: "column", gap: "20px" }}
           >
@@ -90,21 +147,20 @@ export default function InviteFriendModal({ onClose }: InviteFriendModalProps) {
           </div>
         )}
 
-        {error && <p style={errorTextStyle}>{error}</p>}
-
-        {pieces && pieces.length === 0 && !error && (
-          <p
-            style={{
-              fontFamily: "var(--font-dm-sans)",
-              fontSize: "16px",
-              fontWeight: 300,
-              color: "#000000",
-              margin: 0,
-              lineHeight: 1.6,
-            }}
-          >
-            Nothing to invite with right now — refresh and try again.
-          </p>
+        {error && (
+          <>
+            <p role="alert" style={errorTextStyle}>
+              {error}
+            </p>
+            <CTAButton
+              onClick={() => {
+                setError(null);
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Try again
+            </CTAButton>
+          </>
         )}
 
         {pieces && pieces.length > 1 && (

@@ -5,31 +5,55 @@ import Modal from "@/components/shared/Modal";
 import PrimaryButton from "@/components/PrimaryButton";
 import TextInput from "@/components/TextInput";
 import FormErrorText from "@/components/shared/FormErrorText";
+import type { ReactNode } from "react";
+// integration: antenna
+import { antennaEmbedConfig } from "@/integrations/antenna";
 
 interface MediaEmbedModalProps {
   isOpen: boolean;
   onClose: () => void;
-  type: "youtube" | "spotify";
+  type: MediaEmbedType;
   /** If provided, shows paste-confirm UI instead of URL input */
   prefilledUrl?: string;
   onEmbed: (url: string) => void;
 }
 
-const CONFIG = {
+// integration: antenna ("antenna")
+export type MediaEmbedType = "youtube" | "spotify" | "antenna";
+
+/** One kind of embed's pop-up: its titles, field and check. */
+export interface MediaEmbedConfig {
+  manualTitle: string;
+  confirmTitle: string;
+  // Shown in place of the titles above, which stay the dialog's name
+  manualHeading?: ReactNode;
+  confirmHeading?: ReactNode;
+  // The button, when not the usual "Add" (typed) / "Embed" (pasted)
+  actionLabel?: string;
+  placeholder: string;
+  validate: (url: string) => boolean;
+  errorMessage: string;
+}
+
+const CONFIG: Record<MediaEmbedType, MediaEmbedConfig> = {
   youtube: {
     manualTitle: "Add YouTube video",
     confirmTitle: "Embed this video?",
     placeholder: "https://youtube.com/watch?v=...",
-    validate: /(youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/)/,
+    validate: (url) =>
+      /(youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/)/.test(url),
     errorMessage: "Please enter a valid YouTube URL",
   },
   spotify: {
     manualTitle: "Add Spotify track",
     confirmTitle: "Embed this Spotify track?",
     placeholder: "https://open.spotify.com/track/...",
-    validate: /open\.spotify\.com\/(track|album|playlist|episode|show)\//,
+    validate: (url) =>
+      /open\.spotify\.com\/(track|album|playlist|episode|show)\//.test(url),
     errorMessage: "Please enter a valid Spotify URL",
   },
+  // integration: antenna
+  antenna: antennaEmbedConfig,
 };
 
 export default function MediaEmbedModal({
@@ -55,7 +79,7 @@ export default function MediaEmbedModal({
 
   const validate = (value: string): boolean => {
     const normalized = /^https?:\/\//i.test(value) ? value : `https://${value}`;
-    return config.validate.test(normalized);
+    return config.validate(normalized);
   };
 
   const handleEmbed = () => {
@@ -72,13 +96,18 @@ export default function MediaEmbedModal({
   };
 
   if (isPasteConfirm) {
-    const footer = <PrimaryButton onClick={handleEmbed}>Embed</PrimaryButton>;
+    const footer = (
+      <PrimaryButton onClick={handleEmbed}>
+        {config.actionLabel ?? "Embed"}
+      </PrimaryButton>
+    );
 
     return (
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title={config.confirmTitle}
+        title={config.confirmHeading ?? config.confirmTitle}
+        ariaLabel={config.confirmTitle}
         size="sm"
         footer={footer}
       >
@@ -97,7 +126,7 @@ export default function MediaEmbedModal({
       }}
     >
       <PrimaryButton onClick={handleEmbed} disabled={!url.trim() || !!urlError}>
-        Add
+        {config.actionLabel ?? "Add"}
       </PrimaryButton>
       {type === "youtube" && (
         <p
@@ -120,7 +149,8 @@ export default function MediaEmbedModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={config.manualTitle}
+      title={config.manualHeading ?? config.manualTitle}
+      ariaLabel={config.manualTitle}
       size="sm"
       footer={footer}
     >

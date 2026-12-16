@@ -50,6 +50,7 @@ interface CommentPopoverProps {
   // Reactions save in the background (see useCommentReactions), so the box
   // closes on tap instead of waiting for the save
   onReact: (emoji: string) => void;
+  onQuoteCard?: () => void;
   onClose: () => void;
 }
 
@@ -67,6 +68,7 @@ export default function CommentPopover({
   clubId,
   onSubmit,
   onReact,
+  onQuoteCard,
   onClose,
 }: CommentPopoverProps) {
   const mentionDraft = useMentionDraft();
@@ -259,6 +261,60 @@ export default function CommentPopover({
           />
         )}
       </div>
+
+      {onQuoteCard && selection.text && selection.text !== "[Image]" && (
+        <div
+          style={{
+            marginTop: "8px",
+            paddingTop: "8px",
+            borderTop: "1px solid #E6E6E6",
+            display: "flex",
+            justifyContent: "flex-start",
+          }}
+        >
+          <button
+            type="button"
+            onClick={onQuoteCard}
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              fontFamily: "var(--font-dm-sans)",
+              fontSize: "12px",
+              fontWeight: 500,
+              color: "#000000",
+              padding: "2px 0",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+            }}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <rect
+                x="1.5"
+                y="1.5"
+                width="13"
+                height="13"
+                stroke="#000000"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M4.5 6.5H11.5M4.5 9.5H9"
+                stroke="#000000"
+                strokeWidth="1.5"
+                strokeLinecap="square"
+              />
+            </svg>
+            Share as quote card
+          </button>
+        </div>
+      )}
     </div>
   );
 }

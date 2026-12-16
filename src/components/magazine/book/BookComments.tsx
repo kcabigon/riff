@@ -393,7 +393,7 @@ export default function BookComments(props: BookCommentsProps) {
 
     const onSelectionEnd = () => {
       const now = latest.current;
-      if (!now.isRiffMode) return;
+      if (!now.isRiffMode && !now.onReadQuoteSelection) return;
       const selection = window.getSelection();
       if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
         return;
@@ -408,7 +408,7 @@ export default function BookComments(props: BookCommentsProps) {
       // that follows handles it
       const startImg = captionImage(range.startContainer);
       if (startImg && startImg === captionImage(range.endContainer)) {
-        selection.removeAllRanges();
+        if (now.isRiffMode) selection.removeAllRanges();
         return;
       }
 
@@ -444,11 +444,21 @@ export default function BookComments(props: BookCommentsProps) {
       text = text.trim();
       if (!text) return;
       start += lead;
+      const rect = range.getBoundingClientRect();
+      if (!now.isRiffMode) {
+        now.onReadQuoteSelection?.({
+          text,
+          start,
+          end: start + text.length,
+          rect,
+        });
+        return;
+      }
       now.onSelection({
         text,
         start,
         end: start + text.length,
-        rect: range.getBoundingClientRect(),
+        rect,
       });
     };
 
