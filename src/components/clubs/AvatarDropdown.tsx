@@ -46,6 +46,11 @@ export default function AvatarDropdown({ user }: AvatarDropdownProps) {
     },
     {
       type: "action",
+      label: "About",
+      onClick: () => router.push("/about"),
+    },
+    {
+      type: "action",
       label: "Log out",
       onClick: () => signOut({ callbackUrl: "/" }),
     },
