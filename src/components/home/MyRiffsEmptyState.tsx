@@ -89,6 +89,74 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// PROTOTYPE: three ways to put the founders' story in front of the guide,
+// behind a temporary switch (pick one, remove the rest). The words are
+// taken from the About page.
+type Preface = "a" | "b" | "c" | "off";
+const PREFACES: { id: Preface; label: string }[] = [
+  { id: "a", label: "A · Lines" },
+  { id: "b", label: "B · Note" },
+  { id: "c", label: "C · Opener" },
+  { id: "off", label: "Off" },
+];
+const PREFACE_KEY = "riff:guide-preface";
+
+const FOUNDERS = [
+  {
+    name: "Jarric",
+    avatarSrc: "/images/about/founderAvatars/jarric-avatar.png",
+  },
+  {
+    name: "Chris",
+    avatarSrc: "/images/about/founderAvatars/chris-avatar.jpeg",
+  },
+  { name: "Kyle", avatarSrc: "/images/about/founderAvatars/kyle-avatar.jpg" },
+  { name: "Derek", avatarSrc: "/images/about/founderAvatars/derek-avatar.png" },
+  { name: "Kyla", avatarSrc: "/images/about/founderAvatars/kyla-avatar.jpg" },
+];
+
+function FounderAvatars({ size }: { size: 32 | 40 }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "center" }}>
+      {FOUNDERS.map((founder, n) => (
+        <div
+          key={founder.name}
+          style={{ marginLeft: n === 0 ? 0 : -8, zIndex: FOUNDERS.length - n }}
+        >
+          <Avatar
+            user={{
+              id: founder.name,
+              name: founder.name,
+              username: null,
+              avatarUrl: founder.avatarSrc,
+            }}
+            size={size}
+            borderColor="#FFFFFF"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StoryLink({ color }: { color: string }) {
+  return (
+    <Link
+      href="/about"
+      style={{
+        fontFamily: "var(--font-dm-sans)",
+        fontSize: "16px",
+        fontWeight: 400,
+        color,
+        textDecoration: "underline",
+        textUnderlineOffset: "4px",
+      }}
+    >
+      Read our story
+    </Link>
+  );
+}
+
 // On the Avatar size scale — big enough to sit level with a two-line
 // bubble without outweighing it.
 const QUIP_AVATAR_SIZE = 56;
@@ -177,6 +245,26 @@ export default function MyRiffsEmptyState({
 
   const isQuipShown = (id: Panel["id"]) =>
     isTouch ? arrivedPanelIds.has(id) : hoveredPanelId === id;
+  // PROTOTYPE: which preface is showing, remembered on this device
+  const [preface, setPreface] = useState<Preface>("a");
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(PREFACE_KEY);
+      if (PREFACES.some((option) => option.id === stored)) {
+        setPreface(stored as Preface);
+      }
+    } catch {
+      // No storage: the default stands
+    }
+  }, []);
+  const choosePreface = (next: Preface) => {
+    setPreface(next);
+    try {
+      window.localStorage.setItem(PREFACE_KEY, next);
+    } catch {
+      // Nothing to remember it in
+    }
+  };
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const clubOverlay = useCreationOverlay(clubCreatedPath);
 
@@ -257,8 +345,41 @@ export default function MyRiffsEmptyState({
           fold. Smaller size + tighter margin leaves room for about 1.5
           cards to peek in under the hero. CSS avoids the flash-of-wrong-size
           a JS viewport check would cause pre-hydration. */}
+      {/* C · Opener: the story comes first, as the line above the headline */}
+      {preface === "c" && (
+        <div
+          className="preface-opener"
+          style={{
+            position: "relative",
+            zIndex: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "16px",
+            textAlign: "center",
+          }}
+        >
+          <FounderAvatars size={40} />
+          <p
+            style={{
+              margin: 0,
+              maxWidth: "520px",
+              fontFamily: "var(--font-playfair)",
+              fontStyle: "italic",
+              fontSize: "20px",
+              lineHeight: 1.4,
+              color: "#FFFFFF",
+            }}
+          >
+            It started with five friends and one crazy idea: write something,
+            and share it all at the same time. We were instantly hooked.
+          </p>
+        </div>
+      )}
       <h1
-        className="hero-heading"
+        className={
+          preface === "off" ? "hero-heading" : "hero-heading has-preface"
+        }
         style={{
           position: "relative",
           zIndex: 1,
@@ -273,6 +394,95 @@ export default function MyRiffsEmptyState({
         Write with friends,{" "}
         <span style={{ fontStyle: "italic" }}>for fun.</span>
       </h1>
+
+      {/* A · Lines: a few lines of the story under the headline */}
+      {preface === "a" && (
+        <div
+          className="preface"
+          style={{
+            position: "relative",
+            zIndex: 1,
+            maxWidth: "600px",
+            textAlign: "center",
+          }}
+        >
+          <p
+            style={{
+              margin: "0 0 16px 0",
+              fontFamily: "var(--font-playfair)",
+              fontSize: "20px",
+              lineHeight: 1.5,
+              color: "#FFFFFF",
+            }}
+          >
+            We&rsquo;re just friends who want to be creative and get a few
+            laughs out of each other. One day the five of us each wrote
+            something and shared it all at the same time. We were instantly
+            hooked.
+          </p>
+          <StoryLink color="#FFFFFF" />
+        </div>
+      )}
+
+      {/* B · Note: a note from the founders, placed like the cards */}
+      {preface === "b" && (
+        <div
+          className="preface"
+          style={{
+            position: "relative",
+            zIndex: 1,
+            width: "100%",
+            maxWidth: "520px",
+            boxSizing: "border-box",
+            padding: "24px",
+            backgroundColor: "#FFFFFF",
+            border: "2px solid #000000",
+            boxShadow: "8px 8px 0 0 #C01582",
+            transform: "rotate(-1deg)",
+            textAlign: "center",
+          }}
+        >
+          <FounderAvatars size={40} />
+          <p
+            style={{
+              margin: "16px 0 8px 0",
+              fontFamily: "var(--font-dm-sans)",
+              fontSize: "12px",
+              fontWeight: 700,
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              color: "#000000",
+            }}
+          >
+            A note from the five of us
+          </p>
+          <p
+            style={{
+              margin: "0 0 16px 0",
+              fontFamily: "var(--font-playfair)",
+              fontSize: "18px",
+              lineHeight: 1.5,
+              color: "#000000",
+            }}
+          >
+            We built a writing app, but not for &ldquo;writers.&rdquo; We had
+            this crazy idea: what if the five of us wrote something and shared
+            it all at the same time? We were instantly hooked, and not just on
+            the writing.
+          </p>
+          <StoryLink color="#000000" />
+        </div>
+      )}
+
+      {/* C · Opener: the way to the rest of the story, under the headline */}
+      {preface === "c" && (
+        <div
+          className="preface"
+          style={{ position: "relative", zIndex: 1, textAlign: "center" }}
+        >
+          <StoryLink color="#FFFFFF" />
+        </div>
+      )}
 
       <div
         ref={panelsRef}
@@ -526,6 +736,17 @@ export default function MyRiffsEmptyState({
           margin: 0 0 32px 0;
           max-width: 300px;
         }
+        /* PROTOTYPE: with a preface, the gap under the headline moves to
+           under the preface */
+        .hero-heading.has-preface {
+          margin-bottom: 24px;
+        }
+        .preface {
+          margin-bottom: 8px;
+        }
+        .preface-opener {
+          margin-bottom: 24px;
+        }
         @media (min-width: 768px) {
           .panels {
             flex-direction: row;
@@ -542,8 +763,54 @@ export default function MyRiffsEmptyState({
             margin: 0 0 80px 0;
             max-width: 750px;
           }
+          .hero-heading.has-preface {
+            margin-bottom: 32px;
+          }
+          .preface {
+            margin-bottom: 64px;
+          }
         }
       `}</style>
+
+      {/* PROTOTYPE: the temporary switch between prefaces */}
+      <div
+        style={{
+          position: "fixed",
+          zIndex: 50,
+          left: 16,
+          bottom: 16,
+          display: "flex",
+          alignItems: "center",
+          gap: "4px",
+          padding: "8px",
+          backgroundColor: "#FFFFFF",
+          border: "2px solid #000000",
+          boxShadow: "4px 4px 0 0 #00FF66",
+          fontFamily: "var(--font-dm-sans)",
+          fontSize: "12px",
+        }}
+      >
+        <span style={{ padding: "0 8px", fontWeight: 700 }}>Preface</span>
+        {PREFACES.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={preface === option.id}
+            onClick={() => choosePreface(option.id)}
+            style={{
+              padding: "8px 12px",
+              border: "1px solid #000000",
+              backgroundColor: preface === option.id ? "#000000" : "#FFFFFF",
+              color: preface === option.id ? "#FFFFFF" : "#000000",
+              fontFamily: "inherit",
+              fontSize: "12px",
+              cursor: "pointer",
+            }}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
 
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
