@@ -1,50 +1,40 @@
+import type React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useHomePreference } from "@/hooks/useHomePreference";
 import styles from "./home-starters.module.css";
 
 export default function HomeGuideBanner({
-  userId,
-  initialCollapsed = false,
+  onOpenGuide,
+  onDismiss,
 }: {
-  userId: string;
-  initialCollapsed?: boolean;
+  onOpenGuide?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  onDismiss: () => void;
 }) {
-  const [collapsed, setCollapsed] = useHomePreference(
-    userId,
-    "hide-banner",
-    initialCollapsed
-  );
   return (
-    <div className={collapsed ? styles.compactGuide : styles.guide}>
+    <div className={styles.guide}>
       <Link
-        className={collapsed ? styles.guideLink : styles.banner}
+        className={styles.banner}
         href="/home?view=guide"
+        onClick={onOpenGuide}
       >
-        {!collapsed && (
-          <Image
-            src="/images/about/friendsgiving2023.jpg"
-            alt=""
-            fill
-            sizes="(max-width: 680px) 100vw, 632px"
-          />
-        )}
+        <Image
+          src="/images/about/friendsgiving2023.jpg"
+          alt=""
+          fill
+          sizes="(max-width: 680px) 100vw, 632px"
+        />
         <strong>How Riff works</strong>
-        {!collapsed && (
-          <>
-            <span>Writing, riffs, and clubs</span>
-            <span className={styles.arrow} aria-hidden="true">
-              →
-            </span>
-          </>
-        )}
+        <span>
+          Writing, riffs, and clubs <span aria-hidden="true">→</span>
+        </span>
       </Link>
       <button
-        className={styles.bannerToggle}
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed(!collapsed)}
+        type="button"
+        className={styles.bannerDismiss}
+        aria-label="Dismiss How Riff works banner"
+        onClick={onDismiss}
       >
-        {collapsed ? "Show banner" : "Hide banner"}
+        ×
       </button>
     </div>
   );

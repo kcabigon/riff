@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import CTAButton from "@/components/CTAButton";
 import Modal from "@/components/shared/Modal";
-import ShareLinkOptions from "@/components/shared/ShareLinkOptions";
 import InvitePieceModal from "@/components/shared/InvitePieceModal";
 
 interface EligiblePiece {
@@ -11,45 +10,65 @@ interface EligiblePiece {
   title: string | null;
 }
 
-interface InviteFriendModalProps {
-  hasEligiblePiece: boolean;
+interface StartProps {
   onClose: () => void;
+  onStartRiff: () => void;
+  onStartClub: () => void;
+}
+
+interface InviteFriendModalProps extends StartProps {
+  hasEligiblePiece: boolean;
 }
 
 const INITIAL_VISIBLE = 3;
 
 export default function InviteFriendModal({
-  onClose,
   hasEligiblePiece,
+  ...start
 }: InviteFriendModalProps) {
   return hasEligiblePiece ? (
-    <PiecePicker onClose={onClose} />
+    <PiecePicker {...start} />
   ) : (
-    <SignupInvite onClose={onClose} />
+    <StartTogether {...start} />
   );
 }
 
-function SignupInvite({ onClose }: { onClose: () => void }) {
+// Friends on Riff come from writing together: a shared riff, a shared club,
+// or a shared piece. A writer with no revealed piece has nothing to share
+// yet, so point them at the two invitations that do connect people.
+function StartTogether({ onClose, onStartRiff, onStartClub }: StartProps) {
   return (
     <Modal isOpen onClose={onClose} size="sm" title="Invite friends">
       <p
         style={{
           fontFamily: "var(--font-dm-sans)",
           fontWeight: 300,
-          margin: "0 0 16px",
+          margin: "0 0 24px",
         }}
       >
-        Send a friend a link to sign up for Riff.
+        Friends on Riff are the people you write with. Start a riff or a club,
+        then send them the invite.
       </p>
-      <ShareLinkOptions
-        url={new URL("/login", window.location.origin).href}
-        shareText="Come write with me on Riff!"
-      />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
+        <CTAButton
+          onClick={onStartRiff}
+          style={{ padding: "8px 16px", minHeight: 44 }}
+        >
+          Start a riff
+        </CTAButton>
+        <CTAButton
+          onClick={onStartClub}
+          style={{ padding: "8px 16px", minHeight: 44 }}
+        >
+          Start a club
+        </CTAButton>
+      </div>
     </Modal>
   );
 }
 
-function PiecePicker({ onClose }: { onClose: () => void }) {
+function PiecePicker(start: StartProps) {
+  const { onClose } = start;
   const [pieces, setPieces] = useState<EligiblePiece[] | null>(null);
   const [selected, setSelected] = useState<EligiblePiece | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +97,7 @@ function PiecePicker({ onClose }: { onClose: () => void }) {
     return () => controller.abort();
   }, [attempt]);
 
-  if (pieces?.length === 0) return <SignupInvite onClose={onClose} />;
+  if (pieces?.length === 0) return <StartTogether {...start} />;
 
   if (selected) {
     return (

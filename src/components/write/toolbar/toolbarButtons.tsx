@@ -1,6 +1,8 @@
 import React from "react";
 import { Editor } from "@tiptap/react";
 import { TextLabel } from "./ToolbarButton";
+// integration: antenna
+import { antennaToolbarButtons } from "@/integrations/antenna";
 
 export interface ToolbarButtonConfig {
   key: string;
@@ -13,6 +15,8 @@ export interface ToolbarButtonConfig {
       onOpenLinkModal?: () => void;
       onOpenYoutubeModal?: () => void;
       onOpenSpotifyModal?: () => void;
+      // integration: antenna
+      onOpenAntennaModal?: () => void;
     }
   ) => void;
   icon: (isActive: boolean) => React.ReactNode;
@@ -120,6 +124,8 @@ export const allButtons: ToolbarButtonConfig[] = [
       </svg>
     ),
   },
+  // integration: antenna
+  ...antennaToolbarButtons,
   // Headings + quote
   ...([1, 2, 3] as const).map(
     (level): ToolbarButtonConfig => ({

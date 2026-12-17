@@ -20,13 +20,85 @@ const DRAFTS_CAP = 2;
 const PIECES_CAP = 2;
 const PAST_RIFFS_CAP = 2;
 
-export default async function MyRiffsPage() {
+export default async function MyRiffsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
   const session = await getSession();
   if (!session?.user) {
     redirect("/login");
   }
 
   const userId = session.user.id;
+  const { view } = await searchParams;
+
+  // Fast path for the standalone "How Riff works" guide view when navigated
+  // from another page: skip the heavy Home feed queries and only load the
+  // navbar shell (user + clubs).
+  if (view === "guide") {
+    const [user, userClubs, cookieStore] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          avatarUrl: true,
+          lastActiveClubId: true,
+        },
+      }),
+      prisma.club.findMany({
+        where: { members: { some: { userId } }, isArchived: false },
+        select: { id: true, name: true },
+        orderBy: { updatedAt: "desc" },
+      }),
+      cookies(),
+    ]);
+
+    if (!user) redirect("/login");
+
+    const currentClub =
+      (user.lastActiveClubId &&
+        userClubs.find((c) => c.id === user.lastActiveClubId)) ||
+      userClubs[0] ||
+      null;
+    const initialVisitedFeed =
+      cookieStore.get(homePreferenceCookieName(userId, "visited-feed"))
+        ?.value === "1";
+    const initialHideBanner =
+      cookieStore.get(homePreferenceCookieName(userId, "hide-banner"))
+        ?.value === "1";
+
+    return (
+      <MyRiffsClient
+        key="guide-only"
+        isGuideOnly
+        user={user}
+        userClubs={userClubs}
+        currentClub={currentClub}
+        riffs={[]}
+        currentUserId={userId}
+        readCounts={{}}
+        predictedVolumeByClub={{}}
+        friends={[]}
+        pieces={[]}
+        joinableRiffs={[]}
+        hasStandaloneDrafts={false}
+        hasAnyRevealedPiece={false}
+        hasMoreDrafts={false}
+        draftsCursor={null}
+        hasMoreSubmitted={false}
+        submittedCursor={null}
+        hasMorePastRiffs={false}
+        pastRiffsCursor={null}
+        wrapped={null}
+        personalWrapped={null}
+        initialVisitedFeed={initialVisitedFeed}
+        initialHideBanner={initialHideBanner}
+      />
+    );
+  }
 
   const [
     participations,
@@ -64,12 +136,7 @@ export default async function MyRiffsPage() {
     }),
     prisma.club.findMany({
       where: { members: { some: { userId } }, isArchived: false },
-      select: {
-        id: true,
-        name: true,
-        bannerImage: true,
-        _count: { select: { members: true } },
-      },
+      select: { id: true, name: true },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.user.findUnique({
@@ -275,11 +342,11 @@ export default async function MyRiffsPage() {
     cookieStore.get(homePreferenceCookieName(userId, "hide-banner"))?.value ===
     "1";
 
-  // Home seeds its paginated lists from these props. A new first draft after
-  // an editor visit must replace the cached lists when Home refreshes.
+  // The key only separates this from the guide-only render above, so real
+  // data always mounts fresh. Refreshes resync the lists inside the client.
   return (
     <MyRiffsClient
-      key={draftsPage.pieces[0]?.id ?? "no-drafts"}
+      key="feed"
       user={user}
       userClubs={userClubs}
       currentClub={currentClub}

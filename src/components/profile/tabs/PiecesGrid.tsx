@@ -6,6 +6,8 @@ import PublicShareIndicator from "@/components/riffs/PublicShareIndicator";
 import ThreeDotButton from "@/components/shared/ThreeDotButton";
 import type { DropdownItem } from "@/components/shared/Dropdown";
 import { formatSubmittedDate } from "@/lib/timeAgo";
+// integration: antenna
+import { AntennaMark, useCreateAntenna } from "@/integrations/antenna";
 
 export interface Piece {
   id: string;
@@ -16,6 +18,8 @@ export interface Piece {
   isPublic: boolean;
   publicShareId: string | null;
   displayDate: string | null;
+  // integration: antenna (enough photos for its words; own profile only)
+  canCreateAntenna: boolean;
 }
 
 function LockIcon({ style }: { style?: React.CSSProperties }) {
@@ -68,6 +72,8 @@ export default function PiecesGrid({
   onHide: (pieceId: string) => void;
 }) {
   const router = useRouter();
+  // integration: antenna
+  const antenna = useCreateAntenna();
 
   const menuItems = (piece: Piece): DropdownItem[] => [
     ...(piece.isRevealed
@@ -89,6 +95,17 @@ export default function PiecesGrid({
       label: "Hide",
       onClick: () => onHide(piece.id),
     },
+    // integration: antenna (finished pieces with enough photos)
+    ...(antenna.enabled && piece.canCreateAntenna
+      ? [
+          {
+            type: "action" as const,
+            label: "Antenna",
+            trailingIcon: <AntennaMark />,
+            onClick: () => antenna.createAntenna(piece.id),
+          },
+        ]
+      : []),
     { type: "divider" },
     {
       type: "action",
@@ -100,6 +117,8 @@ export default function PiecesGrid({
 
   return (
     <div style={{ padding: "24px 0" }}>
+      {/* integration: antenna */}
+      {antenna.toast}
       <style>{`
         .pieces-grid {
           display: grid;

@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -101,13 +102,16 @@ const panelButtonStyle = {
 };
 
 interface MyRiffsEmptyStateProps {
-  onGoToFeed: () => void;
+  onGoToFeed: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   onStartWriting: () => void;
+  // Runs once a riff or club exists, just before the navigation to it.
+  beforeCreate: () => void;
   isCreatingDraft: boolean;
 }
 
 export default function MyRiffsEmptyState({
   onStartWriting,
+  beforeCreate,
   onGoToFeed,
   isCreatingDraft,
 }: MyRiffsEmptyStateProps) {
@@ -221,27 +225,38 @@ export default function MyRiffsEmptyState({
 
       <NoiseBackground fillMode="cover" style={{ opacity: 0.15 }} />
 
+      {/* The way back to Home: an X in the corner, like the one on the
+          Home banner that opens this guide. */}
+      <Link
+        href="/home?view=feed"
+        onClick={onGoToFeed}
+        aria-label="Go to Home"
+        style={{
+          position: "absolute",
+          zIndex: 1,
+          top: 16,
+          right: 24,
+          width: 44,
+          height: 44,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#FFFFFF",
+          fontFamily: "var(--font-dm-sans)",
+          fontWeight: 300,
+          fontSize: 32,
+          lineHeight: 1,
+          textDecoration: "none",
+        }}
+      >
+        ×
+      </Link>
       {/* Sized down hard on mobile via the .hero-heading media query below
           (not a JS isMobile check) — at the desktop size this wrapped to
           4-5 lines on a narrow screen and pushed every card below the
           fold. Smaller size + tighter margin leaves room for about 1.5
           cards to peek in under the hero. CSS avoids the flash-of-wrong-size
           a JS viewport check would cause pre-hydration. */}
-      <Link
-        href="/home?view=feed"
-        onClick={onGoToFeed}
-        style={{
-          position: "relative",
-          zIndex: 1,
-          color: "#FFFFFF",
-          fontFamily: "var(--font-dm-sans)",
-          textDecoration: "underline",
-          fontWeight: 300,
-          marginBottom: 16,
-        }}
-      >
-        Go to Home
-      </Link>
       <h1
         className="hero-heading"
         style={{
@@ -533,12 +548,18 @@ export default function MyRiffsEmptyState({
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
         onClose={riffOverlay.close}
-        onCreated={riffOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate();
+          riffOverlay.onCreated(id);
+        }}
       />
       <CreateClubOverlay
         isOpen={clubOverlay.isOpen}
         onClose={clubOverlay.close}
-        onCreated={clubOverlay.onCreated}
+        onCreated={(id) => {
+          beforeCreate();
+          clubOverlay.onCreated(id);
+        }}
       />
     </div>
   );

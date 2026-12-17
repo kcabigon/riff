@@ -7,7 +7,10 @@ import CloseButton from "@/components/CloseButton";
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title?: string;
+  // Text, or text with an inline mark (e.g. a logo); pass ariaLabel then
+  title?: ReactNode;
+  // The dialog's accessible name, when the title isn't plain text
+  ariaLabel?: string;
   size?: "sm" | "md" | "lg";
   children: ReactNode;
   footer?: ReactNode;
@@ -19,6 +22,7 @@ export default function Modal({
   isOpen,
   onClose,
   title,
+  ariaLabel,
   size = "md",
   children,
   footer,
@@ -116,7 +120,7 @@ export default function Modal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={typeof title === "string" ? title : ariaLabel}
         style={{
           position: "fixed",
           top: "50%",
