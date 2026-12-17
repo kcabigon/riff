@@ -73,6 +73,124 @@
 .dueDate {
   color: #dc2626;
 }
+/* A club is a small version of its own page header. With a banner photo:
+   the photo under a dark wash, white type. Without one: a block of accent
+   color (set inline, see HomeClubs) with black type. */
+.clubLinks {
+  margin-top: 16px;
+  display: grid;
+  gap: 16px;
+}
+.clubLinks a {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  min-height: 88px;
+  padding: 12px 16px;
+  border: 2px solid #000;
+  color: #000;
+  box-shadow: 4px 4px #000;
+  text-decoration: none;
+  font: 300 12px/1.4 var(--font-dm-sans);
+  overflow-wrap: anywhere;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
+}
+.clubLinks a.hasBanner {
+  background: #000;
+  color: #fff;
+}
+.clubLinks img {
+  z-index: -2;
+  object-fit: cover;
+}
+.clubLinks a.hasBanner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.35));
+}
+.clubLinks strong {
+  font: 400 20px/1.2 var(--font-dm-serif-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clubLinks a:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px #000;
+}
+.viewAll {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: #000;
+  font: 300 14px/1.4 var(--font-dm-sans);
+}
+/* Who did what lately: quiet rows, so the cards beside them stay the loudest
+   thing on the page. */
+.activity {
+  margin-top: 8px;
+}
+.activity a {
+  display: flex;
+  gap: 12px;
+  padding: 12px 8px;
+  margin: 0 -8px;
+  border-bottom: 1px solid #e6e6e6;
+  color: #000;
+  text-decoration: none;
+  font: 300 14px/1.4 var(--font-dm-sans);
+}
+.activity a:last-child {
+  border-bottom: 0;
+}
+.activity a:hover {
+  background: #f5f5f5;
+}
+.activity a > div:last-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity p,
+.activity blockquote {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+.activity strong {
+  font-weight: 700;
+}
+.activity em {
+  font-family: var(--font-dm-serif-text);
+  font-style: normal;
+}
+.activity blockquote {
+  margin-top: 4px;
+  color: #808080;
+}
+.activity small,
+.activityEmpty {
+  color: #808080;
+  font: 300 12px/1.4 var(--font-dm-sans);
+}
+.activity small {
+  display: block;
+  margin-top: 4px;
+}
+.activityEmpty {
+  margin: 16px 0 0;
+}
 .sectionHeader {
   display: flex;
   align-items: center;
@@ -233,11 +351,40 @@
     display: none !important;
   }
 }
-/* The rail follows you down the feed while it fits under the nav bar. An
-   opened "View all" can make it taller than the window, so it lets go then. */
-@media (min-width: 1120px) and (min-height: 720px) {
-  .home:not([data-expanded="true"]) .rail {
+/* The rail follows you down the feed. When it's taller than the window it
+   scrolls with the page until its end is in view, then holds there, so nothing
+   in it is ever out of reach (MyRiffsClient keeps --rail-height current). */
+@media (min-width: 1120px) {
+  .rail {
     position: sticky;
-    top: 88px;
+    top: min(88px, calc(100vh - var(--rail-height, 0px) - 32px));
+  }
+}
+/* TEMPORARY: rail version switch */
+.railSwitch {
+  display: none;
+}
+@media (min-width: 1120px) {
+  .railSwitch {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    display: flex;
+    border: 2px solid #000;
+    background: #fff;
+    box-shadow: 4px 4px #000;
+  }
+  .railSwitch button {
+    border: 0;
+    background: #fff;
+    color: #000;
+    padding: 8px 16px;
+    cursor: pointer;
+    font: 300 14px/1.4 var(--font-dm-sans);
+  }
+  .railSwitch button[aria-pressed="true"] {
+    background: #00ff66;
   }
 }

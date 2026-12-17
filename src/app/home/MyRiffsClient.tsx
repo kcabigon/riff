@@ -26,6 +26,9 @@ import HomeLoading from "./loading";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
 import { useHomePreference } from "@/hooks/useHomePreference";
+import HomeClubs, { type HomeClub } from "@/components/home/HomeClubs";
+import HomeActivity from "@/components/home/HomeActivity";
+import type { HomeActivityItem } from "@/lib/home-activity";
 import HomeStarterCard from "@/components/home/HomeStarterCard";
 import styles from "@/components/home/home-starters.module.css";
 import CreateClubOverlay from "@/components/clubs/CreateClubOverlay";
@@ -154,7 +157,7 @@ interface MyRiffsClientProps {
     username: string | null;
     avatarUrl: string | null;
   };
-  userClubs: Array<{ id: string; name: string }>;
+  userClubs: HomeClub[];
   currentClub: { id: string; name: string } | null;
   riffs: Riff[];
   currentUserId: string;
@@ -183,6 +186,8 @@ interface MyRiffsClientProps {
     firstName: string;
     openings: { text: string; cover: string | null }[];
   } | null;
+  // Recent comments and pieces from friends (the rail on wide screens)
+  activity: HomeActivityItem[];
   // Server-read browser preferences so first paint matches saved state
   initialVisitedFeed?: boolean;
   initialHideBanner?: boolean;
@@ -268,6 +273,14 @@ const PAST_RIFFS_CAP = 2;
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
 
+// TEMPORARY: what the rail holds under Friends (see the switcher below).
+const RAIL_OPTIONS = [
+  { id: "clubs", label: "A · Clubs" },
+  { id: "activity", label: "B · Activity" },
+  { id: "both", label: "C · Both" },
+] as const;
+type RailOption = (typeof RAIL_OPTIONS)[number]["id"];
+
 // The rail shows two rows of friends (invite tile + 7) before "View all".
 const RAIL_FRIENDS_CAP = 7;
 
@@ -281,15 +294,18 @@ let pendingRefreshOwner: string | null = null;
 function SectionColumn({
   maxWidth = FEED_WIDTH,
   order,
+  wideOnly = false,
   children,
 }: {
   maxWidth?: number;
   order: number;
+  /** Only in the two-column layout; left out of the single column. */
+  wideOnly?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div
-      className={styles.section}
+      className={`${styles.section} ${wideOnly ? styles.desktopOnly : ""}`}
       style={{ ["--section-max" as string]: `${maxWidth}px`, order }}
     >
       {children}
@@ -318,6 +334,7 @@ export default function MyRiffsClient({
   pastRiffsCursor,
   wrapped,
   personalWrapped,
+  activity,
   initialVisitedFeed = false,
   initialHideBanner = false,
   isGuideOnly = false,
@@ -580,6 +597,16 @@ export default function MyRiffsClient({
     initialVisitedFeed
   );
   const [friendsExpanded, setFriendsExpanded] = useState(false);
+  const [railOption, setRailOption] = useState<RailOption>("clubs");
+  // Lets the rail's CSS work out where to stick when it's taller than the window
+  const railRef = useCallback((rail: HTMLElement | null) => {
+    if (!rail) return;
+    const observer = new ResizeObserver(() =>
+      rail.style.setProperty("--rail-height", `${rail.offsetHeight}px`)
+    );
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, []);
   const [bannerDismissed, setBannerDismissed] = useHomePreference(
     currentUserId,
     "hide-banner",
@@ -1038,7 +1065,7 @@ export default function MyRiffsClient({
           isCreatingDraft={isCreatingDraft}
         />
       ) : (
-        <div className={styles.home} data-expanded={friendsExpanded}>
+        <div className={styles.home}>
           <div className={styles.main}>
             {(wrapped || personalWrapped) && (
               <SectionColumn order={2}>
@@ -1353,7 +1380,7 @@ export default function MyRiffsClient({
 
           {/* The rail: who you write with and where. Beside the feed on wide
               screens; folded into it by `order` on narrow ones. */}
-          <aside className={styles.rail}>
+          <aside className={styles.rail} ref={railRef}>
             {showGuideBanner && (
               <SectionColumn order={1}>
                 <HomeGuideBanner
@@ -1397,7 +1424,29 @@ export default function MyRiffsClient({
                 />
               </SectionColumn>
             )}
+            {userClubs.length > 0 && railOption !== "activity" && (
+              <SectionColumn order={5} wideOnly>
+                <HomeClubs clubs={userClubs} />
+              </SectionColumn>
+            )}
+            {railOption !== "clubs" && (
+              <SectionColumn order={5} wideOnly>
+                <HomeActivity items={activity} />
+              </SectionColumn>
+            )}
           </aside>
+          {/* TEMPORARY: flip between rail versions. Remove once one is picked. */}
+          <div className={styles.railSwitch}>
+            {RAIL_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                aria-pressed={railOption === option.id}
+                onClick={() => setRailOption(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <CreateClubOverlay

@@ -10,6 +10,7 @@ import {
   RIFF_INCLUDE,
   serializeRiff,
 } from "@/lib/home-data";
+import { getHomeActivity } from "@/lib/home-activity";
 import MyRiffsClient from "./MyRiffsClient";
 import { clubsWithWrapped, personalWrappedCard } from "@/lib/wrapped";
 
@@ -94,6 +95,7 @@ export default async function MyRiffsPage({
         pastRiffsCursor={null}
         wrapped={null}
         personalWrapped={null}
+        activity={[]}
         initialVisitedFeed={initialVisitedFeed}
         initialHideBanner={initialHideBanner}
       />
@@ -113,6 +115,7 @@ export default async function MyRiffsPage({
     joinableRiffs,
     wrapped,
     personalWrapped,
+    activity,
   ] = await Promise.all([
     // ACTIVE + REVEALED only — this set stays naturally small (people tend
     // to read soon after reveal), so it's fetched in full. COMPLETED riffs
@@ -136,7 +139,12 @@ export default async function MyRiffsPage({
     }),
     prisma.club.findMany({
       where: { members: { some: { userId } }, isArchived: false },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        bannerImage: true,
+        _count: { select: { members: true } },
+      },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.user.findUnique({
@@ -194,6 +202,8 @@ export default async function MyRiffsPage({
     clubsWithWrapped(userId),
     // And your own, if you wrote enough this year
     personalWrappedCard(userId),
+    // Recent comments and pieces from friends, for the rail on wide screens
+    getHomeActivity(userId),
   ]);
 
   if (!user) redirect("/login");
@@ -367,6 +377,7 @@ export default async function MyRiffsPage({
       pastRiffsCursor={pastRiffsPage.nextCursor}
       wrapped={wrapped}
       personalWrapped={personalWrapped}
+      activity={activity}
       initialVisitedFeed={initialVisitedFeed}
       initialHideBanner={initialHideBanner}
     />
