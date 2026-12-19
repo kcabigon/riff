@@ -10,13 +10,13 @@ export const opening: Track[] = [
     slug: "derek",
     prs: [147, 87],
     title: "Talk back.",
-    text: "Derek gave comments their own replies. You could finally have a conversation about one sentence without taking the rest of the essay hostage.",
+    text: "Derek gave us threaded replies. We can go from “great piece, man” to “what are we?” in the margins of a single paragraph.",
   },
   {
     slug: "kyle",
     prs: [176, 191],
     title: "Lights out.",
-    text: "For one piece, Kyle turned off the normal reader. In tHe StRaNgE cAsE, the words arrive over a moving backdrop.",
+    text: "Kyle dimmed the lights and gave tHe StRaNgE cAsE a moving backdrop. He calls it “immersive reading.” Kyle, that’s a fucking date.",
   },
 ];
 export const sideA: Track[] = [
@@ -36,7 +36,7 @@ export const sideA: Track[] = [
     slug: "cadence",
     prs: [294, 278, 296, 299],
     title: "Set a rhythm.",
-    text: "Weekly, every other week, monthly. Pick a beat and the first riff starts with you. After that, Riff keeps time. Even a quiet club gets a grace week.",
+    text: "We wanted a standing date with the boys. Jarric gave us weekly, every other week or monthly. Calling it “Club Cadence” makes it sound way less gay.",
   },
   {
     slug: "reveal",
@@ -54,7 +54,7 @@ export const sideA: Track[] = [
     slug: "reactions",
     prs: [338],
     title: "Five little buttons.",
-    text: "Sometimes you have a thoughtful response to a paragraph. Sometimes it’s just 😂. Jarric made both stick to the right passage, even after an edit.",
+    text: "Jarric made your ❤️ stick to the exact sentence you picked, even after an edit. Bro, you could’ve picked any line. You picked “we had each other.”",
   },
   {
     slug: "season",
@@ -80,13 +80,13 @@ export const sideB: Track[] = [
     slug: "grouped",
     prs: [349],
     title: "The handoff.",
-    text: "Jarric gave us emoji reactions. Five friends promptly had the power to fill the feed with five copies of the same paragraph. Chris put everyone’s reactions on a single card.",
+    text: "Chris put everyone’s reactions to a passage on one feed card. Oh. So you leave hearts on his shit too. Cool. Who the fuck is he?",
   },
   {
     slug: "chris",
     prs: [360, 365, 366, 375, 379],
     title: "In print.",
-    text: "A riff became an issue. The four of us got a cover, a table of contents and pages to turn. Chris even went back to make sure a poem still looked like a poem.",
+    text: "Chris made us a magazine. A cover, a contents page, the works. Then he went back to get another man’s poetry just right. Gay as hell. I fucking loved it.",
   },
   {
     slug: "annual",

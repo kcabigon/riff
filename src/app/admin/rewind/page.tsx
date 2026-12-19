@@ -83,7 +83,7 @@ export default async function Rewind() {
       `${fmt(r.edits.count)} edits in PR #${r.edits.number}`,
     ],
     ["On repeat", jarric.name, "17 PRs in a row, twice"],
-    ["Weekend plans", jarric.name, `${jarric.weekends} weekend commits`],
+    ["Boyfriend material", jarric.name, `${jarric.weekends} weekend commits`],
   ];
   return (
     <Player>
@@ -98,7 +98,7 @@ export default async function Rewind() {
         <div className={s.meta}>
           <div>
             <Faces />
-            <span>Four friends. One repo.</span>
+            <span>Four guys. “Just friends.”</span>
           </div>
           <a href="#year">
             Scroll to play <span>↓</span>
@@ -112,7 +112,8 @@ export default async function Rewind() {
             commits.
           </h2>
           <p>
-            We showed up on <b>{t.days} days</b>, opened{" "}
+            That’s a lot of commitment for four guys who swear the gay shit is
+            just a bit. We showed up on <b>{t.days} days</b>, opened{" "}
             <b>{t.prs} non-promotion PRs</b> and brought{" "}
             <b>{t.features} feature PRs</b> to main across {t.releases}{" "}
             releases.
@@ -176,10 +177,11 @@ export default async function Rewind() {
       <Gallery items={sideB} offset={sideA.length} />
       <section className={`${s.block} ${s.outro}`} id="encore">
         <Faces />
-        <h2>Encore.</h2>
+        <h2>We came together.</h2>
+        <p>All four of us. On main. Three times. That’s gay as fuck.</p>
         <p>
-          We all made it to main on the same day three times. May 16, August 26
-          and September 15. Here’s what the other half of the band was up to.
+          Me remembering the dates? May 16, August 26 and September 15? That’s
+          husband shit.
         </p>
       </section>
       <Gallery items={opening} offset={sideA.length + sideB.length} />
@@ -246,15 +248,38 @@ export default async function Rewind() {
         <h2>
           76 commits
           <br />
-          to say hi.
+          to say heyyy.
         </h2>
         <p>
           Derek built replies. Jarric put the threads in the feed. Chris added
-          email notifications and @mentions. Four PRs, 4,338 lines changed, one
-          conversation.
+          email notifications and @mentions. Four PRs, 4,338 lines changed. All
+          that flirting and you give me one “y” back?
         </p>
         <div className={s.thread}>
           {[147, 202, 262, 339].map((n) => (
+            <Pull key={n} number={n} />
+          ))}
+        </div>
+      </section>
+      <section className={`${s.block} ${s.outro}`}>
+        <Face name="Kyle" size={64} />
+        <p>Except Kyle. Kyle gets it.</p>
+        <h2>{pulls.get(317)!.title.split(" ").at(-1)}</h2>
+        <p>
+          Eight y’s in <Pull number={317} />. That’s how you let a man know you
+          want him to review your pull request.
+        </p>
+      </section>
+      <section className={`${s.block} ${s.outro}`}>
+        <Face name="Jarric" size={64} />
+        <h2>Gayest trilogy.</h2>
+        <p>
+          Jarric renamed “Publish” to “Finish.” Then he made sure every club
+          member got a slot. Then he opened a PR to “pull a member out.”
+        </p>
+        <p>Jarric. It’s a fucking writing club.</p>
+        <div className={s.thread}>
+          {[251, 295, 327].map((n) => (
             <Pull key={n} number={n} />
           ))}
         </div>
@@ -281,10 +306,14 @@ export default async function Rewind() {
         <div className={s.outro}>
           <Faces />
           <p>
-            In March, our first PR fixed image uploads. By December, we could
-            flip through a magazine of our friends’ writing.
+            In March, our first PR fixed image uploads. By December, we’d made a
+            magazine of each other’s writing.
           </p>
-          <h2 className={s.signoff}>We made that.</h2>
+          <p>
+            My favorite part of all the gay jokes? I get to say this as often as
+            I want and mean it every time.
+          </p>
+          <h2 className={s.signoff}>I love you boys.</h2>
           <a href="#intro">◀◀　Rewind</a>
         </div>
         <details className={s.notes}>
