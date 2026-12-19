@@ -7,7 +7,7 @@ import Player from "./Player";
 import Cassette from "./Cassette";
 import Feature from "./Feature";
 import Archive from "./Archive";
-import { opening, sideA, sideB, type Track } from "./tracks";
+import { opening, sideA, sideB, tracks, type Track } from "./tracks";
 import Board from "./Board";
 import Year from "./Year";
 import history from "./history.json";
@@ -131,7 +131,7 @@ export default async function Rewind() {
             </nav>
           </div>
           <div>
-            {[...sideA, ...sideB, ...opening].map(({ slug, title, prs }, i) => (
+            {tracks.map(({ slug, title, prs }, i) => (
               <a key={slug} href={`#track-${slug}`}>
                 <small>{String(i + 1).padStart(2, "0")}</small>
                 {title}
@@ -322,6 +322,7 @@ const pulls = new Map(history.prs.map((p) => [p.number, p]));
 function Gallery({ items, offset }: { items: Track[]; offset: number }) {
   return (
     <div
+      data-deck=""
       className={`${s.deck} ${items === sideA ? s.jarric : items === sideB ? s.chris : ""}`}
     >
       {items.map(({ slug, title, text, prs }, i) => {
@@ -332,6 +333,7 @@ function Gallery({ items, offset }: { items: Track[]; offset: number }) {
         );
         return (
           <article className={s.track} key={slug} id={`track-${slug}`}>
+            {offset + i === 0 && <Wheel />}
             <div
               data-card=""
               className={s.card}
@@ -374,7 +376,7 @@ function Gallery({ items, offset }: { items: Track[]; offset: number }) {
               <Feature slug={slug} title={title} />
               <span className={s.trackNo}>
                 Track {String(offset + i + 1).padStart(2, "0")} /{" "}
-                {sideA.length + sideB.length + opening.length}
+                {tracks.length}
               </span>
             </div>
           </article>
@@ -442,6 +444,49 @@ function Spotlight({
           ))}
         </div>
         <small>Commits per month　/　{person.days} active days</small>
+      </div>
+    </div>
+  );
+}
+
+function Wheel() {
+  return (
+    <div className={s.preview} data-preview="" aria-hidden>
+      <div className={s.tilt} data-tilt="">
+        <div className={s.ring} data-ring="">
+          {tracks.map(({ slug, prs, title }, i) => {
+            const name = pulls.get(prs[0])!.name;
+            return (
+              <div
+                key={slug}
+                className={s.tile}
+                style={{
+                  transform: `rotateY(${(i * 360) / tracks.length}deg) scale3d(.5, .5, .5) translateZ(var(--radius))`,
+                }}
+              >
+                <div className={s.reverse} />
+                {/* Solid perimeter between the two rounded faces. */}
+                {[-4, -2, 0, 2, 4].map((z) => (
+                  <i key={z} style={{ transform: `translateZ(${z}px)` }} />
+                ))}
+                <div className={s.face}>
+                  <div>
+                    <Image src={portrait(name)} width={48} height={48} alt="" />
+                    {name}
+                    <b>{String(i + 1).padStart(2, "0")}</b>
+                  </div>
+                  <strong>{title}</strong>
+                  <span
+                    style={{
+                      backgroundImage: "url(/admin/rewind/media/wheel.webp)",
+                      backgroundPosition: `center ${(100 * i) / (tracks.length - 1)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

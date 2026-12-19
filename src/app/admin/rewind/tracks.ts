@@ -113,4 +113,4 @@ export const sideB: Track[] = [
     text: "We could finally see activity across the whole group, right down to the notifications. And yes, Chris remembered to put a Riff logo on the one page only four people ever see.",
   },
 ];
-export const tracks = [...opening, ...sideA, ...sideB];
+export const tracks = [...sideA, ...sideB, ...opening];

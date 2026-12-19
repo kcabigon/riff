@@ -75,11 +75,41 @@
   position: absolute;
   top: 0;
   left: 0;
-  height: 3px;
+  height: 4px;
   width: 100%;
-  background: var(--red);
+  background:
+    linear-gradient(
+        90deg,
+        transparent,
+        #ffffff38 36%,
+        #ffffffd9 50%,
+        #ffffff38 64%,
+        transparent
+      ) -35%
+      0 / 25% 100% no-repeat,
+    linear-gradient(
+      90deg,
+      #00ff66,
+      #01effc 15%,
+      #955cb5 32%,
+      #c01582 48%,
+      #ff6b35 69%,
+      #eecf01 90%
+    );
   transform-origin: left;
   transform: scaleX(var(--position, 0));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .header:before {
+    animation: progressShine 3.6s linear infinite;
+  }
+}
+@keyframes progressShine {
+  to {
+    background-position:
+      135% 0,
+      0 0;
+  }
 }
 .logo {
   font: italic 900 32px/1 var(--font-playfair);
@@ -229,6 +259,7 @@
 .media > span {
   position: relative;
 }
+.media picture,
 .media img {
   width: 100%;
   height: auto;
@@ -577,7 +608,8 @@
   color: black;
   box-shadow:
     0 0 0 2px black,
-    0 9px 0 var(--accent);
+    0 clamp(5px, 0.85svh, 8px) 0 var(--accent),
+    0 clamp(5px, 0.85svh, 8px) 0 2px black;
   border-radius: 18px;
   padding: clamp(16px, 2.1vw, 34px);
   gap: 0;
@@ -958,6 +990,7 @@
   .media > span {
     width: min(100%, 18svh);
   }
+  .media picture,
   .media img {
     aspect-ratio: 390/844;
   }
@@ -1135,7 +1168,7 @@
   }
   .card {
     grid-template-columns: 48% 52%;
-    width: min(100%, 192svh);
+    width: min(100%, 176svh);
     padding: 14px;
   }
   .copy {
@@ -1244,6 +1277,7 @@
   }
 }
 .card[data-tall] {
+  pointer-events: auto !important;
   transform: none !important;
   opacity: 1 !important;
 }
@@ -1281,5 +1315,116 @@
   }
   .author a {
     font-size: 11px;
+  }
+}
+
+/* MWG 091. The ring turns independently of the camera tilt. */
+.preview {
+  --radius: min(86vw, 112svh);
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  visibility: hidden;
+  background: black;
+  overflow: clip;
+  perspective: calc(2 * var(--radius));
+  display: grid;
+  place-items: center;
+  padding-top: calc(var(--head) * 0.65);
+}
+@media (orientation: portrait) {
+  .preview {
+    --radius: min(148vw, 96svh);
+  }
+}
+.tilt,
+.ring,
+.tile {
+  transform-style: preserve-3d;
+}
+.ring {
+  display: grid;
+  place-items: center;
+}
+.tile {
+  position: absolute;
+  width: calc(var(--radius) * 0.337);
+  aspect-ratio: 5/7;
+  border-radius: 8% / 5.71%;
+  color: black;
+  font-size: calc(var(--radius) * 0.028);
+  font-weight: 700;
+}
+.tile:nth-child(n + 9) {
+  --accent: #eecf01;
+}
+.tile:nth-child(n + 16) {
+  --accent: var(--red);
+}
+.tile > * {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 70%, black);
+}
+.face,
+.reverse {
+  backface-visibility: hidden;
+  border: 1px solid #111;
+}
+.tile .face {
+  background: var(--paper);
+  transform: translateZ(6px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.8em;
+}
+.face div {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.face img {
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 50%;
+  border: 1px solid;
+}
+.face b {
+  margin-left: auto;
+  background: var(--accent);
+  border-radius: 2em;
+  padding: 0.1em 0.55em;
+}
+.face strong {
+  font: 400 1.75em/0.96 var(--font-dm-serif-text);
+  letter-spacing: -0.04em;
+}
+.face span {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background-size: 100% auto;
+  border-radius: 0.5em;
+  box-shadow: 0 0 0 1px #0002;
+}
+.tile .reverse {
+  transform: rotateY(180deg) translateZ(6px);
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+}
+.reverse:after {
+  content: "";
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    url(/images/landing/riff_logo.svg) center / 30% auto no-repeat,
+    repeating-radial-gradient(circle, #222 0 1px, black 1px 3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview {
+    display: none;
   }
 }

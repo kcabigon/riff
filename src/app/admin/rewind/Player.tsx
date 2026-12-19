@@ -8,6 +8,7 @@ import {
   type WrappedAudio,
 } from "@/components/wrapped/wrapped-audio";
 import Image from "next/image";
+import { setupDecks } from "./deck";
 import { setupSnapping } from "./snap";
 import s from "./rewind.module.css";
 
@@ -72,101 +73,17 @@ export default function Player({ children }: { children: ReactNode }) {
               }
             )
           );
-          // MWG 042. Each incoming card waits one position behind the one
-          // being lifted. The parent stays in normal flow as a native snap target.
-          scope
-            .querySelectorAll<HTMLElement>("[data-card]")
-            .forEach((card, i) => {
-              const track = card.parentElement!;
-              const frame = card.querySelector<HTMLElement>("[data-media]")!;
-              const timeline = gsap.timeline({
-                scrollTrigger: {
-                  trigger: track,
-                  onRefresh: () =>
-                    card.toggleAttribute(
-                      "data-tall",
-                      track.offsetHeight > innerHeight + 2
-                    ),
-                  start: "top bottom",
-                  end: "bottom top",
-                  scrub: true,
-                  invalidateOnRefresh: true,
-                },
-              });
-              timeline
-                .fromTo(
-                  card,
-                  {
-                    y: () =>
-                      track.previousElementSibling
-                        ? -track.offsetHeight * 0.945
-                        : 0,
-                    scale: 0.92,
-                    rotation: i % 2 ? 2 : -2,
-                    opacity: track.previousElementSibling ? 1 : 0,
-                  },
-                  {
-                    y: 0,
-                    scale: 1,
-                    rotation: 0,
-                    opacity: 1,
-                    ease: "none",
-                    duration: 1,
-                  }
-                )
-                .to(card, {
-                  yPercent: -24,
-                  rotation: i % 2 ? -12 : 12,
-                  scale: 1.04,
-                  ease: "power1.in",
-                  duration: 1,
-                });
-              gsap.fromTo(
-                frame.querySelector("[data-after]"),
-                { clipPath: "inset(0 100% 0 0)" },
-                {
-                  clipPath: "inset(0 0% 0 0)",
-                  ease: "power2.inOut",
-                  delay: 0.5,
-                  duration: 0.55,
-                  scrollTrigger: {
-                    trigger: track,
-                    start: "top 10%",
-                    toggleActions: "play none none reverse",
-                  },
-                }
-              );
-            });
+          return setupDecks(scope);
         },
         scope
       );
     }, scope);
-    // A clipped second frame can be skipped by native lazy loading. Start
-    // both downloads one track early, using the stable article bounds.
-    const preload = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target
-            .querySelectorAll<HTMLImageElement>("[data-media] img")
-            .forEach((image) => {
-              image.loading = "eager";
-            });
-          preload.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "100% 0px" }
-    );
-    scope
-      .querySelectorAll("article")
-      .forEach((track) => preload.observe(track));
     const removeSnapping = setupSnapping(scope);
     const refresh = () => ScrollTrigger.refresh();
     document.fonts.ready.then(() => {
       if (root.current) refresh();
     });
     return () => {
-      preload.disconnect();
       removeSnapping();
       media.revert();
       ctx.revert();

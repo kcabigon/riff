@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CloseButton from "@/components/CloseButton";
 import s from "./rewind.module.css";
 
@@ -13,26 +13,31 @@ export default function Feature({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [second, setSecond] = useState(false);
-  const path = "/admin/rewind/media/";
+  const [nearby, setNearby] = useState(false);
+  // The whole deck looks visible to native lazy loading. Use the untransformed
+  // snap targets so only the current and adjacent tracks request both frames.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNearby(true);
+        observer.disconnect();
+      },
+      { rootMargin: "95% 0px" }
+    );
+    observer.observe(dialog.current!.closest("article")!);
+    return () => observer.disconnect();
+  }, []);
 
-  const frame = (after: boolean) => (
-    <picture>
-      <source
-        media="(max-width: 700px) and (orientation: portrait)"
-        srcSet={path + "mobile" + slug + (after ? "-2" : "") + ".webp"}
-      />
-      <Image
-        unoptimized
-        loading="lazy"
-        onLoad={(event) => event.currentTarget.setAttribute("data-ready", "")}
-        onError={(event) => event.currentTarget.setAttribute("data-failed", "")}
-        src={path + slug + (after ? "-2" : "") + ".webp"}
+  const frame = (after: boolean) =>
+    nearby ? (
+      <Frame
+        file={slug + (after ? "-2" : "")}
         alt={title + (after ? ", second frame" : "")}
-        width={1600}
-        height={1200}
       />
-    </picture>
-  );
+    ) : (
+      <picture />
+    );
   return (
     <>
       <button
@@ -74,5 +79,42 @@ export default function Feature({
         </div>
       </dialog>
     </>
+  );
+}
+
+function Frame({ file, alt }: { file: string; alt: string }) {
+  // A transient session lookup failure can interrupt a private image request.
+  // Retry once through the same protected route before showing the fallback.
+  const [attempt, setAttempt] = useState<"initial" | "waiting" | "retry">(
+    "initial"
+  );
+  useEffect(() => {
+    if (attempt !== "waiting") return;
+    const timer = window.setTimeout(() => setAttempt("retry"), 1000);
+    return () => window.clearTimeout(timer);
+  }, [attempt]);
+  const path = "/admin/rewind/media/";
+  const src = file + ".webp" + (attempt === "retry" ? "?retry=1" : "");
+  return (
+    <picture key={src}>
+      <source
+        media="(max-width: 700px) and (orientation: portrait)"
+        srcSet={path + "mobile" + src}
+      />
+      <Image
+        unoptimized
+        loading="eager"
+        onLoad={(event) => event.currentTarget.setAttribute("data-ready", "")}
+        onError={(event) => {
+          if (attempt === "retry")
+            event.currentTarget.setAttribute("data-failed", "");
+          else setAttempt("waiting");
+        }}
+        src={path + src}
+        alt={alt}
+        width={1600}
+        height={1200}
+      />
+    </picture>
   );
 }

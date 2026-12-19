@@ -12,6 +12,7 @@ const files = new Set(
     ])
   )
 );
+files.add("wheel.webp");
 
 export async function GET(
   _request: Request,
