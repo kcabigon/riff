@@ -5,26 +5,26 @@ import CloseButton from "@/components/CloseButton";
 import s from "./rewind.module.css";
 
 export default function Feature({
-  name,
+  slug,
   title,
 }: {
-  name: string;
+  slug: string;
   title: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [second, setSecond] = useState(false);
   const path = "/admin/rewind/media/";
-  const file = name.toLowerCase();
+
   const frame = (after: boolean) => (
     <picture>
       <source
         media="(max-width: 650px)"
-        srcSet={path + "mobile" + file + (after ? "-2" : "") + ".webp"}
+        srcSet={path + "mobile" + slug + (after ? "-2" : "") + ".webp"}
       />
       <Image
         unoptimized
-        loading="eager"
-        src={path + file + (after ? "-2" : "") + ".webp"}
+        loading="lazy"
+        src={path + slug + (after ? "-2" : "") + ".webp"}
         alt={title + (after ? ", second frame" : "")}
         width={1600}
         height={1200}

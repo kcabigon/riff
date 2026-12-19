@@ -55,6 +55,22 @@ export default function Player({ children }: { children: ReactNode }) {
             ease: "none",
             scrollTrigger: intro,
           });
+          scope.querySelectorAll<HTMLElement>("[data-disc]").forEach((disc) =>
+            gsap.fromTo(
+              disc,
+              { rotation: -120 },
+              {
+                rotation: 120,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: disc.parentElement,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: true,
+                },
+              }
+            )
+          );
           // The aperture opens on entry, holds for reading, then closes on exit (MWG 121).
           scope
             .querySelectorAll<HTMLElement>("[data-media]")
@@ -148,8 +164,8 @@ export default function Player({ children }: { children: ReactNode }) {
         </a>
         <nav>
           <a href="#year">The year</a>
-          <a href="#mix">Side A</a>
-          <a href="#credits">Side B</a>
+          <a href="#mix">Tracks</a>
+          <a href="#archive">PRs</a>
         </nav>
         <button
           type="button"

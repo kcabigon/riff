@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { redirect, notFound } from "next/navigation";
 import { getSession } from "@/lib/auth-utils";
 import { hasAdminAccess } from "@/lib/admin-access";
@@ -5,6 +6,8 @@ import Avatar from "@/components/shared/Avatar";
 import Player from "./Player";
 import Cassette from "./Cassette";
 import Feature from "./Feature";
+import Archive from "./Archive";
+import { opening, sideA, sideB, type Track } from "./tracks";
 import Board from "./Board";
 import Year from "./Year";
 import history from "./history.json";
@@ -14,34 +17,11 @@ export const metadata = {
   title: "Rewind 2026",
   robots: { index: false, follow: false },
 };
-const tracks = [
-  {
-    name: "Derek",
-    pr: 147,
-    title: "Talk back.",
-    text: "A comment finally got its own replies. Now we can go off on a tangent without taking the entire essay with us.",
-  },
-  {
-    name: "Kyle",
-    pr: 176,
-    title: "Lights out.",
-    text: "For tHe StRaNgE cAsE, the reader became part of the story. Turn down the lights and watch the page move.",
-  },
-  {
-    name: "Jarric",
-    pr: 289,
-    title: "Room to riff.",
-    text: "Starting a riff took over the whole screen. Suddenly the blank page had a little more swagger.",
-  },
-  {
-    name: "Chris",
-    pr: 360,
-    title: "In print.",
-    text: "A finished riff got a cover, a table of contents and pages you could turn. We accidentally became publishers.",
-  },
-];
-function Face({ name, size = 48 }: { name: string; size?: 40 | 48 | 64 }) {
+function portrait(name: string) {
   const extension = name === "Kyle" ? "jpg" : name === "Chris" ? "jpeg" : "png";
+  return `/images/about/founderAvatars/${name.toLowerCase()}-avatar.${extension}`;
+}
+function Face({ name, size = 48 }: { name: string; size?: 40 | 48 | 64 }) {
   return (
     <Avatar
       size={size}
@@ -49,7 +29,7 @@ function Face({ name, size = 48 }: { name: string; size?: 40 | 48 | 64 }) {
         id: name,
         name,
         username: null,
-        avatarUrl: `/images/about/founderAvatars/${name.toLowerCase()}-avatar.${extension}`,
+        avatarUrl: portrait(name),
       }}
     />
   );
@@ -57,7 +37,7 @@ function Face({ name, size = 48 }: { name: string; size?: 40 | 48 | 64 }) {
 function Faces() {
   return (
     <div className={s.faces}>
-      {tracks.map((t) => (
+      {history.people.map((t) => (
         <Face key={t.name} name={t.name} size={40} />
       ))}
     </div>
@@ -86,19 +66,18 @@ export default async function Rewind() {
     timeZone: "UTC",
   });
   const derek = people.find((p) => p.name === "Derek")!;
-  const kyle = people.find((p) => p.name === "Kyle")!;
   const jarric = people.find((p) => p.name === "Jarric")!;
+  const chris = people.find((p) => p.name === "Chris")!;
+  const dec = chris.months[11];
   const share = Math.round((100 * derek.fixes) / derek.commits);
-  const lines: Record<string, string> = {
-    Derek: `For every 100 commits Derek made, ${share} were fixes. The rest were apparently fine.`,
-    Kyle: `Kyle opened ${kyle.promotions} of our ${t.promotions} PRs to staging or main. The release button had one fingerprint.`,
-    Jarric: `On ${jarric.bestDay.label}, Jarric wrote ${jarric.bestDay.count} commits in a day. We have questions about the coffee.`,
-    Chris:
-      "Quite a lot of typing for a reading feature. The cover even lists the four of us.",
-  };
   const awards = [
     ["Bug whisperer", derek.name, `${share}% of commits were fixes`],
-    ["Air traffic control", kyle.name, `${kyle.promotions} promotion PRs`],
+    [
+      "One-man sprint",
+      jarric.name,
+      `${jarric.bestDay.count} commits on ${jarric.bestDay.label}`,
+    ],
+    ["December takeover", chris.name, `${dec.prs} PRs in December`],
     [
       "Just a small tweak",
       r.edits.name,
@@ -135,44 +114,72 @@ export default async function Rewind() {
           </h2>
           <p>
             We showed up on <b>{t.days} days</b>, opened{" "}
-            <b>{t.prs} pull requests</b> and shipped{" "}
-            <b>{t.features} features</b> across {t.releases} releases.
+            <b>{t.prs} non-promotion PRs</b> and brought{" "}
+            <b>{t.features} feature PRs</b> to main across {t.releases}{" "}
+            releases.
           </p>
         </div>
         <Year months={months} daily={daily} peaks={peaks} />
       </section>
       <section id="mix" className={s.block}>
-        <h2 className={s.side}>
-          <em>A</em> The hits
-        </h2>
-        {tracks.map(({ name, title, text, pr }, i) => {
-          const p = people.find((person) => person.name === name)!;
-          return (
-            <article className={s.track} key={name}>
-              <div className={s.copy}>
-                <div className={s.author}>
-                  <Face name={name} size={64} />
-                  {name} <Pull number={pr} />
-                </div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-                <div className={s.liner}>
-                  {fmt(p.commits)} commits　/　{p.prs} PRs
-                  <br />
-                  {p.features} features shipped　/　{p.fixes} fixes
-                </div>
-                <p className={s.detail}>{lines[name]}</p>
-              </div>
-              <Feature name={name} title={title} />
-              <span className={s.trackNo}>0{i + 1}</span>
-            </article>
-          );
-        })}
+        <div className={s.index}>
+          <div className={s.directory}>
+            <h2>Track list.</h2>
+            <nav aria-label="Chapters">
+              <a href="#jarric">Side A · Jarric ↓</a>
+              <a href="#chris">Side B · Chris ↓</a>
+              <a href="#credits">Awards ↓</a>
+            </nav>
+          </div>
+          <div>
+            {[...sideA, ...sideB, ...opening].map(({ slug, title, prs }, i) => (
+              <a key={slug} href={`#track-${slug}`}>
+                <small>{String(i + 1).padStart(2, "0")}</small>
+                {title}
+                <span>{pulls.get(prs[0])!.name} ↓</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section id="jarric" className={`${s.block} ${s.jarric}`}>
+        <Spotlight person={jarric} side="A" title="Jarric did what?">
+          He made <b>{fmt(jarric.commits)} commits</b> and got{" "}
+          <b>
+            {jarric.features} of our {t.features}
+          </b>{" "}
+          feature PRs onto main. In September alone, he opened{" "}
+          {jarric.months[8].prs} PRs. That month he rebuilt the path from
+          signing up to revealing a riff.
+        </Spotlight>
+        <Gallery items={sideA} offset={0} />
+      </section>
+      <section id="chris" className={`${s.block} ${s.chris}`}>
+        <Spotlight person={chris} side="B" title="Chris went Max.">
+          The Claude Max era began. In December, Chris made{" "}
+          <b>{dec.commits} commits</b> in {Number(history.asOf.slice(-2))} days,
+          after {chris.commits - dec.commits} in the previous eleven months
+          combined. On {chris.bestDay.label} alone he made {chris.bestDay.count}
+          , more than in any earlier month.
+        </Spotlight>
+        <div className={s.surge}>
+          <strong>
+            {dec.prs}/{months[11].prs}
+          </strong>
+          <p>
+            of December’s PRs came from Chris. He put {dec.features} feature PRs
+            on main, made a magazine and still found time to build a whole
+            annual review just to try it on his phone.
+          </p>
+        </div>
+        <Gallery items={sideB} offset={sideA.length} />
+      </section>
+      <section className={s.block} id="encore">
+        <h2 className={s.side}>Encore.</h2>
+        <Gallery items={opening} offset={sideA.length + sideB.length} />
       </section>
       <section id="credits" className={s.block}>
-        <h2 className={s.side}>
-          <em>B</em> The awards
-        </h2>
+        <h2 className={s.side}>The awards</h2>
         <div className={s.awards}>
           {awards.map(([title, name, result]) => (
             <div key={title}>
@@ -223,6 +230,7 @@ export default async function Rewind() {
             ))}
           </div>
         </div>
+        <Archive prs={history.prs} />
         <div className={s.outro}>
           <h2>Left on dev?</h2>
           <p>
@@ -254,13 +262,131 @@ export default async function Rewind() {
             commits appear in team stats only. Fixes start with “fix:”.
           </p>
           <p>
-            PR counts include every PR opened, including promotions. Records
-            cover merges into develop. A feature is a “feat:” PR first seen in a
-            release to main. Release dates come from main PRs, starting in May.
-            The gallery uses current builds with sample content.
+            PR counts exclude {t.promotions} promotion PRs to staging and main.
+            Records cover merges into develop. A feature is a “feat:” PR first
+            seen in a release to main. Release dates come from main PRs,
+            starting in May. Reaching main can include a team-only test. The
+            gallery uses sample content from the current UI and the annual
+            review prototype.
           </p>
         </details>
       </section>
     </Player>
+  );
+}
+
+const pulls = new Map(history.prs.map((p) => [p.number, p]));
+function Gallery({ items, offset }: { items: Track[]; offset: number }) {
+  return items.map(({ slug, title, text, prs }, i) => {
+    const [first, ...related] = prs.map((n) => pulls.get(n)!);
+    const date = new Date(first.merged ?? first.created).toLocaleDateString(
+      "en-US",
+      { day: "numeric", month: "long", timeZone: "UTC" }
+    );
+    return (
+      <article className={s.track} key={slug} id={`track-${slug}`}>
+        <div className={s.copy}>
+          <div className={s.author}>
+            <Face name={first.name} size={64} />
+            {first.name}
+            <Pull number={first.number} />
+          </div>
+          <h3>{title}</h3>
+          <p>{text}</p>
+          <div className={s.liner}>
+            <strong>
+              {first.merged ? "Merged" : "Prototype opened"} {date}
+            </strong>
+            <br />
+            {first.commits} {first.commits === 1 ? "commit" : "commits"} ·{" "}
+            {first.files} files · {fmt(first.edits)} lines changed
+          </div>
+          {related.length > 0 && (
+            <div className={s.related}>
+              Also on this track{" "}
+              {related.map((p) => (
+                <a
+                  key={p.number}
+                  href={`https://github.com/kcabigon/riff/pull/${p.number}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={p.title}
+                  aria-label={`PR ${p.number}, ${p.title}`}
+                >
+                  #{p.number}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+        <Feature slug={slug} title={title} />
+        <span className={s.trackNo}>
+          {String(offset + i + 1).padStart(2, "0")}
+        </span>
+      </article>
+    );
+  });
+}
+
+function Spotlight({
+  person,
+  side,
+  title,
+  children,
+}: {
+  person: (typeof history.people)[number];
+  side: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  const max = Math.max(...person.months.map((m) => m.commits));
+  return (
+    <div className={s.spotlight}>
+      <div className={s.vinyl}>
+        <div data-disc="" className={s.disc}>
+          <svg aria-hidden viewBox="0 0 400 400">
+            <defs>
+              <path
+                id={`ring${side}`}
+                d="M200 200m-82 0a82 82 0 1 1 164 0a82 82 0 1 1 -164 0"
+              />
+            </defs>
+            <text>
+              <textPath href={`#ring${side}`} textLength="512">
+                RIFF　★　SIDE {side}　★　2026　★　{person.name.toUpperCase()}
+                　★　33 ⅓ RPM　★　
+              </textPath>
+            </text>
+          </svg>
+        </div>
+        <Image
+          src={portrait(person.name)}
+          alt={person.name}
+          width={460}
+          height={460}
+          unoptimized
+        />
+      </div>
+      <div>
+        <span className={s.hand}>Side {side}</span>
+        <h2>{title}</h2>
+        <p>{children}</p>
+        <div
+          className={s.histogram}
+          aria-label={`${person.name}’s monthly commits`}
+        >
+          {person.months.map((m) => (
+            <span key={m.month} title={`${m.month} · ${m.commits} commits`}>
+              <b>{m.commits}</b>
+              <i
+                style={{ height: `calc((100% - 3em) * ${m.commits / max})` }}
+              />
+              {m.month[0]}
+            </span>
+          ))}
+        </div>
+        <small>Commits per month　/　{person.days} active days</small>
+      </div>
+    </div>
   );
 }
