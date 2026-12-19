@@ -7,7 +7,8 @@ import {
   createWrappedAudio,
   type WrappedAudio,
 } from "@/components/wrapped/wrapped-audio";
-import RiffMark from "@/components/shared/RiffMark";
+import Image from "next/image";
+import { setupSnapping } from "./snap";
 import s from "./rewind.module.css";
 
 export default function Player({ children }: { children: ReactNode }) {
@@ -71,53 +72,66 @@ export default function Player({ children }: { children: ReactNode }) {
               }
             )
           );
-          // The aperture opens on entry, holds for reading, then closes on exit (MWG 121).
+          // MWG 042. Each incoming card waits one position behind the one
+          // being lifted. The parent stays in normal flow as a native snap target.
           scope
-            .querySelectorAll<HTMLElement>("[data-media]")
-            .forEach((frame) => {
+            .querySelectorAll<HTMLElement>("[data-card]")
+            .forEach((card, i) => {
+              const track = card.parentElement!;
+              const frame = card.querySelector<HTMLElement>("[data-media]")!;
               const timeline = gsap.timeline({
                 scrollTrigger: {
-                  trigger: frame,
+                  trigger: track,
+                  onRefresh: () =>
+                    card.toggleAttribute(
+                      "data-tall",
+                      track.offsetHeight > innerHeight + 2
+                    ),
                   start: "top bottom",
                   end: "bottom top",
                   scrub: true,
+                  invalidateOnRefresh: true,
                 },
               });
               timeline
                 .fromTo(
-                  frame,
-                  { clipPath: "inset(0 16%)" },
+                  card,
                   {
-                    clipPath: "inset(0 0%)",
-                    ease: "power2.out",
-                    duration: 0.28,
+                    y: () =>
+                      track.previousElementSibling
+                        ? -track.offsetHeight * 0.945
+                        : 0,
+                    scale: 0.92,
+                    rotation: i % 2 ? 2 : -2,
+                    opacity: track.previousElementSibling ? 1 : 0,
+                  },
+                  {
+                    y: 0,
+                    scale: 1,
+                    rotation: 0,
+                    opacity: 1,
+                    ease: "none",
+                    duration: 1,
                   }
                 )
-                .to(
-                  frame,
-                  {
-                    clipPath: "inset(0 16%)",
-                    duration: 0.26,
-                    ease: "power2.in",
-                  },
-                  0.74
-                )
-                .fromTo(
-                  frame.firstElementChild,
-                  { yPercent: -4 },
-                  { yPercent: 4, ease: "none", duration: 1 },
-                  0
-                );
+                .to(card, {
+                  yPercent: -24,
+                  rotation: i % 2 ? -12 : 12,
+                  scale: 1.04,
+                  ease: "power1.in",
+                  duration: 1,
+                });
               gsap.fromTo(
                 frame.querySelector("[data-after]"),
                 { clipPath: "inset(0 100% 0 0)" },
                 {
                   clipPath: "inset(0 0% 0 0)",
                   ease: "power2.inOut",
+                  delay: 0.5,
                   duration: 0.55,
                   scrollTrigger: {
-                    trigger: frame,
-                    start: "center 54%",
+                    trigger: track,
+                    start: "top 10%",
                     toggleActions: "play none none reverse",
                   },
                 }
@@ -127,11 +141,33 @@ export default function Player({ children }: { children: ReactNode }) {
         scope
       );
     }, scope);
+    // A clipped second frame can be skipped by native lazy loading. Start
+    // both downloads one track early, using the stable article bounds.
+    const preload = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target
+            .querySelectorAll<HTMLImageElement>("[data-media] img")
+            .forEach((image) => {
+              image.loading = "eager";
+            });
+          preload.unobserve(entry.target);
+        }
+      },
+      { rootMargin: "100% 0px" }
+    );
+    scope
+      .querySelectorAll("article")
+      .forEach((track) => preload.observe(track));
+    const removeSnapping = setupSnapping(scope);
     const refresh = () => ScrollTrigger.refresh();
     document.fonts.ready.then(() => {
       if (root.current) refresh();
     });
     return () => {
+      preload.disconnect();
+      removeSnapping();
       media.revert();
       ctx.revert();
       audio.current?.dispose();
@@ -159,8 +195,14 @@ export default function Player({ children }: { children: ReactNode }) {
     <main ref={root} className={s.root}>
       <header className={s.header}>
         <a href="#intro" className={s.logo} aria-label="Riff, back to start">
-          <RiffMark width={30} />
-          Riff
+          <Image
+            src="/images/landing/riff_logo.svg"
+            alt="Riff"
+            width={55}
+            height={36}
+            priority
+          />
+          <span>Riff</span>
         </a>
         <nav>
           <a href="#year">The year</a>

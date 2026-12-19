@@ -18,12 +18,14 @@ export default function Feature({
   const frame = (after: boolean) => (
     <picture>
       <source
-        media="(max-width: 650px)"
+        media="(max-width: 700px) and (orientation: portrait)"
         srcSet={path + "mobile" + slug + (after ? "-2" : "") + ".webp"}
       />
       <Image
         unoptimized
         loading="lazy"
+        onLoad={(event) => event.currentTarget.setAttribute("data-ready", "")}
+        onError={(event) => event.currentTarget.setAttribute("data-failed", "")}
         src={path + slug + (after ? "-2" : "") + ".webp"}
         alt={title + (after ? ", second frame" : "")}
         width={1600}
@@ -37,7 +39,13 @@ export default function Feature({
         className={s.media}
         data-media=""
         aria-label={`Enlarge ${title}`}
-        onClick={() => dialog.current?.showModal()}
+        onClick={(event) => {
+          const target = event.target;
+          setSecond(
+            target instanceof Element && Boolean(target.closest("[data-after]"))
+          );
+          dialog.current?.showModal();
+        }}
       >
         <span>
           {frame(false)}

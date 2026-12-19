@@ -83,6 +83,7 @@ export default async function Rewind() {
       r.edits.name,
       `${fmt(r.edits.count)} edits in PR #${r.edits.number}`,
     ],
+    ["On repeat", jarric.name, "17 PRs in a row, twice"],
     ["Weekend plans", jarric.name, `${jarric.weekends} weekend commits`],
   ];
   return (
@@ -106,10 +107,9 @@ export default async function Rewind() {
         </div>
       </section>
       <section id="year" className={s.block}>
-        <div className={s.summary}>
+        <Year months={months} daily={daily} peaks={peaks}>
           <h2>
-            {fmt(t.commits)}
-            <br />
+            {fmt(t.commits)} <br />
             commits.
           </h2>
           <p>
@@ -118,8 +118,7 @@ export default async function Rewind() {
             <b>{t.features} feature PRs</b> to main across {t.releases}{" "}
             releases.
           </p>
-        </div>
-        <Year months={months} daily={daily} peaks={peaks} />
+        </Year>
       </section>
       <section id="mix" className={s.block}>
         <div className={s.index}>
@@ -152,8 +151,8 @@ export default async function Rewind() {
           {jarric.months[8].prs} PRs. That month he rebuilt the path from
           signing up to revealing a riff.
         </Spotlight>
-        <Gallery items={sideA} offset={0} />
       </section>
+      <Gallery items={sideA} offset={0} />
       <section id="chris" className={`${s.block} ${s.chris}`}>
         <Spotlight person={chris} side="B" title="Chris went Max.">
           The Claude Max era began. In December, Chris made{" "}
@@ -162,6 +161,8 @@ export default async function Rewind() {
           combined. On {chris.bestDay.label} alone he made {chris.bestDay.count}
           , more than in any earlier month.
         </Spotlight>
+      </section>
+      <section className={`${s.block} ${s.chris}`}>
         <div className={s.surge}>
           <strong>
             {dec.prs}/{months[11].prs}
@@ -172,12 +173,17 @@ export default async function Rewind() {
             annual review just to try it on his phone.
           </p>
         </div>
-        <Gallery items={sideB} offset={sideA.length} />
       </section>
-      <section className={s.block} id="encore">
-        <h2 className={s.side}>Encore.</h2>
-        <Gallery items={opening} offset={sideA.length + sideB.length} />
+      <Gallery items={sideB} offset={sideA.length} />
+      <section className={`${s.block} ${s.outro}`} id="encore">
+        <Faces />
+        <h2>Encore.</h2>
+        <p>
+          We all made it to main on the same day three times. May 16, August 26
+          and September 15. Here’s what the other half of the band was up to.
+        </p>
       </section>
+      <Gallery items={opening} offset={sideA.length + sideB.length} />
       <section id="credits" className={s.block}>
         <h2 className={s.side}>The awards</h2>
         <div className={s.awards}>
@@ -192,6 +198,9 @@ export default async function Rewind() {
             </div>
           ))}
         </div>
+      </section>
+      <section className={s.block}>
+        <h2 className={s.side}>By the numbers.</h2>
         <Board
           people={people.map((p) => ({
             ...p,
@@ -204,6 +213,8 @@ export default async function Rewind() {
           {t.file.path.split("/").pop()}. We changed it {t.file.count} times.
           Surely it’s finished now.
         </p>
+      </section>
+      <section className={s.block}>
         <div className={s.records}>
           <h2>
             Just one <br />
@@ -230,15 +241,47 @@ export default async function Rewind() {
             ))}
           </div>
         </div>
-        <Archive prs={history.prs} />
-        <div className={s.outro}>
-          <h2>Left on dev?</h2>
-          <p>
-            {t.pending
-              ? `${t.pending} of ${t.merged} merges are still waiting for main.`
-              : `Nobody. All ${t.merged} merges to develop made it to main. We checked.`}
-          </p>
+      </section>
+      <section className={`${s.block} ${s.outro}`}>
+        <Faces />
+        <h2>
+          76 commits
+          <br />
+          to say hi.
+        </h2>
+        <p>
+          Derek built replies. Jarric put the threads in the feed. Chris added
+          email notifications and @mentions. Four PRs, 4,338 lines changed, one
+          conversation.
+        </p>
+        <div className={s.thread}>
+          {[147, 202, 262, 339].map((n) => (
+            <Pull key={n} number={n} />
+          ))}
         </div>
+      </section>
+      <section className={`${s.block} ${s.outro}`}>
+        <Face name="Chris" size={64} />
+        <p>Best prank · October 22</p>
+        <h2>Riff in PHP.</h2>
+        <p>
+          Chris sent his Grok bot to prank us with <Pull number={321} />. The
+          entire app, migrated from TypeScript to PHP in one commit. Files
+          changed? Zero.
+        </p>
+      </section>
+      <section className={s.block} id="archive">
+        <Archive prs={history.prs} />
+      </section>
+      <section className={`${s.block} ${s.outro}`}>
+        <h2>Left on dev?</h2>
+        <p>
+          {t.pending
+            ? `${t.pending} of ${t.merged} merges are still waiting for main.`
+            : `Nobody. All ${t.merged} merges to develop made it to main. We checked.`}
+        </p>
+      </section>
+      <section className={s.block}>
         <div className={s.outro}>
           <Faces />
           <p>
@@ -277,55 +320,68 @@ export default async function Rewind() {
 
 const pulls = new Map(history.prs.map((p) => [p.number, p]));
 function Gallery({ items, offset }: { items: Track[]; offset: number }) {
-  return items.map(({ slug, title, text, prs }, i) => {
-    const [first, ...related] = prs.map((n) => pulls.get(n)!);
-    const date = new Date(first.merged ?? first.created).toLocaleDateString(
-      "en-US",
-      { day: "numeric", month: "long", timeZone: "UTC" }
-    );
-    return (
-      <article className={s.track} key={slug} id={`track-${slug}`}>
-        <div className={s.copy}>
-          <div className={s.author}>
-            <Face name={first.name} size={64} />
-            {first.name}
-            <Pull number={first.number} />
-          </div>
-          <h3>{title}</h3>
-          <p>{text}</p>
-          <div className={s.liner}>
-            <strong>
-              {first.merged ? "Merged" : "Prototype opened"} {date}
-            </strong>
-            <br />
-            {first.commits} {first.commits === 1 ? "commit" : "commits"} ·{" "}
-            {first.files} files · {fmt(first.edits)} lines changed
-          </div>
-          {related.length > 0 && (
-            <div className={s.related}>
-              Also on this track{" "}
-              {related.map((p) => (
-                <a
-                  key={p.number}
-                  href={`https://github.com/kcabigon/riff/pull/${p.number}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={p.title}
-                  aria-label={`PR ${p.number}, ${p.title}`}
-                >
-                  #{p.number}
-                </a>
-              ))}
+  return (
+    <div
+      className={`${s.deck} ${items === sideA ? s.jarric : items === sideB ? s.chris : ""}`}
+    >
+      {items.map(({ slug, title, text, prs }, i) => {
+        const [first, ...related] = prs.map((n) => pulls.get(n)!);
+        const date = new Date(first.merged ?? first.created).toLocaleDateString(
+          "en-US",
+          { day: "numeric", month: "long", timeZone: "UTC" }
+        );
+        return (
+          <article className={s.track} key={slug} id={`track-${slug}`}>
+            <div
+              data-card=""
+              className={s.card}
+              style={{ zIndex: items.length - i }}
+            >
+              <div className={s.copy}>
+                <div className={s.author}>
+                  <Face name={first.name} size={64} />
+                  {first.name}
+                  <Pull number={first.number} />
+                </div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <div className={s.liner}>
+                  <strong>
+                    {first.merged ? "Merged" : "Prototype opened"} {date}
+                  </strong>
+                  <br />
+                  {first.commits} {first.commits === 1 ? "commit" : "commits"} ·{" "}
+                  {first.files} files · {fmt(first.edits)} lines changed
+                </div>
+                {related.length > 0 && (
+                  <div className={s.related}>
+                    Also on this track{" "}
+                    {related.map((p) => (
+                      <a
+                        key={p.number}
+                        href={`https://github.com/kcabigon/riff/pull/${p.number}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={p.title}
+                        aria-label={`PR ${p.number}, ${p.title}`}
+                      >
+                        #{p.number}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <Feature slug={slug} title={title} />
+              <span className={s.trackNo}>
+                Track {String(offset + i + 1).padStart(2, "0")} /{" "}
+                {sideA.length + sideB.length + opening.length}
+              </span>
             </div>
-          )}
-        </div>
-        <Feature slug={slug} title={title} />
-        <span className={s.trackNo}>
-          {String(offset + i + 1).padStart(2, "0")}
-        </span>
-      </article>
-    );
-  });
+          </article>
+        );
+      })}
+    </div>
+  );
 }
 
 function Spotlight({

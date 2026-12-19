@@ -1,17 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import TextInput from "@/components/TextInput";
 import type history from "./history.json";
-import s from "./rewind.module.css";
+import s from "./data.module.css";
 
-const pageSize = 6;
+const day = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 export default function Archive({ prs }: { prs: typeof history.prs }) {
   const [query, setQuery] = useState("");
   const [author, setAuthor] = useState("");
   const [status, setStatus] = useState("");
   const [order, setOrder] = useState("number");
-  const [page, setPage] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState(4);
+  const list = useRef<HTMLDivElement>(null);
+
+  // Fit complete rows between the filters and pager, including after rotation.
+  useEffect(() => {
+    const rows = list.current!;
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      const height = parseFloat(
+        getComputedStyle(rows).getPropertyValue("--row")
+      );
+      setPageSize(
+        Math.max(1, Math.min(10, Math.floor(contentRect.height / height)))
+      );
+    });
+    observer.observe(rows);
+    return () => observer.disconnect();
+  }, []);
+
   const shown = prs.filter(
     (p) =>
       (!author || p.name === author) &&
@@ -27,19 +50,25 @@ export default function Archive({ prs }: { prs: typeof history.prs }) {
         ? b.commits - a.commits
         : b.number - a.number
   );
-  const last = Math.ceil(shown.length / pageSize) - 1;
+  const start = Math.floor(offset / pageSize) * pageSize;
+  const end = Math.min(start + pageSize, shown.length);
   return (
-    <section id="archive" className={s.archive}>
-      <h2>Deep cuts.</h2>
-      <p>{prs.length} PRs. Even the ones we left on the cutting room floor.</p>
+    <div className={s.archive}>
+      <div className={s.heading}>
+        <h2>Deep cuts.</h2>
+        <p>
+          {prs.length} PRs. Even the ones we left on the cutting room floor.
+        </p>
+      </div>
       <div className={s.filters}>
         <TextInput
           type="search"
-          placeholder="Search titles or #PR"
+          placeholder="Search PRs"
           aria-label="Search pull requests"
+          style={{ height: "var(--field)", padding: "0 12px" }}
           value={query}
           onChange={(e) => {
-            setPage(0);
+            setOffset(0);
             setQuery(e.target.value);
           }}
         />
@@ -47,7 +76,7 @@ export default function Archive({ prs }: { prs: typeof history.prs }) {
           aria-label="Contributor"
           value={author}
           onChange={(e) => {
-            setPage(0);
+            setOffset(0);
             setAuthor(e.target.value);
           }}
         >
@@ -60,7 +89,7 @@ export default function Archive({ prs }: { prs: typeof history.prs }) {
           aria-label="Status"
           value={status}
           onChange={(e) => {
-            setPage(0);
+            setOffset(0);
             setStatus(e.target.value);
           }}
         >
@@ -73,7 +102,7 @@ export default function Archive({ prs }: { prs: typeof history.prs }) {
           aria-label="Sort by"
           value={order}
           onChange={(e) => {
-            setPage(0);
+            setOffset(0);
             setOrder(e.target.value);
           }}
         >
@@ -82,38 +111,60 @@ export default function Archive({ prs }: { prs: typeof history.prs }) {
           <option value="commits">Most commits</option>
         </select>
       </div>
+      <div
+        ref={list}
+        className={s.list}
+        style={{ gridTemplateRows: `repeat(${pageSize},minmax(0,1fr))` }}
+      >
+        {shown.slice(start, end).map((p) => (
+          <a
+            key={p.number}
+            href={`https://github.com/kcabigon/riff/pull/${p.number}`}
+            className={s.entry}
+            target="_blank"
+            rel="noreferrer"
+            title={p.title}
+          >
+            <b>
+              <span>#{p.number}</span> {p.name}
+            </b>
+            <span>{p.title}</span>
+            <small>
+              <time dateTime={p.created}>
+                {day.format(new Date(p.created))}
+              </time>{" "}
+              · {p.state.toLowerCase()} · {p.commits}{" "}
+              {p.commits === 1 ? "commit" : "commits"} ·{" "}
+              {p.edits.toLocaleString("en-US")} edits ↗
+            </small>
+          </a>
+        ))}
+        {!shown.length && (
+          <button
+            className={s.reset}
+            onClick={() => {
+              setStatus("");
+              setAuthor("");
+              setQuery("");
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
       <div className={s.pages}>
-        <button disabled={!page} onClick={() => setPage(page - 1)}>
+        <button disabled={!start} onClick={() => setOffset(start - pageSize)}>
           ← Prev
         </button>
         <span role="status">
           {shown.length
-            ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, shown.length)} of ${shown.length}`
+            ? `${start + 1}–${end} of ${shown.length}`
             : "No matches"}
         </span>
-        <button disabled={page >= last} onClick={() => setPage(page + 1)}>
+        <button disabled={end >= shown.length} onClick={() => setOffset(end)}>
           Next →
         </button>
       </div>
-      {shown.slice(page * pageSize, (page + 1) * pageSize).map((p) => (
-        <a
-          key={p.number}
-          href={`https://github.com/kcabigon/riff/pull/${p.number}`}
-          className={s.entry}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <b>
-            #{p.number}　{p.name}
-          </b>
-          <span>{p.title}</span>
-          <small>
-            {p.created.slice(5)}　{p.state.toLowerCase()}　·　{p.commits}{" "}
-            {p.commits === 1 ? "commit" : "commits"}　·　
-            {p.edits.toLocaleString("en-US")} edits ↗
-          </small>
-        </a>
-      ))}
-    </section>
+    </div>
   );
 }

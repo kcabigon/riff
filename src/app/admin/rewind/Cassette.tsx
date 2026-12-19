@@ -88,7 +88,11 @@ export default function Cassette() {
           strokeWidth={i * 2 + 2}
         />
       ))}
-      <g fill="var(--shell)" fontFamily="Arial,sans-serif" fontWeight="bold">
+      <g
+        fill="var(--shell)"
+        fontFamily="var(--font-dm-sans), sans-serif"
+        fontWeight="bold"
+      >
         <rect x="64" y="60" width="54" height="54" rx="5" />
         <text x="75" y="101" fontSize="44" fill="var(--paper)">
           A
