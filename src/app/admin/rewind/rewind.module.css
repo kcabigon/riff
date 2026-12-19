@@ -75,46 +75,16 @@
   position: absolute;
   top: 0;
   left: 0;
-  height: 4px;
+  height: 3px;
   width: 100%;
-  background:
-    linear-gradient(
-        90deg,
-        transparent,
-        #ffffff38 36%,
-        #ffffffd9 50%,
-        #ffffff38 64%,
-        transparent
-      ) -35%
-      0 / 25% 100% no-repeat,
-    linear-gradient(
-      90deg,
-      #00ff66,
-      #01effc 15%,
-      #955cb5 32%,
-      #c01582 48%,
-      #ff6b35 69%,
-      #eecf01 90%
-    );
+  background: var(--red);
   transform-origin: left;
   transform: scaleX(var(--position, 0));
 }
-@media (prefers-reduced-motion: no-preference) {
-  .header:before {
-    animation: progressShine 3.6s linear infinite;
-  }
-}
-@keyframes progressShine {
-  to {
-    background-position:
-      135% 0,
-      0 0;
-  }
-}
 .logo {
-  font: italic 900 32px/1 var(--font-playfair);
+  font: italic 900 24px/1 var(--font-playfair);
   color: white;
-  gap: 10px;
+  gap: 6px;
 }
 .header nav {
   position: absolute;
@@ -493,8 +463,8 @@
   text-decoration: none;
 }
 .root .logo img {
-  width: 55px;
-  height: 36px;
+  width: 30px;
+  height: auto;
 }
 .root .zoom {
   border: 0;
@@ -608,8 +578,7 @@
   color: black;
   box-shadow:
     0 0 0 2px black,
-    0 clamp(5px, 0.85svh, 8px) 0 var(--accent),
-    0 clamp(5px, 0.85svh, 8px) 0 2px black;
+    0 9px 0 var(--accent);
   border-radius: 18px;
   padding: clamp(16px, 2.1vw, 34px);
   gap: 0;
@@ -818,11 +787,11 @@
     display: none;
   }
   .root .logo img {
-    width: 38px;
+    width: 23px;
     height: auto;
   }
   .logo {
-    font-size: 24px;
+    font-size: 19px;
     gap: 5px;
   }
   .header button {
@@ -1068,7 +1037,7 @@
   }
   .media span span {
     position: static;
-    clip-path: none;
+    clip-path: none !important;
   }
   .media b {
     font-size: 18px;
@@ -1133,10 +1102,10 @@
     font-size: 12px;
   }
   .logo {
-    font-size: 24px;
+    font-size: 19px;
   }
   .root .logo img {
-    width: 38px;
+    width: 23px;
     height: auto;
   }
   .index > div:last-child a {
@@ -1168,7 +1137,7 @@
   }
   .card {
     grid-template-columns: 48% 52%;
-    width: min(100%, 176svh);
+    width: min(100%, 192svh);
     padding: 14px;
   }
   .copy {
@@ -1426,5 +1395,27 @@
 @media (prefers-reduced-motion: reduce) {
   .preview {
     display: none;
+  }
+}
+
+/* Let the ring fall into black before revealing the next card behind track one. */
+.preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: black;
+  opacity: var(--shade, 0);
+}
+.tile:first-child .face strong {
+  font-size: 1.4em;
+  white-space: nowrap;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .tile:first-child .face span {
+    align-self: center;
+    width: 88%;
+    aspect-ratio: 1;
+    background-size: 133.333% auto;
+    background-position: center bottom !important;
   }
 }

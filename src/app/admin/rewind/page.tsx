@@ -6,7 +6,6 @@ import Avatar from "@/components/shared/Avatar";
 import Player from "./Player";
 import Cassette from "./Cassette";
 import Feature from "./Feature";
-import Archive from "./Archive";
 import { opening, sideA, sideB, tracks, type Track } from "./tracks";
 import Board from "./Board";
 import Year from "./Year";
@@ -270,9 +269,6 @@ export default async function Rewind() {
           changed? Zero.
         </p>
       </section>
-      <section className={s.block} id="archive">
-        <Archive prs={history.prs} />
-      </section>
       <section className={`${s.block} ${s.outro}`}>
         <h2>Left on dev?</h2>
         <p>
@@ -322,7 +318,6 @@ const pulls = new Map(history.prs.map((p) => [p.number, p]));
 function Gallery({ items, offset }: { items: Track[]; offset: number }) {
   return (
     <div
-      data-deck=""
       className={`${s.deck} ${items === sideA ? s.jarric : items === sideB ? s.chris : ""}`}
     >
       {items.map(({ slug, title, text, prs }, i) => {
@@ -340,7 +335,7 @@ function Gallery({ items, offset }: { items: Track[]; offset: number }) {
               style={{ zIndex: items.length - i }}
             >
               <div className={s.copy}>
-                <div className={s.author}>
+                <div className={s.author} data-author="">
                   <Face name={first.name} size={64} />
                   {first.name}
                   <Pull number={first.number} />
@@ -469,7 +464,7 @@ function Wheel() {
                 {[-4, -2, 0, 2, 4].map((z) => (
                   <i key={z} style={{ transform: `translateZ(${z}px)` }} />
                 ))}
-                <div className={s.face}>
+                <div className={s.face} data-face="">
                   <div>
                     <Image src={portrait(name)} width={48} height={48} alt="" />
                     {name}
@@ -479,7 +474,7 @@ function Wheel() {
                   <span
                     style={{
                       backgroundImage: "url(/admin/rewind/media/wheel.webp)",
-                      backgroundPosition: `center ${(100 * i) / (tracks.length - 1)}%`,
+                      backgroundPosition: `center ${(100 * i) / tracks.length}%`,
                     }}
                   />
                 </div>

@@ -115,8 +115,8 @@ export default function Player({ children }: { children: ReactNode }) {
           <Image
             src="/images/landing/riff_logo.svg"
             alt="Riff"
-            width={55}
-            height={36}
+            width={30}
+            height={28}
             priority
           />
           <span>Riff</span>
@@ -124,7 +124,7 @@ export default function Player({ children }: { children: ReactNode }) {
         <nav>
           <a href="#year">The year</a>
           <a href="#mix">Tracks</a>
-          <a href="#archive">PRs</a>
+          <a href="#credits">Awards</a>
         </nav>
         <button
           type="button"
