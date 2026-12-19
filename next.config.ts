@@ -11,6 +11,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/admin/rewind/media/*": ["./src/app/admin/rewind/shots/*.webp"],
+  },
   images: {
     remotePatterns: [
       {

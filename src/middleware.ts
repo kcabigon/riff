@@ -62,6 +62,8 @@ export function middleware(request: NextRequest) {
       request.cookies.has("__Secure-authjs.session-token");
     if (!hasSession) {
       const loginUrl = new URL("/login", request.url);
+      if (pathname === "/admin/rewind")
+        loginUrl.searchParams.set("rewind", "1");
       return NextResponse.redirect(loginUrl);
     }
   }

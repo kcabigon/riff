@@ -29,7 +29,10 @@ function CheckEmailContent() {
       const result = await signIn("resend", {
         email,
         redirect: false,
-        callbackUrl: "/auth/post-login",
+        callbackUrl:
+          searchParams.get("rewind") === "1"
+            ? "/admin/rewind"
+            : "/auth/post-login",
       });
       if (!result?.ok || result.error) {
         setError("Could not resend the email. Please try again.");
