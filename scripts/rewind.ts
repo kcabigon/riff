@@ -1,5 +1,5 @@
 // Run from the repo root with node scripts/rewind.ts on Node 24+ (authenticated gh + git).
-// Only aggregate results and record-holding PRs go into the server snapshot.
+// Keep the aggregate results and selected PR fields in the server-only snapshot.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -7,11 +7,13 @@ import assert from "node:assert/strict";
 interface Pull {
   number: number;
   title: string;
+  state: "MERGED" | "OPEN" | "CLOSED";
   author: { login: string };
   createdAt: string;
   mergedAt: string | null;
   mergeCommit: { oid: string } | null;
   headRefOid: string;
+  headRefName: string;
   baseRefName: string;
   additions: number;
   deletions: number;
@@ -29,8 +31,8 @@ const query = `query($endCursor:String) {
   repository(owner:"kcabigon", name:"riff") {
     pullRequests(first:100, after:$endCursor) {
       nodes {
-        number title createdAt mergedAt mergeCommit { oid } author { login }
-        headRefOid baseRefName additions deletions changedFiles commits { totalCount }
+        number title state createdAt mergedAt mergeCommit { oid } author { login }
+        headRefOid headRefName baseRefName additions deletions changedFiles commits { totalCount }
       }
       pageInfo { hasNextPage endCursor }
     }
@@ -121,8 +123,32 @@ for (const release of releases) {
   }
 }
 
-const prs = pulls.filter((p) => year(p.createdAt));
+const openedThisYear = pulls.filter((p) => year(p.createdAt));
+const isPromotion = (p: Pull) =>
+  (p.baseRefName === "staging" && p.headRefName === "develop") ||
+  (p.baseRefName === "main" &&
+    ["staging", "develop"].includes(p.headRefName)) ||
+  (["staging", "main"].includes(p.baseRefName) &&
+    p.headRefName.startsWith("promote/"));
+const promotions = openedThisYear.filter(isPromotion);
+const prs = openedThisYear.filter((p) => !isPromotion(p));
 const owner = (p: Pull) => names[p.author.login];
+function displayTitle(p: Pull) {
+  // #323 quotes a literal GitHub handle. Reject future contact details and
+  // links before writing the snapshot, so a human can supply a clean title.
+  const title =
+    p.number === 323 ? "fix: update Chris's GitHub handle" : p.title;
+  const text = title.replace(
+    /\b(ARCHITECTURE\.md|Riff\.clubId|trash\.png|robots\.txt)\b/g,
+    ""
+  );
+  assert(
+    !/@|:\/\/|\b[\w-]+\.[a-z]{2,}\b/i.test(text) &&
+      !Object.keys(names).some((handle) => text.toLowerCase().includes(handle)),
+    `Check title of PR #${p.number} for private details`
+  );
+  return title;
+}
 for (const p of prs) {
   assert(owner(p), `Unknown author on #${p.number}`);
   days.get(p.createdAt.slice(0, 10))!.prs++;
@@ -131,16 +157,35 @@ const work = merged.map((p) => {
   const date =
     shipped.get(p.mergeCommit!.oid) ??
     shipped.get(`${p.number}-${Date.parse(p.mergedAt!) / 1000}`);
-  const feature = !!date && /^feat:/i.test(p.title);
-  if (feature) days.get(date!.slice(0, 10))!.features++;
+  const feature = /^feat:/i.test(p.title) ? date : undefined;
+  if (feature) days.get(feature.slice(0, 10))!.features++;
   return {
     ...p,
     feature,
+    shipped: date?.slice(0, 10) ?? null,
     wait: date
       ? Math.floor((Date.parse(date) - Date.parse(p.mergedAt!)) / day)
       : null,
   };
 });
+const releaseDates = new Map(work.map((p) => [p.number, p.shipped]));
+const archive = prs
+  .map((p) => ({
+    number: p.number,
+    name: owner(p),
+    title: displayTitle(p),
+    created: p.createdAt.slice(0, 10),
+    merged: p.mergedAt?.slice(0, 10) ?? null,
+    shipped:
+      releaseDates.get(p.number) ??
+      (p.mergeCommit && shipped.get(p.mergeCommit.oid)?.slice(0, 10)) ??
+      null,
+    state: p.state,
+    commits: p.commits.totalCount,
+    files: p.changedFiles,
+    edits: p.additions + p.deletions,
+  }))
+  .sort((a, b) => b.number - a.number);
 
 // Count original authored work, once per author/time/subject across rebases.
 // Exclude merge commits and GitHub squash copies, retaining the PR originals.
@@ -209,9 +254,7 @@ function stats(name?: string) {
   return {
     commits: personal.length,
     prs: opened.length,
-    promotions: opened.filter(
-      (p) => p.baseRefName === "staging" || p.baseRefName === "main"
-    ).length,
+    promotions: promotions.filter((p) => !name || owner(p) === name).length,
     merged: contributions.length,
     features: contributions.filter((p) => p.feature).length,
     pending: contributions.filter((p) => p.wait === null).length,
@@ -231,7 +274,6 @@ const totals = {
   releases: releases.length,
   unassigned: commits.filter((c) => !c.name).length,
 };
-const people = Object.values(names).map((name) => ({ name, ...stats(name) }));
 const months = [...new Set(daily.map((row) => month(row.date)))].map((m) => {
   const rows = daily.filter((d) => month(d.date) === m);
   return {
@@ -241,6 +283,27 @@ const months = [...new Set(daily.map((row) => month(row.date)))].map((m) => {
     prs: rows.reduce((s, r) => s + r.prs, 0),
     features: rows.reduce((s, r) => s + r.features, 0),
   };
+});
+const people = Object.values(names).map((name) => {
+  const summary = stats(name);
+  const activity = months.map(({ month }) => ({
+    month,
+    commits: 0,
+    prs: 0,
+    features: 0,
+  }));
+  const bucket = (date: string) => activity[Number(date.slice(5, 7)) - 1];
+  for (const c of commits) if (c.name === name) bucket(c.date).commits++;
+  for (const p of prs) if (owner(p) === name) bucket(p.createdAt).prs++;
+  for (const p of work)
+    if (owner(p) === name && p.feature) bucket(p.feature).features++;
+  for (const key of ["commits", "prs", "features"] as const) {
+    assert.equal(
+      activity.reduce((sum, m) => sum + m[key], 0),
+      summary[key]
+    );
+  }
+  return { name, ...summary, months: activity };
 });
 function peak(metric: "commits" | "prs" | "features") {
   const weeks = new Map<string, number>();
@@ -272,7 +335,12 @@ const peaks = {
 };
 function record(score: (p: (typeof work)[number]) => number) {
   const p = highest(work, score);
-  return { name: owner(p), number: p.number, title: p.title, count: score(p) };
+  return {
+    name: owner(p),
+    number: p.number,
+    title: displayTitle(p),
+    count: score(p),
+  };
 }
 const records = {
   edits: record((p) => p.additions + p.deletions),
@@ -283,7 +351,7 @@ const records = {
 writeFileSync(
   "src/app/admin/rewind/history.json",
   JSON.stringify(
-    { asOf, totals, people, months, peaks, records, daily },
+    { asOf, totals, people, months, peaks, records, daily, prs: archive },
     null,
     2
   ) + "\n"
