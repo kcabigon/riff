@@ -57,6 +57,24 @@ export function setupSnapping(root: HTMLElement) {
   let index = -1;
   let distance = 0;
   let aligned: HTMLElement | undefined;
+  function followLink(event: MouseEvent) {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !(event.target instanceof Element)
+    )
+      return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!link?.hash) return;
+    // Jumping to the intro can reveal the phone toolbar and fire resize
+    // before the next scroll settles, even when the hash hasn't changed.
+    clearTimeout(timer);
+    index = -1;
+    aligned = stops.find((stop) => stop.id === link.hash.slice(1));
+  }
   function resize() {
     // WebKit can keep the old pixel offset when rotating a phone, landing
     // many cards away. Restore only a settled stop, never an active swipe.
@@ -204,6 +222,7 @@ export function setupSnapping(root: HTMLElement) {
   }
   if (!matchMedia("(pointer: coarse)").matches)
     root.setAttribute("data-wheel", "");
+  root.addEventListener("click", followLink);
   root.addEventListener("touchcancel", cancelTouch, { passive: true });
   window.addEventListener("resize", resize);
   window.addEventListener("keydown", arrow);
@@ -215,6 +234,7 @@ export function setupSnapping(root: HTMLElement) {
   return () => {
     clearTimeout(timer);
     root.removeAttribute("data-wheel");
+    root.removeEventListener("click", followLink);
     root.removeEventListener("touchcancel", cancelTouch);
     window.removeEventListener("resize", resize);
     window.removeEventListener("keydown", arrow);
