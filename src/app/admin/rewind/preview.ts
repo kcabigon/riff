@@ -272,22 +272,30 @@ export function setupFeature(media: HTMLElement) {
   let delay = 0;
   let timeline: gsap.core.Timeline | undefined;
   const effects = media.querySelector("[data-effects]")!;
-  function ready() {
-    if (!active || timeline || delay) return;
+  function start() {
+    delay = 0;
+    // A delayed callback may outlive a frame after a jump or rotation.
     const frames = media.querySelectorAll<HTMLImageElement>("img[data-ready]");
     if (
+      !active ||
+      timeline ||
+      !media.isConnected ||
       frames.length !== 2 ||
       Array.from(frames).some((img) => !img.complete || !img.naturalWidth)
     )
       return;
-    // Let fast gestures pass through without building intermediate timelines.
-    delay = window.setTimeout(() => {
-      delay = 0;
-      timeline = animate(media, frames[1]);
-    }, 300);
+    timeline = animate(media, frames[1]);
+    window.removeEventListener("scroll", ready);
+  }
+  function ready() {
+    if (!active || timeline) return;
+    // Do not allocate the canvas patches while the user is swiping through.
+    window.clearTimeout(delay);
+    delay = window.setTimeout(start, 300);
   }
   function stop() {
     active = false;
+    window.removeEventListener("scroll", ready);
     window.clearTimeout(delay);
     delay = 0;
     timeline?.revert();
@@ -299,6 +307,7 @@ export function setupFeature(media: HTMLElement) {
   return {
     play() {
       active = true;
+      window.addEventListener("scroll", ready, { passive: true });
       ready();
     },
     stop,

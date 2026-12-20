@@ -1,7 +1,8 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import CloseButton from "@/components/CloseButton";
+import { PreviewContext } from "./usePreviewWindow";
 import s from "./rewind.module.css";
 
 export default function Feature({
@@ -14,25 +15,13 @@ export default function Feature({
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [second, setSecond] = useState(false);
-  const [nearby, setNearby] = useState(false);
-  // The whole deck looks visible to native lazy loading. Use the untransformed
-  // snap targets so only the current and adjacent tracks request both frames.
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setNearby(true);
-        observer.disconnect();
-      },
-      { rootMargin: "95% 0px" }
-    );
-    observer.observe(dialog.current!.closest("article")!);
-    return () => observer.disconnect();
-  }, []);
+  const { current, mounted } = useContext(PreviewContext);
+  const nearby = mounted.includes(slug);
 
-  const frame = (after: boolean) =>
-    nearby ? (
+  const frame = (after: boolean, zoom = false) =>
+    zoom || nearby ? (
       <Frame
+        priority={zoom || current === slug}
         file={slug + (after ? "-2" : "")}
         alt={title + (after ? ", second frame" : "")}
       />
@@ -75,7 +64,7 @@ export default function Feature({
             <CloseButton onClick={() => dialog.current?.close()} />
           </div>
           <button onClick={() => setSecond(!second)} aria-label="Switch frame">
-            {open && frame(second)}
+            {open && frame(second, true)}
           </button>
         </div>
       </dialog>
@@ -83,7 +72,15 @@ export default function Feature({
   );
 }
 
-function Frame({ file, alt }: { file: string; alt: string }) {
+function Frame({
+  file,
+  alt,
+  priority,
+}: {
+  file: string;
+  alt: string;
+  priority: boolean;
+}) {
   // A transient session lookup failure can interrupt a private image request.
   // Retry once through the same protected route before showing the fallback.
   const [attempt, setAttempt] = useState<"initial" | "waiting" | "retry">(
@@ -105,6 +102,7 @@ function Frame({ file, alt }: { file: string; alt: string }) {
       <Image
         unoptimized
         loading="eager"
+        fetchPriority={priority ? "high" : "low"}
         onLoad={({ currentTarget }) => {
           currentTarget.setAttribute("data-ready", "");
           currentTarget.dispatchEvent(

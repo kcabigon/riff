@@ -9,11 +9,13 @@ import {
 } from "@/components/wrapped/wrapped-audio";
 import Image from "next/image";
 import { setupDecks } from "./deck";
+import { PreviewContext, usePreviewWindow } from "./usePreviewWindow";
 import { setupSnapping } from "./snap";
 import s from "./rewind.module.css";
 
 export default function Player({ children }: { children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
+  const previews = usePreviewWindow(root);
   const audio = useRef<WrappedAudio | null>(null);
   const [playing, setPlaying] = useState(false);
   const [available, setAvailable] = useState(true);
@@ -148,7 +150,9 @@ export default function Player({ children }: { children: ReactNode }) {
           {available ? (playing ? "Sound on" : "Sound off") : "No audio"}
         </button>
       </header>
-      {children}
+      <PreviewContext.Provider value={previews}>
+        {children}
+      </PreviewContext.Provider>
     </main>
   );
 }
