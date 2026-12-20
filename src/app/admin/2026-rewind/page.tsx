@@ -175,11 +175,10 @@ export default async function Rewind() {
       <Gallery items={sideA} offset={0} />
       <section id="chris" className={`${s.block} ${s.chris}`}>
         <Spotlight person={chris} side="B" title="Chris went Max.">
-          The Claude Max era began. In December, Chris made{" "}
-          <b>{dec.commits} commits</b> in {Number(history.asOf.slice(-2))} days,
-          after {chris.commits - dec.commits} in the previous eleven months
-          combined. On {chris.bestDay.label} alone he made {chris.bestDay.count}
-          , more than in any earlier month.
+          We finally got Chris to contribute. Turns out our software engineering
+          intern was one Claude Max subscription away from being a 10x engineer.{" "}
+          <b>{dec.commits} commits</b> in {Number(history.asOf.slice(-2))} days.
+          He made {chris.commits - dec.commits} in the first eleven months.
         </Spotlight>
       </section>
       <section className={`${s.block} ${s.chris}`}>
@@ -188,9 +187,10 @@ export default async function Rewind() {
             {dec.prs}/{months[11].prs}
           </strong>
           <p>
-            of December’s PRs came from Chris. He put {dec.features} feature PRs
-            on main, made a magazine and still found time to build a whole
-            annual review just to try it on his phone.
+            of December’s PRs came from Chris. He made {chris.bestDay.count}{" "}
+            commits on {chris.bestDay.label} alone, more than in any previous
+            month. He shipped {dec.features} feature PRs in December, including
+            our magazine.
           </p>
         </div>
       </section>
@@ -286,12 +286,12 @@ export default async function Rewind() {
       <section className={`${s.block} ${s.outro}`}>
         <Face name="Kyle" size={64} />
         <p>
-          Two words into <Pull number={317} />, Kyle was already flirting.
+          In <Pull number={221} />, Kyle let the boys merge their own PRs.
         </p>
-        <h2>{pulls.get(317)!.title.split(" ").at(-1)}</h2>
+        <h2>Self-merge.</h2>
         <p>
-          One y is already pretty gay for a map update. By the eighth, you can
-          hear his little feet kicking.
+          You could finally finish on your own. Having a friend watch was
+          optional, but encouraged.
         </p>
       </section>
       <section className={`${s.block} ${s.outro}`}>
@@ -299,9 +299,10 @@ export default async function Rewind() {
         <h2>Gayest trilogy.</h2>
         <p>
           Jarric renamed “Publish” to “Finish.” Then he made sure every club
-          member got a slot. Then he opened a PR to “pull a member out.”
+          member got a “slot.” By the third PR, all we could read was “pull a
+          member off.”
         </p>
-        <p>Jarric. It’s a fucking writing club.</p>
+        <p>Jesus Jarric. It’s a fucking writing club not an orgy.</p>
         <div className={s.thread}>
           {[251, 295, 327].map((n) => (
             <Pull key={n} number={n} />
@@ -323,7 +324,11 @@ export default async function Rewind() {
         <p>
           {t.pending
             ? `${t.pending} of ${t.merged} merges are still waiting for main.`
-            : `Nobody. All ${t.merged} merges to develop made it to main. We checked.`}
+            : `All ${t.merged} PRs we merged into develop made it to main.`}
+        </p>
+        <p>
+          Chris’s annual review? He put “do not merge” in the title of{" "}
+          <Pull number={367} />. For once, we read the instructions.
         </p>
       </section>
       <section className={`${s.block} ${s.outro}`}>

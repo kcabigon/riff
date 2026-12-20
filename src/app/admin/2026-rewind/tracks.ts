@@ -60,7 +60,7 @@ export const sideA: Track[] = [
     slug: "season",
     prs: [350, 353, 356, 362],
     title: "A year inside a year.",
-    text: "First the club got its own Wrapped. The next day everyone got a personal edition across all their clubs and open riffs. You’re now reading a recap of the recap.",
+    text: "Jarric built Club Wrapped. The next day, he gave everyone a personal edition across all their clubs and open riffs. His Wrapped inspired this Rewind. A recap of the recap.",
   },
   {
     slug: "antenna",
@@ -92,7 +92,7 @@ export const sideB: Track[] = [
     slug: "annual",
     prs: [367],
     title: "The B-side.",
-    text: "What if a handful of memories could become an essay? Chris tried it in a guided annual review. Fifteen commits, one phone preview, and a draft deliberately left off main.",
+    text: "Could a handful of memories become an essay? Chris built a guided annual review to try on his phone. All 15 commits stayed on his prototype branch. It never merged into develop.",
   },
   {
     slug: "quotes",
