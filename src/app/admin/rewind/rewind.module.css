@@ -745,6 +745,9 @@
   text-wrap: balance;
   max-width: 30em;
 }
+.outro p a {
+  white-space: nowrap;
+}
 .outro > a {
   font-size: 22px;
   font-weight: bold;

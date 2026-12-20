@@ -265,12 +265,13 @@ export default async function Rewind() {
       </section>
       <section className={`${s.block} ${s.outro}`}>
         <Face name="Kyle" size={64} />
-        <p>Then Kyle sent this to the boys.</p>
+        <p>
+          Two words into <Pull number={317} />, Kyle was already flirting.
+        </p>
         <h2>{pulls.get(317)!.title.split(" ").at(-1)}</h2>
         <p>
-          Eight y’s in <Pull number={317} />. The pull request?
-          <br />
-          “Pull my hair and tell me my code is clean.”
+          One y is already pretty gay for a map update. By the eighth, you can
+          hear his little feet kicking.
         </p>
       </section>
       <section className={`${s.block} ${s.outro}`}>
@@ -307,28 +308,22 @@ export default async function Rewind() {
       </section>
       <section className={`${s.block} ${s.outro}`}>
         <Face name="Kyle" size={64} />
+        <p>And the gayest thing any of us built this year?</p>
+        <h2>This page.</h2>
         <p>
-          I went through {fmt(t.commits)} commits and {t.prs} PRs to make three
-          men a mixtape. I even made the fucking cards spin.
-        </p>
-        <h2>I’d kiss you all.</h2>
-        <p>
-          On the mouth. With tongue. Chris, Derek, Jarric. In that order. It’s
-          alphabetical. Don’t make it weird.
+          I made three men a private mixtape and spent hours making sure you
+          could all finish with one finger.
         </p>
       </section>
       <section className={s.block}>
         <div className={s.outro}>
           <Faces />
           <p>
-            In March, our first PR fixed image uploads. By December, we’d made a
-            magazine of each other’s writing.
+            I thought building Riff would get me to write more. My favorite part
+            was having an excuse to talk to you three every day.
           </p>
-          <p>
-            My favorite part of all the gay jokes? I get to say this as often as
-            I want and mean it every time.
-          </p>
-          <h2 className={s.signoff}>I love you boys.</h2>
+          <h2 className={s.signoff}>Love you, boys.</h2>
+          <p>I just deleted seven s’s.</p>
           <a href="#intro">◀◀　Rewind</a>
         </div>
         <details className={s.notes}>
