@@ -200,6 +200,7 @@ export function setupDecks(scope: HTMLElement) {
   // being lifted. The parent stays in normal flow as a native snap target.
   scope.querySelectorAll<HTMLElement>("[data-card]").forEach((card, i) => {
     const track = card.parentElement!;
+    const preview = track.querySelector<HTMLElement>("[data-preview]");
 
     const timeline = gsap.timeline({
       scrollTrigger: {
@@ -224,7 +225,8 @@ export function setupDecks(scope: HTMLElement) {
           force3D: true,
           scale: 0.92,
           rotation: i % 2 ? 2 : -2,
-          opacity: track.previousElementSibling ? 1 : 0,
+          // Only the spinning preview needs to hide its landing card.
+          opacity: preview ? 0 : 1,
           pointerEvents: track.previousElementSibling ? "none" : "auto",
         },
         {
@@ -248,7 +250,6 @@ export function setupDecks(scope: HTMLElement) {
       card.querySelector<HTMLElement>("[data-media]")!
     );
     cleanup.push(reveal.cleanup);
-    const preview = track.querySelector<HTMLElement>("[data-preview]");
     const wheel = preview && setupWheel(preview, reveal);
     if (wheel) cleanup.push(wheel.cleanup);
     ScrollTrigger.create({
