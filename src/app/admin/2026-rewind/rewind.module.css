@@ -749,6 +749,15 @@
 .outro p a {
   white-space: nowrap;
 }
+.outro.aftercare {
+  gap: 2svh;
+}
+.outro.aftercare h2 {
+  font-size: min(8.4vw, 9svh, 130px);
+}
+.aftercare em {
+  color: var(--red);
+}
 .outro > a {
   font-size: 22px;
   font-weight: bold;
