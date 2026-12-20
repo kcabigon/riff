@@ -3,11 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import {
-  createWrappedAudio,
-  type WrappedAudio,
-} from "@/components/wrapped/wrapped-audio";
 import Image from "next/image";
+import { createRewindAudio } from "./rewind-audio";
 import { setupDecks } from "./deck";
 import { PreviewContext, usePreviewWindow } from "./usePreviewWindow";
 import { setupSnapping } from "./snap";
@@ -16,7 +13,8 @@ import s from "./rewind.module.css";
 export default function Player({ children }: { children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const previews = usePreviewWindow(root);
-  const audio = useRef<WrappedAudio | null>(null);
+  const audio = useRef<ReturnType<typeof createRewindAudio>>(null);
+  const position = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [available, setAvailable] = useState(true);
   useEffect(() => {
@@ -31,7 +29,8 @@ export default function Player({ children }: { children: ReactNode }) {
         end: "bottom bottom",
         onUpdate: ({ progress }) => {
           header.style.setProperty("--position", String(progress));
-          audio.current?.setScene(0.28 + progress * 0.72);
+          position.current = progress;
+          audio.current?.setProgress(progress);
         },
       });
       media.add(
@@ -105,14 +104,12 @@ export default function Player({ children }: { children: ReactNode }) {
       setPlaying(false);
       return;
     }
-    const song = createWrappedAudio();
+    const song = createRewindAudio(position.current);
     if (!song) {
       setAvailable(false);
       return;
     }
     audio.current = song;
-    song.wake();
-    song.setScene(0.42);
     setPlaying(true);
   }
   return (
