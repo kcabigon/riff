@@ -91,12 +91,6 @@ export default async function Rewind() {
   const jarric = people.find((p) => p.name === "Jarric")!;
   const chris = people.find((p) => p.name === "Chris")!;
   const dec = chris.months[11];
-  const decemberFixes = history.prs.filter(
-    (pr) =>
-      pr.name === chris.name &&
-      pr.created.startsWith("2026-12-") &&
-      /^fix:/i.test(pr.title)
-  ).length;
   const share = Math.round((100 * derek.fixes) / derek.commits);
   const awards = [
     ["Bug whisperer", derek.name, `${share}% of commits were fixes`],
@@ -299,21 +293,7 @@ export default async function Rewind() {
           I had three grown men asking me for permission to finish. And I gave
           that up for what?
         </p>
-        <p>Faster deploys?</p>
-      </section>
-      <section className={`${s.block} ${s.outro} ${s.aftercare}`}>
-        <Face name="Chris" />
-        <p>“yes but i feel like i’m merging prematurely”</p>
-        <Face name="Kyle" />
-        <h2>
-          It’s OK to prematurely
-          <br />
-          <em>mergaculate.</em>
-        </h2>
-        <p>
-          Most guys roll over and go to sleep. Chris opened {decemberFixes} PRs
-          just for fixes in December. That’s aftercare.
-        </p>
+        <p>So Chris can prematurely mergaculate all over our repo.</p>
       </section>
       <section className={`${s.block} ${s.outro}`}>
         <Face name="Jarric" size={64} />
