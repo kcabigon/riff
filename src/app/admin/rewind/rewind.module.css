@@ -227,18 +227,21 @@
   display: block;
 }
 .media > span {
-  position: relative;
+  position: absolute;
+  inset: 0;
+}
+.media [data-after] {
+  visibility: hidden;
+}
+.media [data-effects] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .media picture,
 .media img {
   width: 100%;
-  height: auto;
-  aspect-ratio: 4/3;
-}
-.media span span {
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0 100% 0 0);
+  height: 100%;
 }
 .media b {
   position: absolute;
@@ -655,6 +658,7 @@
   overflow: hidden;
   background: black;
   border-radius: 9px;
+  aspect-ratio: 4 / 3;
   cursor: zoom-in;
 }
 .media b {
@@ -896,6 +900,7 @@
     flex-direction: column;
     align-items: stretch;
     width: min(100%, 510px);
+    max-height: calc(100svh - var(--head) - 6svh);
     padding: clamp(15px, 2.5svh, 28px);
     border-radius: 14px;
   }
@@ -954,18 +959,63 @@
     padding: 0 0 1svh;
   }
   .root .media {
-    width: 100%;
     margin-top: 1svh;
-    background: var(--accent);
-    display: grid;
-    place-items: center;
+    height: min(46svh, 104vw);
+    container-type: size;
+    min-height: 22svh;
+    aspect-ratio: auto;
   }
+  /* Crop the 390 × 844 captures around the interaction, with 0 at
+     the top and 1 at the bottom. Zoom still shows the whole original. */
   .media > span {
-    width: min(100%, 18svh);
+    --shot-width: min(100cqw, var(--limit, 100cqw));
+    inset: 0 0 auto;
+    top: calc((100cqh - var(--shot-width) * 844 / 390) * var(--focus, 0.5));
+    margin-inline: auto;
+    width: var(--shot-width);
+    aspect-ratio: 390 / 844;
   }
-  .media picture,
-  .media img {
-    aspect-ratio: 390/844;
+  .media:is([data-media="onboarding"], [data-media="jarric"]) {
+    --limit: 74cqh;
+    background: white;
+  }
+  .media[data-media="jarric"] {
+    --focus: 0.86;
+    --limit: 72cqh;
+  }
+  .media[data-media="cadence"] {
+    --focus: 0.38;
+  }
+  .media:is(
+    [data-media="chris"],
+    [data-media="deadline"],
+    [data-media="dashboard"]
+  ),
+  .media[data-media="home"] [data-before] {
+    --focus: 0;
+  }
+  .media[data-media="reactions"] [data-before],
+  .media[data-media="dashboard"] [data-after] {
+    --focus: 1;
+  }
+  .media[data-media="reactions"] {
+    --limit: 85cqh;
+    background: #eecf01;
+  }
+  .media[data-media="grouped"] {
+    --limit: 79cqh;
+    background: #ff6b35;
+  }
+  .media[data-media="quotes"] {
+    --focus: 0.35;
+    --limit: 83cqh;
+    background: #59376d;
+  }
+  .media[data-media="annual"] {
+    --focus: 0.2;
+  }
+  .media[data-media="home"] [data-after] {
+    --focus: 0.22;
   }
   .awards > div {
     grid-template-columns: 1fr auto;
@@ -1026,23 +1076,6 @@
   .liner br {
     display: block;
   }
-  .media > span {
-    display: flex;
-    justify-content: center;
-    gap: 6px;
-    width: 100%;
-    padding: 8px;
-  }
-  .media > span > picture,
-  .media span span {
-    width: min(47%, 17.5svh);
-    box-shadow: 0 1px 6px #0004;
-    flex-shrink: 0;
-  }
-  .media span span {
-    position: static;
-    clip-path: none !important;
-  }
   .media b {
     font-size: 18px;
     padding: 4px 9px;
@@ -1088,10 +1121,6 @@
   }
   .card h3 {
     font-size: 25px;
-  }
-  .media > span > picture,
-  .media span span {
-    width: 15svh;
   }
   .related {
     font-size: 11px;
@@ -1257,6 +1286,9 @@
 .media picture {
   position: relative;
 }
+.media b {
+  z-index: 2;
+}
 .media picture:not(:has([data-ready])):before {
   content: "Loading…";
   position: absolute;
@@ -1272,11 +1304,6 @@
 }
 .media b {
   pointer-events: none;
-}
-@media (min-width: 701px), (orientation: landscape) {
-  .media [data-after]:not(:has([data-ready])) {
-    visibility: hidden;
-  }
 }
 @media (max-width: 620px) and (orientation: landscape) {
   .trackNo {

@@ -12,6 +12,7 @@ export default function Feature({
   title: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   const [second, setSecond] = useState(false);
   const [nearby, setNearby] = useState(false);
   // The whole deck looks visible to native lazy loading. Use the untransformed
@@ -42,19 +43,18 @@ export default function Feature({
     <>
       <button
         className={s.media}
-        data-media=""
+        data-media={slug}
         aria-label={`Enlarge ${title}`}
         onClick={(event) => {
-          const target = event.target;
-          setSecond(
-            target instanceof Element && Boolean(target.closest("[data-after]"))
-          );
+          setSecond(event.currentTarget.hasAttribute("data-second"));
+          setOpen(true);
           dialog.current?.showModal();
         }}
       >
-        <span>
-          {frame(false)}
-          <span data-after="">{frame(true)}</span>
+        <span data-before="">{frame(false)}</span>
+        <span data-after="">
+          {frame(true)}
+          <span data-effects="" aria-hidden="true" />
         </span>
         <b aria-hidden>↗</b>
       </button>
@@ -62,6 +62,7 @@ export default function Feature({
         ref={dialog}
         className={s.zoom}
         aria-label={title}
+        onClose={() => setOpen(false)}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current?.close();
         }}
@@ -74,7 +75,7 @@ export default function Feature({
             <CloseButton onClick={() => dialog.current?.close()} />
           </div>
           <button onClick={() => setSecond(!second)} aria-label="Switch frame">
-            {frame(second)}
+            {open && frame(second)}
           </button>
         </div>
       </dialog>
@@ -104,7 +105,12 @@ function Frame({ file, alt }: { file: string; alt: string }) {
       <Image
         unoptimized
         loading="eager"
-        onLoad={(event) => event.currentTarget.setAttribute("data-ready", "")}
+        onLoad={({ currentTarget }) => {
+          currentTarget.setAttribute("data-ready", "");
+          currentTarget.dispatchEvent(
+            new Event("frameready", { bubbles: true })
+          );
+        }}
         onError={(event) => {
           if (attempt === "retry")
             event.currentTarget.setAttribute("data-failed", "");

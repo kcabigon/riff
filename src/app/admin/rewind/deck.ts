@@ -1,9 +1,13 @@
+import { setupFeature } from "./preview";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 // MWG 091 is a short entrance on track one, never a separate scroll stop.
 // Direct links, reversing, keyboard focus and continuing to scroll skip it.
-function setupWheel(preview: HTMLElement, reveal: gsap.core.Tween) {
+function setupWheel(
+  preview: HTMLElement,
+  reveal: ReturnType<typeof setupFeature>
+) {
   const track = preview.parentElement!;
   const tilt = preview.querySelector("[data-tilt]")!;
   const ring = preview.querySelector("[data-ring]")!;
@@ -137,11 +141,12 @@ function setupWheel(preview: HTMLElement, reveal: gsap.core.Tween) {
   spin
     .set(card, { zIndex: originalZ, clearProps: "clipPath" })
     .set([author, title, media], { clearProps: "transform,transformOrigin" })
-    .call(() => reveal.restart(true));
+    .call(() => reveal.play());
   function skip() {
     if (!spin.isActive()) return;
     spin.progress(1, true).pause();
-    reveal.restart(true);
+    const { top, bottom } = track.getBoundingClientRect();
+    if (top < innerHeight * 0.12 && bottom > 0) reveal.play();
   }
   ScrollTrigger.create({
     trigger: track,
@@ -153,7 +158,7 @@ function setupWheel(preview: HTMLElement, reveal: gsap.core.Tween) {
         location.hash !== "#" + track.id &&
         !track.contains(document.activeElement)
       ) {
-        reveal.pause(0);
+        reveal.stop();
         spin.invalidate().restart();
       }
     },
@@ -165,7 +170,7 @@ function setupWheel(preview: HTMLElement, reveal: gsap.core.Tween) {
 }
 
 export function setupDecks(scope: HTMLElement) {
-  let cleanup: (() => void) | undefined;
+  const cleanup: (() => void)[] = [];
   // MWG 042. Each incoming card waits one position behind the one
   // being lifted. The parent stays in normal flow as a native snap target.
   scope.querySelectorAll<HTMLElement>("[data-card]").forEach((card, i) => {
@@ -214,30 +219,22 @@ export function setupDecks(scope: HTMLElement) {
         ease: "power1.in",
         duration: 1,
       });
-    const reveal = gsap.fromTo(
-      card.querySelector("[data-after]"),
-      {
-        clipPath: "inset(0 100% 0 0)",
-      },
-      {
-        clipPath: "inset(0 0% 0 0)",
-        ease: "power2.inOut",
-        delay: 0.5,
-        duration: 0.55,
-        paused: true,
-      }
+    const reveal = setupFeature(
+      card.querySelector<HTMLElement>("[data-media]")!
     );
+    cleanup.push(reveal.cleanup);
     const preview = track.querySelector<HTMLElement>("[data-preview]");
     const wheel = preview && setupWheel(preview, reveal);
-    if (wheel) cleanup = wheel.cleanup;
+    if (wheel) cleanup.push(wheel.cleanup);
     ScrollTrigger.create({
       trigger: track,
-      start: "top 10%",
-      onEnter: () => {
-        if (!wheel?.spin.isActive()) reveal.restart(true);
+      start: "top 12%",
+      end: "bottom top",
+      onToggle: ({ isActive }) => {
+        if (!isActive) reveal.stop();
+        else if (!wheel?.spin.isActive()) reveal.play();
       },
-      onLeaveBack: () => reveal.reverse(),
     });
   });
-  return cleanup;
+  return () => cleanup.forEach((dispose) => dispose());
 }
