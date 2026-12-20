@@ -1,9 +1,9 @@
 // Run with Node 24+ after changing the track list or screenshots.
 // Combine the preview art so the wheel needs just one authenticated request.
 import sharp from "sharp";
-import { sideA, sideB, tracks } from "../src/app/admin/rewind/tracks.ts";
+import { sideA, sideB, tracks } from "../src/app/admin/2026-rewind/tracks.ts";
 
-const dir = "src/app/admin/rewind/shots";
+const dir = "src/app/admin/2026-rewind/shots";
 const width = 400;
 const height = 300;
 const landings = [sideA[0], sideB[0]];

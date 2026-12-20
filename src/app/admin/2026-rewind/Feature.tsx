@@ -91,7 +91,7 @@ function Frame({
     const timer = window.setTimeout(() => setAttempt("retry"), 1000);
     return () => window.clearTimeout(timer);
   }, [attempt]);
-  const path = "/admin/rewind/media/";
+  const path = "/admin/2026-rewind/media/";
   const src = file + ".webp" + (attempt === "retry" ? "?retry=1" : "");
   return (
     <picture key={src}>

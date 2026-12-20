@@ -27,12 +27,12 @@ export default function LoginPage() {
 
     try {
       const rewind =
-        window.location.pathname === "/admin/rewind" ||
+        window.location.pathname === "/admin/2026-rewind" ||
         new URLSearchParams(window.location.search).get("rewind") === "1";
       const result = await signIn("resend", {
         email,
         redirect: false,
-        callbackUrl: rewind ? "/admin/rewind" : "/auth/post-login",
+        callbackUrl: rewind ? "/admin/2026-rewind" : "/auth/post-login",
       });
 
       if (result?.error) {

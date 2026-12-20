@@ -34,7 +34,7 @@ export const metadata = {
     ...share,
     type: "website",
     siteName: "Riff",
-    url: "/admin/rewind",
+    url: "/admin/2026-rewind",
   },
   twitter: { ...share, card: "summary_large_image" },
   robots: { index: false, follow: false },
@@ -549,7 +549,8 @@ function Wheel({ offset }: { offset: number }) {
                   <strong>{title}</strong>
                   <span
                     style={{
-                      backgroundImage: "url(/admin/rewind/media/wheel.webp)",
+                      backgroundImage:
+                        "url(/admin/2026-rewind/media/wheel.webp)",
                       backgroundPosition: row(i),
                     }}
                   />

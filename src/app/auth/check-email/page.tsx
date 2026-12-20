@@ -31,7 +31,7 @@ function CheckEmailContent() {
         redirect: false,
         callbackUrl:
           searchParams.get("rewind") === "1"
-            ? "/admin/rewind"
+            ? "/admin/2026-rewind"
             : "/auth/post-login",
       });
       if (!result?.ok || result.error) {

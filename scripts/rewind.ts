@@ -349,7 +349,7 @@ const records = {
   wait: record((p) => p.wait ?? -1),
 };
 writeFileSync(
-  "src/app/admin/rewind/history.json",
+  "src/app/admin/2026-rewind/history.json",
   JSON.stringify(
     { asOf, totals, people, months, peaks, records, daily, prs: archive },
     null,

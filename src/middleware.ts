@@ -18,7 +18,7 @@ const protectedPrefixes = [
 function isProtectedRoute(pathname: string): boolean {
   // The exact Rewind URL serves sign-in and link metadata to guests.
   // The server page checks the four-person allowlist before rendering data.
-  if (pathname === "/admin/rewind") return false;
+  if (pathname === "/admin/2026-rewind") return false;
   // Club and riff join pages are publicly accessible without auth
   if (/^\/clubs\/[^/]+\/join$/.test(pathname)) return false;
   if (/^\/riffs\/[^/]+\/join$/.test(pathname)) return false;

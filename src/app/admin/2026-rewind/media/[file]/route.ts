@@ -23,7 +23,7 @@ export async function GET(
   if (!hasAdminAccess(user?.email) || !files.has(file))
     return new Response(null, { status: 404 });
   const data = await readFile(
-    path.join(process.cwd(), "src/app/admin/rewind/shots", file)
+    path.join(process.cwd(), "src/app/admin/2026-rewind/shots", file)
   );
   return new Response(new Uint8Array(data), {
     headers: {
