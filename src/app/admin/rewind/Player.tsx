@@ -21,13 +21,14 @@ export default function Player({ children }: { children: ReactNode }) {
     gsap.registerPlugin(ScrollTrigger);
     const media = gsap.matchMedia();
     const scope = root.current!;
+    const header = scope.querySelector("header")!;
     const ctx = gsap.context(() => {
       ScrollTrigger.create({
         trigger: scope,
         start: "top top",
         end: "bottom bottom",
         onUpdate: ({ progress }) => {
-          scope.style.setProperty("--position", String(progress));
+          header.style.setProperty("--position", String(progress));
           audio.current?.setScene(0.28 + progress * 0.72);
         },
       });
@@ -79,11 +80,15 @@ export default function Player({ children }: { children: ReactNode }) {
       );
     }, scope);
     const removeSnapping = setupSnapping(scope);
-    const refresh = () => ScrollTrigger.refresh();
+    // The tracks use dvh. Even a small change in browser chrome shifts
+    // every subsequent card, below ScrollTrigger's mobile resize threshold.
+    const layout = new ResizeObserver(() => ScrollTrigger.refresh(true));
+    layout.observe(scope);
     document.fonts.ready.then(() => {
-      if (root.current) refresh();
+      if (root.current) ScrollTrigger.refresh();
     });
     return () => {
+      layout.disconnect();
       removeSnapping();
       media.revert();
       ctx.revert();

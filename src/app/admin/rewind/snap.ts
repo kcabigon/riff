@@ -24,15 +24,16 @@ export function setupSnapping(root: HTMLElement) {
     root.querySelectorAll<HTMLElement>("section,article")
   );
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  function origin(target: EventTarget | null, tolerance = 4) {
-    if (
-      reduced.matches ||
-      !(target instanceof Element) ||
-      target.closest("dialog,select,textarea,input") ||
-      root.querySelector("dialog[open]") ||
-      (window.visualViewport?.scale ?? 1) !== 1
-    )
-      return -1;
+  function canSnap(target: EventTarget | null) {
+    return (
+      !reduced.matches &&
+      target instanceof Element &&
+      !target.closest("dialog,select,textarea,input") &&
+      !root.querySelector("dialog[open]") &&
+      (window.visualViewport?.scale ?? 1) === 1
+    );
+  }
+  function origin(tolerance = 4) {
     return stops.findIndex(
       (stop) =>
         Math.abs(stop.getBoundingClientRect().top) < tolerance &&
@@ -48,55 +49,102 @@ export function setupSnapping(root: HTMLElement) {
     if (next !== index)
       stops[next].scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  // On desktop mandatory snap can pull the page back before the first
+  // passive wheel event even runs. Let the browser scroll freely, then
+  // pick one destination after the last delta, including trackpad inertia.
   let timer = 0;
   let index = -1;
   let distance = 0;
+  let aligned: HTMLElement | undefined;
+  function resize() {
+    // Desktop has no native re-snap on resize. Keep the same card in view.
+    if (root.hasAttribute("data-wheel") && canSnap(root))
+      aligned?.scrollIntoView({ behavior: "instant", block: "start" });
+  }
+  function settle() {
+    timer = 0;
+    const from = index;
+    index = -1;
+    if (!canSnap(root)) return;
+    const nearest = stops.findIndex((stop) => {
+      const { top, bottom } = stop.getBoundingClientRect();
+      return top <= innerHeight / 2 && bottom > innerHeight / 2;
+    });
+    if (nearest < 0) return;
+    const stop = stops[nearest];
+    const { top, bottom } = stop.getBoundingClientRect();
+    if (Math.abs(top) <= 1) aligned = stop;
+    if (top <= 1 && bottom >= innerHeight - 1) return;
+    if (
+      nearest === from &&
+      Math.abs(distance) >= 14 &&
+      Math.abs(distance) < innerHeight / 2
+    ) {
+      glide(from, distance);
+    } else {
+      stop.scrollIntoView({
+        behavior: "smooth",
+        block: top < 0 ? "end" : "start",
+      });
+    }
+  }
+  function queueSnap() {
+    if (!root.hasAttribute("data-wheel") || reduced.matches) return;
+    aligned = undefined;
+    clearTimeout(timer);
+    timer = window.setTimeout(settle, 85);
+  }
   function wheel(event: WheelEvent) {
     const { deltaX, deltaY } = event;
-    if (event.ctrlKey || Math.abs(deltaY) <= Math.abs(deltaX)) {
-      clearTimeout(timer);
-      timer = 0;
-      return;
-    }
-    if (!timer || Math.sign(distance) !== Math.sign(deltaY)) {
-      // A passive listener can run after the first delta has already scrolled.
-      index = origin(event.target, innerHeight / 2);
+    if (event.ctrlKey || Math.abs(deltaY) <= Math.abs(deltaX)) return;
+    if (index < 0 || Math.sign(distance) !== Math.sign(deltaY)) {
+      if (!canSnap(event.target)) return;
+      root.setAttribute("data-wheel", "");
+      index = origin(innerHeight / 2);
       distance = 0;
     }
-    clearTimeout(timer);
     distance +=
       deltaY *
       (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
-    timer = window.setTimeout(() => {
-      timer = 0;
-      if (
-        index >= 0 &&
-        Math.abs(distance) >= 14 &&
-        Math.abs(distance) < innerHeight * 0.5 &&
-        Math.abs(stops[index].getBoundingClientRect().top) < innerHeight / 2
-      )
-        glide(index, distance);
-    }, 70);
+    queueSnap();
+  }
+  function arrow(event: KeyboardEvent) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (
+      !root.hasAttribute("data-wheel") ||
+      event.defaultPrevented ||
+      !canSnap(event.target)
+    )
+      return;
+    index = origin();
+    distance = event.key === "ArrowDown" ? 40 : -40;
+    queueSnap();
   }
   let touch: { x: number; y: number; index: number; time: number } | null =
     null;
   function start(event: TouchEvent) {
     clearTimeout(timer);
-    timer = 0;
+    aligned = undefined;
+    index = -1;
+    // On touch screens native snapping tracks the finger and handles flings.
+    root.removeAttribute("data-wheel");
     touch = null;
-    if (event.touches.length !== 1) return;
+    if (event.touches.length !== 1 || !canSnap(event.target)) return;
     const finger = event.touches[0];
     touch = {
       x: finger.clientX,
       y: finger.clientY,
-      index: origin(event.target),
+      index: origin(),
       time: event.timeStamp,
     };
+  }
+  function cancelTouch() {
+    touch = null;
   }
   function end(event: TouchEvent) {
     if (!touch || event.touches.length) return;
     const { x, y, index, time } = touch;
-    touch = null;
+    cancelTouch();
     const finger = event.changedTouches[0];
     const dy = y - finger.clientY;
     if (index < 0 || Math.abs(dy) < Math.max(42, Math.abs(x - finger.clientX)))
@@ -104,14 +152,30 @@ export function setupSnapping(root: HTMLElement) {
     const travel = Math.abs(dy) / innerHeight;
     const speed = (travel * 1000) / Math.max(event.timeStamp - time, 1);
     const steps = Math.max(1, Math.min(4, Math.round(speed * 0.4)));
+    if (steps > 1) {
+      // Cancel the browser's pending single-stop fling. Otherwise it can
+      // pull us back a whole card after the longer glide has finished.
+      window.scrollTo({ top: window.scrollY, behavior: "instant" });
+    }
     if (travel < 0.5 || steps > 1) glide(index, dy, steps);
   }
+  if (!matchMedia("(pointer: coarse)").matches)
+    root.setAttribute("data-wheel", "");
+  root.addEventListener("touchcancel", cancelTouch, { passive: true });
+  window.addEventListener("resize", resize);
+  window.addEventListener("keydown", arrow);
   root.addEventListener("focusin", revealFocus);
+  window.addEventListener("scroll", queueSnap, { passive: true });
   window.addEventListener("wheel", wheel, { passive: true });
   root.addEventListener("touchstart", start, { passive: true });
   root.addEventListener("touchend", end, { passive: true });
   return () => {
     clearTimeout(timer);
+    root.removeAttribute("data-wheel");
+    root.removeEventListener("touchcancel", cancelTouch);
+    window.removeEventListener("resize", resize);
+    window.removeEventListener("keydown", arrow);
+    window.removeEventListener("scroll", queueSnap);
     root.removeEventListener("focusin", revealFocus);
     window.removeEventListener("wheel", wheel);
     root.removeEventListener("touchstart", start);

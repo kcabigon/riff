@@ -423,8 +423,12 @@
   margin-bottom: 12px;
 }
 :global(html):has(.root) {
-  scroll-snap-type: y mandatory;
   overscroll-behavior-y: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.root:not([data-wheel])) {
+    scroll-snap-type: y mandatory;
+  }
 }
 .root section,
 .track {
@@ -734,6 +738,7 @@
   text-align: center;
 }
 .outro p {
+  text-wrap: balance;
   max-width: 30em;
 }
 .outro > a {

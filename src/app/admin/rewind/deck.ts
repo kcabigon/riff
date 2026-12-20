@@ -179,7 +179,7 @@ export function setupDecks(scope: HTMLElement) {
             "data-tall",
             track.offsetHeight > innerHeight + 2
           ),
-        start: "top bottom",
+        start: () => "top " + track.offsetHeight + "px",
         end: "bottom top",
         scrub: true,
         invalidateOnRefresh: true,
@@ -191,6 +191,7 @@ export function setupDecks(scope: HTMLElement) {
         {
           y: () =>
             track.previousElementSibling ? -track.offsetHeight * 0.945 : 0,
+          force3D: true,
           scale: 0.92,
           rotation: i % 2 ? 2 : -2,
           opacity: track.previousElementSibling ? 1 : 0,
