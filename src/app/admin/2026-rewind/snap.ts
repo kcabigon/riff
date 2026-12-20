@@ -58,9 +58,10 @@ export function setupSnapping(root: HTMLElement) {
   let distance = 0;
   let aligned: HTMLElement | undefined;
   function resize() {
-    // Desktop has no native re-snap on resize. Keep the same card in view.
-    if (root.hasAttribute("data-wheel") && canSnap(root))
-      aligned?.scrollIntoView({ behavior: "instant", block: "start" });
+    // WebKit can keep the old pixel offset when rotating a phone, landing
+    // many cards away. Restore only a settled stop, never an active swipe.
+    if (aligned && !touch && canSnap(root))
+      aligned.scrollIntoView({ behavior: "instant", block: "start" });
   }
   function settle() {
     timer = 0;
@@ -74,7 +75,8 @@ export function setupSnapping(root: HTMLElement) {
     if (nearest < 0) return;
     const stop = stops[nearest];
     const { top, bottom } = stop.getBoundingClientRect();
-    if (Math.abs(top) <= 1) aligned = stop;
+    aligned = Math.abs(top) <= 1 ? stop : undefined;
+    if (!root.hasAttribute("data-wheel")) return;
     if (top <= 1 && bottom >= innerHeight - 1) return;
     if (
       nearest === from &&
@@ -90,15 +92,17 @@ export function setupSnapping(root: HTMLElement) {
     }
   }
   function queueSnap() {
-    if (root.querySelector("[data-spinning]")) {
+    const spinning = root.querySelector<HTMLElement>("[data-spinning]");
+    if (spinning) {
       clearTimeout(timer);
       index = -1;
-      aligned = undefined;
+      aligned = spinning;
       touch = null;
       return;
     }
-    if (!root.hasAttribute("data-wheel") || reduced.matches) return;
-    aligned = undefined;
+    if (reduced.matches) return;
+    // On a phone the rotation's scroll event can precede its resize event.
+    if (touch || root.hasAttribute("data-wheel")) aligned = undefined;
     clearTimeout(timer);
     timer = window.setTimeout(settle, 85);
   }
@@ -138,6 +142,16 @@ export function setupSnapping(root: HTMLElement) {
       event.preventDefault();
       return;
     }
+    // A native smooth jump can pass through both spin triggers on the way.
+    if (
+      event.key === "End" &&
+      !event.defaultPrevented &&
+      canSnap(event.target)
+    ) {
+      event.preventDefault();
+      stops.at(-1)?.scrollIntoView({ behavior: "instant", block: "end" });
+      return;
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (
       !root.hasAttribute("data-wheel") ||
@@ -153,7 +167,6 @@ export function setupSnapping(root: HTMLElement) {
     null;
   function start(event: TouchEvent) {
     clearTimeout(timer);
-    aligned = undefined;
     index = -1;
     // On touch screens native snapping tracks the finger and handles flings.
     touch = null;
@@ -178,6 +191,7 @@ export function setupSnapping(root: HTMLElement) {
     const dy = y - finger.clientY;
     if (index < 0 || Math.abs(dy) < Math.max(42, Math.abs(x - finger.clientX)))
       return;
+    aligned = undefined;
     const travel = Math.abs(dy) / innerHeight;
     const speed = (travel * 1000) / Math.max(event.timeStamp - time, 1);
     const steps = Math.max(1, Math.min(4, Math.round(speed * 0.4)));

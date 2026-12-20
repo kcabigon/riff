@@ -139,12 +139,13 @@ function setupWheel(
   }
   const deck = track.parentElement!;
   function onNavigate() {
-    if (location.hash !== "#" + track.id) cancel();
+    // Following the same header link twice can move us without a hashchange.
+    if (Math.abs(track.getBoundingClientRect().top) > 2) cancel();
   }
   function release() {
     track.removeAttribute("data-spinning");
     deck.inert = false;
-    window.removeEventListener("hashchange", onNavigate);
+    window.removeEventListener("scroll", onNavigate);
   }
   spin
     .set(card, { zIndex: originalZ, clearProps: "clipPath" })
@@ -173,6 +174,8 @@ function setupWheel(
       // Respect explicit navigation past a side, including the track list.
       const target = document.querySelector(":target");
       if (
+        window.scrollY + innerHeight >=
+          document.documentElement.scrollHeight - 1 ||
         (target &&
           target !== track &&
           Math.abs(target.getBoundingClientRect().top) < 2) ||
@@ -185,7 +188,7 @@ function setupWheel(
       reveal.stop();
       track.setAttribute("data-spinning", "");
       deck.inert = true;
-      window.addEventListener("hashchange", onNavigate);
+      window.addEventListener("scroll", onNavigate);
       // Cancel native momentum, including a fling that overshot the stop.
       track.scrollIntoView({ behavior: "instant", block: "start" });
       spin.play();
