@@ -11,6 +11,18 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/admin/2026-rewind/media/*": ["./src/app/admin/2026-rewind/shots/*.webp"],
+  },
+  async redirects() {
+    return [
+      {
+        source: "/admin/rewind",
+        destination: "/admin/2026-rewind",
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
