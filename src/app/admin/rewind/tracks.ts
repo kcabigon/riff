@@ -10,7 +10,7 @@ export const opening: Track[] = [
     slug: "derek",
     prs: [147, 87],
     title: "Talk back.",
-    text: "Derek gave us threaded replies. We can go from “great piece, man” to “what are we?” in the margins of a single paragraph.",
+    text: "Derek gave us threaded replies. We can go from “great piece, man” to “i wanna suck your d*ck” in the margins of a single paragraph.",
   },
   {
     slug: "kyle",
@@ -54,7 +54,7 @@ export const sideA: Track[] = [
     slug: "reactions",
     prs: [338],
     title: "Five little buttons.",
-    text: "Jarric made your ❤️ stick to the exact sentence you picked, even after an edit. Bro, you could’ve picked any line. You picked “we had each other.”",
+    text: "Jarric made your ❤️ stick to the exact sentence you picked, even after an edit. Easily in the top 3 gayest features he’s built.",
   },
   {
     slug: "season",
@@ -80,13 +80,13 @@ export const sideB: Track[] = [
     slug: "grouped",
     prs: [349],
     title: "The handoff.",
-    text: "Chris put everyone’s reactions to a passage on one feed card. Oh. So you leave hearts on his shit too. Cool. Who the fuck is he?",
+    text: "Chris put everyone’s reactions to a passage on one feed card. It’s like getting a ~handoff~ handjob from everyone at the same time.",
   },
   {
     slug: "chris",
     prs: [360, 365, 366, 375, 379],
     title: "In print.",
-    text: "Chris made us a magazine. A cover, a contents page, the works. Then he went back to get another man’s poetry just right. Gay as hell. I fucking loved it.",
+    text: "Chris made us a magazine. A cover, a contents page, the works. Then he went back to get another man’s poetry just right. Gay as hell. Jarric hard as a rock.",
   },
   {
     slug: "annual",

@@ -178,10 +178,13 @@ export default async function Rewind() {
       <section className={`${s.block} ${s.outro}`} id="encore">
         <Faces />
         <h2>We came together.</h2>
-        <p>All four of us. On main. Three times. That’s gay as fuck.</p>
         <p>
-          Me remembering the dates? May 16, August 26 and September 15? That’s
-          husband shit.
+          All four of us. On main. Three times. By far the gayest thing we’ve
+          ever done.
+        </p>
+        <p>
+          Me remembering the dates? May 16, August 26 and September 15? Even
+          gayer.
         </p>
       </section>
       <Gallery items={opening} offset={sideA.length + sideB.length} />
@@ -252,8 +255,7 @@ export default async function Rewind() {
         </h2>
         <p>
           Derek built replies. Jarric put the threads in the feed. Chris added
-          email notifications and @mentions. Four PRs, 4,338 lines changed. All
-          that flirting and you give me one “y” back?
+          email notifications and @mentions. Four PRs, 4,338 lines changed.
         </p>
         <div className={s.thread}>
           {[147, 202, 262, 339].map((n) => (
@@ -263,11 +265,12 @@ export default async function Rewind() {
       </section>
       <section className={`${s.block} ${s.outro}`}>
         <Face name="Kyle" size={64} />
-        <p>Except Kyle. Kyle gets it.</p>
+        <p>Then Kyle sent this to the boys.</p>
         <h2>{pulls.get(317)!.title.split(" ").at(-1)}</h2>
         <p>
-          Eight y’s in <Pull number={317} />. That’s how you let a man know you
-          want him to review your pull request.
+          Eight y’s in <Pull number={317} />. The pull request?
+          <br />
+          “Pull my hair and tell me my code is clean.”
         </p>
       </section>
       <section className={`${s.block} ${s.outro}`}>
@@ -300,6 +303,18 @@ export default async function Rewind() {
           {t.pending
             ? `${t.pending} of ${t.merged} merges are still waiting for main.`
             : `Nobody. All ${t.merged} merges to develop made it to main. We checked.`}
+        </p>
+      </section>
+      <section className={`${s.block} ${s.outro}`}>
+        <Face name="Kyle" size={64} />
+        <p>
+          I went through {fmt(t.commits)} commits and {t.prs} PRs to make three
+          men a mixtape. I even made the fucking cards spin.
+        </p>
+        <h2>I’d kiss you all.</h2>
+        <p>
+          On the mouth. With tongue. Chris, Derek, Jarric. In that order. It’s
+          alphabetical. Don’t make it weird.
         </p>
       </section>
       <section className={s.block}>
@@ -370,7 +385,13 @@ function Gallery({ items, offset }: { items: Track[]; offset: number }) {
                   <Pull number={first.number} />
                 </div>
                 <h3>{title}</h3>
-                <p>{text}</p>
+                <p>
+                  {text
+                    .split("~")
+                    .map((part, index) =>
+                      index % 2 ? <s key={part}>{part}</s> : part
+                    )}
+                </p>
                 <div className={s.liner}>
                   <strong>
                     {first.merged ? "Merged" : "Prototype opened"} {date}
