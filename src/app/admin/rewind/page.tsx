@@ -322,8 +322,8 @@ export default async function Rewind() {
             I thought building Riff would get me to write more. My favorite part
             was having an excuse to talk to you three every day.
           </p>
-          <h2 className={s.signoff}>Love you, boys.</h2>
-          <p>I just deleted seven s’s.</p>
+          <h2 className={s.signoff}>Thank you, boys.</h2>
+          <p>For turning “what if…” into “refresh the page.”</p>
           <a href="#intro">◀◀　Rewind</a>
         </div>
         <details className={s.notes}>
