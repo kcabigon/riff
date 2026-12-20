@@ -27,6 +27,7 @@ export function setupSnapping(root: HTMLElement) {
   function canSnap(target: EventTarget | null) {
     return (
       !reduced.matches &&
+      !root.querySelector("[data-spinning]") &&
       target instanceof Element &&
       !target.closest("dialog,select,textarea,input") &&
       !root.querySelector("dialog[open]") &&
@@ -41,7 +42,7 @@ export function setupSnapping(root: HTMLElement) {
     );
   }
   function glide(index: number, distance: number, steps = 1) {
-    if (index < 0 || root.querySelector("dialog[open]")) return;
+    if (index < 0 || !canSnap(root)) return;
     const next = Math.min(
       stops.length - 1,
       Math.max(0, index + Math.sign(distance) * steps)
@@ -89,6 +90,13 @@ export function setupSnapping(root: HTMLElement) {
     }
   }
   function queueSnap() {
+    if (root.querySelector("[data-spinning]")) {
+      clearTimeout(timer);
+      index = -1;
+      aligned = undefined;
+      touch = null;
+      return;
+    }
     if (!root.hasAttribute("data-wheel") || reduced.matches) return;
     aligned = undefined;
     clearTimeout(timer);
@@ -96,7 +104,12 @@ export function setupSnapping(root: HTMLElement) {
   }
   function wheel(event: WheelEvent) {
     const { deltaX, deltaY } = event;
-    if (event.ctrlKey || Math.abs(deltaY) <= Math.abs(deltaX)) return;
+    if (
+      event.ctrlKey ||
+      Math.abs(deltaY) <= Math.abs(deltaX) ||
+      root.querySelector("[data-spinning]")
+    )
+      return;
     if (index < 0 || Math.sign(distance) !== Math.sign(deltaY)) {
       if (!canSnap(event.target)) return;
       root.setAttribute("data-wheel", "");
@@ -109,6 +122,22 @@ export function setupSnapping(root: HTMLElement) {
     queueSnap();
   }
   function arrow(event: KeyboardEvent) {
+    if (
+      root.querySelector("[data-spinning]") &&
+      [
+        "ArrowDown",
+        "ArrowUp",
+        "PageDown",
+        "PageUp",
+        "Home",
+        "End",
+        " ",
+      ].includes(event.key) &&
+      !(event.key === " " && event.target instanceof HTMLButtonElement)
+    ) {
+      event.preventDefault();
+      return;
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (
       !root.hasAttribute("data-wheel") ||
@@ -127,9 +156,9 @@ export function setupSnapping(root: HTMLElement) {
     aligned = undefined;
     index = -1;
     // On touch screens native snapping tracks the finger and handles flings.
-    root.removeAttribute("data-wheel");
     touch = null;
     if (event.touches.length !== 1 || !canSnap(event.target)) return;
+    root.removeAttribute("data-wheel");
     const finger = event.touches[0];
     touch = {
       x: finger.clientX,

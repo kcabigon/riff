@@ -27,6 +27,7 @@ export default function LoginPage() {
 
     try {
       const rewind =
+        window.location.pathname === "/admin/rewind" ||
         new URLSearchParams(window.location.search).get("rewind") === "1";
       const result = await signIn("resend", {
         email,

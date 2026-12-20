@@ -1,14 +1,17 @@
 // Run with Node 24+ after changing the track list or screenshots.
 // Combine the preview art so the wheel needs just one authenticated request.
 import sharp from "sharp";
-import { tracks } from "../src/app/admin/rewind/tracks.ts";
+import { sideA, sideB, tracks } from "../src/app/admin/rewind/tracks.ts";
 
 const dir = "src/app/admin/rewind/shots";
 const width = 400;
 const height = 300;
+const landings = [sideA[0], sideB[0]];
 const tiles = await Promise.all(
-  tracks.map(async ({ slug }, index) => ({
-    input: await sharp(`${dir}/${slug}${index === 0 ? "" : "-2"}.webp`)
+  tracks.map(async (track, index) => ({
+    input: await sharp(
+      `${dir}/${track.slug}${landings.includes(track) ? "" : "-2"}.webp`
+    )
       .resize(width, height)
       .png()
       .toBuffer(),
@@ -16,21 +19,21 @@ const tiles = await Promise.all(
     top: index * height,
   }))
 );
-// The last row is the phone layout of the landing card, cropped square in CSS.
+// The last two rows match the first frame of each side on phones.
 const mobile = await Promise.all(
-  ["", "-2"].map(async (suffix, i) => ({
-    input: await sharp(`${dir}/mobile${tracks[0].slug}${suffix}.webp`)
-      .resize({ height: height - 16 })
+  landings.map(async ({ slug }, i) => ({
+    input: await sharp(`${dir}/mobile${slug}.webp`)
+      .resize(height, height)
       .png()
       .toBuffer(),
-    left: 66 + 138 * i,
-    top: tracks.length * height + 8,
+    left: (width - height) / 2,
+    top: (tracks.length + i) * height,
   }))
 );
 await sharp({
   create: {
     width,
-    height: height * (tiles.length + 1),
+    height: height * (tiles.length + mobile.length),
     channels: 3,
     background: "#01effc",
   },

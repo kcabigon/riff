@@ -86,7 +86,7 @@ export const sideB: Track[] = [
     slug: "chris",
     prs: [360, 365, 366, 375, 379],
     title: "In print.",
-    text: "Chris made us a magazine. A cover, a contents page, the works. Then he went back to get another man’s poetry just right. Gay as hell. Jarric hard as a rock.",
+    text: "Chris made us a magazine. A cover, a contents page, the works. Then he went back to get another man’s poetry just right. Gay as hell. Jarric was hard as a rock.",
   },
   {
     slug: "annual",

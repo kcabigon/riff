@@ -2,8 +2,7 @@ import { setupFeature } from "./preview";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-// MWG 091 is a short entrance on track one, never a separate scroll stop.
-// Direct links, reversing, keyboard focus and continuing to scroll skip it.
+// MWG 091 shares the first scroll stop with the opening track of each side.
 function setupWheel(
   preview: HTMLElement,
   reveal: ReturnType<typeof setupFeature>
@@ -12,7 +11,7 @@ function setupWheel(
   const tilt = preview.querySelector("[data-tilt]")!;
   const ring = preview.querySelector("[data-ring]")!;
   const card = track.querySelector<HTMLElement>("[data-card]")!;
-  const face = ring.querySelector<HTMLElement>("[data-face]")!;
+  const face = ring.querySelector<HTMLElement>("[data-landing] [data-face]")!;
   const title = card.querySelector("h3")!;
   const media = card.querySelector("[data-media]")!;
   const author = card.querySelector("[data-author]")!;
@@ -138,35 +137,61 @@ function setupWheel(
         land
       );
   }
+  const deck = track.parentElement!;
+  function onNavigate() {
+    if (location.hash !== "#" + track.id) cancel();
+  }
+  function release() {
+    track.removeAttribute("data-spinning");
+    deck.inert = false;
+    window.removeEventListener("hashchange", onNavigate);
+  }
   spin
     .set(card, { zIndex: originalZ, clearProps: "clipPath" })
     .set([author, title, media], { clearProps: "transform,transformOrigin" })
-    .call(() => reveal.play());
-  function skip() {
-    if (!spin.isActive()) return;
+    .call(() => {
+      release();
+      if (Math.abs(track.getBoundingClientRect().top) < 2) reveal.play();
+    });
+  function cancel() {
     spin.progress(1, true).pause();
-    const { top, bottom } = track.getBoundingClientRect();
-    if (top < innerHeight * 0.12 && bottom > 0) reveal.play();
+    release();
   }
+  // Cover the approaching card immediately, but wait for the snap before
+  // starting the clock. An interrupted swipe can still return to the intro.
   ScrollTrigger.create({
     trigger: track,
-    start: "top 90%",
-    end: "top -2%",
-    onEnter: (self) => {
-      if (
-        self.isActive &&
-        location.hash !== "#" + track.id &&
-        !track.contains(document.activeElement)
-      ) {
-        reveal.stop();
-        spin.invalidate().restart();
-      }
+    start: "top bottom",
+    end: "top 1px",
+    onEnter: () => {
+      spin.invalidate().pause(0.001);
     },
-    onLeave: skip,
-    onLeaveBack: skip,
+    onLeaveBack: cancel,
+    onLeave: () => {
+      // A small bounce back across the snap point isn't a new entrance.
+      if (spin.progress() === 1 || spin.isActive()) return;
+      // Respect explicit navigation past a side, including the track list.
+      const target = document.querySelector(":target");
+      if (
+        (target &&
+          target !== track &&
+          Math.abs(target.getBoundingClientRect().top) < 2) ||
+        deck.querySelector(":focus-visible") ||
+        document.querySelector("[data-spinning]")
+      ) {
+        cancel();
+        return;
+      }
+      reveal.stop();
+      track.setAttribute("data-spinning", "");
+      deck.inert = true;
+      window.addEventListener("hashchange", onNavigate);
+      // Cancel native momentum, including a fling that overshot the stop.
+      track.scrollIntoView({ behavior: "instant", block: "start" });
+      spin.play();
+    },
   });
-  track.addEventListener("focusin", skip);
-  return { spin, cleanup: () => track.removeEventListener("focusin", skip) };
+  return { spin, cleanup: release };
 }
 
 export function setupDecks(scope: HTMLElement) {

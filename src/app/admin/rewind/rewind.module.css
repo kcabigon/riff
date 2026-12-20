@@ -45,7 +45,6 @@
 .header button,
 .logo,
 .meta,
-.meta > div,
 .faces,
 .author,
 .controls,
@@ -209,9 +208,6 @@
   position: absolute;
   bottom: 6%;
   font-size: 16px;
-}
-.meta > div {
-  gap: 16px;
 }
 .meta a span {
   font-size: 24px;
@@ -427,6 +423,11 @@
 }
 :global(html):has(.root) {
   overscroll-behavior-y: contain;
+}
+:global(html):has(.root [data-spinning]) {
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+  touch-action: pinch-zoom;
 }
 @media (prefers-reduced-motion: no-preference) {
   :global(html):has(.root:not([data-wheel])) {
@@ -835,11 +836,6 @@
     font-size: 13px;
     align-items: end;
   }
-  .meta > div {
-    flex-direction: column;
-    align-items: start;
-    gap: 6px;
-  }
   .meta a span {
     font-size: 16px;
   }
@@ -932,7 +928,8 @@
     font-size: 12px;
     position: absolute;
     top: calc(clamp(15px, 2.5svh, 28px) + 10px);
-    left: 49%;
+    left: 52%;
+    transform: translateX(-50%);
   }
   .card h3 {
     font-size: clamp(26px, min(9vw, 4.7svh), 48px);
@@ -1073,9 +1070,6 @@
   }
 }
 @media (max-width: 700px) and (orientation: portrait) {
-  .trackNo {
-    left: 46%;
-  }
   .liner br {
     display: block;
   }
@@ -1351,6 +1345,7 @@
 }
 .tile {
   position: absolute;
+  --accent: #01effc;
   width: calc(var(--radius) * 0.337);
   aspect-ratio: 5/7;
   border-radius: 8% / 5.71%;
@@ -1440,16 +1435,16 @@
   background: black;
   opacity: var(--shade, 0);
 }
-.tile:first-child .face strong {
+.tile[data-landing] .face strong {
   font-size: 1.4em;
   white-space: nowrap;
 }
 @media (max-width: 700px) and (orientation: portrait) {
-  .tile:first-child .face span {
+  .tile[data-landing] .face span {
     align-self: center;
     width: 88%;
     aspect-ratio: 1;
     background-size: 133.333% auto;
-    background-position: center bottom !important;
+    background-position: var(--landing) !important;
   }
 }

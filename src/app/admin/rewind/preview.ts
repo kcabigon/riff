@@ -128,30 +128,61 @@ function animate(media: HTMLElement, image: HTMLImageElement) {
       change = start + 0.14;
       break;
     }
-    case "chris":
-      // Hinge the actual cover at its spine to uncover the contents.
+    case "chris": {
+      // The phone capture has no spine. Wipe between the full-width pages
+      // so the shared controls stay in place as the contents come into view.
+      if (mobile) {
+        tl.fromTo(
+          back,
+          { clipPath: "inset(0 0 0 100%)" },
+          { clipPath: "inset(0 0 0 0%)" },
+          start
+        );
+        break;
+      }
+      // The desktop cover is centered on its own. Move it half a page
+      // right so its left edge meets the spine of the open spread.
+      const turn = start + 0.42;
+      const perspective = Math.max(1300, media.clientWidth * 3);
+
+      const width = (968 / 2288) * 100;
+      const inset = (100 - width) / 2;
+      const contents = piece([50 - width, 17.13, width, 72.38], "black");
       tl.set(
         front,
         {
           zIndex: 1,
-          transformOrigin: mobile ? "0% 50%" : "28.8% 50%",
-          clipPath: mobile ? "inset(0)" : "inset(17% 28.8% 10% 28.8%)",
+          transformOrigin: inset + "% 53.32%",
+          clipPath: `inset(17.13% ${inset}% 10.49%)`,
         },
         start
       )
-        .from(back, { opacity: 0, duration: 0.45 }, start)
-        .to(
-          front,
+        .set(back, { clipPath: "inset(0 0 86% 0)" }, start)
+        .to(front, { xPercent: width / 2, duration: turn - start }, start)
+        .set(back, { clipPath: "none" }, turn)
+        .fromTo(
+          contents,
           {
-            transformPerspective: Math.max(1300, media.clientWidth * 3),
-            rotationY: -92,
-            duration: 0.96,
-            ease: "power1.inOut",
+            transformOrigin: "right center",
+            transformPerspective: perspective,
+            rotationY: 90,
           },
-          start
-        )
-        .set(front, { visibility: "hidden" });
+          { rotationY: 0, duration: 0.48, ease: "power1.out" },
+          turn + 0.48
+        );
+      tl.to(
+        front,
+        {
+          transformPerspective: perspective,
+          rotationY: -90,
+          duration: 0.48,
+          ease: "power1.in",
+        },
+        turn
+      ).set(front, { visibility: "hidden" }, turn + 0.48);
+      change = turn + 0.48;
       break;
+    }
     case "cadence":
       tl.fromTo(
         back,

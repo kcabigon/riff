@@ -16,6 +16,9 @@ const protectedPrefixes = [
 ];
 
 function isProtectedRoute(pathname: string): boolean {
+  // The exact Rewind URL serves sign-in and link metadata to guests.
+  // The server page checks the four-person allowlist before rendering data.
+  if (pathname === "/admin/rewind") return false;
   // Club and riff join pages are publicly accessible without auth
   if (/^\/clubs\/[^/]+\/join$/.test(pathname)) return false;
   if (/^\/riffs\/[^/]+\/join$/.test(pathname)) return false;
@@ -62,8 +65,6 @@ export function middleware(request: NextRequest) {
       request.cookies.has("__Secure-authjs.session-token");
     if (!hasSession) {
       const loginUrl = new URL("/login", request.url);
-      if (pathname === "/admin/rewind")
-        loginUrl.searchParams.set("rewind", "1");
       return NextResponse.redirect(loginUrl);
     }
   }

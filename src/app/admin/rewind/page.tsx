@@ -1,5 +1,7 @@
 import Image from "next/image";
-import { redirect, notFound } from "next/navigation";
+import type { CSSProperties } from "react";
+import { notFound } from "next/navigation";
+import LoginPage from "@/app/login/page";
 import { getSession } from "@/lib/auth-utils";
 import { hasAdminAccess } from "@/lib/admin-access";
 import Avatar from "@/components/shared/Avatar";
@@ -12,8 +14,29 @@ import Year from "./Year";
 import history from "./history.json";
 import s from "./rewind.module.css";
 
+const share = {
+  title: "Riff Rewind ’26",
+  description: "A mixtape of the year we built Riff.",
+  images: [
+    {
+      url: "/images/rewind-2026.jpg",
+      width: 1200,
+      height: 630,
+      alt: "Four friends in a comic book mosh pit above the Riff Rewind ’26 title.",
+    },
+  ],
+};
+
 export const metadata = {
   title: "Rewind 2026",
+  description: share.description,
+  openGraph: {
+    ...share,
+    type: "website",
+    siteName: "Riff",
+    url: "/admin/rewind",
+  },
+  twitter: { ...share, card: "summary_large_image" },
   robots: { index: false, follow: false },
 };
 function portrait(name: string) {
@@ -56,7 +79,7 @@ function Pull({ number }: { number: number }) {
 }
 export default async function Rewind() {
   const session = await getSession();
-  if (!session?.user) redirect("/login?rewind=1");
+  if (!session?.user) return <LoginPage />;
   if (!hasAdminAccess(session.user.email)) notFound();
   const { totals: t, people, months, daily, peaks, records: r } = history;
   const through = new Date(history.asOf).toLocaleDateString("en-US", {
@@ -96,10 +119,7 @@ export default async function Rewind() {
           <span className={s.sticker}>’26</span>
         </div>
         <div className={s.meta}>
-          <div>
-            <Faces />
-            <span>Four guys. “Just friends.”</span>
-          </div>
+          <Faces />
           <a href="#year">
             Scroll to play <span>↓</span>
           </a>
@@ -290,7 +310,7 @@ export default async function Rewind() {
       </section>
       <section className={`${s.block} ${s.outro}`}>
         <Face name="Chris" size={64} />
-        <p>Best prank · October 22</p>
+        <p>Best (and only) prank · October 22</p>
         <h2>Riff in PHP.</h2>
         <p>
           Chris sent his Grok bot to prank us with <Pull number={321} />. The
@@ -311,8 +331,8 @@ export default async function Rewind() {
         <p>And the gayest thing any of us built this year?</p>
         <h2>This page.</h2>
         <p>
-          I made three men a private mixtape and spent hours making sure you
-          could all finish with one finger.
+          A private mixtape for four dudes and making sure you could all finish
+          with one finger.
         </p>
       </section>
       <section className={s.block}>
@@ -322,8 +342,8 @@ export default async function Rewind() {
             I thought building Riff would get me to write more. My favorite part
             was having an excuse to talk to you three every day.
           </p>
-          <h2 className={s.signoff}>Thank you, boys.</h2>
-          <p>For turning “what if…” into “refresh the page.”</p>
+          <h2 className={s.signoff}>Merry Christmas, boys.</h2>
+          <p>Proud of what you’ve built.</p>
           <a href="#intro">◀◀　Rewind</a>
         </div>
         <details className={s.notes}>
@@ -367,7 +387,7 @@ function Gallery({ items, offset }: { items: Track[]; offset: number }) {
         );
         return (
           <article className={s.track} key={slug} id={`track-${slug}`}>
-            {offset + i === 0 && <Wheel />}
+            {i === 0 && items !== opening && <Wheel offset={offset} />}
             <div
               data-card=""
               className={s.card}
@@ -489,9 +509,19 @@ function Spotlight({
   );
 }
 
-function Wheel() {
+function Wheel({ offset }: { offset: number }) {
+  // The last two rows of wheel.webp hold the two mobile landing frames.
+  const row = (index: number) =>
+    `center ${(100 * index) / (tracks.length + 1)}%`;
   return (
-    <div className={s.preview} data-preview="" aria-hidden>
+    <div
+      className={s.preview}
+      data-preview=""
+      aria-hidden
+      style={
+        { "--landing": row(tracks.length + (offset ? 1 : 0)) } as CSSProperties
+      }
+    >
       <div className={s.tilt} data-tilt="">
         <div className={s.ring} data-ring="">
           {tracks.map(({ slug, prs, title }, i) => {
@@ -500,8 +530,9 @@ function Wheel() {
               <div
                 key={slug}
                 className={s.tile}
+                data-landing={i === offset ? "" : undefined}
                 style={{
-                  transform: `rotateY(${(i * 360) / tracks.length}deg) scale3d(.5, .5, .5) translateZ(var(--radius))`,
+                  transform: `rotateY(${((i - offset) * 360) / tracks.length}deg) scale3d(.5, .5, .5) translateZ(var(--radius))`,
                 }}
               >
                 <div className={s.reverse} />
@@ -519,7 +550,7 @@ function Wheel() {
                   <span
                     style={{
                       backgroundImage: "url(/admin/rewind/media/wheel.webp)",
-                      backgroundPosition: `center ${(100 * i) / tracks.length}%`,
+                      backgroundPosition: row(i),
                     }}
                   />
                 </div>
