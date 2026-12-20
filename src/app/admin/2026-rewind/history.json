@@ -1,0 +1,6403 @@
+{
+  "asOf": "2026-12-19",
+  "totals": {
+    "commits": 1838,
+    "prs": 309,
+    "promotions": 78,
+    "merged": 276,
+    "features": 103,
+    "pending": 0,
+    "days": 159,
+    "weekends": 301,
+    "fixes": 666,
+    "additions": 94692,
+    "deletions": 43099,
+    "streak": 15,
+    "bestDay": {
+      "label": "Dec 2",
+      "count": 53
+    },
+    "file": {
+      "path": "src/components/clubs/ClubPageLayout.tsx",
+      "count": 163
+    },
+    "releases": 40,
+    "unassigned": 20
+  },
+  "people": [
+    {
+      "name": "Kyle",
+      "commits": 293,
+      "prs": 50,
+      "promotions": 78,
+      "merged": 49,
+      "features": 12,
+      "pending": 0,
+      "days": 60,
+      "weekends": 60,
+      "fixes": 70,
+      "additions": 6614,
+      "deletions": 1111,
+      "streak": 6,
+      "bestDay": {
+        "label": "Mar 23",
+        "count": 24
+      },
+      "file": {
+        "path": "src/components/write/WritePage.tsx",
+        "count": 18
+      },
+      "months": [
+        {
+          "month": "Jan",
+          "commits": 51,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Feb",
+          "commits": 45,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Mar",
+          "commits": 100,
+          "prs": 2,
+          "features": 0
+        },
+        {
+          "month": "Apr",
+          "commits": 24,
+          "prs": 2,
+          "features": 0
+        },
+        {
+          "month": "May",
+          "commits": 32,
+          "prs": 6,
+          "features": 4
+        },
+        {
+          "month": "Jun",
+          "commits": 18,
+          "prs": 20,
+          "features": 3
+        },
+        {
+          "month": "Jul",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Aug",
+          "commits": 5,
+          "prs": 5,
+          "features": 0
+        },
+        {
+          "month": "Sep",
+          "commits": 14,
+          "prs": 12,
+          "features": 5
+        },
+        {
+          "month": "Oct",
+          "commits": 3,
+          "prs": 2,
+          "features": 0
+        },
+        {
+          "month": "Nov",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Dec",
+          "commits": 1,
+          "prs": 1,
+          "features": 0
+        }
+      ]
+    },
+    {
+      "name": "Jarric",
+      "commits": 1197,
+      "prs": 162,
+      "promotions": 0,
+      "merged": 152,
+      "features": 65,
+      "pending": 0,
+      "days": 99,
+      "weekends": 206,
+      "fixes": 415,
+      "additions": 62918,
+      "deletions": 31595,
+      "streak": 15,
+      "bestDay": {
+        "label": "Dec 2",
+        "count": 52
+      },
+      "file": {
+        "path": "src/components/clubs/ClubPageLayout.tsx",
+        "count": 145
+      },
+      "months": [
+        {
+          "month": "Jan",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Feb",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Mar",
+          "commits": 110,
+          "prs": 18,
+          "features": 0
+        },
+        {
+          "month": "Apr",
+          "commits": 205,
+          "prs": 35,
+          "features": 0
+        },
+        {
+          "month": "May",
+          "commits": 119,
+          "prs": 17,
+          "features": 25
+        },
+        {
+          "month": "Jun",
+          "commits": 188,
+          "prs": 16,
+          "features": 2
+        },
+        {
+          "month": "Jul",
+          "commits": 17,
+          "prs": 3,
+          "features": 0
+        },
+        {
+          "month": "Aug",
+          "commits": 49,
+          "prs": 6,
+          "features": 5
+        },
+        {
+          "month": "Sep",
+          "commits": 345,
+          "prs": 46,
+          "features": 21
+        },
+        {
+          "month": "Oct",
+          "commits": 9,
+          "prs": 5,
+          "features": 1
+        },
+        {
+          "month": "Nov",
+          "commits": 21,
+          "prs": 6,
+          "features": 2
+        },
+        {
+          "month": "Dec",
+          "commits": 134,
+          "prs": 10,
+          "features": 9
+        }
+      ]
+    },
+    {
+      "name": "Chris",
+      "commits": 216,
+      "prs": 81,
+      "promotions": 0,
+      "merged": 62,
+      "features": 23,
+      "pending": 0,
+      "days": 49,
+      "weekends": 18,
+      "fixes": 104,
+      "additions": 20452,
+      "deletions": 9027,
+      "streak": 11,
+      "bestDay": {
+        "label": "Dec 10",
+        "count": 48
+      },
+      "file": {
+        "path": "src/app/home/MyRiffsClient.tsx",
+        "count": 30
+      },
+      "months": [
+        {
+          "month": "Jan",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Feb",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Mar",
+          "commits": 24,
+          "prs": 8,
+          "features": 0
+        },
+        {
+          "month": "Apr",
+          "commits": 31,
+          "prs": 20,
+          "features": 0
+        },
+        {
+          "month": "May",
+          "commits": 8,
+          "prs": 6,
+          "features": 7
+        },
+        {
+          "month": "Jun",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Jul",
+          "commits": 4,
+          "prs": 1,
+          "features": 0
+        },
+        {
+          "month": "Aug",
+          "commits": 3,
+          "prs": 1,
+          "features": 1
+        },
+        {
+          "month": "Sep",
+          "commits": 15,
+          "prs": 10,
+          "features": 0
+        },
+        {
+          "month": "Oct",
+          "commits": 4,
+          "prs": 3,
+          "features": 0
+        },
+        {
+          "month": "Nov",
+          "commits": 20,
+          "prs": 6,
+          "features": 0
+        },
+        {
+          "month": "Dec",
+          "commits": 107,
+          "prs": 26,
+          "features": 15
+        }
+      ]
+    },
+    {
+      "name": "Derek",
+      "commits": 112,
+      "prs": 16,
+      "promotions": 0,
+      "merged": 13,
+      "features": 3,
+      "pending": 0,
+      "days": 30,
+      "weekends": 2,
+      "fixes": 75,
+      "additions": 4708,
+      "deletions": 1366,
+      "streak": 4,
+      "bestDay": {
+        "label": "Jun 11",
+        "count": 17
+      },
+      "file": {
+        "path": "src/components/read/CommentSidebar.tsx",
+        "count": 37
+      },
+      "months": [
+        {
+          "month": "Jan",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Feb",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Mar",
+          "commits": 4,
+          "prs": 1,
+          "features": 0
+        },
+        {
+          "month": "Apr",
+          "commits": 35,
+          "prs": 8,
+          "features": 0
+        },
+        {
+          "month": "May",
+          "commits": 27,
+          "prs": 3,
+          "features": 2
+        },
+        {
+          "month": "Jun",
+          "commits": 44,
+          "prs": 4,
+          "features": 1
+        },
+        {
+          "month": "Jul",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Aug",
+          "commits": 2,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Sep",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Oct",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Nov",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        },
+        {
+          "month": "Dec",
+          "commits": 0,
+          "prs": 0,
+          "features": 0
+        }
+      ]
+    }
+  ],
+  "months": [
+    {
+      "month": "Jan",
+      "days": 6,
+      "commits": 51,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "month": "Feb",
+      "days": 8,
+      "commits": 45,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "month": "Mar",
+      "days": 15,
+      "commits": 243,
+      "prs": 29,
+      "features": 0
+    },
+    {
+      "month": "Apr",
+      "days": 24,
+      "commits": 297,
+      "prs": 65,
+      "features": 0
+    },
+    {
+      "month": "May",
+      "days": 24,
+      "commits": 187,
+      "prs": 32,
+      "features": 38
+    },
+    {
+      "month": "Jun",
+      "days": 17,
+      "commits": 261,
+      "prs": 40,
+      "features": 6
+    },
+    {
+      "month": "Jul",
+      "days": 4,
+      "commits": 21,
+      "prs": 4,
+      "features": 0
+    },
+    {
+      "month": "Aug",
+      "days": 9,
+      "commits": 59,
+      "prs": 12,
+      "features": 6
+    },
+    {
+      "month": "Sep",
+      "days": 23,
+      "commits": 374,
+      "prs": 68,
+      "features": 26
+    },
+    {
+      "month": "Oct",
+      "days": 8,
+      "commits": 17,
+      "prs": 10,
+      "features": 1
+    },
+    {
+      "month": "Nov",
+      "days": 6,
+      "commits": 41,
+      "prs": 12,
+      "features": 2
+    },
+    {
+      "month": "Dec",
+      "days": 15,
+      "commits": 242,
+      "prs": 37,
+      "features": 24
+    }
+  ],
+  "peaks": {
+    "commits": {
+      "day": {
+        "label": "Dec 2",
+        "count": 53
+      },
+      "week": {
+        "label": "Nov 30–Dec 6",
+        "count": 174
+      },
+      "month": {
+        "label": "Sep",
+        "count": 374
+      }
+    },
+    "prs": {
+      "day": {
+        "label": "Jun 21",
+        "count": 11
+      },
+      "week": {
+        "label": "Nov 30–Dec 6",
+        "count": 25
+      },
+      "month": {
+        "label": "Sep",
+        "count": 68
+      }
+    },
+    "features": {
+      "day": {
+        "label": "May 16",
+        "count": 34
+      },
+      "week": {
+        "label": "May 11–17",
+        "count": 34
+      },
+      "month": {
+        "label": "May",
+        "count": 38
+      }
+    }
+  },
+  "records": {
+    "edits": {
+      "name": "Chris",
+      "number": 360,
+      "title": "feat: read a revealed riff as a magazine (link only, for testing)",
+      "count": 5887
+    },
+    "commits": {
+      "name": "Jarric",
+      "number": 350,
+      "title": "feat: add Club Wrapped",
+      "count": 49
+    },
+    "files": {
+      "name": "Chris",
+      "number": 34,
+      "title": "fix: remove all as any casts from API routes",
+      "count": 45
+    },
+    "wait": {
+      "name": "Jarric",
+      "number": 200,
+      "title": "feat: profile page redesign — hero with avatar, bio, and stats",
+      "count": 61
+    }
+  },
+  "daily": [
+    {
+      "date": "2026-01-01",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-02",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-04",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-05",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-06",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-08",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-10",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-11",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-12",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-13",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-18",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-19",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-20",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-21",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-22",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-23",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-24",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-25",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-26",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-27",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-28",
+      "commits": 14,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-29",
+      "commits": 10,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-30",
+      "commits": 22,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-01-31",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-01",
+      "commits": 4,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-02",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-04",
+      "commits": 4,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-05",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-06",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-08",
+      "commits": 8,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-10",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-11",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-12",
+      "commits": 9,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-13",
+      "commits": 5,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-15",
+      "commits": 12,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-18",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-19",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-20",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-21",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-22",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-23",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-24",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-25",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-26",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-27",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-02-28",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-01",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-02",
+      "commits": 12,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-04",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-05",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-06",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-08",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-10",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-11",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-12",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-13",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-16",
+      "commits": 5,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-17",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-18",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-19",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-20",
+      "commits": 3,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-21",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-22",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-23",
+      "commits": 25,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-03-24",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-03-25",
+      "commits": 12,
+      "prs": 4,
+      "features": 0
+    },
+    {
+      "date": "2026-03-26",
+      "commits": 22,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-03-27",
+      "commits": 49,
+      "prs": 7,
+      "features": 0
+    },
+    {
+      "date": "2026-03-28",
+      "commits": 29,
+      "prs": 7,
+      "features": 0
+    },
+    {
+      "date": "2026-03-29",
+      "commits": 10,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-03-30",
+      "commits": 41,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-03-31",
+      "commits": 29,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-04-01",
+      "commits": 48,
+      "prs": 6,
+      "features": 0
+    },
+    {
+      "date": "2026-04-02",
+      "commits": 36,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-04-03",
+      "commits": 13,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-04-04",
+      "commits": 3,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-04-05",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-06",
+      "commits": 11,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-04-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-08",
+      "commits": 1,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-04-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-10",
+      "commits": 12,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-04-11",
+      "commits": 7,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-04-12",
+      "commits": 7,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-04-13",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-14",
+      "commits": 7,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-04-15",
+      "commits": 9,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-04-16",
+      "commits": 22,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-04-17",
+      "commits": 17,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-04-18",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-19",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-20",
+      "commits": 12,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-04-21",
+      "commits": 13,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-04-22",
+      "commits": 17,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-04-23",
+      "commits": 1,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-04-24",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-25",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-26",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-04-27",
+      "commits": 9,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-04-28",
+      "commits": 12,
+      "prs": 6,
+      "features": 0
+    },
+    {
+      "date": "2026-04-29",
+      "commits": 31,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-04-30",
+      "commits": 5,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-01",
+      "commits": 3,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-02",
+      "commits": 18,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-05-03",
+      "commits": 5,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-04",
+      "commits": 14,
+      "prs": 4,
+      "features": 0
+    },
+    {
+      "date": "2026-05-05",
+      "commits": 5,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-05-06",
+      "commits": 19,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-07",
+      "commits": 11,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-08",
+      "commits": 5,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-09",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-10",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-11",
+      "commits": 2,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-05-12",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-13",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-14",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-15",
+      "commits": 3,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-16",
+      "commits": 26,
+      "prs": 2,
+      "features": 34
+    },
+    {
+      "date": "2026-05-17",
+      "commits": 18,
+      "prs": 6,
+      "features": 0
+    },
+    {
+      "date": "2026-05-18",
+      "commits": 7,
+      "prs": 0,
+      "features": 2
+    },
+    {
+      "date": "2026-05-19",
+      "commits": 20,
+      "prs": 3,
+      "features": 2
+    },
+    {
+      "date": "2026-05-20",
+      "commits": 17,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-05-21",
+      "commits": 2,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-22",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-23",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-24",
+      "commits": 1,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-25",
+      "commits": 5,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-05-26",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-27",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-28",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-29",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-30",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-05-31",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-01",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-02",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-04",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-05",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-06",
+      "commits": 13,
+      "prs": 3,
+      "features": 1
+    },
+    {
+      "date": "2026-06-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-08",
+      "commits": 10,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-06-09",
+      "commits": 10,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-10",
+      "commits": 7,
+      "prs": 1,
+      "features": 1
+    },
+    {
+      "date": "2026-06-11",
+      "commits": 18,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-12",
+      "commits": 12,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-06-13",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-16",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-18",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-19",
+      "commits": 5,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-06-20",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-21",
+      "commits": 11,
+      "prs": 11,
+      "features": 1
+    },
+    {
+      "date": "2026-06-22",
+      "commits": 41,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-06-23",
+      "commits": 6,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-06-24",
+      "commits": 43,
+      "prs": 7,
+      "features": 2
+    },
+    {
+      "date": "2026-06-25",
+      "commits": 33,
+      "prs": 4,
+      "features": 1
+    },
+    {
+      "date": "2026-06-26",
+      "commits": 44,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-06-27",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-28",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-29",
+      "commits": 3,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-06-30",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-01",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-02",
+      "commits": 11,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-04",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-05",
+      "commits": 5,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-07-06",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-08",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-10",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-11",
+      "commits": 1,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-07-12",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-13",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-18",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-19",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-20",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-21",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-22",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-23",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-24",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-25",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-26",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-27",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-28",
+      "commits": 4,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-07-29",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-30",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-07-31",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-01",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-02",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-04",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-05",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-06",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-08",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-10",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-11",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-12",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-13",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-18",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-19",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-20",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-21",
+      "commits": 13,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-22",
+      "commits": 9,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-23",
+      "commits": 10,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-24",
+      "commits": 0,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-08-25",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-26",
+      "commits": 3,
+      "prs": 2,
+      "features": 6
+    },
+    {
+      "date": "2026-08-27",
+      "commits": 6,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-08-28",
+      "commits": 9,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-08-29",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-30",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-08-31",
+      "commits": 6,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-09-01",
+      "commits": 10,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-09-02",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-04",
+      "commits": 4,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-09-05",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-06",
+      "commits": 6,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-07",
+      "commits": 3,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-09-08",
+      "commits": 19,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-09",
+      "commits": 19,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-09-10",
+      "commits": 51,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-09-11",
+      "commits": 20,
+      "prs": 4,
+      "features": 0
+    },
+    {
+      "date": "2026-09-12",
+      "commits": 8,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-09-13",
+      "commits": 24,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-09-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-15",
+      "commits": 7,
+      "prs": 4,
+      "features": 14
+    },
+    {
+      "date": "2026-09-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-18",
+      "commits": 8,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-09-19",
+      "commits": 2,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-09-20",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-21",
+      "commits": 3,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-09-22",
+      "commits": 12,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-09-23",
+      "commits": 16,
+      "prs": 7,
+      "features": 0
+    },
+    {
+      "date": "2026-09-24",
+      "commits": 11,
+      "prs": 2,
+      "features": 1
+    },
+    {
+      "date": "2026-09-25",
+      "commits": 6,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-09-26",
+      "commits": 3,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-09-27",
+      "commits": 9,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-09-28",
+      "commits": 50,
+      "prs": 3,
+      "features": 0
+    },
+    {
+      "date": "2026-09-29",
+      "commits": 42,
+      "prs": 5,
+      "features": 0
+    },
+    {
+      "date": "2026-09-30",
+      "commits": 41,
+      "prs": 5,
+      "features": 11
+    },
+    {
+      "date": "2026-10-01",
+      "commits": 1,
+      "prs": 1,
+      "features": 1
+    },
+    {
+      "date": "2026-10-02",
+      "commits": 2,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-10-03",
+      "commits": 4,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-10-04",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-05",
+      "commits": 3,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-10-06",
+      "commits": 2,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-10-07",
+      "commits": 3,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-10-08",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-10",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-11",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-12",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-13",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-18",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-19",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-20",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-21",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-22",
+      "commits": 1,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-10-23",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-24",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-25",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-26",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-27",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-28",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-29",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-30",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-10-31",
+      "commits": 1,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-11-01",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-02",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-03",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-04",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-05",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-06",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-07",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-08",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-09",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-10",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-11",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-12",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-13",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-14",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-17",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-18",
+      "commits": 1,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-11-19",
+      "commits": 3,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-11-20",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-21",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-22",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-23",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-24",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-25",
+      "commits": 10,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-11-26",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-27",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-11-28",
+      "commits": 12,
+      "prs": 4,
+      "features": 0
+    },
+    {
+      "date": "2026-11-29",
+      "commits": 0,
+      "prs": 0,
+      "features": 2
+    },
+    {
+      "date": "2026-11-30",
+      "commits": 14,
+      "prs": 4,
+      "features": 0
+    },
+    {
+      "date": "2026-12-01",
+      "commits": 48,
+      "prs": 9,
+      "features": 3
+    },
+    {
+      "date": "2026-12-02",
+      "commits": 53,
+      "prs": 5,
+      "features": 8
+    },
+    {
+      "date": "2026-12-03",
+      "commits": 46,
+      "prs": 5,
+      "features": 4
+    },
+    {
+      "date": "2026-12-04",
+      "commits": 10,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-12-05",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-06",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-07",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-08",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-09",
+      "commits": 5,
+      "prs": 4,
+      "features": 0
+    },
+    {
+      "date": "2026-12-10",
+      "commits": 48,
+      "prs": 8,
+      "features": 0
+    },
+    {
+      "date": "2026-12-11",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-12",
+      "commits": 2,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-13",
+      "commits": 18,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-12-14",
+      "commits": 4,
+      "prs": 1,
+      "features": 0
+    },
+    {
+      "date": "2026-12-15",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-16",
+      "commits": 0,
+      "prs": 0,
+      "features": 9
+    },
+    {
+      "date": "2026-12-17",
+      "commits": 2,
+      "prs": 2,
+      "features": 0
+    },
+    {
+      "date": "2026-12-18",
+      "commits": 0,
+      "prs": 0,
+      "features": 0
+    },
+    {
+      "date": "2026-12-19",
+      "commits": 1,
+      "prs": 0,
+      "features": 0
+    }
+  ],
+  "prs": [
+    {
+      "number": 387,
+      "name": "Chris",
+      "title": "feat: founders' note as a preface on the home guide",
+      "created": "2026-12-17",
+      "merged": null,
+      "shipped": null,
+      "state": "OPEN",
+      "commits": 2,
+      "files": 1,
+      "edits": 118
+    },
+    {
+      "number": 386,
+      "name": "Chris",
+      "title": "feat: add about to the avatar menu",
+      "created": "2026-12-17",
+      "merged": null,
+      "shipped": null,
+      "state": "OPEN",
+      "commits": 1,
+      "files": 1,
+      "edits": 5
+    },
+    {
+      "number": 383,
+      "name": "Jarric",
+      "title": "feat: create an Antenna from a finished piece",
+      "created": "2026-12-14",
+      "merged": "2026-12-14",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 19,
+      "edits": 730
+    },
+    {
+      "number": 382,
+      "name": "Jarric",
+      "title": "feat: embed Antenna stories in pieces",
+      "created": "2026-12-13",
+      "merged": "2026-12-13",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 11,
+      "files": 31,
+      "edits": 999
+    },
+    {
+      "number": 381,
+      "name": "Chris",
+      "title": "fix: magazine title highlight edge cases",
+      "created": "2026-12-10",
+      "merged": "2026-12-10",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 2,
+      "edits": 40
+    },
+    {
+      "number": 380,
+      "name": "Chris",
+      "title": "feat: show all users with activity, notifications, and Riff logo on admin dashboard",
+      "created": "2026-12-10",
+      "merged": "2026-12-10",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 843
+    },
+    {
+      "number": 379,
+      "name": "Chris",
+      "title": "feat: magazine design improvements",
+      "created": "2026-12-10",
+      "merged": "2026-12-10",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 4,
+      "edits": 203
+    },
+    {
+      "number": 378,
+      "name": "Chris",
+      "title": "feat: give new users a Home that isn't blank",
+      "created": "2026-12-10",
+      "merged": "2026-12-11",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 26,
+      "files": 16,
+      "edits": 1184
+    },
+    {
+      "number": 377,
+      "name": "Chris",
+      "title": "revert: restore Home feed before PR #373",
+      "created": "2026-12-10",
+      "merged": "2026-12-10",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 14,
+      "edits": 817
+    },
+    {
+      "number": 376,
+      "name": "Chris",
+      "title": "fix: confirm club deletion by typing DELETE",
+      "created": "2026-12-10",
+      "merged": "2026-12-10",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 12
+    },
+    {
+      "number": 375,
+      "name": "Chris",
+      "title": "feat: magazine design pass (centered cover with writers, contents, labels, side photos, compact spotify, poems fit)",
+      "created": "2026-12-10",
+      "merged": "2026-12-10",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 5,
+      "edits": 658
+    },
+    {
+      "number": 374,
+      "name": "Chris",
+      "title": "fix: align Home guide banner with design system and auto-hide for active writers",
+      "created": "2026-12-10",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 5,
+      "edits": 167
+    },
+    {
+      "number": 373,
+      "name": "Chris",
+      "title": "feat: show friends, clubs, and riffs on Home after the first draft",
+      "created": "2026-12-09",
+      "merged": "2026-12-10",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 14,
+      "edits": 817
+    },
+    {
+      "number": 372,
+      "name": "Chris",
+      "title": "fix: default quote cards to cover theme when piece has cover photo",
+      "created": "2026-12-09",
+      "merged": "2026-12-09",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 28
+    },
+    {
+      "number": 371,
+      "name": "Chris",
+      "title": "feat: change a piece's written date from the read page",
+      "created": "2026-12-09",
+      "merged": "2026-12-09",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 8,
+      "edits": 184
+    },
+    {
+      "number": 370,
+      "name": "Chris",
+      "title": "feat: shareable quote cards and dynamic og quote links for authors",
+      "created": "2026-12-09",
+      "merged": "2026-12-09",
+      "shipped": "2026-12-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 17,
+      "edits": 2695
+    },
+    {
+      "number": 367,
+      "name": "Chris",
+      "title": "prototype: annual review (do not merge)",
+      "created": "2026-12-04",
+      "merged": null,
+      "shipped": null,
+      "state": "OPEN",
+      "commits": 15,
+      "files": 11,
+      "edits": 3178
+    },
+    {
+      "number": 366,
+      "name": "Chris",
+      "title": "fix: one page size, no hyphens, and poems as verse in the magazine book",
+      "created": "2026-12-04",
+      "merged": "2026-12-04",
+      "shipped": "2026-12-04",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 5,
+      "edits": 677
+    },
+    {
+      "number": 365,
+      "name": "Chris",
+      "title": "fix: magazine formatting from the team's feedback (covers, contents, one or two columns)",
+      "created": "2026-12-03",
+      "merged": "2026-12-04",
+      "shipped": "2026-12-04",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 6,
+      "edits": 639
+    },
+    {
+      "number": 362,
+      "name": "Jarric",
+      "title": "feat: personal wrapped",
+      "created": "2026-12-03",
+      "merged": "2026-12-03",
+      "shipped": "2026-12-03",
+      "state": "MERGED",
+      "commits": 41,
+      "files": 20,
+      "edits": 3489
+    },
+    {
+      "number": 361,
+      "name": "Chris",
+      "title": "feat: show the team a button to the riff magazine",
+      "created": "2026-12-03",
+      "merged": "2026-12-03",
+      "shipped": "2026-12-03",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 3,
+      "edits": 19
+    },
+    {
+      "number": 360,
+      "name": "Chris",
+      "title": "feat: read a revealed riff as a magazine (link only, for testing)",
+      "created": "2026-12-03",
+      "merged": "2026-12-03",
+      "shipped": "2026-12-03",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 13,
+      "edits": 5887
+    },
+    {
+      "number": 359,
+      "name": "Chris",
+      "title": "fix: anchor comments and reactions to each stacked image",
+      "created": "2026-12-03",
+      "merged": "2026-12-03",
+      "shipped": "2026-12-03",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 7,
+      "edits": 306
+    },
+    {
+      "number": 358,
+      "name": "Chris",
+      "title": "feat: read a revealed riff as a magazine issue",
+      "created": "2026-12-02",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 4,
+      "files": 12,
+      "edits": 3418
+    },
+    {
+      "number": 357,
+      "name": "Jarric",
+      "title": "refactor: split wrapped into shared parts for personal wrapped",
+      "created": "2026-12-02",
+      "merged": "2026-12-02",
+      "shipped": "2026-12-03",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 11,
+      "edits": 3599
+    },
+    {
+      "number": 356,
+      "name": "Jarric",
+      "title": "feat: club wrapped summary slide with save image",
+      "created": "2026-12-02",
+      "merged": "2026-12-02",
+      "shipped": "2026-12-03",
+      "state": "MERGED",
+      "commits": 11,
+      "files": 7,
+      "edits": 584
+    },
+    {
+      "number": 353,
+      "name": "Jarric",
+      "title": "feat: club wrapped polish (silent-mode music, mobile fixes, slide order)",
+      "created": "2026-12-02",
+      "merged": "2026-12-02",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 4,
+      "edits": 978
+    },
+    {
+      "number": 350,
+      "name": "Jarric",
+      "title": "feat: add Club Wrapped",
+      "created": "2026-12-02",
+      "merged": "2026-12-02",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 49,
+      "files": 14,
+      "edits": 4559
+    },
+    {
+      "number": 349,
+      "name": "Chris",
+      "title": "feat: group reactions on a passage into one card in the riff feed",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 2,
+      "edits": 232
+    },
+    {
+      "number": 348,
+      "name": "Chris",
+      "title": "feat: allow editing the date of finished pieces",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 12,
+      "edits": 557
+    },
+    {
+      "number": 347,
+      "name": "Chris",
+      "title": "feat: add mentions when editing a comment or reply",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 7,
+      "edits": 382
+    },
+    {
+      "number": 346,
+      "name": "Kyle",
+      "title": "docs: document image compression, cleanup and loading screens in ARCHITECTURE.md",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 24
+    },
+    {
+      "number": 343,
+      "name": "Jarric",
+      "title": "chore: add one-time image recompression script",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-01",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 3,
+      "edits": 294
+    },
+    {
+      "number": 342,
+      "name": "Jarric",
+      "title": "feat: delete images from storage once nothing uses them",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-01",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 14,
+      "edits": 446
+    },
+    {
+      "number": 341,
+      "name": "Chris",
+      "title": "feat: start loading a card's page on mouse hover",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 10,
+      "edits": 94
+    },
+    {
+      "number": 340,
+      "name": "Jarric",
+      "title": "feat: resize and compress images before upload",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-01",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 7,
+      "edits": 166
+    },
+    {
+      "number": 339,
+      "name": "Chris",
+      "title": "feat: mention readers in comments and replies",
+      "created": "2026-12-01",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 20,
+      "edits": 1288
+    },
+    {
+      "number": 338,
+      "name": "Jarric",
+      "title": "feat: one-tap emoji reactions on passages and images",
+      "created": "2026-11-30",
+      "merged": "2026-12-01",
+      "shipped": "2026-12-02",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 25,
+      "edits": 2319
+    },
+    {
+      "number": 335,
+      "name": "Chris",
+      "title": "feat: loading screens and tactile tap feedback for core pages",
+      "created": "2026-11-30",
+      "merged": "2026-11-30",
+      "shipped": "2026-12-01",
+      "state": "MERGED",
+      "commits": 11,
+      "files": 22,
+      "edits": 1130
+    },
+    {
+      "number": 334,
+      "name": "Chris",
+      "title": "fix: show all users on the admin dashboard, not just the 10 newest",
+      "created": "2026-11-30",
+      "merged": "2026-11-30",
+      "shipped": "2026-12-01",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 5
+    },
+    {
+      "number": 333,
+      "name": "Jarric",
+      "title": "fix: keep click-and-drag highlighting working after a double-click",
+      "created": "2026-11-30",
+      "merged": "2026-11-30",
+      "shipped": "2026-11-30",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 248
+    },
+    {
+      "number": 330,
+      "name": "Jarric",
+      "title": "fix: magic link from a piece invite goes straight to the piece",
+      "created": "2026-11-28",
+      "merged": "2026-11-28",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 6,
+      "edits": 420
+    },
+    {
+      "number": 329,
+      "name": "Jarric",
+      "title": "fix: allow copying and pasting images already uploaded to Riff",
+      "created": "2026-11-28",
+      "merged": "2026-11-28",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 41
+    },
+    {
+      "number": 328,
+      "name": "Jarric",
+      "title": "feat: headings, quotes and image captions in the editor",
+      "created": "2026-11-28",
+      "merged": "2026-11-28",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 8,
+      "edits": 578
+    },
+    {
+      "number": 327,
+      "name": "Jarric",
+      "title": "fix: pull a member out of unrevealed riffs when they leave a club",
+      "created": "2026-11-28",
+      "merged": "2026-11-28",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 46
+    },
+    {
+      "number": 326,
+      "name": "Chris",
+      "title": "fix: faster club and piece pages, load the motion experiment only where it's used",
+      "created": "2026-11-25",
+      "merged": "2026-11-25",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 4,
+      "edits": 295
+    },
+    {
+      "number": 325,
+      "name": "Chris",
+      "title": "fix: reader back arrow returns through history to the feed you came from",
+      "created": "2026-11-19",
+      "merged": "2026-11-25",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 2,
+      "edits": 61
+    },
+    {
+      "number": 324,
+      "name": "Chris",
+      "title": "fix: run vercel functions in pdx1 next to the production database",
+      "created": "2026-11-19",
+      "merged": "2026-11-19",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 1
+    },
+    {
+      "number": 323,
+      "name": "Chris",
+      "title": "fix: update Chris's GitHub handle",
+      "created": "2026-11-18",
+      "merged": "2026-11-18",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 3,
+      "edits": 6
+    },
+    {
+      "number": 322,
+      "name": "Kyle",
+      "title": "fix: grant Derek access to admin analytics",
+      "created": "2026-10-31",
+      "merged": "2026-10-31",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 7
+    },
+    {
+      "number": 321,
+      "name": "Chris",
+      "title": "refactor: migrate Riff from TypeScript to PHP 🚀",
+      "created": "2026-10-22",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 0,
+      "edits": 0
+    },
+    {
+      "number": 320,
+      "name": "Chris",
+      "title": "fix: skip refresh on write page back (draft, feel test)",
+      "created": "2026-10-07",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 2,
+      "files": 3,
+      "edits": 47
+    },
+    {
+      "number": 319,
+      "name": "Jarric",
+      "title": "fix: give jarric access to the admin analytics dashboard",
+      "created": "2026-10-07",
+      "merged": "2026-10-07",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 12
+    },
+    {
+      "number": 318,
+      "name": "Jarric",
+      "title": "feat: count auto-riffs down to the cron run that reveals them",
+      "created": "2026-10-06",
+      "merged": "2026-10-06",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 9,
+      "edits": 496
+    },
+    {
+      "number": 317,
+      "name": "Kyle",
+      "title": "/map mod babyyyyyyyy",
+      "created": "2026-10-05",
+      "merged": "2026-10-07",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 14,
+      "edits": 1342
+    },
+    {
+      "number": 316,
+      "name": "Jarric",
+      "title": "chore: clear the TODO list and remove an unused user API handler",
+      "created": "2026-10-03",
+      "merged": "2026-10-03",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 220
+    },
+    {
+      "number": 315,
+      "name": "Chris",
+      "title": "fix: make profile Drafts tab owner-only",
+      "created": "2026-10-02",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 4,
+      "edits": 111
+    },
+    {
+      "number": 314,
+      "name": "Jarric",
+      "title": "fix: email copy updates",
+      "created": "2026-10-02",
+      "merged": "2026-11-18",
+      "shipped": "2026-11-29",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 6
+    },
+    {
+      "number": 311,
+      "name": "Jarric",
+      "title": "fix: make the send-piece email button reachable and tappable in gmail",
+      "created": "2026-10-01",
+      "merged": "2026-10-01",
+      "shipped": "2026-10-01",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 9
+    },
+    {
+      "number": 310,
+      "name": "Jarric",
+      "title": "fix: fall back to the default riff image in join link previews",
+      "created": "2026-09-30",
+      "merged": "2026-09-30",
+      "shipped": "2026-10-01",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 3,
+      "edits": 81
+    },
+    {
+      "number": 309,
+      "name": "Jarric",
+      "title": "fix: mobile menu direction and focus issues on the create screens",
+      "created": "2026-09-30",
+      "merged": "2026-09-30",
+      "shipped": "2026-10-01",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 4,
+      "edits": 19
+    },
+    {
+      "number": 308,
+      "name": "Jarric",
+      "title": "fix: keep the friends invite tile when newest pieces are still in active riffs",
+      "created": "2026-09-30",
+      "merged": "2026-09-30",
+      "shipped": "2026-10-01",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 27
+    },
+    {
+      "number": 307,
+      "name": "Jarric",
+      "title": "feat: plain white modals, consistency pass, and a reveal modal that counts the whole club",
+      "created": "2026-09-30",
+      "merged": "2026-09-30",
+      "shipped": "2026-10-01",
+      "state": "MERGED",
+      "commits": 33,
+      "files": 42,
+      "edits": 1967
+    },
+    {
+      "number": 304,
+      "name": "Jarric",
+      "title": "feat: hide a piece from your profile",
+      "created": "2026-09-30",
+      "merged": "2026-09-30",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 9,
+      "edits": 203
+    },
+    {
+      "number": 303,
+      "name": "Jarric",
+      "title": "feat: empty state bubbles read as a group chat, and show on touch screens",
+      "created": "2026-09-29",
+      "merged": "2026-09-29",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 1,
+      "edits": 214
+    },
+    {
+      "number": 302,
+      "name": "Jarric",
+      "title": "style: fade the friends row's scrollable edges on desktop",
+      "created": "2026-09-29",
+      "merged": "2026-09-29",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 39
+    },
+    {
+      "number": 301,
+      "name": "Jarric",
+      "title": "style: drop the create-club heading, keep its row empty",
+      "created": "2026-09-29",
+      "merged": "2026-09-29",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 13
+    },
+    {
+      "number": 300,
+      "name": "Jarric",
+      "title": "feat: club page riff sections polish",
+      "created": "2026-09-29",
+      "merged": "2026-09-29",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 32,
+      "files": 10,
+      "edits": 1110
+    },
+    {
+      "number": 299,
+      "name": "Jarric",
+      "title": "feat: cadence on the club page — always shown, tappable for hosts, and switching to a rhythm opens a riff",
+      "created": "2026-09-29",
+      "merged": "2026-09-29",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 8,
+      "edits": 386
+    },
+    {
+      "number": 298,
+      "name": "Jarric",
+      "title": "feat: send club-wide and daily emails through Resend's batch API",
+      "created": "2026-09-28",
+      "merged": "2026-09-28",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 12,
+      "edits": 673
+    },
+    {
+      "number": 297,
+      "name": "Jarric",
+      "title": "feat: email copy revision — every email revised, reading reminders, and a dev preview page",
+      "created": "2026-09-28",
+      "merged": "2026-09-28",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 36,
+      "files": 29,
+      "edits": 4182
+    },
+    {
+      "number": 296,
+      "name": "Jarric",
+      "title": "feat: club cadence cron — automatic riffs, one grace week, and reminders paced to two per cycle",
+      "created": "2026-09-28",
+      "merged": "2026-09-28",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 17,
+      "files": 17,
+      "edits": 2813
+    },
+    {
+      "number": 295,
+      "name": "Jarric",
+      "title": "feat: every club member gets a slot when a riff opens",
+      "created": "2026-09-26",
+      "merged": "2026-09-26",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 3,
+      "edits": 60
+    },
+    {
+      "number": 294,
+      "name": "Jarric",
+      "title": "feat: club cadence — persist it, set it from the club menu, show it in the header",
+      "created": "2026-09-26",
+      "merged": "2026-09-26",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 12,
+      "edits": 710
+    },
+    {
+      "number": 293,
+      "name": "Kyle",
+      "title": "fix: make shared database migration workflow safe",
+      "created": "2026-09-25",
+      "merged": "2026-09-25",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 8,
+      "edits": 47
+    },
+    {
+      "number": 292,
+      "name": "Kyle",
+      "title": "feat: add club cadence schema",
+      "created": "2026-09-25",
+      "merged": "2026-09-25",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 16
+    },
+    {
+      "number": 291,
+      "name": "Kyle",
+      "title": "chore: keep Codex agent team personal",
+      "created": "2026-09-25",
+      "merged": "2026-09-25",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 5,
+      "edits": 44
+    },
+    {
+      "number": 290,
+      "name": "Kyle",
+      "title": "chore: configure Codex agent team",
+      "created": "2026-09-25",
+      "merged": "2026-09-25",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 5,
+      "edits": 44
+    },
+    {
+      "number": 289,
+      "name": "Jarric",
+      "title": "feat: redesign riff and club creation as full-screen overlays",
+      "created": "2026-09-25",
+      "merged": "2026-09-25",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 14,
+      "files": 18,
+      "edits": 2455
+    },
+    {
+      "number": 287,
+      "name": "Kyle",
+      "title": "chore: ignore local agent state and env files",
+      "created": "2026-09-24",
+      "merged": "2026-09-24",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 15
+    },
+    {
+      "number": 285,
+      "name": "Kyle",
+      "title": "docs: add Codex workflow and safety hooks",
+      "created": "2026-09-24",
+      "merged": "2026-09-24",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 193
+    },
+    {
+      "number": 284,
+      "name": "Jarric",
+      "title": "perf: lazy-load home page Drafts/Pieces/Past Riffs behind \"View all\"",
+      "created": "2026-09-23",
+      "merged": "2026-09-23",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 5,
+      "edits": 721
+    },
+    {
+      "number": 283,
+      "name": "Jarric",
+      "title": "perf: stop over-fetching piece content on club and riff pages",
+      "created": "2026-09-23",
+      "merged": "2026-09-23",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 114
+    },
+    {
+      "number": 282,
+      "name": "Jarric",
+      "title": "perf: parallelize read page's independent queries",
+      "created": "2026-09-23",
+      "merged": "2026-09-23",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 110
+    },
+    {
+      "number": 281,
+      "name": "Jarric",
+      "title": "perf: swap raw <img> for next/image in Avatar, MosaicCollage, ProgressCard",
+      "created": "2026-09-23",
+      "merged": "2026-09-23",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 3,
+      "edits": 33
+    },
+    {
+      "number": 280,
+      "name": "Chris",
+      "title": "fix: grant Chris access to admin analytics",
+      "created": "2026-09-23",
+      "merged": "2026-09-23",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 21
+    },
+    {
+      "number": 279,
+      "name": "Jarric",
+      "title": "fix: clean up a club's active riff when the club is archived",
+      "created": "2026-09-23",
+      "merged": "2026-09-23",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 34
+    },
+    {
+      "number": 278,
+      "name": "Jarric",
+      "title": "feat: Club Cadence — pick a riff rhythm at club creation, seed a real first riff",
+      "created": "2026-09-23",
+      "merged": "2026-09-23",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 14,
+      "files": 10,
+      "edits": 1254
+    },
+    {
+      "number": 277,
+      "name": "Chris",
+      "title": "fix: resend login email and remove test pages",
+      "created": "2026-09-22",
+      "merged": "2026-09-28",
+      "shipped": "2026-09-30",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 12,
+      "edits": 2967
+    },
+    {
+      "number": 276,
+      "name": "Chris",
+      "title": "fix: set button text colour on the Share modal rows (replaces #273)",
+      "created": "2026-09-22",
+      "merged": "2026-09-22",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 3,
+      "edits": 217
+    },
+    {
+      "number": 275,
+      "name": "Chris",
+      "title": "chore: track the inert Tailwind setup on the TODO",
+      "created": "2026-09-22",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 1,
+      "edits": 1
+    },
+    {
+      "number": 274,
+      "name": "Chris",
+      "title": "perf: stop re-rasterising the noise filter on every resize",
+      "created": "2026-09-21",
+      "merged": "2026-09-21",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 94
+    },
+    {
+      "number": 273,
+      "name": "Chris",
+      "title": "fix: stop iOS rendering button text in system blue",
+      "created": "2026-09-21",
+      "merged": "2026-09-21",
+      "shipped": "2026-09-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 16
+    },
+    {
+      "number": 272,
+      "name": "Chris",
+      "title": "fix: keep the new-user cards from vanishing on first tap",
+      "created": "2026-09-21",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 1,
+      "edits": 9
+    },
+    {
+      "number": 269,
+      "name": "Kyle",
+      "title": "fix: keep piece join page background white for readable preview text",
+      "created": "2026-09-19",
+      "merged": "2026-09-19",
+      "shipped": "2026-09-19",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 5
+    },
+    {
+      "number": 266,
+      "name": "Kyle",
+      "title": "fix: tile the noise background on join pages so it renders on mobile",
+      "created": "2026-09-19",
+      "merged": "2026-09-19",
+      "shipped": "2026-09-19",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 77
+    },
+    {
+      "number": 263,
+      "name": "Jarric",
+      "title": "fix: mobile UI improvements — profile page, friends row, riff menu",
+      "created": "2026-09-18",
+      "merged": "2026-09-18",
+      "shipped": "2026-09-19",
+      "state": "MERGED",
+      "commits": 8,
+      "files": 5,
+      "edits": 236
+    },
+    {
+      "number": 262,
+      "name": "Chris",
+      "title": "fix: email comment replies to everyone in the thread",
+      "created": "2026-09-15",
+      "merged": "2026-09-18",
+      "shipped": "2026-09-19",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 168
+    },
+    {
+      "number": 259,
+      "name": "Kyle",
+      "title": "feat: link release notes from about page footer",
+      "created": "2026-09-15",
+      "merged": "2026-09-15",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 7
+    },
+    {
+      "number": 256,
+      "name": "Kyle",
+      "title": "feat: add august and september updates to release notes",
+      "created": "2026-09-15",
+      "merged": "2026-09-15",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 9,
+      "edits": 136
+    },
+    {
+      "number": 255,
+      "name": "Kyle",
+      "title": "docs: refresh ARCHITECTURE.md for september release",
+      "created": "2026-09-15",
+      "merged": "2026-09-15",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 328
+    },
+    {
+      "number": 251,
+      "name": "Jarric",
+      "title": "fix: rename Publish to Finish in write flow copy",
+      "created": "2026-09-13",
+      "merged": "2026-09-13",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 14
+    },
+    {
+      "number": 250,
+      "name": "Jarric",
+      "title": "fix: rename /my-riffs route to /home",
+      "created": "2026-09-13",
+      "merged": "2026-09-13",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 14,
+      "edits": 41
+    },
+    {
+      "number": 249,
+      "name": "Jarric",
+      "title": "Riff UI polish: avatars, host display, share links, shared Toast",
+      "created": "2026-09-13",
+      "merged": "2026-09-13",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 14,
+      "edits": 612
+    },
+    {
+      "number": 248,
+      "name": "Jarric",
+      "title": "fix: read-ring inflation and clubless-riff commenting",
+      "created": "2026-09-13",
+      "merged": "2026-09-13",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 4,
+      "edits": 36
+    },
+    {
+      "number": 247,
+      "name": "Jarric",
+      "title": "Redesign piece access into a Share modal with Send functionality",
+      "created": "2026-09-13",
+      "merged": "2026-09-13",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 13,
+      "files": 16,
+      "edits": 1585
+    },
+    {
+      "number": 246,
+      "name": "Jarric",
+      "title": "feat: invite friends via a piece (joinPiece flow)",
+      "created": "2026-09-12",
+      "merged": "2026-09-12",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 11,
+      "edits": 1302
+    },
+    {
+      "number": 245,
+      "name": "Jarric",
+      "title": "fix: unify club header design across desktop and mobile",
+      "created": "2026-09-12",
+      "merged": "2026-09-12",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 3,
+      "edits": 658
+    },
+    {
+      "number": 244,
+      "name": "Jarric",
+      "title": "Redesign empty-state",
+      "created": "2026-09-11",
+      "merged": "2026-09-11",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 9,
+      "files": 2,
+      "edits": 418
+    },
+    {
+      "number": 243,
+      "name": "Jarric",
+      "title": "docs: rewrite About page founder's note copy",
+      "created": "2026-09-11",
+      "merged": "2026-09-11",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 118
+    },
+    {
+      "number": 242,
+      "name": "Jarric",
+      "title": "refactor: consolidate daily crons into one Vercel job",
+      "created": "2026-09-11",
+      "merged": "2026-09-11",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 7,
+      "edits": 86
+    },
+    {
+      "number": 241,
+      "name": "Jarric",
+      "title": "fix: club page routing",
+      "created": "2026-09-11",
+      "merged": "2026-09-11",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 12,
+      "files": 11,
+      "edits": 187
+    },
+    {
+      "number": 240,
+      "name": "Jarric",
+      "title": "feat: consolidate riff page into one scrolling activity view",
+      "created": "2026-09-10",
+      "merged": "2026-09-10",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 15,
+      "files": 7,
+      "edits": 597
+    },
+    {
+      "number": 239,
+      "name": "Jarric",
+      "title": "fix: stop editing a riff from silently advancing its deadline",
+      "created": "2026-09-10",
+      "merged": "2026-09-10",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 18
+    },
+    {
+      "number": 238,
+      "name": "Jarric",
+      "title": "feat: clubless riffs — creation, invite-by-link join flow",
+      "created": "2026-09-10",
+      "merged": "2026-09-10",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 17,
+      "edits": 1518
+    },
+    {
+      "number": 237,
+      "name": "Jarric",
+      "title": "fix: my-riffs stale draft state and mobile navbar/spacing polish",
+      "created": "2026-09-10",
+      "merged": "2026-09-10",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 4,
+      "edits": 80
+    },
+    {
+      "number": 236,
+      "name": "Jarric",
+      "title": "Unify riff/club page draft experience",
+      "created": "2026-09-10",
+      "merged": "2026-09-10",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 11,
+      "files": 18,
+      "edits": 2048
+    },
+    {
+      "number": 235,
+      "name": "Jarric",
+      "title": "Redesign club page and progressCards for grid/slot UI",
+      "created": "2026-09-09",
+      "merged": "2026-09-09",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 38,
+      "files": 8,
+      "edits": 1711
+    },
+    {
+      "number": 234,
+      "name": "Kyle",
+      "title": "feat: nullable Riff.clubId for open riffs + RIFF_PARTICIPANT_JOINED",
+      "created": "2026-09-09",
+      "merged": "2026-09-09",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 23,
+      "edits": 695
+    },
+    {
+      "number": 233,
+      "name": "Jarric",
+      "title": "fix: riff banner title overlap and draft card height mismatch",
+      "created": "2026-09-07",
+      "merged": "2026-09-07",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 10
+    },
+    {
+      "number": 232,
+      "name": "Jarric",
+      "title": "feat: replace public badge with copy/open-link actions",
+      "created": "2026-09-07",
+      "merged": "2026-09-07",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 10,
+      "edits": 316
+    },
+    {
+      "number": 231,
+      "name": "Jarric",
+      "title": "Widen my-riffs feed to 680px and fix Past Riffs proportions",
+      "created": "2026-09-04",
+      "merged": "2026-09-04",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 14
+    },
+    {
+      "number": 230,
+      "name": "Chris",
+      "title": "fix: deep link comment notifications",
+      "created": "2026-09-04",
+      "merged": "2026-09-18",
+      "shipped": "2026-09-19",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 51
+    },
+    {
+      "number": 229,
+      "name": "Chris",
+      "title": "fix: stop duplicate and falsely-logged engagement reminders",
+      "created": "2026-09-04",
+      "merged": "2026-09-18",
+      "shipped": "2026-09-19",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 85
+    },
+    {
+      "number": 228,
+      "name": "Jarric",
+      "title": "fix: correct Access modal copy from Private to Friends",
+      "created": "2026-09-01",
+      "merged": "2026-09-01",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 4
+    },
+    {
+      "number": 227,
+      "name": "Jarric",
+      "title": "feat: simplify onboarding to email -> name -> home, remove Getting Started",
+      "created": "2026-09-01",
+      "merged": "2026-09-01",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 26,
+      "edits": 2048
+    },
+    {
+      "number": 226,
+      "name": "Jarric",
+      "title": "feat: make My Riffs (Home) the empty-state landing page",
+      "created": "2026-09-01",
+      "merged": "2026-09-01",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 7,
+      "edits": 781
+    },
+    {
+      "number": 225,
+      "name": "Jarric",
+      "title": "feat: make published date editable at publish time",
+      "created": "2026-08-31",
+      "merged": "2026-08-31",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 118
+    },
+    {
+      "number": 224,
+      "name": "Jarric",
+      "title": "feat: publish draft flow for riff-less pieces",
+      "created": "2026-08-31",
+      "merged": "2026-08-31",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 19,
+      "edits": 795
+    },
+    {
+      "number": 223,
+      "name": "Chris",
+      "title": "docs: add notifications PRD and correct Chris's GitHub handle",
+      "created": "2026-08-31",
+      "merged": "2026-08-31",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 531
+    },
+    {
+      "number": 222,
+      "name": "Jarric",
+      "title": "feat: redesign app navbar with Let's Riff action and cross-page consistency",
+      "created": "2026-08-28",
+      "merged": "2026-08-28",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 8,
+      "files": 11,
+      "edits": 396
+    },
+    {
+      "number": 221,
+      "name": "Kyle",
+      "title": "docs: enable friends self-merge workflow",
+      "created": "2026-08-28",
+      "merged": "2026-08-28",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 3,
+      "edits": 82
+    },
+    {
+      "number": 220,
+      "name": "Kyle",
+      "title": "fix: drop CIRCLE from CollectionType enum",
+      "created": "2026-08-28",
+      "merged": "2026-08-28",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 16
+    },
+    {
+      "number": 219,
+      "name": "Jarric",
+      "title": "feat: let friends comment on and read each other's revealed pieces",
+      "created": "2026-08-27",
+      "merged": "2026-08-28",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 8,
+      "edits": 442
+    },
+    {
+      "number": 218,
+      "name": "Kyle",
+      "title": "feat: add publishedAt to Piece for riff-less publishing",
+      "created": "2026-08-27",
+      "merged": "2026-08-27",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 3
+    },
+    {
+      "number": 217,
+      "name": "Jarric",
+      "title": "fix: hide empty past riffs and fix My Riffs sort order",
+      "created": "2026-08-27",
+      "merged": "2026-08-27",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 2,
+      "edits": 92
+    },
+    {
+      "number": 214,
+      "name": "Kyle",
+      "title": "fix: drop stale onJoin prop passed to RiffCTAButton",
+      "created": "2026-08-26",
+      "merged": "2026-08-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 2
+    },
+    {
+      "number": 211,
+      "name": "Kyle",
+      "title": "fix: remove word count from read view metadata",
+      "created": "2026-08-26",
+      "merged": "2026-08-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 2
+    },
+    {
+      "number": 210,
+      "name": "Jarric",
+      "title": "feat: redesign My Riffs as a unified feed",
+      "created": "2026-08-24",
+      "merged": "2026-08-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 32,
+      "files": 20,
+      "edits": 2171
+    },
+    {
+      "number": 209,
+      "name": "Chris",
+      "title": "feat: engagement reminder emails (deadline, remember-to-write, join nudge)",
+      "created": "2026-07-28",
+      "merged": "2026-08-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 8,
+      "edits": 599
+    },
+    {
+      "number": 208,
+      "name": "Jarric",
+      "title": "about page redesign",
+      "created": "2026-07-11",
+      "merged": "2026-08-01",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 13,
+      "files": 4,
+      "edits": 1018
+    },
+    {
+      "number": 207,
+      "name": "Jarric",
+      "title": "fix: replace broken profile empty state",
+      "created": "2026-07-05",
+      "merged": "2026-08-01",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 118
+    },
+    {
+      "number": 206,
+      "name": "Jarric",
+      "title": "Block account deletion for hosts with active club members",
+      "created": "2026-07-05",
+      "merged": "2026-08-01",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 3,
+      "edits": 409
+    },
+    {
+      "number": 205,
+      "name": "Jarric",
+      "title": "fix: submit CTA label and join riff navigation",
+      "created": "2026-06-26",
+      "merged": "2026-08-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 6,
+      "edits": 22
+    },
+    {
+      "number": 204,
+      "name": "Jarric",
+      "title": "feat: Jams tab on profile — create, edit, delete, share with Spotify/YouTube embeds",
+      "created": "2026-06-26",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 27,
+      "files": 10,
+      "edits": 975
+    },
+    {
+      "number": 203,
+      "name": "Jarric",
+      "title": "feat: piece previews on profile — covers/previews toggle with blurred lock",
+      "created": "2026-06-26",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 17,
+      "files": 5,
+      "edits": 435
+    },
+    {
+      "number": 202,
+      "name": "Jarric",
+      "title": "feat: riff activity feed — Read/Comment toggle with threaded comment feed and Read by strip",
+      "created": "2026-06-26",
+      "merged": "2026-08-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 33,
+      "files": 7,
+      "edits": 1221
+    },
+    {
+      "number": 201,
+      "name": "Kyle",
+      "title": "fix: gate riff in motion CTA to the one piece in all environments",
+      "created": "2026-06-26",
+      "merged": "2026-06-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 12
+    },
+    {
+      "number": 200,
+      "name": "Jarric",
+      "title": "feat: profile page redesign — hero with avatar, bio, and stats",
+      "created": "2026-06-25",
+      "merged": "2026-06-26",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 26,
+      "files": 14,
+      "edits": 575
+    },
+    {
+      "number": 197,
+      "name": "Kyle",
+      "title": "fix: immersive reader review follow-ups (safe set)",
+      "created": "2026-06-25",
+      "merged": "2026-06-25",
+      "shipped": "2026-06-25",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 3,
+      "edits": 95
+    },
+    {
+      "number": 194,
+      "name": "Kyle",
+      "title": "chore: remove dead code from the immersive reader",
+      "created": "2026-06-25",
+      "merged": "2026-06-25",
+      "shipped": "2026-06-25",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 133
+    },
+    {
+      "number": 191,
+      "name": "Kyle",
+      "title": "feat: 'Riff in motion' CTA for the immersive reader",
+      "created": "2026-06-25",
+      "merged": "2026-06-25",
+      "shipped": "2026-06-25",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 5,
+      "edits": 128
+    },
+    {
+      "number": 188,
+      "name": "Kyle",
+      "title": "fix: play immersive read score through iOS silent switch",
+      "created": "2026-06-24",
+      "merged": "2026-06-24",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 54
+    },
+    {
+      "number": 185,
+      "name": "Kyle",
+      "title": "fix: immersive read mobile button taps + audio unlock",
+      "created": "2026-06-24",
+      "merged": "2026-06-24",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 60
+    },
+    {
+      "number": 182,
+      "name": "Kyle",
+      "title": "fix: immersive read mobile audio + exit button",
+      "created": "2026-06-24",
+      "merged": "2026-06-24",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 55
+    },
+    {
+      "number": 179,
+      "name": "Kyle",
+      "title": "fix: immersive read styles not applying in production",
+      "created": "2026-06-24",
+      "merged": "2026-06-24",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 6
+    },
+    {
+      "number": 176,
+      "name": "Kyle",
+      "title": "feat: immersive read experience for tHe StRaNgE cAsE",
+      "created": "2026-06-24",
+      "merged": "2026-06-24",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 24,
+      "edits": 1647
+    },
+    {
+      "number": 175,
+      "name": "Jarric",
+      "title": "feat: My Riffs page — cross-club riff aggregation",
+      "created": "2026-06-24",
+      "merged": "2026-08-01",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 24,
+      "files": 5,
+      "edits": 540
+    },
+    {
+      "number": 174,
+      "name": "Derek",
+      "title": "fix: notification routing bugs, fire-and-forget, and email copy",
+      "created": "2026-06-24",
+      "merged": "2026-08-21",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 8,
+      "files": 5,
+      "edits": 450
+    },
+    {
+      "number": 173,
+      "name": "Derek",
+      "title": "fix: comment re-anchoring, unanchored collapsible section, mobile ghost badge",
+      "created": "2026-06-23",
+      "merged": "2026-08-27",
+      "shipped": "2026-09-15",
+      "state": "MERGED",
+      "commits": 8,
+      "files": 6,
+      "edits": 189
+    },
+    {
+      "number": 172,
+      "name": "Derek",
+      "title": "fix: comment modal reply UX — dead space, dropdown flip, compose cap, edit jump",
+      "created": "2026-06-22",
+      "merged": "2026-06-23",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 3,
+      "edits": 92
+    },
+    {
+      "number": 171,
+      "name": "Jarric",
+      "title": "fix: getBaseUrl priority, email URL consolidation, and copy updates",
+      "created": "2026-06-22",
+      "merged": "2026-06-24",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 4,
+      "edits": 79
+    },
+    {
+      "number": 170,
+      "name": "Jarric",
+      "title": "feat: leave club, transfer host, and co-host assignment",
+      "created": "2026-06-22",
+      "merged": "2026-07-05",
+      "shipped": "2026-08-26",
+      "state": "MERGED",
+      "commits": 20,
+      "files": 22,
+      "edits": 1381
+    },
+    {
+      "number": 168,
+      "name": "Kyle",
+      "title": "chore: small DX cleanups",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 7,
+      "edits": 229
+    },
+    {
+      "number": 167,
+      "name": "Kyle",
+      "title": "feat: add /release one-shot deploy command",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 84
+    },
+    {
+      "number": 166,
+      "name": "Kyle",
+      "title": "chore: add custom no-non-palette-colors ESLint rule",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 36,
+      "edits": 264
+    },
+    {
+      "number": 165,
+      "name": "Kyle",
+      "title": "chore: promote no-console and no-array-index-key to errors",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 12,
+      "edits": 118
+    },
+    {
+      "number": 164,
+      "name": "Kyle",
+      "title": "add schema-edit-guard hook",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 43
+    },
+    {
+      "number": 163,
+      "name": "Kyle",
+      "title": "add tier 1 hooks: bootstrap, gates, lint sweep, auth check",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 6,
+      "edits": 252
+    },
+    {
+      "number": 162,
+      "name": "Kyle",
+      "title": "chore: overhaul Claude Code permissions for low-friction collab",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 59
+    },
+    {
+      "number": 161,
+      "name": "Kyle",
+      "title": "chore: expand Claude Code permission allowlist for read-only commands",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 14
+    },
+    {
+      "number": 159,
+      "name": "Kyle",
+      "title": "chore: attach replies screenshot to release note",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 14
+    },
+    {
+      "number": 157,
+      "name": "Kyle",
+      "title": "chore: pin reply threading release note to top",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 9
+    },
+    {
+      "number": 155,
+      "name": "Kyle",
+      "title": "chore: add reply threading to release notes",
+      "created": "2026-06-21",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-24",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 11
+    },
+    {
+      "number": 150,
+      "name": "Jarric",
+      "title": "fix: bypass Vercel 4.5MB limit with signed upload URLs for images",
+      "created": "2026-06-19",
+      "merged": "2026-06-19",
+      "shipped": "2026-06-19",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 6,
+      "edits": 342
+    },
+    {
+      "number": 147,
+      "name": "Derek",
+      "title": "feat: comment reply threading",
+      "created": "2026-06-12",
+      "merged": "2026-06-21",
+      "shipped": "2026-06-21",
+      "state": "MERGED",
+      "commits": 34,
+      "files": 20,
+      "edits": 1661
+    },
+    {
+      "number": 146,
+      "name": "Jarric",
+      "title": "fix: New Comments badge clearing and member onboarding fixes",
+      "created": "2026-06-12",
+      "merged": "2026-06-15",
+      "shipped": "2026-06-15",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 3,
+      "edits": 23
+    },
+    {
+      "number": 140,
+      "name": "Jarric",
+      "title": "fix: riff UX improvements — copy, titles, dates, countdown, and performance",
+      "created": "2026-06-10",
+      "merged": "2026-06-10",
+      "shipped": "2026-06-10",
+      "state": "MERGED",
+      "commits": 14,
+      "files": 17,
+      "edits": 473
+    },
+    {
+      "number": 139,
+      "name": "Jarric",
+      "title": "feat: getting started tutorial",
+      "created": "2026-06-08",
+      "merged": "2026-06-10",
+      "shipped": "2026-06-10",
+      "state": "MERGED",
+      "commits": 8,
+      "files": 36,
+      "edits": 2490
+    },
+    {
+      "number": 138,
+      "name": "Jarric",
+      "title": "fix: onboarding polish — copy, routing, and remove ConversionModal",
+      "created": "2026-06-08",
+      "merged": "2026-06-10",
+      "shipped": "2026-06-10",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 9,
+      "edits": 570
+    },
+    {
+      "number": 135,
+      "name": "Jarric",
+      "title": "fix: remove /welcome tutorial code",
+      "created": "2026-06-06",
+      "merged": "2026-06-06",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 7,
+      "edits": 3372
+    },
+    {
+      "number": 134,
+      "name": "Jarric",
+      "title": "fix: rename Settings → Account across the app",
+      "created": "2026-06-06",
+      "merged": "2026-06-06",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 12,
+      "edits": 60
+    },
+    {
+      "number": 133,
+      "name": "Jarric",
+      "title": "fix: editor UX, submit modal cover flow, image upload limits",
+      "created": "2026-06-06",
+      "merged": "2026-06-06",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 7,
+      "edits": 257
+    },
+    {
+      "number": 132,
+      "name": "Derek",
+      "title": "fix: production readiness — security headers, metadata, URL fallbacks, deps",
+      "created": "2026-05-25",
+      "merged": "2026-06-06",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 11,
+      "edits": 137
+    },
+    {
+      "number": 131,
+      "name": "Kyle",
+      "title": "docs: update ARCHITECTURE.md",
+      "created": "2026-05-24",
+      "merged": "2026-05-24",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 10
+    },
+    {
+      "number": 129,
+      "name": "Jarric",
+      "title": "fix: piece ordering, lock icons, submitted date, and public routing",
+      "created": "2026-05-21",
+      "merged": "2026-05-22",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 8,
+      "edits": 98
+    },
+    {
+      "number": 128,
+      "name": "Jarric",
+      "title": "feat: welcome tutorial — desktop + mobile animated onboarding",
+      "created": "2026-05-20",
+      "merged": "2026-05-22",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 27,
+      "files": 14,
+      "edits": 3373
+    },
+    {
+      "number": 127,
+      "name": "Jarric",
+      "title": "fix: avatar overflow and design system corrections",
+      "created": "2026-05-20",
+      "merged": "2026-05-22",
+      "shipped": "2026-06-06",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 3,
+      "edits": 156
+    },
+    {
+      "number": 125,
+      "name": "Kyle",
+      "title": "feat: add admin analytics dashboard + update promote command",
+      "created": "2026-05-19",
+      "merged": "2026-05-19",
+      "shipped": "2026-05-19",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 6,
+      "edits": 875
+    },
+    {
+      "number": 123,
+      "name": "Kyle",
+      "title": "feat: admin stats API",
+      "created": "2026-05-19",
+      "merged": "2026-05-19",
+      "shipped": "2026-05-19",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 82
+    },
+    {
+      "number": 122,
+      "name": "Jarric",
+      "title": "feat: welcome tutorial — animated onboarding flow",
+      "created": "2026-05-19",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 13,
+      "files": 10,
+      "edits": 1906
+    },
+    {
+      "number": 120,
+      "name": "Jarric",
+      "title": "fix: about page contact footer and CTA smart redirect",
+      "created": "2026-05-17",
+      "merged": "2026-05-18",
+      "shipped": "2026-05-18",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 1,
+      "edits": 29
+    },
+    {
+      "number": 119,
+      "name": "Jarric",
+      "title": "feat: email preferences + unsubscribe link in settings",
+      "created": "2026-05-17",
+      "merged": "2026-05-18",
+      "shipped": "2026-05-18",
+      "state": "MERGED",
+      "commits": 8,
+      "files": 10,
+      "edits": 543
+    },
+    {
+      "number": 118,
+      "name": "Kyle",
+      "title": "fix: add follow-up migration to drop original circle tables",
+      "created": "2026-05-17",
+      "merged": "2026-05-17",
+      "shipped": "2026-05-18",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 10
+    },
+    {
+      "number": 117,
+      "name": "Kyle",
+      "title": "fix: prisma migrate dev no longer prompts for reset",
+      "created": "2026-05-17",
+      "merged": "2026-05-17",
+      "shipped": "2026-05-18",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 4
+    },
+    {
+      "number": 116,
+      "name": "Kyle",
+      "title": "feat: add email notification preferences to User",
+      "created": "2026-05-17",
+      "merged": "2026-05-17",
+      "shipped": "2026-05-18",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 5
+    },
+    {
+      "number": 115,
+      "name": "Jarric",
+      "title": "fix: editor back button routes to riff page instead of club page",
+      "created": "2026-05-17",
+      "merged": "2026-05-17",
+      "shipped": "2026-05-18",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 2
+    },
+    {
+      "number": 114,
+      "name": "Jarric",
+      "title": "fix: detect logged-in state on landing page and update nav accordingly",
+      "created": "2026-05-16",
+      "merged": "2026-05-17",
+      "shipped": "2026-05-18",
+      "state": "MERGED",
+      "commits": 11,
+      "files": 5,
+      "edits": 1477
+    },
+    {
+      "number": 112,
+      "name": "Jarric",
+      "title": "feat: SEO polish — favicon, OG image, sitemap, robots.txt",
+      "created": "2026-05-16",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 7,
+      "files": 8,
+      "edits": 82
+    },
+    {
+      "number": 110,
+      "name": "Jarric",
+      "title": "fix: restore links on refresh and fix LinkPopover mobile overflow",
+      "created": "2026-05-11",
+      "merged": "2026-05-14",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 3,
+      "edits": 45
+    },
+    {
+      "number": 109,
+      "name": "Jarric",
+      "title": "fix: restore links on refresh",
+      "created": "2026-05-11",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 1,
+      "edits": 17
+    },
+    {
+      "number": 108,
+      "name": "Derek",
+      "title": "fix: overlapping comment highlights and mobile commenting UX",
+      "created": "2026-05-07",
+      "merged": "2026-05-09",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 21,
+      "files": 10,
+      "edits": 1439
+    },
+    {
+      "number": 107,
+      "name": "Jarric",
+      "title": "feat: paste-to-insert for images and media URLs",
+      "created": "2026-05-06",
+      "merged": "2026-05-10",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 14,
+      "files": 5,
+      "edits": 544
+    },
+    {
+      "number": 106,
+      "name": "Chris",
+      "title": "fix: mobile keyboard toolbar + list indent",
+      "created": "2026-05-05",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 3,
+      "files": 2,
+      "edits": 323
+    },
+    {
+      "number": 105,
+      "name": "Chris",
+      "title": "fix: show placeholder instead of hardcoded Untitled title on new pieces",
+      "created": "2026-05-05",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 2,
+      "edits": 6
+    },
+    {
+      "number": 104,
+      "name": "Chris",
+      "title": "fix: capture selection before opening link modal on mobile",
+      "created": "2026-05-05",
+      "merged": "2026-05-05",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 8
+    },
+    {
+      "number": 103,
+      "name": "Jarric",
+      "title": "feat: founders note page with fake comment highlights",
+      "created": "2026-05-04",
+      "merged": "2026-05-06",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 13,
+      "files": 10,
+      "edits": 1178
+    },
+    {
+      "number": 102,
+      "name": "Derek",
+      "title": "fix: mobile dropdown and notification panel viewport overflow",
+      "created": "2026-05-04",
+      "merged": "2026-05-04",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 47
+    },
+    {
+      "number": 101,
+      "name": "Chris",
+      "title": "fix: CTAButton hover shadow respects custom shadow size",
+      "created": "2026-05-04",
+      "merged": "2026-05-04",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 14
+    },
+    {
+      "number": 100,
+      "name": "Chris",
+      "title": "fix: mobile keyboard toolbar",
+      "created": "2026-05-04",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 4,
+      "files": 1,
+      "edits": 629
+    },
+    {
+      "number": 99,
+      "name": "Chris",
+      "title": "fix: wire YouTube, Spotify, and link modals to mobile toolbar",
+      "created": "2026-05-03",
+      "merged": "2026-05-04",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 3
+    },
+    {
+      "number": 98,
+      "name": "Jarric",
+      "title": "fix: riff deadline CTA and timezone bugs",
+      "created": "2026-05-02",
+      "merged": "2026-05-04",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 7,
+      "edits": 133
+    },
+    {
+      "number": 97,
+      "name": "Jarric",
+      "title": "fix: suppress What's Next welcome modals after first view",
+      "created": "2026-05-02",
+      "merged": "2026-05-04",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 3,
+      "edits": 22
+    },
+    {
+      "number": 96,
+      "name": "Jarric",
+      "title": "fix: onboarding and join flow polish",
+      "created": "2026-05-02",
+      "merged": "2026-05-04",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 9,
+      "files": 6,
+      "edits": 89
+    },
+    {
+      "number": 95,
+      "name": "Jarric",
+      "title": "feat: add OG meta tags to club join page for iMessage link previews",
+      "created": "2026-05-01",
+      "merged": "2026-05-01",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 46
+    },
+    {
+      "number": 94,
+      "name": "Derek",
+      "title": "fix: replace mouse-only event listeners with pointer/touch equivalents",
+      "created": "2026-04-30",
+      "merged": "2026-04-30",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 6,
+      "edits": 64
+    },
+    {
+      "number": 93,
+      "name": "Chris",
+      "title": "fix: re-apply delete account modal extraction lost in merge conflict",
+      "created": "2026-04-29",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 2,
+      "edits": 288
+    },
+    {
+      "number": 92,
+      "name": "Jarric",
+      "title": "fix: settings page design system corrections and UX improvements",
+      "created": "2026-04-29",
+      "merged": "2026-04-30",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 18,
+      "files": 8,
+      "edits": 458
+    },
+    {
+      "number": 91,
+      "name": "Derek",
+      "title": "fix: comment sidebar UX improvements",
+      "created": "2026-04-29",
+      "merged": "2026-04-30",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 10,
+      "edits": 712
+    },
+    {
+      "number": 90,
+      "name": "Jarric",
+      "title": "fix: cover image cropper layout and avatar crop step",
+      "created": "2026-04-29",
+      "merged": "2026-04-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 9,
+      "files": 2,
+      "edits": 127
+    },
+    {
+      "number": 89,
+      "name": "Derek",
+      "title": "fix: open piece in comment mode from notification (extracted from #59)",
+      "created": "2026-04-29",
+      "merged": "2026-04-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 3,
+      "edits": 53
+    },
+    {
+      "number": 88,
+      "name": "Jarric",
+      "title": "feat: replace JSON export with .docx",
+      "created": "2026-04-28",
+      "merged": "2026-04-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 5,
+      "edits": 734
+    },
+    {
+      "number": 87,
+      "name": "Derek",
+      "title": "feat: notification triggers and emails (extracted from #59)",
+      "created": "2026-04-28",
+      "merged": "2026-04-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 10,
+      "edits": 651
+    },
+    {
+      "number": 86,
+      "name": "Jarric",
+      "title": "fix: bouncing blank page empty state on profile",
+      "created": "2026-04-28",
+      "merged": "2026-04-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 89
+    },
+    {
+      "number": 85,
+      "name": "Chris",
+      "title": "fix: delete account confirmation input loses focus on keystroke",
+      "created": "2026-04-28",
+      "merged": "2026-04-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 281
+    },
+    {
+      "number": 84,
+      "name": "Jarric",
+      "title": "fix: profile empty state — noise background, white box, remove stats footer",
+      "created": "2026-04-28",
+      "merged": "2026-04-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 116
+    },
+    {
+      "number": 83,
+      "name": "Jarric",
+      "title": "feat: delete club for hosts",
+      "created": "2026-04-28",
+      "merged": "2026-04-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 8,
+      "files": 8,
+      "edits": 490
+    },
+    {
+      "number": 82,
+      "name": "Jarric",
+      "title": "fix: riff read-complete logic, comment pluralization, contribution strip order",
+      "created": "2026-04-27",
+      "merged": "2026-04-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 4,
+      "edits": 99
+    },
+    {
+      "number": 81,
+      "name": "Jarric",
+      "title": "fix: remove extractFirstImage fallback from MosaicCollage",
+      "created": "2026-04-27",
+      "merged": "2026-04-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 5,
+      "edits": 17
+    },
+    {
+      "number": 80,
+      "name": "Jarric",
+      "title": "refactor: shared Badge component — standardize visuals across Unread Tracking, Comment Tracking, and Public Sharing",
+      "created": "2026-04-27",
+      "merged": "2026-04-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 4,
+      "edits": 204
+    },
+    {
+      "number": 79,
+      "name": "Chris",
+      "title": "fix: make email buttons fully clickable",
+      "created": "2026-04-23",
+      "merged": "2026-04-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 2
+    },
+    {
+      "number": 78,
+      "name": "Kyle",
+      "title": "feat: add Jam and JamRead schema models",
+      "created": "2026-04-22",
+      "merged": "2026-04-22",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 2,
+      "edits": 68
+    },
+    {
+      "number": 77,
+      "name": "Jarric",
+      "title": "fix: new comments badge — self-comment filter, dismissal, label, and styling",
+      "created": "2026-04-22",
+      "merged": "2026-04-23",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 4,
+      "edits": 26
+    },
+    {
+      "number": 76,
+      "name": "Kyle",
+      "title": "fix: restore missing add_email_queue migration file",
+      "created": "2026-04-22",
+      "merged": "2026-04-22",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 33
+    },
+    {
+      "number": 75,
+      "name": "Jarric",
+      "title": "fix: host auto-join and club page CTA after riff creation",
+      "created": "2026-04-22",
+      "merged": "2026-04-23",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 4,
+      "edits": 113
+    },
+    {
+      "number": 74,
+      "name": "Jarric",
+      "title": "docs: add kyle action items",
+      "created": "2026-04-22",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 2,
+      "files": 1,
+      "edits": 72
+    },
+    {
+      "number": 73,
+      "name": "Jarric",
+      "title": "feat: jams — front-end UI (phase 1)",
+      "created": "2026-04-21",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 9,
+      "files": 4,
+      "edits": 819
+    },
+    {
+      "number": 72,
+      "name": "Jarric",
+      "title": "perf: parallelize club page db queries and merge membership check",
+      "created": "2026-04-20",
+      "merged": "2026-04-22",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 154
+    },
+    {
+      "number": 71,
+      "name": "Jarric",
+      "title": "fix: sort past riffs by volume number across all status buckets",
+      "created": "2026-04-20",
+      "merged": "2026-04-20",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 52
+    },
+    {
+      "number": 70,
+      "name": "Jarric",
+      "title": "feat: profile redesign — black sticky nav, 1000px container, My Stats modal",
+      "created": "2026-04-20",
+      "merged": "2026-04-20",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 4,
+      "edits": 402
+    },
+    {
+      "number": 69,
+      "name": "Jarric",
+      "title": "feat: public piece sharing — /p/[pieceId] page, share/revoke API, profile integration",
+      "created": "2026-04-17",
+      "merged": "2026-04-22",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 13,
+      "files": 12,
+      "edits": 930
+    },
+    {
+      "number": 68,
+      "name": "Jarric",
+      "title": "fix: lock profile pieces by club membership",
+      "created": "2026-04-17",
+      "merged": "2026-04-20",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 32
+    },
+    {
+      "number": 67,
+      "name": "Chris",
+      "title": "fix: align check-email heading to design system h1 size",
+      "created": "2026-04-16",
+      "merged": "2026-04-16",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 2
+    },
+    {
+      "number": 66,
+      "name": "Chris",
+      "title": "refactor: unify image upload into consistent 3-tier component architecture",
+      "created": "2026-04-16",
+      "merged": "2026-04-17",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 9,
+      "files": 8,
+      "edits": 1732
+    },
+    {
+      "number": 65,
+      "name": "Derek",
+      "title": "feat: host ad-hoc messaging to club members",
+      "created": "2026-04-15",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 3,
+      "files": 8,
+      "edits": 942
+    },
+    {
+      "number": 64,
+      "name": "Derek",
+      "title": "fix: notification dismiss + modal focus-steal bug",
+      "created": "2026-04-15",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 3,
+      "edits": 31
+    },
+    {
+      "number": 63,
+      "name": "Jarric",
+      "title": "fix: shrink submit button in write page editor",
+      "created": "2026-04-15",
+      "merged": "2026-04-16",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 6
+    },
+    {
+      "number": 62,
+      "name": "Jarric",
+      "title": "refactor: consolidate 3-dot menus into shared ThreeDotButton component",
+      "created": "2026-04-15",
+      "merged": "2026-04-17",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 6,
+      "edits": 418
+    },
+    {
+      "number": 61,
+      "name": "Jarric",
+      "title": "fix: WhatsNext modal improvements — auto-suppress and journey tracker readability",
+      "created": "2026-04-15",
+      "merged": "2026-04-20",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 9,
+      "files": 5,
+      "edits": 172
+    },
+    {
+      "number": 60,
+      "name": "Chris",
+      "title": "fix: redesign check-email page to follow design system",
+      "created": "2026-04-14",
+      "merged": "2026-04-16",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 3,
+      "edits": 123
+    },
+    {
+      "number": 59,
+      "name": "Derek",
+      "title": "feat: comment notifications, replies, reactions, and threading",
+      "created": "2026-04-14",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 24,
+      "files": 19,
+      "edits": 2549
+    },
+    {
+      "number": 58,
+      "name": "Chris",
+      "title": "refactor: rewrite email templates for Gmail/Outlook compatibility",
+      "created": "2026-04-14",
+      "merged": "2026-04-16",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 1,
+      "edits": 1031
+    },
+    {
+      "number": 57,
+      "name": "Jarric",
+      "title": "fix: auto-suppress WhatsNext modals after first show",
+      "created": "2026-04-12",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 2,
+      "files": 4,
+      "edits": 83
+    },
+    {
+      "number": 56,
+      "name": "Jarric",
+      "title": "fix: improve new member experience in populated clubs",
+      "created": "2026-04-12",
+      "merged": "2026-04-14",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 4,
+      "edits": 35
+    },
+    {
+      "number": 55,
+      "name": "Jarric",
+      "title": "feat: new profile page",
+      "created": "2026-04-12",
+      "merged": "2026-04-16",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 13,
+      "files": 5,
+      "edits": 995
+    },
+    {
+      "number": 54,
+      "name": "Jarric",
+      "title": "style: bring club page section headings in line with design system",
+      "created": "2026-04-11",
+      "merged": "2026-04-11",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 24
+    },
+    {
+      "number": 53,
+      "name": "Jarric",
+      "title": "chore: remove dead token-based invite system",
+      "created": "2026-04-11",
+      "merged": "2026-04-11",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 6,
+      "edits": 706
+    },
+    {
+      "number": 52,
+      "name": "Jarric",
+      "title": "chore: remove Need Inspiration feature and update prompt placeholder",
+      "created": "2026-04-11",
+      "merged": "2026-04-11",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 5,
+      "edits": 224
+    },
+    {
+      "number": 51,
+      "name": "Jarric",
+      "title": "refactor: unify button system — CTAButton, SecondaryButton, delete duplicates",
+      "created": "2026-04-10",
+      "merged": "2026-04-12",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 14,
+      "edits": 634
+    },
+    {
+      "number": 50,
+      "name": "Jarric",
+      "title": "refactor: extract riff logic into shared helpers",
+      "created": "2026-04-10",
+      "merged": "2026-04-11",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 7,
+      "edits": 323
+    },
+    {
+      "number": 49,
+      "name": "Chris",
+      "title": "fix: replace all trash icons with custom trash.png",
+      "created": "2026-04-10",
+      "merged": "2026-04-14",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 3,
+      "edits": 19
+    },
+    {
+      "number": 48,
+      "name": "Chris",
+      "title": "feat: comment notification email batching queue",
+      "created": "2026-04-10",
+      "merged": "2026-04-14",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 7,
+      "edits": 446
+    },
+    {
+      "number": 47,
+      "name": "Chris",
+      "title": "fix: trash can icon and banner upload crop",
+      "created": "2026-04-10",
+      "merged": "2026-04-14",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 179
+    },
+    {
+      "number": 46,
+      "name": "Chris",
+      "title": "fix: remove broken Send an email invite option",
+      "created": "2026-04-08",
+      "merged": "2026-04-12",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 55
+    },
+    {
+      "number": 45,
+      "name": "Jarric",
+      "title": "feat: unified Submit piece flow with 2-step modal",
+      "created": "2026-04-06",
+      "merged": "2026-04-10",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 14,
+      "files": 8,
+      "edits": 358
+    },
+    {
+      "number": 44,
+      "name": "Jarric",
+      "title": "feat: What's Next modals + onboarding streamlining",
+      "created": "2026-04-04",
+      "merged": "2026-04-06",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 5,
+      "files": 12,
+      "edits": 775
+    },
+    {
+      "number": 43,
+      "name": "Jarric",
+      "title": "feat: add What's Next modals for all 8 riff lifecycle triggers",
+      "created": "2026-04-04",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 9,
+      "edits": 420
+    },
+    {
+      "number": 42,
+      "name": "Jarric",
+      "title": "fix: simplify riff writing flow and fix progress/CTA bugs",
+      "created": "2026-04-03",
+      "merged": "2026-04-06",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 13,
+      "edits": 941
+    },
+    {
+      "number": 41,
+      "name": "Jarric",
+      "title": "feat: My Writing page — piece sharing, riff attachment, and access rules",
+      "created": "2026-04-03",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 42,
+      "files": 30,
+      "edits": 2713
+    },
+    {
+      "number": 40,
+      "name": "Chris",
+      "title": "fix: sign-in email broken logo and button style",
+      "created": "2026-04-02",
+      "merged": "2026-04-12",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 28
+    },
+    {
+      "number": 39,
+      "name": "Chris",
+      "title": "feat: tab indent and nested list fix",
+      "created": "2026-04-02",
+      "merged": "2026-04-12",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 4,
+      "edits": 113
+    },
+    {
+      "number": 38,
+      "name": "Chris",
+      "title": "feat: club settings dropdown active state",
+      "created": "2026-04-02",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 1,
+      "edits": 198
+    },
+    {
+      "number": 37,
+      "name": "Chris",
+      "title": "feat: custom illustrated icons for editor buttons",
+      "created": "2026-04-02",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 1,
+      "files": 4,
+      "edits": 30
+    },
+    {
+      "number": 36,
+      "name": "Chris",
+      "title": "feat: custom icons, dropdown active state, tab indent",
+      "created": "2026-04-02",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 2,
+      "files": 9,
+      "edits": 224
+    },
+    {
+      "number": 35,
+      "name": "Derek",
+      "title": "fix: continue writing single-click + riff pill fallback label",
+      "created": "2026-04-01",
+      "merged": "2026-04-01",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 7,
+      "edits": 129
+    },
+    {
+      "number": 34,
+      "name": "Chris",
+      "title": "fix: remove all as any casts from API routes",
+      "created": "2026-04-01",
+      "merged": "2026-04-01",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 45,
+      "edits": 366
+    },
+    {
+      "number": 33,
+      "name": "Chris",
+      "title": "fix: add error handling around HEIC conversion in piece image upload",
+      "created": "2026-04-01",
+      "merged": "2026-04-01",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 7
+    },
+    {
+      "number": 32,
+      "name": "Jarric",
+      "title": "feat: reveal logic improvements, contribution strip, and club page polish",
+      "created": "2026-04-01",
+      "merged": "2026-04-01",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 25,
+      "files": 14,
+      "edits": 921
+    },
+    {
+      "number": 31,
+      "name": "Chris",
+      "title": "feat: riff pill in top bar, add-to-riff picker, custom icons",
+      "created": "2026-04-01",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 9,
+      "files": 11,
+      "edits": 636
+    },
+    {
+      "number": 30,
+      "name": "Chris",
+      "title": "feat: club settings dropdown active state, tab indent, nested list spacing",
+      "created": "2026-04-01",
+      "merged": null,
+      "shipped": null,
+      "state": "CLOSED",
+      "commits": 3,
+      "files": 6,
+      "edits": 222
+    },
+    {
+      "number": 29,
+      "name": "Derek",
+      "title": "feat: existing draft picker, riff unlinking, and profile pieces fix",
+      "created": "2026-03-31",
+      "merged": "2026-03-31",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 8,
+      "edits": 450
+    },
+    {
+      "number": 28,
+      "name": "Chris",
+      "title": "feat: styled editor modals and link popover",
+      "created": "2026-03-31",
+      "merged": "2026-03-31",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 8,
+      "edits": 919
+    },
+    {
+      "number": 27,
+      "name": "Jarric",
+      "title": "feat: modal design system standardization + cover image overhaul",
+      "created": "2026-03-31",
+      "merged": "2026-03-31",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 12,
+      "files": 14,
+      "edits": 1460
+    },
+    {
+      "number": 26,
+      "name": "Chris",
+      "title": "fix: SMS invite duplicate text, remove email button",
+      "created": "2026-03-30",
+      "merged": "2026-03-31",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 1,
+      "edits": 3
+    },
+    {
+      "number": 25,
+      "name": "Jarric",
+      "title": "feat: riff participant progress view + riff page redesign",
+      "created": "2026-03-30",
+      "merged": "2026-03-30",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 14,
+      "files": 9,
+      "edits": 725
+    },
+    {
+      "number": 24,
+      "name": "Jarric",
+      "title": "feat: piece submission flow — Share button, PieceRiff submittedAt, unified CTA",
+      "created": "2026-03-30",
+      "merged": "2026-03-30",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 11,
+      "edits": 666
+    },
+    {
+      "number": 23,
+      "name": "Jarric",
+      "title": "feat: redesign PieceCard as portrait book cover",
+      "created": "2026-03-29",
+      "merged": "2026-03-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 5,
+      "edits": 315
+    },
+    {
+      "number": 22,
+      "name": "Jarric",
+      "title": "feat: consistent label strip on revealed and completed riff cards",
+      "created": "2026-03-28",
+      "merged": "2026-03-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 9,
+      "files": 4,
+      "edits": 275
+    },
+    {
+      "number": 21,
+      "name": "Chris",
+      "title": "feat: reorder profile tabs to Drafts, Pieces, Collections",
+      "created": "2026-03-28",
+      "merged": "2026-03-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 3,
+      "edits": 10
+    },
+    {
+      "number": 20,
+      "name": "Jarric",
+      "title": "feat: email notifications for riff created and riff revealed",
+      "created": "2026-03-28",
+      "merged": "2026-03-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 6,
+      "files": 3,
+      "edits": 450
+    },
+    {
+      "number": 19,
+      "name": "Chris",
+      "title": "feat: redesign sign-in email",
+      "created": "2026-03-28",
+      "merged": "2026-03-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 4,
+      "edits": 174
+    },
+    {
+      "number": 18,
+      "name": "Chris",
+      "title": "feat: notification click-through navigation",
+      "created": "2026-03-28",
+      "merged": "2026-03-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 20
+    },
+    {
+      "number": 17,
+      "name": "Chris",
+      "title": "style: navbar redesign — My Clubs button + illustrated bell",
+      "created": "2026-03-28",
+      "merged": "2026-03-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 3,
+      "edits": 52
+    },
+    {
+      "number": 16,
+      "name": "Chris",
+      "title": "style: redesign club dropdown",
+      "created": "2026-03-28",
+      "merged": "2026-03-28",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 3,
+      "edits": 15
+    },
+    {
+      "number": 15,
+      "name": "Jarric",
+      "title": "feat: riff creation improvements + modal visual refresh",
+      "created": "2026-03-27",
+      "merged": "2026-03-29",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 16,
+      "files": 7,
+      "edits": 468
+    },
+    {
+      "number": 14,
+      "name": "Jarric",
+      "title": "fix: self-contained join page",
+      "created": "2026-03-27",
+      "merged": "2026-03-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 5,
+      "edits": 605
+    },
+    {
+      "number": 13,
+      "name": "Jarric",
+      "title": "feat: riff volume numbering + optional title",
+      "created": "2026-03-27",
+      "merged": "2026-03-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 10,
+      "edits": 140
+    },
+    {
+      "number": 12,
+      "name": "Jarric",
+      "title": "fix: auto-join club after new user name onboarding",
+      "created": "2026-03-27",
+      "merged": "2026-03-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 2,
+      "edits": 14
+    },
+    {
+      "number": 11,
+      "name": "Chris",
+      "title": "feat: trash icon with paper ball animation on club banner delete",
+      "created": "2026-03-27",
+      "merged": "2026-03-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 7,
+      "files": 2,
+      "edits": 68
+    },
+    {
+      "number": 10,
+      "name": "Jarric",
+      "title": "feat: redesign club-choice page for host conversion",
+      "created": "2026-03-27",
+      "merged": "2026-03-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 9,
+      "files": 4,
+      "edits": 138
+    },
+    {
+      "number": 9,
+      "name": "Jarric",
+      "title": "feat: club name and description placeholder copy on create-club page",
+      "created": "2026-03-27",
+      "merged": "2026-03-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 2,
+      "edits": 35
+    },
+    {
+      "number": 8,
+      "name": "Jarric",
+      "title": "feat: join page conversion modal (what's a write club?)",
+      "created": "2026-03-26",
+      "merged": "2026-03-27",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 10,
+      "files": 4,
+      "edits": 355
+    },
+    {
+      "number": 7,
+      "name": "Jarric",
+      "title": "fix: replace gear icon with minimal dots button",
+      "created": "2026-03-26",
+      "merged": "2026-03-26",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 1,
+      "edits": 76
+    },
+    {
+      "number": 6,
+      "name": "Jarric",
+      "title": "feat: public club join page and invite modal",
+      "created": "2026-03-26",
+      "merged": "2026-03-26",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 4,
+      "files": 7,
+      "edits": 799
+    },
+    {
+      "number": 5,
+      "name": "Jarric",
+      "title": "feat: club settings — edit club details from the club page",
+      "created": "2026-03-25",
+      "merged": "2026-03-26",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 3,
+      "edits": 643
+    },
+    {
+      "number": 4,
+      "name": "Jarric",
+      "title": "fix: show mobile screenshot on small screens on about page",
+      "created": "2026-03-25",
+      "merged": "2026-03-26",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 101
+    },
+    {
+      "number": 3,
+      "name": "Jarric",
+      "title": "fix: optimize about page heading hierarchy for mobile",
+      "created": "2026-03-25",
+      "merged": "2026-03-26",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 2,
+      "files": 1,
+      "edits": 79
+    },
+    {
+      "number": 2,
+      "name": "Kyle",
+      "title": "fix: repair magic link redirect",
+      "created": "2026-03-25",
+      "merged": "2026-03-25",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 1,
+      "files": 2,
+      "edits": 18
+    },
+    {
+      "number": 1,
+      "name": "Kyle",
+      "title": "fix: use Supabase Storage for image uploads",
+      "created": "2026-03-23",
+      "merged": "2026-03-23",
+      "shipped": "2026-05-16",
+      "state": "MERGED",
+      "commits": 3,
+      "files": 8,
+      "edits": 258
+    }
+  ]
+}

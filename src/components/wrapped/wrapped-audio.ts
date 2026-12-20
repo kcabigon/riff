@@ -408,7 +408,7 @@ export function createWrappedAudio(): WrappedAudio | null {
 // (navigator.audioSession); older iOS switches over once an <audio> element is
 // playing, so a looping silent clip does it there. Must run inside a tap.
 // Returns a cleanup that hands the session back.
-function claimPlaybackSession(): () => void {
+export function claimPlaybackSession(): () => void {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   if (nav.audioSession) {
     const previous = nav.audioSession.type;

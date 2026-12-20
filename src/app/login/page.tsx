@@ -26,11 +26,13 @@ export default function LoginPage() {
     }
 
     try {
-      // NextAuth magic link sign-in
+      const rewind =
+        window.location.pathname === "/admin/2026-rewind" ||
+        new URLSearchParams(window.location.search).get("rewind") === "1";
       const result = await signIn("resend", {
         email,
         redirect: false,
-        callbackUrl: "/auth/post-login",
+        callbackUrl: rewind ? "/admin/2026-rewind" : "/auth/post-login",
       });
 
       if (result?.error) {
@@ -38,7 +40,9 @@ export default function LoginPage() {
         setLoading(false);
       } else {
         // Redirect to check email page
-        router.push(`/auth/check-email?email=${encodeURIComponent(email)}`);
+        router.push(
+          `/auth/check-email?email=${encodeURIComponent(email)}${rewind ? "&rewind=1" : ""}`
+        );
       }
     } catch (error) {
       console.error("Sign in error:", error);
