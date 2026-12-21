@@ -73,6 +73,69 @@
 .dueDate {
   color: #dc2626;
 }
+/* Who did what lately: quiet rows, so the cards beside them stay the loudest
+   thing on the page. */
+.activity {
+  margin-top: 8px;
+}
+.activity a {
+  display: flex;
+  gap: 12px;
+  padding: 12px 8px;
+  margin: 0 -8px;
+  border-bottom: 1px solid #e6e6e6;
+  color: #000;
+  text-decoration: none;
+  font: 300 14px/1.4 var(--font-dm-sans);
+}
+.activity a:last-child {
+  border-bottom: 0;
+}
+.activity a:hover {
+  background: #f5f5f5;
+}
+.activity a > div:last-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity p,
+.activity blockquote {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+.activity strong {
+  font-weight: 700;
+}
+.activity em {
+  font-family: var(--font-dm-serif-text);
+  font-style: normal;
+}
+.activity blockquote {
+  margin-top: 4px;
+  color: #808080;
+}
+.activity small,
+.activityEmpty {
+  color: #808080;
+  font: 300 12px/1.4 var(--font-dm-sans);
+}
+.activity small {
+  display: block;
+  margin-top: 4px;
+}
+.activityEmpty {
+  margin: 16px 0 0;
+}
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .guide {
   position: relative;
 }
@@ -145,4 +208,98 @@
 .singleDraft:focus-visible .continueWriting {
   background: #00ff66;
   box-shadow: 8px 8px #000;
+}
+
+/* Home layout. Phones and narrow windows get one column: .main and .rail
+   dissolve (display: contents) and every section sorts itself by its `order`.
+   From 1120px a 632px feed sits on the left with a 320px rail (How Riff
+   works, Friends, Clubs, Activity) on the right. Feed + 48px gap + rail is the app's
+   1000px page width, the same width NavBar holds its contents to, so the
+   logo and avatar sit exactly over the block's outer edges. */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  padding: 32px 0 64px;
+}
+.main,
+.rail {
+  display: contents;
+}
+.section {
+  width: 100%;
+  max-width: var(--section-max);
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+  transition: max-width 0.2s ease;
+}
+.desktopOnly,
+.rail.hiddenUntilWide {
+  display: none;
+}
+@media (min-width: 1120px) {
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 632px) 320px;
+    justify-content: center;
+    align-items: start;
+    column-gap: 48px;
+    padding: 32px 24px 64px;
+  }
+  .main,
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    min-width: 0;
+  }
+  .rail.hiddenUntilWide {
+    display: flex;
+  }
+  .section {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .desktopOnly {
+    display: revert;
+  }
+  /* A starter card has no room for copy beside its button in the rail. */
+  .rail .card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .rail .banner strong {
+    font-size: 28px;
+  }
+  /* Friends wrap four to a row, invite first. Past the first two rows they
+     wait behind "View all" (FriendsRow sets data-expanded). */
+  .rail :global(.friends-row-scroll) {
+    flex-wrap: wrap;
+    row-gap: 16px;
+    /* Nothing scrolls here, so drop the scrolling row's overflow and edge
+       fade (set inline and in FriendsRow's own styles). */
+    overflow: visible !important;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .rail :global(.friends-invite) {
+    order: -1;
+  }
+  .rail
+    :global(.friends-row-scroll[data-expanded="false"])
+    > :global(button:nth-child(n + 8):not(.friends-invite)) {
+    /* The tiles set display inline, so this has to outrank it. */
+    display: none !important;
+  }
+  /* The rail follows you down the feed. When it's taller than the window it
+     scrolls with the page until its end is in view, then holds there, so
+     nothing in it is ever out of reach (MyRiffsClient keeps --rail-height
+     current). */
+  .rail {
+    position: sticky;
+    top: min(88px, calc(100vh - var(--rail-height, 0px) - 32px));
+  }
 }

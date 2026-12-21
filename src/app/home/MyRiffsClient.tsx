@@ -26,6 +26,8 @@ import HomeLoading from "./loading";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
 import { useHomePreference } from "@/hooks/useHomePreference";
+import HomeActivity from "@/components/home/HomeActivity";
+import type { HomeActivityItem } from "@/lib/home-activity";
 import HomeStarterCard from "@/components/home/HomeStarterCard";
 import styles from "@/components/home/home-starters.module.css";
 import CreateClubOverlay from "@/components/clubs/CreateClubOverlay";
@@ -183,6 +185,9 @@ interface MyRiffsClientProps {
     firstName: string;
     openings: { text: string; cover: string | null }[];
   } | null;
+  // Recent comments and pieces from friends (the rail on wide screens).
+  // Null when it wasn't loaded: the section is left out.
+  activity: HomeActivityItem[] | null;
   // Server-read browser preferences so first paint matches saved state
   initialVisitedFeed?: boolean;
   initialHideBanner?: boolean;
@@ -260,33 +265,40 @@ const DRAFTS_CAP = 2;
 const PIECES_CAP = 2;
 const PAST_RIFFS_CAP = 2;
 
-// Every section starts pinned to the 680px feed width for visual consistency.
+// In one column, every section starts pinned to the 680px feed width.
 // Drafts/Pieces/Past Riffs cap at 2 there; "View all" widens just that
-// section to 1000px and switches its grid to 3 columns.
+// section to 1000px and switches its grid to 3 columns. On wide screens
+// (the two-column layout in home-starters.module.css) the feed column is
+// 632px, so "View all" shows everything in the same two-across grid.
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
+
+// The rail shows two rows of friends (invite tile + 7) before "View all".
+const RAIL_FRIENDS_CAP = 7;
 
 // Creating a draft, riff or club leaves Home. Refresh its cached data on
 // return, after that navigation has finished, so Back includes what was made.
 let pendingRefreshOwner: string | null = null;
 
+// `order` is the section's place in the single-column feed. The DOM groups
+// sections into the feed and the rail, so on narrow screens (where those two
+// groups dissolve) this is what puts them back in reading order.
 function SectionColumn({
-  maxWidth,
+  maxWidth = FEED_WIDTH,
+  order,
+  wideOnly = false,
   children,
 }: {
-  maxWidth: number;
+  maxWidth?: number;
+  order: number;
+  /** Only in the two-column layout; left out of the single column. */
+  wideOnly?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div
-      style={{
-        maxWidth: `${maxWidth}px`,
-        width: "100%",
-        margin: "0 auto",
-        padding: "0 24px",
-        boxSizing: "border-box",
-        transition: "max-width 0.2s ease",
-      }}
+      className={`${styles.section} ${wideOnly ? styles.desktopOnly : ""}`}
+      style={{ ["--section-max" as string]: `${maxWidth}px`, order }}
     >
       {children}
     </div>
@@ -314,6 +326,7 @@ export default function MyRiffsClient({
   pastRiffsCursor,
   wrapped,
   personalWrapped,
+  activity,
   initialVisitedFeed = false,
   initialHideBanner = false,
   isGuideOnly = false,
@@ -575,6 +588,16 @@ export default function MyRiffsClient({
     "visited-feed",
     initialVisitedFeed
   );
+  const [friendsExpanded, setFriendsExpanded] = useState(false);
+  // Lets the rail's CSS work out where to stick when it's taller than the window
+  const railRef = useCallback((rail: HTMLElement | null) => {
+    if (!rail) return;
+    const observer = new ResizeObserver(() =>
+      rail.style.setProperty("--rail-height", `${rail.offsetHeight}px`)
+    );
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, []);
   const [bannerDismissed, setBannerDismissed] = useHomePreference(
     currentUserId,
     "hide-banner",
@@ -946,6 +969,9 @@ export default function MyRiffsClient({
         @media (max-width: 639px) {
           .card-grid-expanded { grid-template-columns: 1fr; }
         }
+        @media (min-width: 1120px) {
+          .card-grid-expanded { grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        }
       `}</style>
 
       {revealTarget && (
@@ -1030,130 +1056,52 @@ export default function MyRiffsClient({
           isCreatingDraft={isCreatingDraft}
         />
       ) : (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "48px",
-            padding: "32px 0 64px",
-          }}
-        >
-          {showGuideBanner && (
-            <SectionColumn maxWidth={FEED_WIDTH}>
-              <HomeGuideBanner
-                onOpenGuide={handleOpenGuide}
-                onDismiss={() => setBannerDismissed(true)}
-              />
-            </SectionColumn>
-          )}
-          {(wrapped || personalWrapped) && (
-            <SectionColumn maxWidth={FEED_WIDTH}>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "20px",
-                }}
-              >
-                {personalWrapped && (
-                  <WrappedBanner
-                    href="/wrapped"
-                    title={`By ${personalWrapped.firstName}`}
-                    bannerImage={null}
-                    covers={[]}
-                    year={personalWrapped.year}
-                    openings={personalWrapped.openings}
-                  />
-                )}
-                {wrapped?.clubs.map((club) => (
-                  <WrappedBanner
-                    key={club.id}
-                    href={`/clubs/${club.id}/wrapped`}
-                    title={club.name}
-                    bannerImage={club.bannerImage}
-                    covers={club.covers}
-                    year={wrapped.year}
-                  />
-                ))}
-              </div>
-            </SectionColumn>
-          )}
+        <div className={styles.home}>
+          <div className={styles.main}>
+            {(wrapped || personalWrapped) && (
+              <SectionColumn order={2}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "20px",
+                  }}
+                >
+                  {personalWrapped && (
+                    <WrappedBanner
+                      href="/wrapped"
+                      title={`By ${personalWrapped.firstName}`}
+                      bannerImage={null}
+                      covers={[]}
+                      year={personalWrapped.year}
+                      openings={personalWrapped.openings}
+                    />
+                  )}
+                  {wrapped?.clubs.map((club) => (
+                    <WrappedBanner
+                      key={club.id}
+                      href={`/clubs/${club.id}/wrapped`}
+                      title={club.name}
+                      bannerImage={club.bannerImage}
+                      covers={club.covers}
+                      year={wrapped.year}
+                    />
+                  ))}
+                </div>
+              </SectionColumn>
+            )}
 
-          <SectionColumn maxWidth={FEED_WIDTH}>
-            <SectionHeading text="FRIENDS" color="#01EFFC" width={78} />
-            <div style={{ marginTop: 16 }}>
-              <FriendsRow
-                friends={friends}
-                onInvite={() => setShowInviteModal(true)}
-              />
-            </div>
-          </SectionColumn>
-
-          {/* Unread — revealed riffs with pieces you haven't read yet. Full width
+            {/* Unread — revealed riffs with pieces you haven't read yet. Full width
             of the page column (flexes with it — 602px on desktop, whatever's
             available on mobile) instead of a fixed grid-cell width, so the
             mosaic covers always fill the card regardless of piece count. */}
-          {readingRiffs.length > 0 && (
-            <SectionColumn maxWidth={FEED_WIDTH}>
-              <SectionHeading text="UNREAD RIFFS" color="#FF6B35" width={121} />
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "20px",
-                  marginTop: "16px",
-                }}
-              >
-                {readingRiffs.map((riff) => (
-                  <div key={riff.id}>
-                    <p
-                      style={{
-                        ...cardLabelStyle,
-                        visibility: riff.club ? "visible" : "hidden",
-                      }}
-                    >
-                      {riff.club?.name || " "}
-                    </p>
-                    <ReadyToRevealCard
-                      riff={riff}
-                      readCount={readCounts[riff.id] || 0}
-                      totalPieces={otherSubmittedCount(riff)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </SectionColumn>
-          )}
-
-          {/* Clubs — only the invitation to start one. People with clubs
-              reach them from My Clubs in the nav bar. */}
-          {showStarters && userClubs.length === 0 && (
-            <SectionColumn maxWidth={FEED_WIDTH}>
-              <SectionHeading text="CLUBS" color="#955CB5" width={66} />
-              <HomeStarterCard
-                title="Riffs on repeat."
-                description="Bring the same friends together for a new riff every week or month."
-                action="Start a club"
-                onClick={clubOverlay.open}
-              />
-            </SectionColumn>
-          )}
-          {/* Riffs — active riffs you're writing for, plus ones you can join */}
-          {(currentRiffs.length > 0 || showStarters) && (
-            <SectionColumn maxWidth={FEED_WIDTH}>
-              <SectionHeading
-                text="CURRENT RIFFS"
-                color="#00FF66"
-                width={129}
-              />
-              {currentRiffs.length === 0 ? (
-                <HomeStarterCard
-                  title="Write with friends."
-                  description="Pick a prompt and a deadline. Everyone writes, then you read each other’s pieces."
-                  action="Start a riff"
-                  onClick={riffOverlay.open}
+            {readingRiffs.length > 0 && (
+              <SectionColumn order={4}>
+                <SectionHeading
+                  text="UNREAD RIFFS"
+                  color="#FF6B35"
+                  width={121}
                 />
-              ) : (
                 <div
                   style={{
                     display: "flex",
@@ -1162,210 +1110,319 @@ export default function MyRiffsClient({
                     marginTop: "16px",
                   }}
                 >
-                  {currentRiffs.map(({ riff, isJoined }) => {
-                    const hasSubmitted = riff.pieces.some(
-                      (p) =>
-                        p.piece.authorId === currentUserId &&
-                        p.submittedAt !== null
-                    );
-                    const hasDraft = riff.pieces.some(
-                      (p) => p.piece.authorId === currentUserId
-                    );
-                    return (
-                      <RiffEventCard
-                        key={riff.id}
+                  {readingRiffs.map((riff) => (
+                    <div key={riff.id}>
+                      <p
+                        style={{
+                          ...cardLabelStyle,
+                          visibility: riff.club ? "visible" : "hidden",
+                        }}
+                      >
+                        {riff.club?.name || " "}
+                      </p>
+                      <ReadyToRevealCard
+                        riff={riff}
+                        readCount={readCounts[riff.id] || 0}
+                        totalPieces={otherSubmittedCount(riff)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </SectionColumn>
+            )}
+
+            {/* Riffs — active riffs you're writing for, plus ones you can join */}
+            {(currentRiffs.length > 0 || showStarters) && (
+              <SectionColumn order={6}>
+                <SectionHeading
+                  text="CURRENT RIFFS"
+                  color="#00FF66"
+                  width={129}
+                />
+                {currentRiffs.length === 0 ? (
+                  <HomeStarterCard
+                    title="Write with friends."
+                    description="Pick a prompt and a deadline. Everyone writes, then you read each other’s pieces."
+                    action="Start a riff"
+                    onClick={riffOverlay.open}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "20px",
+                      marginTop: "16px",
+                    }}
+                  >
+                    {currentRiffs.map(({ riff, isJoined }) => {
+                      const hasSubmitted = riff.pieces.some(
+                        (p) =>
+                          p.piece.authorId === currentUserId &&
+                          p.submittedAt !== null
+                      );
+                      const hasDraft = riff.pieces.some(
+                        (p) => p.piece.authorId === currentUserId
+                      );
+                      return (
+                        <RiffEventCard
+                          key={riff.id}
+                          riff={{
+                            id: riff.id,
+                            title: riff.title,
+                            volumeNumber: riff.volumeNumber,
+                            status: riff.status,
+                            deadline: riff.deadline
+                              ? new Date(riff.deadline)
+                              : null,
+                            creator: riff.creator,
+                            participants: riff.participants,
+                            pieces: riff.pieces,
+                          }}
+                          club={{
+                            id: riff.club?.id ?? null,
+                            name: riff.club?.name ?? "",
+                            bannerImage: riff.club?.bannerImage ?? null,
+                          }}
+                          isClubless={!riff.club}
+                          clubMembers={riff.club?.members ?? null}
+                          autoReveals={
+                            !!riff.club &&
+                            revealsAutomatically(riff.club.cadence)
+                          }
+                          isJoined={isJoined}
+                          hasDraft={hasDraft}
+                          hasSubmitted={hasSubmitted}
+                          hasStandaloneDrafts={hasStandaloneDrafts}
+                          currentUserId={currentUserId}
+                          isAdmin={isRiffAdmin(riff)}
+                          onJoin={handleJoinRiff}
+                          onReveal={() => setRevealRiffId(riff.id)}
+                          predictedVolumeNumber={
+                            riff.club
+                              ? predictedVolumeByClub[riff.club.id]
+                              : undefined
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </SectionColumn>
+            )}
+
+            {/* Drafts — starts at feed width capped to 2, "View all" widens the
+            section to the 1000px 3-column grid. */}
+            {drafts.length === 0 ? (
+              showStarters && (
+                <SectionColumn order={7}>
+                  <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
+                  <HomeStarterCard
+                    title="Write something."
+                    description="Start a piece of your own. Come back here to keep writing."
+                    action="Start writing"
+                    onClick={() => createDraft()}
+                    loading={isCreatingDraft}
+                  />
+                </SectionColumn>
+              )
+            ) : (
+              <SectionColumn
+                order={7}
+                maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    marginBottom: "16px",
+                  }}
+                >
+                  <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
+                  {(drafts.length > DRAFTS_CAP || draftsMore.hasMore) && (
+                    <button
+                      onClick={handleExpandDrafts}
+                      disabled={loadingSection === "drafts"}
+                      style={viewAllButtonStyle}
+                    >
+                      {loadingSection === "drafts"
+                        ? "Loading…"
+                        : draftsExpanded
+                          ? "View less"
+                          : "View all"}
+                    </button>
+                  )}
+                </div>
+                {renderPieceGrid(visibleDrafts, "draft", draftsExpanded)}
+              </SectionColumn>
+            )}
+
+            {/* Pieces — same expand pattern as Drafts. */}
+            {submittedPieces.length > 0 && (
+              <SectionColumn
+                order={8}
+                maxWidth={piecesExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    marginBottom: "16px",
+                  }}
+                >
+                  <SectionHeading text="PIECES" color="#C01582" width={68} />
+                  {(submittedPieces.length > PIECES_CAP ||
+                    submittedMore.hasMore) && (
+                    <button
+                      onClick={handleExpandPieces}
+                      disabled={loadingSection === "pieces"}
+                      style={viewAllButtonStyle}
+                    >
+                      {loadingSection === "pieces"
+                        ? "Loading…"
+                        : piecesExpanded
+                          ? "View less"
+                          : "View all"}
+                    </button>
+                  )}
+                </div>
+                {renderPieceGrid(visiblePieces, "piece", piecesExpanded)}
+              </SectionColumn>
+            )}
+
+            {/* Past Riffs — completed, or revealed and fully read. Same expand
+            pattern as Drafts/Pieces. */}
+            {pastRiffs.length > 0 && (
+              <SectionColumn
+                order={9}
+                maxWidth={pastRiffsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    marginBottom: "16px",
+                  }}
+                >
+                  <SectionHeading
+                    text="PAST RIFFS"
+                    color="#955CB5"
+                    width={96}
+                  />
+                  {(pastRiffs.length > PAST_RIFFS_CAP ||
+                    pastRiffsMore.hasMore) && (
+                    <button
+                      onClick={handleExpandPastRiffs}
+                      disabled={loadingSection === "pastRiffs"}
+                      style={viewAllButtonStyle}
+                    >
+                      {loadingSection === "pastRiffs"
+                        ? "Loading…"
+                        : pastRiffsExpanded
+                          ? "View less"
+                          : "View all"}
+                    </button>
+                  )}
+                </div>
+                <div
+                  className={
+                    pastRiffsExpanded
+                      ? "card-grid-expanded"
+                      : "card-grid-collapsed"
+                  }
+                >
+                  {visiblePastRiffs.map((riff) => (
+                    <div key={riff.id} style={{ minWidth: 0 }}>
+                      <p
+                        style={{
+                          ...cardLabelStyle,
+                          visibility: riff.club ? "visible" : "hidden",
+                        }}
+                      >
+                        {riff.club?.name || " "}
+                      </p>
+                      <CompletedRiffCard
                         riff={{
                           id: riff.id,
                           title: riff.title,
                           volumeNumber: riff.volumeNumber,
                           status: riff.status,
+                          createdAt: new Date(riff.createdAt),
                           deadline: riff.deadline
                             ? new Date(riff.deadline)
                             : null,
-                          creator: riff.creator,
-                          participants: riff.participants,
-                          pieces: riff.pieces,
                         }}
-                        club={{
-                          id: riff.club?.id ?? null,
-                          name: riff.club?.name ?? "",
-                          bannerImage: riff.club?.bannerImage ?? null,
-                        }}
-                        isClubless={!riff.club}
-                        clubMembers={riff.club?.members ?? null}
-                        autoReveals={
-                          !!riff.club && revealsAutomatically(riff.club.cadence)
-                        }
-                        isJoined={isJoined}
-                        hasDraft={hasDraft}
-                        hasSubmitted={hasSubmitted}
-                        hasStandaloneDrafts={hasStandaloneDrafts}
-                        currentUserId={currentUserId}
-                        isAdmin={isRiffAdmin(riff)}
-                        onJoin={handleJoinRiff}
-                        onReveal={() => setRevealRiffId(riff.id)}
-                        predictedVolumeNumber={
-                          riff.club
-                            ? predictedVolumeByClub[riff.club.id]
-                            : undefined
-                        }
+                        pieces={getSubmittedPieces(riff.pieces).map((p) => ({
+                          id: p.piece.id,
+                          title: p.piece.title,
+                          coverImage: p.piece.coverImage,
+                          wordCount: p.piece.wordCount,
+                        }))}
                       />
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
-              )}
-            </SectionColumn>
-          )}
+              </SectionColumn>
+            )}
+          </div>
 
-          {/* Drafts — starts at feed width capped to 2, "View all" widens the
-            section to the 1000px 3-column grid. */}
-          {drafts.length === 0 ? (
-            showStarters && (
-              <SectionColumn maxWidth={FEED_WIDTH}>
-                <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-                <HomeStarterCard
-                  title="Write something."
-                  description="Start a piece of your own. Come back here to keep writing."
-                  action="Start writing"
-                  onClick={() => createDraft()}
-                  loading={isCreatingDraft}
+          {/* The rail: who you write with and where. Beside the feed on wide
+              screens; folded into it by `order` on narrow ones. */}
+          <aside className={styles.rail} ref={railRef}>
+            {showGuideBanner && (
+              <SectionColumn order={1}>
+                <HomeGuideBanner
+                  onOpenGuide={handleOpenGuide}
+                  onDismiss={() => setBannerDismissed(true)}
                 />
               </SectionColumn>
-            )
-          ) : (
-            <SectionColumn
-              maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  justifyContent: "space-between",
-                  marginBottom: "16px",
-                }}
-              >
-                <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-                {(drafts.length > DRAFTS_CAP || draftsMore.hasMore) && (
+            )}
+            <SectionColumn order={3}>
+              <div className={styles.sectionHeader}>
+                <SectionHeading text="FRIENDS" color="#01EFFC" width={78} />
+                {friends.length > RAIL_FRIENDS_CAP && (
                   <button
-                    onClick={handleExpandDrafts}
-                    disabled={loadingSection === "drafts"}
+                    className={styles.desktopOnly}
                     style={viewAllButtonStyle}
+                    aria-expanded={friendsExpanded}
+                    onClick={() => setFriendsExpanded(!friendsExpanded)}
                   >
-                    {loadingSection === "drafts"
-                      ? "Loading…"
-                      : draftsExpanded
-                        ? "View less"
-                        : "View all"}
+                    {friendsExpanded ? "View less" : "View all"}
                   </button>
                 )}
               </div>
-              {renderPieceGrid(visibleDrafts, "draft", draftsExpanded)}
-            </SectionColumn>
-          )}
-
-          {/* Pieces — same expand pattern as Drafts. */}
-          {submittedPieces.length > 0 && (
-            <SectionColumn
-              maxWidth={piecesExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  justifyContent: "space-between",
-                  marginBottom: "16px",
-                }}
-              >
-                <SectionHeading text="PIECES" color="#C01582" width={68} />
-                {(submittedPieces.length > PIECES_CAP ||
-                  submittedMore.hasMore) && (
-                  <button
-                    onClick={handleExpandPieces}
-                    disabled={loadingSection === "pieces"}
-                    style={viewAllButtonStyle}
-                  >
-                    {loadingSection === "pieces"
-                      ? "Loading…"
-                      : piecesExpanded
-                        ? "View less"
-                        : "View all"}
-                  </button>
-                )}
-              </div>
-              {renderPieceGrid(visiblePieces, "piece", piecesExpanded)}
-            </SectionColumn>
-          )}
-
-          {/* Past Riffs — completed, or revealed and fully read. Same expand
-            pattern as Drafts/Pieces. */}
-          {pastRiffs.length > 0 && (
-            <SectionColumn
-              maxWidth={pastRiffsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  justifyContent: "space-between",
-                  marginBottom: "16px",
-                }}
-              >
-                <SectionHeading text="PAST RIFFS" color="#955CB5" width={96} />
-                {(pastRiffs.length > PAST_RIFFS_CAP ||
-                  pastRiffsMore.hasMore) && (
-                  <button
-                    onClick={handleExpandPastRiffs}
-                    disabled={loadingSection === "pastRiffs"}
-                    style={viewAllButtonStyle}
-                  >
-                    {loadingSection === "pastRiffs"
-                      ? "Loading…"
-                      : pastRiffsExpanded
-                        ? "View less"
-                        : "View all"}
-                  </button>
-                )}
-              </div>
-              <div
-                className={
-                  pastRiffsExpanded
-                    ? "card-grid-expanded"
-                    : "card-grid-collapsed"
-                }
-              >
-                {visiblePastRiffs.map((riff) => (
-                  <div key={riff.id} style={{ minWidth: 0 }}>
-                    <p
-                      style={{
-                        ...cardLabelStyle,
-                        visibility: riff.club ? "visible" : "hidden",
-                      }}
-                    >
-                      {riff.club?.name || " "}
-                    </p>
-                    <CompletedRiffCard
-                      riff={{
-                        id: riff.id,
-                        title: riff.title,
-                        volumeNumber: riff.volumeNumber,
-                        status: riff.status,
-                        createdAt: new Date(riff.createdAt),
-                        deadline: riff.deadline
-                          ? new Date(riff.deadline)
-                          : null,
-                      }}
-                      pieces={getSubmittedPieces(riff.pieces).map((p) => ({
-                        id: p.piece.id,
-                        title: p.piece.title,
-                        coverImage: p.piece.coverImage,
-                        wordCount: p.piece.wordCount,
-                      }))}
-                    />
-                  </div>
-                ))}
+              <div style={{ marginTop: 16 }}>
+                <FriendsRow
+                  friends={friends}
+                  onInvite={() => setShowInviteModal(true)}
+                  expanded={friendsExpanded}
+                />
               </div>
             </SectionColumn>
-          )}
+            {/* Only the invitation to start one. People with clubs reach them
+                from My Clubs in the nav bar. */}
+            {showStarters && userClubs.length === 0 && (
+              <SectionColumn order={5}>
+                <SectionHeading text="CLUBS" color="#955CB5" width={66} />
+                <HomeStarterCard
+                  title="Riffs on repeat."
+                  description="Bring the same friends together for a new riff every week or month."
+                  action="Start a club"
+                  onClick={clubOverlay.open}
+                />
+              </SectionColumn>
+            )}
+            {/* What friends have been up to. Wide screens only: one column
+                has no spare room for it. */}
+            {activity && (
+              <SectionColumn order={6} wideOnly>
+                <HomeActivity items={activity} />
+              </SectionColumn>
+            )}
+          </aside>
         </div>
       )}
       <CreateClubOverlay

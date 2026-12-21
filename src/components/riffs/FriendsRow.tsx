@@ -9,6 +9,9 @@ import type { FriendSummary } from "@/lib/friends";
 interface FriendsRowProps {
   friends: FriendSummary[];
   onInvite: () => void;
+  /** Home's rail wraps the row and shows two rows until this is set (the
+   * rules live in home-starters.module.css). No effect on the scrolling row. */
+  expanded?: boolean;
 }
 
 const FADE_PX = 48;
@@ -75,7 +78,11 @@ function FriendTile({
 // plainer people row and this app's neo-brutalist palette. The trailing "+"
 // tile is the one entry point into inviting someone (always shown, even with
 // zero friends yet).
-export default function FriendsRow({ friends, onInvite }: FriendsRowProps) {
+export default function FriendsRow({
+  friends,
+  onInvite,
+  expanded = false,
+}: FriendsRowProps) {
   const handleClick = useProfileNavigation();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -131,6 +138,7 @@ export default function FriendsRow({ friends, onInvite }: FriendsRowProps) {
         ref={scrollerRef}
         onScroll={updateEdges}
         className="friends-row-scroll"
+        data-expanded={expanded}
         style={{
           ["--fade-left" as string]: canScrollLeft ? `${FADE_PX}px` : "0px",
           ["--fade-right" as string]: canScrollRight ? `${FADE_PX}px` : "0px",
@@ -149,6 +157,7 @@ export default function FriendsRow({ friends, onInvite }: FriendsRowProps) {
         ))}
 
         <button
+          className="friends-invite"
           onClick={onInvite}
           style={{
             display: "flex",
