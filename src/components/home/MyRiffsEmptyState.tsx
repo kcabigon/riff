@@ -569,7 +569,7 @@ export default function MyRiffsEmptyState({
           them: the three ways to start are what this page is for, and the
           story is there for anyone who wants it. */}
       <div
-        className="preface"
+        className="founders-note"
         style={{
           position: "relative",
           zIndex: 1,
@@ -638,7 +638,7 @@ export default function MyRiffsEmptyState({
           max-width: 300px;
         }
         /* The founders' note closes the page, a card's gap below the cards */
-        .preface {
+        .founders-note {
           margin-top: 64px;
         }
         @media (min-width: 768px) {
@@ -657,7 +657,7 @@ export default function MyRiffsEmptyState({
             margin: 0 0 80px 0;
             max-width: 750px;
           }
-          .preface {
+          .founders-note {
             margin-top: 80px;
           }
         }

@@ -4,6 +4,8 @@ export interface HomeStarter {
   label: string;
   description: string;
   onClick: () => void;
+  // True while the action is under way (creating a draft takes a moment)
+  loading?: boolean;
 }
 
 // The invitations to start a riff, a club or a piece, for a writer who
@@ -17,13 +19,19 @@ export default function HomeStarterList({
 }) {
   return (
     <>
-      <h2 className={styles.startHeading}>More to start</h2>
+      {/* A paragraph like the other section labels on Home, not a heading */}
+      <p className={styles.startHeading}>More to start</p>
       <div className={styles.starters}>
         {starters.map((starter) => (
-          <button key={starter.label} type="button" onClick={starter.onClick}>
+          <button
+            key={starter.label}
+            type="button"
+            onClick={starter.onClick}
+            disabled={starter.loading}
+            aria-busy={starter.loading || undefined}
+          >
             <span>
-              <strong>{starter.label}</strong>
-              {starter.description}
+              <strong>{starter.label}</strong> {starter.description}
             </span>
             <span aria-hidden="true">+</span>
           </button>

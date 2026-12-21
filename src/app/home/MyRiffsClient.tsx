@@ -628,37 +628,14 @@ export default function MyRiffsClient({
     (r) => r.status === "REVEALED" || r.status === "COMPLETED"
   );
   const showStarters = !isEstablished;
-  // With nothing of their own yet, the placeholders are the page, each in its
-  // section's place. Once there is a draft, a riff or a piece, that leads and
-  // the invitations shrink to a short list after it (startSection below).
+  // With nothing on their Home yet, the placeholders are the page, each in
+  // its section's place. Once there is a draft, a piece or a current riff
+  // (their own, or one open to join in a club), that leads and the
+  // invitations shrink to a short list after it (startSection below).
+  // Unread and past riffs need a reveal, and starters stop at the first one.
   const hasOwnWork =
-    drafts.length > 0 ||
-    submittedPieces.length > 0 ||
-    readingRiffs.length > 0 ||
-    currentRiffs.length > 0 ||
-    pastRiffs.length > 0;
+    drafts.length > 0 || submittedPieces.length > 0 || currentRiffs.length > 0;
   const loudStarters = showStarters && !hasOwnWork;
-  const quietStarters: HomeStarter[] = [];
-  if (showStarters && hasOwnWork) {
-    if (currentRiffs.length === 0)
-      quietStarters.push({
-        label: "Start a riff",
-        description: "Write with friends on a prompt and a deadline.",
-        onClick: riffOverlay.open,
-      });
-    if (userClubs.length === 0)
-      quietStarters.push({
-        label: "Start a club",
-        description: "The same friends, a new riff every week or month.",
-        onClick: clubOverlay.open,
-      });
-    if (drafts.length === 0)
-      quietStarters.push({
-        label: "Start writing",
-        description: "A piece of your own, in your own time.",
-        onClick: () => createDraft(),
-      });
-  }
 
   const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
     e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -701,6 +678,28 @@ export default function MyRiffsClient({
   const { createDraft, isCreating: isCreatingDraft } = useDraftCreation(
     beforeLeavingToCreate
   );
+  const quietStarters: HomeStarter[] = [];
+  if (showStarters && hasOwnWork) {
+    if (currentRiffs.length === 0)
+      quietStarters.push({
+        label: "Start a riff",
+        description: "Write with friends on a prompt and a deadline.",
+        onClick: riffOverlay.open,
+      });
+    if (userClubs.length === 0)
+      quietStarters.push({
+        label: "Start a club",
+        description: "The same friends, a new riff every week or month.",
+        onClick: clubOverlay.open,
+      });
+    if (drafts.length === 0)
+      quietStarters.push({
+        label: "Start writing",
+        description: "A piece of your own, in your own time.",
+        onClick: () => createDraft(),
+        loading: isCreatingDraft,
+      });
+  }
   const handleClubCreated = (id: string) => {
     beforeLeavingToCreate();
     clubOverlay.onCreated(id);

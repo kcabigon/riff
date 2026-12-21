@@ -55,12 +55,12 @@ export default function HomeLoading() {
             <SkeletonBlock width={78} height={24} />
             <SkeletonBlock width="100%" height={88} />
           </div>
-          {/* Activity */}
+          {/* From friends */}
           <div
             className={styles.section}
             style={{ display: "flex", flexDirection: "column", gap: "16px" }}
           >
-            <SkeletonBlock width={84} height={24} />
+            <SkeletonBlock width={128} height={24} />
             <SkeletonBlock width="100%" height={56} />
             <SkeletonBlock width="100%" height={56} />
             <SkeletonBlock width="100%" height={56} />

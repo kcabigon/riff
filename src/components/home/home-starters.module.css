@@ -109,6 +109,11 @@
 .starters button:hover {
   background: #f5f5f5;
 }
+.starters button:disabled {
+  background: none;
+  cursor: default;
+  opacity: 0.5;
+}
 .starters strong {
   display: block;
   color: #000;
