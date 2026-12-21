@@ -92,15 +92,30 @@ function decorationsFor(doc: ProseMirrorNode): DecorationSet {
     if (!rawStyles[at] || openingLabels.length === OPENING_LABELS_MAX) break;
     openingLabels.push(at);
   }
-  // A styled line (bold, capitals, italics) says it is a title by itself,
-  // so anything may follow it ("INTRO", then "I was nine." or a photo); a
-  // plain one needs a real paragraph after it to count.
   const afterOpening = blocks[at]?.node;
-  if (afterOpening) {
-    const real =
-      isParagraph(afterOpening) && words(afterOpening) >= LABEL_LEADS_WORDS;
+  const last = openingLabels[openingLabels.length - 1];
+  if (afterOpening && rawStyles[at]) {
+    // More short lines than titles ever stack: a poem or a list, not labels
+  } else if (
+    afterOpening &&
+    isParagraph(afterOpening) &&
+    words(afterOpening) >= LABEL_LEADS_WORDS
+  ) {
+    // A real paragraph follows: every line above it is a title
+    openingLabels.forEach((index) => labels.add(index));
+  } else if (
+    last !== undefined &&
+    blocks.some(({ node }, index) => index > last && !isBlank(node))
+  ) {
+    // A styled line (bold, capitals, italics) says it is a title by itself,
+    // whatever follows it ("INTRO", then "I was nine.", a photo or a
+    // heading), and so does a plain line above one. A plain line with
+    // nothing styled under it is just a short first line.
+    const lastStyled = openingLabels.findLast(
+      (index) => rawStyles[index] !== "plain"
+    );
     openingLabels.forEach((index) => {
-      if (real || rawStyles[index] !== "plain") labels.add(index);
+      if (lastStyled !== undefined && index <= lastStyled) labels.add(index);
     });
   }
 
