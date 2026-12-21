@@ -138,6 +138,9 @@ function StoryLink() {
         fontSize: "16px",
         fontWeight: 400,
         color: "#000000",
+        // Padding brings the tap area up to 44px, like the close button
+        display: "inline-block",
+        padding: "12px 16px",
         textDecoration: "underline",
         textUnderlineOffset: "4px",
       }}
@@ -312,9 +315,10 @@ export default function MyRiffsEmptyState({
       {/* Sized down hard on mobile via the .hero-heading media query below
           (not a JS isMobile check) — at the desktop size this wrapped to
           4-5 lines on a narrow screen and pushed every card below the
-          fold. Smaller size + tighter margin leaves room for about 1.5
-          cards to peek in under the hero. CSS avoids the flash-of-wrong-size
-          a JS viewport check would cause pre-hydration. */}
+          fold. With the founders' note under it, only the top edge of the
+          first card now peeks in on a phone. CSS avoids the
+          flash-of-wrong-size a JS viewport check would cause
+          pre-hydration. */}
       <h1
         className="hero-heading"
         style={{
@@ -341,7 +345,7 @@ export default function MyRiffsEmptyState({
           width: "100%",
           maxWidth: "520px",
           boxSizing: "border-box",
-          padding: "24px",
+          padding: "24px 24px 12px 24px",
           backgroundColor: "#FFFFFF",
           border: "2px solid #000000",
           boxShadow: "8px 8px 0 0 #C01582",
@@ -365,7 +369,7 @@ export default function MyRiffsEmptyState({
         </p>
         <p
           style={{
-            margin: "0 0 16px 0",
+            margin: "0 0 4px 0",
             fontFamily: "var(--font-playfair)",
             fontSize: "18px",
             lineHeight: 1.5,
@@ -613,8 +617,8 @@ export default function MyRiffsEmptyState({
       <style>{`
         /* Stacked, each card needs room above it for its bubble (~66px
            tall + 16px offset) — the gap between cards, plus padding over
-           the first one so its bubble clears the heading. Padding + the
-           heading's 32px margin = 112px, the same as the gap between
+           the first one so its bubble clears the founders' note. Padding +
+           the note's 32px margin = 112px, the same as the gap between
            cards, so the whole stack keeps one rhythm. */
         .panels {
           flex-direction: column;
@@ -632,10 +636,11 @@ export default function MyRiffsEmptyState({
           margin: 0 0 24px 0;
           max-width: 300px;
         }
-        /* The gap that used to sit under the headline now sits under the
-           founders' note */
+        /* The gap that used to sit under the headline (32px, 80px on
+           desktop) now sits under the founders' note, so the cards'
+           bubbles clear it */
         .preface {
-          margin-bottom: 8px;
+          margin-bottom: 32px;
         }
         @media (min-width: 768px) {
           .panels {
@@ -654,7 +659,7 @@ export default function MyRiffsEmptyState({
             max-width: 750px;
           }
           .preface {
-            margin-bottom: 64px;
+            margin-bottom: 80px;
           }
         }
       `}</style>
