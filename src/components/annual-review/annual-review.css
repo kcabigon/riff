@@ -65,34 +65,41 @@
 
 /* ── Buttons ─────────────────────────────────────────────────────────── */
 
+/* The design system's button, for a page that is itself a block of colour:
+   a green button would vanish on the green page, so the fill is white with
+   the standard hard black shadow. Hover swaps fill and shadow, as the
+   app's buttons do; pressed is the standard half shadow. */
 .ar-go {
-  padding: 16px 28px;
+  padding: 12px 48px;
   border: 2px solid #000000;
-  background: #000000;
-  color: #ffffff;
+  background: #ffffff;
+  color: #000000;
   font-family: inherit;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 300;
   cursor: pointer;
-  box-shadow: 8px 8px 0 0 rgba(0, 0, 0, 0.25);
+  box-shadow: 8px 8px 0 0 #000000;
   transition:
-    transform 0.1s ease,
-    box-shadow 0.1s ease;
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
 }
 
 .ar-go:hover:not(:disabled) {
-  transform: translate(-2px, -2px);
-  box-shadow: 10px 10px 0 0 rgba(0, 0, 0, 0.25);
+  background: #000000;
+  color: #ffffff;
+  box-shadow: 8px 8px 0 0 #ffffff;
 }
 
 .ar-go:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 0 rgba(0, 0, 0, 0.25);
+  transform: translate(4px, 4px);
+  box-shadow: 4px 4px 0 0 #000000;
 }
 
 .ar-go:disabled {
-  opacity: 0.5;
-  cursor: default;
+  border-color: #9c9c9c;
+  color: #9c9c9c;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
 .ar-quiet {
@@ -372,10 +379,14 @@
   text-transform: uppercase;
 }
 
-.ar-offscreen {
+/* Not part of the centred column: left at the column's width, the card
+   image came out 640px wide with a black band beside the card */
+.ar > .ar-offscreen {
   position: fixed;
   top: 0;
   left: -10000px;
+  width: auto;
+  max-width: none;
   pointer-events: none;
 }
 

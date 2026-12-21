@@ -806,7 +806,7 @@ export default function AnnualReview({ year }: { year: number }) {
                 {imageReady ? "Save my card" : "Making your card…"}
               </button>
               <p className="ar-fine">
-                Only what&rsquo;s ticked is on the card. Nothing else you wrote
+                Only what&rsquo;s checked is on the card. Nothing else you wrote
                 goes on it.
               </p>
             </div>
@@ -858,7 +858,11 @@ export default function AnnualReview({ year }: { year: number }) {
 
         {/* Unseen: the full-size card the image is made from */}
         <div className="ar-offscreen" aria-hidden="true">
-          <div ref={imageRef}>
+          {/* Exactly the card's size: the image is of this box */}
+          <div
+            ref={imageRef}
+            style={{ width: IMAGE_WIDTH, height: IMAGE_HEIGHT }}
+          >
             <ReviewCard
               year={year}
               saved={saved}
