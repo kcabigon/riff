@@ -29,9 +29,16 @@ const isHeading = (node: ProseMirrorNode) => node.type.name === "heading";
 const isParagraph = (node: ProseMirrorNode) => node.type.name === "paragraph";
 const words = (node: ProseMirrorNode) =>
   node.textContent.trim().split(/\s+/).filter(Boolean).length;
-// An empty paragraph: the writer's blank line
-const isBlank = (node: ProseMirrorNode) =>
-  isParagraph(node) && node.childCount === 0;
+// The writer's blank line: a paragraph with nothing in it but, at most,
+// spaces and line breaks
+function isBlank(node: ProseMirrorNode): boolean {
+  if (!isParagraph(node) || node.textContent.trim()) return false;
+  let empty = true;
+  node.forEach((child) => {
+    if (!child.isText && child.type.name !== "hardBreak") empty = false;
+  });
+  return empty;
+}
 
 type LabelStyle = "bold" | "capitals" | "italic" | "plain";
 
@@ -85,13 +92,16 @@ function decorationsFor(doc: ProseMirrorNode): DecorationSet {
     if (!rawStyles[at] || openingLabels.length === OPENING_LABELS_MAX) break;
     openingLabels.push(at);
   }
+  // A styled line (bold, capitals, italics) says it is a title by itself,
+  // so anything may follow it ("INTRO", then "I was nine." or a photo); a
+  // plain one needs a real paragraph after it to count.
   const afterOpening = blocks[at]?.node;
-  if (
-    afterOpening &&
-    isParagraph(afterOpening) &&
-    words(afterOpening) >= LABEL_LEADS_WORDS
-  ) {
-    openingLabels.forEach((index) => labels.add(index));
+  if (afterOpening) {
+    const real =
+      isParagraph(afterOpening) && words(afterOpening) >= LABEL_LEADS_WORDS;
+    openingLabels.forEach((index) => {
+      if (real || rawStyles[index] !== "plain") labels.add(index);
+    });
   }
 
   // Further in, a label has to introduce something: it is never the last
