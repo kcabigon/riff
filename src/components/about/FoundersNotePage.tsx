@@ -6,6 +6,7 @@ import { useState } from "react";
 import FakeCommentHighlight from "./FakeCommentHighlight";
 import AboutCommentSidebar, { SidebarComment } from "./AboutCommentSidebar";
 import { useIsMobile } from "@/hooks/useMediaQuery";
+import BackButton from "@/components/BackButton";
 
 const FOUNDERS = [
   {
@@ -207,7 +208,11 @@ const bodyStyle: React.CSSProperties = {
   margin: "0 0 1em 0",
 };
 
-export default function FoundersNotePage() {
+export default function FoundersNotePage({
+  signedIn = false,
+}: {
+  signedIn?: boolean;
+}) {
   const isMobile = useIsMobile();
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
 
@@ -220,6 +225,7 @@ export default function FoundersNotePage() {
       {/* Minimal header — matches public piece page */}
       <div
         style={{
+          position: "relative",
           borderBottom: "1px solid #E6E6E6",
           padding: "16px 24px",
           display: "flex",
@@ -227,7 +233,22 @@ export default function FoundersNotePage() {
           justifyContent: "center",
         }}
       >
-        <Link href="/" style={{ display: "flex" }}>
+        {/* Members arrive from inside the app (avatar menu, the guide), so
+            they get a way back to it; the logo takes them home too. */}
+        {signedIn && (
+          <div
+            style={{
+              position: "absolute",
+              left: "24px",
+              top: "50%",
+              transform: "translateY(-50%)",
+              display: "flex",
+            }}
+          >
+            <BackButton href="/home" />
+          </div>
+        )}
+        <Link href={signedIn ? "/home" : "/"} style={{ display: "flex" }}>
           <Image
             src="/images/riff_logo_black_shadow.svg"
             alt="Riff"
