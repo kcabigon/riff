@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import StatCard from "./StatCard";
 import RiffStatusBar from "./RiffStatusBar";
+import FounderBroadcastSection from "./FounderBroadcastSection";
 
 export interface AdminUserRow {
   id: string;
@@ -14,6 +15,8 @@ export interface AdminUserRow {
   onboarded: boolean;
   emailNotifications: boolean;
   emailMarketing: boolean;
+  pieceCount: number;
+  clubCount: number;
   lastLogin: string | null;
   lastActive: { at: string; kind: string } | null;
   lastNotification: { at: string; label: string } | null;
@@ -21,6 +24,8 @@ export interface AdminUserRow {
 
 interface AdminDashboardProps {
   generatedAt: string;
+  currentAdminEmail: string;
+  replyTo: string | null;
   overview: {
     users: number;
     onboarded: number;
@@ -78,6 +83,8 @@ function toTimestamp(iso: string | null | undefined): number {
 
 export default function AdminDashboard({
   generatedAt,
+  currentAdminEmail,
+  replyTo,
   overview,
   riffsByStatus,
   users,
@@ -92,6 +99,10 @@ export default function AdminDashboard({
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [customBroadcastIds, setCustomBroadcastIds] = useState<string[] | null>(
+    null
+  );
+  const broadcastRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -159,6 +170,20 @@ export default function AdminDashboard({
     () => filteredUsers.filter((u) => u.emailMarketing),
     [filteredUsers]
   );
+
+  const broadcastableFilteredUsers = useMemo(
+    () => filteredUsers.filter((u) => u.onboarded && u.emailMarketing),
+    [filteredUsers]
+  );
+
+  const handleEmailFiltered = () => {
+    if (broadcastableFilteredUsers.length === 0) return;
+    setCustomBroadcastIds(broadcastableFilteredUsers.map((u) => u.id));
+    broadcastRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
 
   const handleCopyEmails = async () => {
     const emails = emailableFilteredUsers.map((u) => u.email).join(", ");
@@ -636,6 +661,37 @@ export default function AdminDashboard({
               >
                 {copyStatus ?? `Copy emails (${emailableFilteredUsers.length})`}
               </button>
+
+              <button
+                type="button"
+                className="admin-focusable"
+                onClick={handleEmailFiltered}
+                disabled={broadcastableFilteredUsers.length === 0}
+                title="Open Founder Broadcast targeted to the filtered onboarded, opted-in users"
+                style={{
+                  padding: "6px 12px",
+                  border: "2px solid #000000",
+                  backgroundColor: "#FFFFFF",
+                  color:
+                    broadcastableFilteredUsers.length === 0
+                      ? "#9C9C9C"
+                      : "#000000",
+                  boxShadow:
+                    broadcastableFilteredUsers.length === 0
+                      ? undefined
+                      : "4px 4px 0px 0px #00FF66",
+                  fontFamily: "var(--font-dm-sans)",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor:
+                    broadcastableFilteredUsers.length === 0
+                      ? "not-allowed"
+                      : "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Email filtered ({broadcastableFilteredUsers.length})
+              </button>
             </div>
           </div>
 
@@ -895,6 +951,17 @@ export default function AdminDashboard({
             </div>
           </div>
         </section>
+
+        {/* On-demand Founder Broadcast */}
+        <FounderBroadcastSection
+          users={users}
+          nowMs={nowMs}
+          currentAdminEmail={currentAdminEmail}
+          replyTo={replyTo}
+          customRecipientIds={customBroadcastIds}
+          onClearCustomRecipients={() => setCustomBroadcastIds(null)}
+          sectionRef={broadcastRef}
+        />
       </div>
     </div>
   );

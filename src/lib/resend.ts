@@ -1862,3 +1862,68 @@ export function buildDormantCheckInEmail({
     ctaUrl: homeUrl,
   });
 }
+
+export interface FounderBroadcastEmailParams {
+  firstName: string | null;
+  includeGreeting: boolean;
+  subject: string;
+  preview?: string | null;
+  // Plain text written by the founder; blank lines separate paragraphs and
+  // single newlines become line breaks. Fully HTML-escaped.
+  body: string;
+  signature?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  replyTo?: string;
+}
+
+// On-demand personal founder note sent from /admin. Uses the same warm letter
+// shell, Reply-To, and signed one-click unsubscribe as automated lifecycle notes.
+export function buildFounderBroadcastEmail({
+  firstName,
+  includeGreeting,
+  subject,
+  preview,
+  body,
+  signature,
+  ctaLabel,
+  ctaUrl,
+  replyTo = getFounderReplyTo(),
+}: FounderBroadcastEmailParams): BuiltEmail {
+  const paragraphs = body
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const blocks: string[] = [];
+  if (includeGreeting) {
+    blocks.push(noteParagraph(greeting(firstName), true));
+  }
+  paragraphs.forEach((p, idx) => {
+    const escaped = escapeHtml(p).replace(/\n/g, "<br>");
+    blocks.push(noteParagraph(escaped, !includeGreeting && idx === 0));
+  });
+  const cleanSignature = signature?.trim();
+  if (cleanSignature) {
+    blocks.push(noteParagraph(escapeHtml(cleanSignature), blocks.length === 0));
+  }
+
+  const autoPreviewBase = paragraphs[0]?.replace(/\s+/g, " ") ?? "";
+  const autoPreview =
+    autoPreviewBase.length > 110
+      ? `${autoPreviewBase.slice(0, autoPreviewBase.lastIndexOf(" ", 110)).replace(/[,;:.…\s]+$/, "")}…`
+      : autoPreviewBase || "A quick note from Riff.";
+  const resolvedPreview = preview?.trim() || autoPreview;
+
+  return buildFounderNoteEmail({
+    subject: subject.trim(),
+    preview: resolvedPreview,
+    bodyHtml: blocks.join("\n              "),
+    ctaLabel: ctaLabel?.trim() || undefined,
+    ctaUrl: ctaUrl?.trim() || undefined,
+    replyTo,
+    footerText:
+      "You're receiving this because you signed up for Riff. Reply directly to reach me.",
+  });
+}
