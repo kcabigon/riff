@@ -377,28 +377,37 @@ async function deliver(
   }
 }
 
-// Resend applies one idempotency key to a whole request. Daily digests
-// need one key per recipient and piece because the audience can change on
-// retry. Keep concurrency bounded and reuse the normal rate-limit retries.
-export async function deliverCommentDigests(
-  digests: Array<{ message: OutgoingEmail; key: string }>
+// Resend applies one idempotency key to a whole request. Sends whose audience
+// can change on retry (daily comment digests, lifecycle emails, founder
+// broadcasts) need one key per recipient so retries never double-send. Keeps
+// concurrency bounded and reuses the normal rate-limit retries.
+export async function deliverIdempotent(
+  items: Array<{ message: OutgoingEmail; key: string }>,
+  label: string
 ): Promise<boolean[]> {
   const delivered: boolean[] = [];
   let next = 0;
   async function worker() {
-    while (next < digests.length) {
+    while (next < items.length) {
       const index = next++;
-      const { message, key } = digests[index];
-      delivered[index] = await deliver(
-        message.to,
-        message.email,
-        "commentNotification",
-        "comment-digest/" + key
-      );
+      const { message, key } = items[index];
+      delivered[index] = await deliver(message.to, message.email, label, key);
     }
   }
   await Promise.all([worker(), worker()]);
   return delivered;
+}
+
+export async function deliverCommentDigests(
+  digests: Array<{ message: OutgoingEmail; key: string }>
+): Promise<boolean[]> {
+  return deliverIdempotent(
+    digests.map((d) => ({
+      message: d.message,
+      key: "comment-digest/" + d.key,
+    })),
+    "commentNotification"
+  );
 }
 
 // Resend's batch endpoint takes up to 100 emails a request.
@@ -1581,4 +1590,275 @@ export function buildCommentNotificationEmail({
           ${emailButton("View the conversation", pieceUrl)}`,
     }),
   };
+}
+
+// ==================== LIFECYCLE / FOUNDER NOTE EMAILS ====================
+
+// Where replies go on personal founder check-ins and broadcasts.
+// Configured via EMAIL_REPLY_TO in Vercel (never hardcoded in the public repo).
+export function getFounderReplyTo(): string | undefined {
+  return process.env.EMAIL_REPLY_TO?.trim() || undefined;
+}
+
+function greeting(firstName: string | null | undefined): string {
+  const clean = firstName?.trim();
+  return clean ? `Hey ${escapeHtml(clean)},` : "Hey,";
+}
+
+function noteParagraph(html: string, first = false): string {
+  return `<p style="margin:${first ? "0" : "16px"} 0 0;font-size:16px;font-weight:300;color:#222222;line-height:1.65;font-family:'DM Sans',-apple-system,sans-serif;">${html}</p>`;
+}
+
+// A warmer, letter-style wrapper built on Riff's email shell for personal
+// founder check-ins and broadcasts. Uses a subtle "FROM CHRIS AT RIFF" header,
+// conversational body paragraphs, a real signature, one clean button, and
+// Reply-To pointing to a real inbox.
+export function buildFounderNoteEmail({
+  subject,
+  preview,
+  bodyHtml,
+  ctaLabel,
+  ctaUrl,
+  footerText = "You're receiving this because you signed up for Riff.",
+  headerLabel = "From Chris at Riff",
+  replyTo = getFounderReplyTo(),
+  unsubscribeScope = "reminders",
+}: {
+  subject: string;
+  preview: string;
+  bodyHtml: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  footerText?: string;
+  headerLabel?: string;
+  replyTo?: string;
+  unsubscribeScope?: UnsubscribeScope;
+}): BuiltEmail {
+  const button = ctaLabel && ctaUrl ? emailButton(ctaLabel, ctaUrl) : "";
+  return {
+    subject,
+    preview,
+    unsubscribeScope,
+    replyTo,
+    html: emailShell({
+      title: subject,
+      preview,
+      clubName: headerLabel,
+      footerText,
+      content: `
+          <tr>
+            <td style="padding:36px 40px ${button ? "8px" : "32px"};">
+              ${bodyHtml}
+            </td>
+          </tr>
+
+          ${button}`,
+    }),
+  };
+}
+
+export interface NewUserStalledEmailParams {
+  firstName: string | null;
+  homeUrl: string;
+  prompt: string;
+}
+
+// Sent once around Day 4 to new signups who finished onboarding but haven't
+// written a piece or joined a club/riff yet.
+export function buildNewUserStalledEmail({
+  firstName,
+  homeUrl,
+  prompt,
+}: NewUserStalledEmailParams): BuiltEmail {
+  const subject = "Quick check-in from Riff";
+  const preview =
+    "A low-pressure idea for your first piece — or hit reply if I can help.";
+  const bodyHtml = [
+    noteParagraph(greeting(firstName), true),
+    noteParagraph(
+      "Chris here, one of the people building Riff. Saw you signed up a few days ago and wanted to check in."
+    ),
+    noteParagraph(
+      "The hardest part of Riff is always the first piece — especially if you don't have a club going yet. You don't need an essay or a big idea. Two paragraphs about something real is plenty."
+    ),
+    noteParagraph(
+      `If you want an easy place to start: <strong style="font-weight:500;color:#000000;">${escapeHtml(prompt)}</strong>`
+    ),
+    noteParagraph(
+      "Or if you'd rather write with someone, start a quick 2-person riff and text the link to one friend. That's honestly how most of us use it."
+    ),
+    noteParagraph("— Chris"),
+    `<p style="margin:16px 0 0;font-size:14px;font-weight:300;color:#808080;line-height:1.6;font-family:'DM Sans',-apple-system,sans-serif;">P.S. Just hit reply if anything felt confusing or if you want a hand getting a friend on here — this goes straight to my inbox.</p>`,
+  ].join("\n              ");
+
+  return buildFounderNoteEmail({
+    subject,
+    preview,
+    bodyHtml,
+    ctaLabel: "Open Riff",
+    ctaUrl: homeUrl,
+  });
+}
+
+export interface DraftNudgeEmailParams {
+  firstName: string | null;
+  draftTitle: string | null;
+  wordCount: number;
+  draftUrl: string;
+}
+
+// Sent once per standalone draft when a writer has been quiet for 7+ days and
+// left words sitting on the page (not attached to an active riff).
+export function buildDraftNudgeEmail({
+  firstName,
+  draftTitle,
+  wordCount,
+  draftUrl,
+}: DraftNudgeEmailParams): BuiltEmail {
+  const title = draftTitleOrNull(draftTitle);
+  const draftRef = title ? `&ldquo;${escapeHtml(title)}&rdquo;` : "your draft";
+  const subject = title
+    ? `Still thinking about “${title}”?`
+    : "Your draft is still waiting";
+  const preview = `You're ${wordCount.toLocaleString("en-US")} words in — one tap back in.`;
+  const bodyHtml = [
+    noteParagraph(greeting(firstName), true),
+    noteParagraph(
+      `Quick note from Chris at Riff — you left ${draftRef} sitting at <strong style="font-weight:500;color:#000000;">${wordCount.toLocaleString("en-US")} words</strong>.`
+    ),
+    noteParagraph(
+      "Half-finished drafts are the best kind — the hard part is already done. Even five minutes to wrap up a thought and send it to one friend feels good."
+    ),
+    noteParagraph("— Chris"),
+  ].join("\n              ");
+
+  return buildFounderNoteEmail({
+    subject,
+    preview,
+    bodyHtml,
+    ctaLabel: "Continue your draft",
+    ctaUrl: draftUrl,
+    footerText:
+      "You're receiving this because you have an unfinished draft on Riff.",
+  });
+}
+
+export interface DormantCheckInEmailParams {
+  firstName: string | null;
+  // 1 = first check-in after 21+ quiet days; 2 = final check-in 30 days later.
+  nudgeNumber: 1 | 2;
+  homeUrl: string;
+  unreadPieces: ReadingListPiece[];
+  draft: { title: string | null; wordCount: number; url: string } | null;
+  prompt: string;
+}
+
+// Personal check-in for users quiet 21+ days. Adapts to what's actually true
+// for them — unread pieces from friends, an unfinished draft, or a fresh
+// solo prompt for 0-friend users — and explicitly stops after nudge 2.
+export function buildDormantCheckInEmail({
+  firstName,
+  nudgeNumber,
+  homeUrl,
+  unreadPieces,
+  draft,
+  prompt,
+}: DormantCheckInEmailParams): BuiltEmail {
+  const isFinal = nudgeNumber === 2;
+  const hasUnread = unreadPieces.length > 0;
+  const hasDraft = Boolean(draft && draft.wordCount > 0);
+
+  if (hasUnread) {
+    const count = unreadPieces.length;
+    const piecesWord = count === 1 ? "1 new piece" : `${count} new pieces`;
+    const subject = isFinal
+      ? `Still waiting for you on Riff`
+      : `A few friends wrote while you were away`;
+    const preview = `${piecesWord} from friends on Riff.`;
+    const bodyHtml = [
+      noteParagraph(greeting(firstName), true),
+      noteParagraph(
+        isFinal
+          ? "Chris from Riff here — just a quick last note to say a few friends have published pieces you haven't seen yet."
+          : "Chris from Riff here. It's been a little while, and a few of your friends have published pieces since you were last on:"
+      ),
+      readingListHtml(unreadPieces.slice(0, 3)),
+      noteParagraph(
+        isFinal
+          ? "I won't keep bugging your inbox after this — just wanted to leave the door open whenever you feel like reading or writing."
+          : "Pop in whenever you have five minutes — and if you feel like writing something back, even better."
+      ),
+      noteParagraph("— Chris"),
+    ].join("\n              ");
+
+    return buildFounderNoteEmail({
+      subject,
+      preview,
+      bodyHtml,
+      ctaLabel: "Catch up on Riff",
+      ctaUrl: homeUrl,
+    });
+  }
+
+  if (hasDraft && draft) {
+    const title = draftTitleOrNull(draft.title);
+    const draftRef = title ? `&ldquo;${escapeHtml(title)}&rdquo;` : "a draft";
+    const subject = isFinal
+      ? "Leaving the door open on Riff"
+      : "Been a minute — your draft is still here";
+    const preview = `You've got ${draft.wordCount.toLocaleString("en-US")} words waiting on Riff.`;
+    const bodyHtml = [
+      noteParagraph(greeting(firstName), true),
+      noteParagraph(
+        `Chris from Riff here. It's been a few weeks since we've seen you, and ${draftRef} is still right where you left it (${draft.wordCount.toLocaleString("en-US")} words).`
+      ),
+      noteParagraph(
+        isFinal
+          ? "I won't keep emailing after this — your draft stays saved whenever inspiration strikes. And if you ever want to tell me what wasn't clicking about Riff, just hit reply."
+          : "No pressure to make it polished. Whenever you want to pick it back up — or start something totally new — it's waiting for you."
+      ),
+      noteParagraph("— Chris"),
+    ].join("\n              ");
+
+    return buildFounderNoteEmail({
+      subject,
+      preview,
+      bodyHtml,
+      ctaLabel: "Open your draft",
+      ctaUrl: draft.url,
+    });
+  }
+
+  // Solo / 0-friend user with no unread pieces and no drafts.
+  const subject = isFinal
+    ? "Leaving the door open on Riff"
+    : "Been a minute — quick idea for you";
+  const preview = isFinal
+    ? "Last check-in from me — reply anytime if you want a hand getting started."
+    : prompt;
+  const bodyHtml = [
+    noteParagraph(greeting(firstName), true),
+    noteParagraph(
+      isFinal
+        ? "Chris from Riff here. Just wanted to send one last note — I know life gets busy, and I won't keep filling up your inbox after this."
+        : "Chris from Riff here. It's been a little while since you stopped by, so I wanted to drop one writing idea in your inbox:"
+    ),
+    noteParagraph(
+      `<strong style="font-weight:500;color:#000000;">${escapeHtml(prompt)}</strong>`
+    ),
+    noteParagraph(
+      isFinal
+        ? "If Riff didn't quite click for you — or if you wanted people to write with and didn't know where to start — hit reply and tell me honestly. It goes straight to me and helps us make this better."
+        : "Write a few paragraphs just for yourself, or invite one friend to answer the same prompt with you. And if anything got in the way last time you tried Riff, hit reply and tell me — goes straight to my inbox."
+    ),
+    noteParagraph("— Chris"),
+  ].join("\n              ");
+
+  return buildFounderNoteEmail({
+    subject,
+    preview,
+    bodyHtml,
+    ctaLabel: "Start writing",
+    ctaUrl: homeUrl,
+  });
 }

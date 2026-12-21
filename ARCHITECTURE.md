@@ -243,6 +243,8 @@ src/lib/
 ├── comment-notifications.ts   # Daily comment digest job
 ├── engagement-reminders.ts    # Riff reminders job — halfway + last call, max two per person per riff
 ├── reading-reminders.ts      # Reading reminders job — 5 and 10 days after a reveal, unread pieces only
+├── lifecycle-emails.ts        # Daily lifecycle job (gated by LIFECYCLE_EMAILS_ENABLED=true, capped per run, optional LIFECYCLE_EMAILS_START) — Day 4 new-user check-in, Day 7 draft nudge, Day 21 dormant check-in (max 2, 30d apart)
+├── user-activity.ts           # Shared latest-activity lookup used by /admin and lifecycle emails
 ├── cadence.ts                 # Club schedule options (Weekly … Quarterly, Pause, Freestyle) and their lengths
 ├── club-cadence.ts            # Daily cadence sweep: reveal / extend (grace week) / pause / open the next riff
 ├── reveal-riff.ts, club-riff.ts # revealRiff() shared by host + cron; opening a club riff; predictVolumeNumber()
@@ -342,7 +344,7 @@ Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redi
 
 ## Crons & Email
 
-- **One Vercel Cron** (`vercel.json`): `/api/cron/daily-notifications` at 13:00 UTC, authenticated with `CRON_SECRET`. It runs the comment digest, riff reminders, reading reminders and the club cadence sweep. Vercel Hobby allows up to 100 cron jobs, but each runs at most once a day and fires anywhere within its scheduled hour (13:00–13:59 UTC), never early.
+- **One Vercel Cron** (`vercel.json`): `/api/cron/daily-notifications` at 13:00 UTC, authenticated with `CRON_SECRET`. It runs the comment digest, riff reminders, reading reminders, the club cadence sweep, and lifecycle check-ins (`?only=lifecycle&dryRun=1`). Vercel Hobby allows up to 100 cron jobs, but each runs at most once a day and fires anywhere within its scheduled hour (13:00–13:59 UTC), never early.
 - **When the sweep acts on a riff**: on the first 13:00 UTC run at or after the deadline (`sweepRunFor()` in `src/lib/cadence.ts`), so never early. Deadlines the code sets — new cadence riffs, a new club's first riff, the grace week — land exactly on a run (`cadenceDeadline()`); host-picked ones stay as picked. The cron and the countdown both use it, so auto-reveal clubs count down to that run, not the deadline: whole days, then hours and minutes in the last 24 hours, then "Revealing soon" (or "Extending soon" / "Pausing soon" for an empty riff) for up to two hours while the run lands. Submitting stays open until the reveal.
 - One-time notification emails respect `User.emailNotifications` ("Notifications"); riff and reading reminders respect `emailMarketing`, repurposed as the "Reminders" toggle. Sign-in and welcome emails always send.
 
