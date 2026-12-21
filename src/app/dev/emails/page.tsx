@@ -36,7 +36,12 @@ const GROUPS: Array<{ label: string; color: string; ids: string[] }> = [
   {
     label: "Lifecycle",
     color: "#FF6B35",
-    ids: ["new-user-stalled", "draft-nudge", "dormant-check-in"],
+    ids: [
+      "new-user-stalled",
+      "draft-nudge",
+      "dormant-check-in",
+      "founder-broadcast",
+    ],
   },
   {
     label: "Club & friends",

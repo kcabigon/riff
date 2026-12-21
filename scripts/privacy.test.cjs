@@ -1037,3 +1037,124 @@ test("lifecycle emails stay off unless LIFECYCLE_EMAILS_ENABLED=true, respect st
   assert.equal(requests[1].key, requests[0].key);
   assert.equal(sent.size, 1);
 });
+
+test("admin broadcast guards non-admins, stale confirm counts, and retry duplicates", async () => {
+  const { load, prisma, requests } = fixture({
+    "@/lib/auth-utils": {
+      requireAuth: async () => ({
+        id: "user1",
+        email: "outsider@example.test",
+        firstName: "Out",
+        name: "Out Sider",
+      }),
+    },
+    "@/lib/admin-access": { hasAdminAccess: (e) => e === "admin@example.org" },
+  });
+  const { resolveBroadcastCtaUrl } = load("@/lib/admin-broadcast");
+  assert.deepEqual(resolveBroadcastCtaUrl("/home"), {
+    url: "https://riff.example/home",
+  });
+  assert.ok(resolveBroadcastCtaUrl("javascript:alert(1)").error);
+
+  // Non-admin blocked
+  const { POST } = load("@/app/api/admin/broadcast/route");
+  const forbidden = await POST(
+    new Request("https://riff.example/api/admin/broadcast", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        mode: "preview",
+        segment: "all",
+        subject: "Hi",
+        body: "Hello",
+      }),
+    })
+  );
+  assert.equal(forbidden.status, 403);
+
+  const adminFix = fixture({
+    "@/lib/auth-utils": {
+      requireAuth: async () => ({
+        id: "admin1",
+        email: "admin@example.org",
+        firstName: "Chris",
+        name: "Chris",
+      }),
+    },
+    "@/lib/admin-access": { hasAdminAccess: (e) => e === "admin@example.org" },
+  });
+  adminFix.prisma.user = {
+    findMany: async () => [
+      {
+        id: "u1",
+        email: "u1@example.test",
+        firstName: "Rivy",
+        lastName: null,
+        name: "Rivy",
+        emailVerified: null,
+      },
+    ],
+  };
+  adminFix.prisma.notification = { createMany: async () => ({ count: 1 }) };
+  const adminPost = adminFix.load("@/app/api/admin/broadcast/route").POST;
+
+  // Missing confirm -> 400
+  const unconfirmed = await adminPost(
+    new Request("https://riff.example/api/admin/broadcast", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        mode: "send",
+        segment: "all",
+        subject: "Hi",
+        body: "Hello",
+      }),
+    })
+  );
+  assert.equal(unconfirmed.status, 400);
+
+  // Stale expectedCount -> 409 Conflict with zero emails sent
+  const stale = await adminPost(
+    new Request("https://riff.example/api/admin/broadcast", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        mode: "send",
+        segment: "all",
+        subject: "Hi",
+        body: "Hello",
+        confirm: true,
+        broadcastId: "bc-test-12345678",
+        expectedCount: 5,
+      }),
+    })
+  );
+  assert.equal(stale.status, 409);
+  assert.equal(adminFix.requests.length, 0);
+
+  // Valid send + simulated page-reload retry (no client state) -> identical
+  // server-derived per-recipient key, 1 unique delivery
+  const sendReq = () =>
+    adminPost(
+      new Request("https://riff.example/api/admin/broadcast", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          mode: "send",
+          segment: "all",
+          subject: "Hi",
+          body: "Hello",
+          confirm: true,
+          expectedCount: 1,
+        }),
+      })
+    );
+  assert.equal((await sendReq()).status, 200);
+  assert.equal((await sendReq()).status, 200);
+  assert.equal(adminFix.requests.length, 2);
+  assert.ok(adminFix.requests[0].key.startsWith("broadcast/"));
+  assert.equal(adminFix.requests[1].key, adminFix.requests[0].key);
+  assert.equal(adminFix.sent.size, 1);
+  assert.equal(requests.length, 0);
+  assert.ok(prisma);
+});
