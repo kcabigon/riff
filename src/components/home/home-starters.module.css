@@ -213,7 +213,7 @@
 /* Home layout. Phones and narrow windows get one column: .main and .rail
    dissolve (display: contents) and every section sorts itself by its `order`.
    From 1120px a 632px feed sits on the left with a 320px rail (How Riff
-   works, Friends, Clubs) on the right. Feed + 48px gap + rail is the app's
+   works, Friends, Clubs, Activity) on the right. Feed + 48px gap + rail is the app's
    1000px page width, the same width NavBar holds its contents to, so the
    logo and avatar sit exactly over the block's outer edges. */
 .home {
@@ -279,6 +279,11 @@
   .rail :global(.friends-row-scroll) {
     flex-wrap: wrap;
     row-gap: 16px;
+    /* Nothing scrolls here, so drop the scrolling row's overflow and edge
+       fade (set inline and in FriendsRow's own styles). */
+    overflow: visible !important;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .rail :global(.friends-invite) {
     order: -1;
@@ -289,11 +294,10 @@
     /* The tiles set display inline, so this has to outrank it. */
     display: none !important;
   }
-}
-/* The rail follows you down the feed. When it's taller than the window it
-   scrolls with the page until its end is in view, then holds there, so nothing
-   in it is ever out of reach (MyRiffsClient keeps --rail-height current). */
-@media (min-width: 1120px) {
+  /* The rail follows you down the feed. When it's taller than the window it
+     scrolls with the page until its end is in view, then holds there, so
+     nothing in it is ever out of reach (MyRiffsClient keeps --rail-height
+     current). */
   .rail {
     position: sticky;
     top: min(88px, calc(100vh - var(--rail-height, 0px) - 32px));

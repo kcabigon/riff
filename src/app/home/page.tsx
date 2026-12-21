@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth-utils";
 import { homePreferenceCookieName } from "@/lib/home-preferences";
@@ -102,6 +102,9 @@ export default async function MyRiffsPage({
     );
   }
 
+  // Phone browsers say "Mobi" in their user agent; tablets and laptops don't
+  const isPhone = /Mobi/.test((await headers()).get("user-agent") ?? "");
+
   const [
     participations,
     userClubs,
@@ -197,8 +200,15 @@ export default async function MyRiffsPage({
     clubsWithWrapped(userId),
     // And your own, if you wrote enough this year
     personalWrappedCard(userId),
-    // Recent comments and pieces from friends, for the rail on wide screens
-    getHomeActivity(userId),
+    // Recent comments and pieces from the people you write with, for the
+    // rail on wide screens. Phones never show it, so they skip the queries,
+    // and it's an extra: if it fails, Home still loads without it.
+    isPhone
+      ? []
+      : getHomeActivity(userId).catch((error) => {
+          console.error("Error loading home activity:", error);
+          return [];
+        }),
   ]);
 
   if (!user) redirect("/login");

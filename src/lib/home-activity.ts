@@ -2,11 +2,14 @@ import { prisma } from "@/lib/prisma";
 import { friendOfWhere, type FriendSummary } from "@/lib/friends";
 import { readComment } from "@/lib/comment-mentions";
 import { isReaction } from "@/lib/reactions";
+import { isDateOnlyUtc } from "@/lib/riff-utils";
 
 export interface HomeActivityItem {
   id: string;
   kind: "comment" | "reaction" | "piece";
   actor: FriendSummary;
+  /** When it happened. For a piece this is its publish date, which is a
+   * calendar day (see parsePieceDateInput), not a moment. */
   at: string;
   href: string;
   pieceTitle: string;
@@ -27,6 +30,11 @@ const PERSON = {
 } as const;
 
 const EXCERPT_LENGTH = 140;
+
+// One row gathers a person's comments on a piece only this far back from
+// their newest, so "left 4 comments" never counts ones from months ago.
+const ROW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
 
 // How the profile page marks a piece its author chose not to list there
 const HIDDEN_FROM_PROFILE = {
@@ -122,7 +130,8 @@ export async function getHomeActivity(
     const lead = {
       kind: reaction ? ("reaction" as const) : ("comment" as const),
       href: `/read/${c.piece.id}?${params}`,
-      text: text.slice(0, EXCERPT_LENGTH),
+      // By character, so the cut never lands inside an emoji
+      text: Array.from(text).slice(0, EXCERPT_LENGTH).join(""),
     };
 
     const key = `${c.author.id}|${c.piece.id}|${c.riffId ?? ""}`;
@@ -140,6 +149,9 @@ export async function getHomeActivity(
       });
       continue;
     }
+    if (new Date(row.at).getTime() - c.createdAt.getTime() > ROW_WINDOW_MS) {
+      continue;
+    }
     if (reaction) {
       row.reactions += 1;
     } else {
@@ -149,6 +161,16 @@ export async function getHomeActivity(
       row.comments += 1;
     }
   }
+
+  // A publish date is saved as noon UTC of the day the author chose, so on
+  // its own it can sit hours before or after the moment they published. Place
+  // such a row at the end of its day, and never ahead of now.
+  const now = Date.now();
+  const placedAt = (item: HomeActivityItem) => {
+    const time = new Date(item.at).getTime();
+    if (item.kind !== "piece") return time;
+    return Math.min(isDateOnlyUtc(item.at) ? time + HALF_DAY_MS : time, now);
+  };
 
   return [
     ...rows.values(),
@@ -167,6 +189,6 @@ export async function getHomeActivity(
       })
     ),
   ]
-    .sort((a, b) => b.at.localeCompare(a.at))
+    .sort((a, b) => placedAt(b) - placedAt(a))
     .slice(0, limit);
 }
