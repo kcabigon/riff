@@ -280,25 +280,21 @@ const RAIL_FRIENDS_CAP = 7;
 // return, after that navigation has finished, so Back includes what was made.
 let pendingRefreshOwner: string | null = null;
 
-// `order` is the section's place in the single-column feed. The DOM groups
-// sections into the feed and the rail, so on narrow screens (where those two
-// groups dissolve) this is what puts them back in reading order.
 function SectionColumn({
   maxWidth = FEED_WIDTH,
-  order,
-  wideOnly = false,
+  narrowOnly = false,
   children,
 }: {
   maxWidth?: number;
-  order: number;
-  /** Only in the two-column layout; left out of the single column. */
-  wideOnly?: boolean;
+  /** The single-column copy of a section that lives in the rail on wide
+   * screens (guideSection, friendsSection and clubsSection below). */
+  narrowOnly?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div
-      className={`${styles.section} ${wideOnly ? styles.desktopOnly : ""}`}
-      style={{ ["--section-max" as string]: `${maxWidth}px`, order }}
+      className={`${styles.section} ${narrowOnly ? styles.narrowOnly : ""}`}
+      style={{ ["--section-max" as string]: `${maxWidth}px` }}
     >
       {children}
     </div>
@@ -945,6 +941,60 @@ export default function MyRiffsClient({
 
   if (needsFeedData) return <HomeLoading />;
 
+  // How Riff works, Friends and the Clubs starter sit in the feed in one
+  // column and in the rail in two. Each is in the page twice, once per place,
+  // and CSS shows one copy at a time (home-starters.module.css). A hidden
+  // copy is out of tab and reading order too, so at every width the order
+  // you see is the order a keyboard or screen reader follows.
+  const guideSection = (inFeed: boolean) =>
+    showGuideBanner && (
+      <SectionColumn narrowOnly={inFeed}>
+        <HomeGuideBanner
+          onOpenGuide={handleOpenGuide}
+          onDismiss={() => setBannerDismissed(true)}
+        />
+      </SectionColumn>
+    );
+  const friendsSection = (inFeed: boolean) => (
+    <SectionColumn narrowOnly={inFeed}>
+      <div className={styles.sectionHeader}>
+        <SectionHeading text="FRIENDS" color="#01EFFC" width={78} />
+        {!inFeed && friends.length > RAIL_FRIENDS_CAP && (
+          <button
+            style={viewAllButtonStyle}
+            aria-expanded={friendsExpanded}
+            onClick={() => setFriendsExpanded(!friendsExpanded)}
+          >
+            {friendsExpanded ? "View less" : "View all"}
+          </button>
+        )}
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <FriendsRow
+          friends={friends}
+          onInvite={() => setShowInviteModal(true)}
+          expanded={friendsExpanded}
+          inviteFirst={!inFeed}
+        />
+      </div>
+    </SectionColumn>
+  );
+  // Only the invitation to start one. People with clubs reach them from My
+  // Clubs in the nav bar.
+  const clubsSection = (inFeed: boolean) =>
+    showStarters &&
+    userClubs.length === 0 && (
+      <SectionColumn narrowOnly={inFeed}>
+        <SectionHeading text="CLUBS" color="#955CB5" width={66} />
+        <HomeStarterCard
+          title="Riffs on repeat."
+          description="Bring the same friends together for a new riff every week or month."
+          action="Start a club"
+          onClick={clubOverlay.open}
+        />
+      </SectionColumn>
+    );
+
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}>
       {/* integration: antenna */}
@@ -1058,8 +1108,9 @@ export default function MyRiffsClient({
       ) : (
         <div className={styles.home}>
           <div className={styles.main}>
+            {guideSection(true)}
             {(wrapped || personalWrapped) && (
-              <SectionColumn order={2}>
+              <SectionColumn>
                 <div
                   style={{
                     display: "flex",
@@ -1091,12 +1142,14 @@ export default function MyRiffsClient({
               </SectionColumn>
             )}
 
+            {friendsSection(true)}
+
             {/* Unread — revealed riffs with pieces you haven't read yet. Full width
             of the page column (flexes with it — 602px on desktop, whatever's
             available on mobile) instead of a fixed grid-cell width, so the
             mosaic covers always fill the card regardless of piece count. */}
             {readingRiffs.length > 0 && (
-              <SectionColumn order={4}>
+              <SectionColumn>
                 <SectionHeading
                   text="UNREAD RIFFS"
                   color="#FF6B35"
@@ -1131,9 +1184,11 @@ export default function MyRiffsClient({
               </SectionColumn>
             )}
 
+            {clubsSection(true)}
+
             {/* Riffs — active riffs you're writing for, plus ones you can join */}
             {(currentRiffs.length > 0 || showStarters) && (
-              <SectionColumn order={6}>
+              <SectionColumn>
                 <SectionHeading
                   text="CURRENT RIFFS"
                   color="#00FF66"
@@ -1215,7 +1270,7 @@ export default function MyRiffsClient({
             section to the 1000px 3-column grid. */}
             {drafts.length === 0 ? (
               showStarters && (
-                <SectionColumn order={7}>
+                <SectionColumn>
                   <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
                   <HomeStarterCard
                     title="Write something."
@@ -1228,7 +1283,6 @@ export default function MyRiffsClient({
               )
             ) : (
               <SectionColumn
-                order={7}
                 maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
               >
                 <div
@@ -1261,7 +1315,6 @@ export default function MyRiffsClient({
             {/* Pieces — same expand pattern as Drafts. */}
             {submittedPieces.length > 0 && (
               <SectionColumn
-                order={8}
                 maxWidth={piecesExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
               >
                 <div
@@ -1296,7 +1349,6 @@ export default function MyRiffsClient({
             pattern as Drafts/Pieces. */}
             {pastRiffs.length > 0 && (
               <SectionColumn
-                order={9}
                 maxWidth={pastRiffsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
               >
                 <div
@@ -1369,56 +1421,16 @@ export default function MyRiffsClient({
             )}
           </div>
 
-          {/* The rail: who you write with and where. Beside the feed on wide
-              screens; folded into it by `order` on narrow ones. */}
+          {/* The rail: who you write with and where, on wide screens. One
+              column shows its own copies of these, in place in the feed. */}
           <aside className={styles.rail} ref={railRef}>
-            {showGuideBanner && (
-              <SectionColumn order={1}>
-                <HomeGuideBanner
-                  onOpenGuide={handleOpenGuide}
-                  onDismiss={() => setBannerDismissed(true)}
-                />
-              </SectionColumn>
-            )}
-            <SectionColumn order={3}>
-              <div className={styles.sectionHeader}>
-                <SectionHeading text="FRIENDS" color="#01EFFC" width={78} />
-                {friends.length > RAIL_FRIENDS_CAP && (
-                  <button
-                    className={styles.desktopOnly}
-                    style={viewAllButtonStyle}
-                    aria-expanded={friendsExpanded}
-                    onClick={() => setFriendsExpanded(!friendsExpanded)}
-                  >
-                    {friendsExpanded ? "View less" : "View all"}
-                  </button>
-                )}
-              </div>
-              <div style={{ marginTop: 16 }}>
-                <FriendsRow
-                  friends={friends}
-                  onInvite={() => setShowInviteModal(true)}
-                  expanded={friendsExpanded}
-                />
-              </div>
-            </SectionColumn>
-            {/* Only the invitation to start one. People with clubs reach them
-                from My Clubs in the nav bar. */}
-            {showStarters && userClubs.length === 0 && (
-              <SectionColumn order={5}>
-                <SectionHeading text="CLUBS" color="#955CB5" width={66} />
-                <HomeStarterCard
-                  title="Riffs on repeat."
-                  description="Bring the same friends together for a new riff every week or month."
-                  action="Start a club"
-                  onClick={clubOverlay.open}
-                />
-              </SectionColumn>
-            )}
+            {guideSection(false)}
+            {friendsSection(false)}
+            {clubsSection(false)}
             {/* What friends have been up to. Wide screens only: one column
                 has no spare room for it. */}
             {activity && (
-              <SectionColumn order={6} wideOnly>
+              <SectionColumn>
                 <HomeActivity items={activity} />
               </SectionColumn>
             )}

@@ -12,6 +12,9 @@ interface FriendsRowProps {
   /** Home's rail wraps the row and shows two rows until this is set (the
    * rules live in home-starters.module.css). No effect on the scrolling row. */
   expanded?: boolean;
+  /** Put the invite tile before the friends instead of after them. Home's
+   * rail does, so it stays in view when the rest are cut to two rows. */
+  inviteFirst?: boolean;
 }
 
 const FADE_PX = 48;
@@ -82,6 +85,7 @@ export default function FriendsRow({
   friends,
   onInvite,
   expanded = false,
+  inviteFirst = false,
 }: FriendsRowProps) {
   const handleClick = useProfileNavigation();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -108,6 +112,59 @@ export default function FriendsRow({
 
   const firstName = (friend: FriendSummary) =>
     (friend.name || friend.username || "Friend").split(" ")[0];
+
+  const inviteTile = (
+    <button
+      onClick={onInvite}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: "8px",
+        background: "none",
+        border: "none",
+        padding: 0,
+        cursor: "pointer",
+        flexShrink: 0,
+        width: "74px",
+      }}
+    >
+      <div
+        style={{
+          width: "64px",
+          height: "64px",
+          borderRadius: "64px",
+          border: "2px dashed #CCCCCC",
+          backgroundColor: "#FFFFFF",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "var(--font-dm-sans)",
+          fontSize: "24px",
+          fontWeight: 300,
+          color: "#CCCCCC",
+          lineHeight: "normal",
+        }}
+      >
+        +
+      </div>
+      <span
+        style={{
+          fontFamily: "var(--font-dm-sans)",
+          fontSize: "12px",
+          fontWeight: 300,
+          color: "#000000",
+          textAlign: "center",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          width: "100%",
+        }}
+      >
+        Invite friends
+      </span>
+    </button>
+  );
 
   return (
     <>
@@ -147,6 +204,7 @@ export default function FriendsRow({
           overflowX: "auto",
         }}
       >
+        {inviteFirst && inviteTile}
         {friends.map((friend) => (
           <FriendTile
             key={friend.id}
@@ -156,57 +214,7 @@ export default function FriendsRow({
           />
         ))}
 
-        <button
-          className="friends-invite"
-          onClick={onInvite}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "8px",
-            background: "none",
-            border: "none",
-            padding: 0,
-            cursor: "pointer",
-            flexShrink: 0,
-            width: "74px",
-          }}
-        >
-          <div
-            style={{
-              width: "64px",
-              height: "64px",
-              borderRadius: "64px",
-              border: "2px dashed #CCCCCC",
-              backgroundColor: "#FFFFFF",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontFamily: "var(--font-dm-sans)",
-              fontSize: "24px",
-              fontWeight: 300,
-              color: "#CCCCCC",
-              lineHeight: "normal",
-            }}
-          >
-            +
-          </div>
-          <span
-            style={{
-              fontFamily: "var(--font-dm-sans)",
-              fontSize: "12px",
-              fontWeight: 300,
-              color: "#000000",
-              textAlign: "center",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              width: "100%",
-            }}
-          >
-            Invite friends
-          </span>
-        </button>
+        {!inviteFirst && inviteTile}
       </div>
     </>
   );
