@@ -9,11 +9,10 @@ import styles from "./home-starters.module.css";
 
 function whatHappened(item: HomeActivityItem): string {
   if (item.kind === "piece") return "published";
-  const where = item.isYourPiece ? " your piece" : "";
-  if (item.comments > 1) return `left ${item.comments} comments on${where}`;
-  if (item.comments === 1) return `commented on${where}`;
-  if (item.reactions > 1) return `left ${item.reactions} reactions on${where}`;
-  return `reacted to${where}`;
+  if (item.comments > 1) return `left ${item.comments} comments on`;
+  if (item.comments === 1) return "commented on";
+  if (item.reactions > 1) return `left ${item.reactions} reactions on`;
+  return "reacted to";
 }
 
 // A piece's publish date is a calendar day, not a moment (it's saved as noon
@@ -35,10 +34,13 @@ function publishedDay(iso: string): string {
 export default function HomeActivity({ items }: { items: HomeActivityItem[] }) {
   return (
     <>
-      <SectionHeading text="ACTIVITY" color="#FF6B35" width={84} />
+      {/* Named for what it is, so it isn't taken for a second bell: the bell
+          is what's addressed to you, this is what friends are up to */}
+      <SectionHeading text="FROM FRIENDS" color="#FF6B35" width={128} />
       {items.length === 0 ? (
         <p className={styles.activityEmpty}>
-          New comments and pieces from your friends show up here.
+          What your friends publish and comment on shows up here. Anything about
+          your own pieces is in the bell.
         </p>
       ) : (
         <div className={styles.activity}>

@@ -34,7 +34,7 @@ export default async function MyRiffsPage({
   const userId = session.user.id;
   const { view } = await searchParams;
 
-  // Fast path for the standalone "How Riff works" guide view when navigated
+  // Fast path for the standalone "Get started" guide view when navigated
   // from another page: skip the heavy Home feed queries and only load the
   // navbar shell (user + clubs).
   if (view === "guide") {

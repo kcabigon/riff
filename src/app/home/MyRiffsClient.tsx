@@ -27,6 +27,7 @@ import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
 import { useHomePreference } from "@/hooks/useHomePreference";
 import HomeActivity from "@/components/home/HomeActivity";
+import HomeStarterList from "@/components/home/HomeStarterList";
 import type { HomeActivityItem } from "@/lib/home-activity";
 import HomeStarterCard from "@/components/home/HomeStarterCard";
 import styles from "@/components/home/home-starters.module.css";
@@ -606,7 +607,7 @@ export default function MyRiffsClient({
     leavingGuide ||
     view === "guide" ||
     (isEmpty && view !== "feed" && !visitedFeed);
-  // Graduate the "How Riff works" banner off Home once the writer has joined a
+  // Graduate the "Get started" banner off Home once the writer has joined a
   // club, participated in a riff, or finished a piece (still reachable anytime
   // via the avatar menu).
   const isNewWriter =
@@ -625,6 +626,37 @@ export default function MyRiffsClient({
     (r) => r.status === "REVEALED" || r.status === "COMPLETED"
   );
   const showStarters = !isEstablished;
+  // With nothing of their own yet, the placeholders are the page, each in its
+  // section's place. Once there is a draft, a riff or a piece, that leads and
+  // the invitations shrink to a short list after it (startSection below).
+  const hasOwnWork =
+    drafts.length > 0 ||
+    submittedPieces.length > 0 ||
+    readingRiffs.length > 0 ||
+    currentRiffs.length > 0 ||
+    pastRiffs.length > 0;
+  const loudStarters = showStarters && !hasOwnWork;
+  const quietStarters = [
+    currentRiffs.length === 0 && {
+      label: "Start a riff",
+      description: "Write with friends on a prompt and a deadline.",
+      onClick: riffOverlay.open,
+    },
+    userClubs.length === 0 && {
+      label: "Start a club",
+      description: "The same friends, a new riff every week or month.",
+      onClick: clubOverlay.open,
+    },
+    drafts.length === 0 && {
+      label: "Start writing",
+      description: "A piece of your own, in your own time.",
+      onClick: () => createDraft(),
+    },
+  ].filter((starter) => showStarters && hasOwnWork && !!starter) as {
+    label: string;
+    description: string;
+    onClick: () => void;
+  }[];
 
   const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
     e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -941,7 +973,7 @@ export default function MyRiffsClient({
 
   if (needsFeedData) return <HomeLoading />;
 
-  // How Riff works, Friends and the Clubs starter sit in the feed in one
+  // Get started, Friends and the starters sit in the feed in one
   // column and in the rail in two. Each is in the page twice, once per place,
   // and CSS shows one copy at a time (home-starters.module.css). A hidden
   // copy is out of tab and reading order too, so at every width the order
@@ -982,7 +1014,7 @@ export default function MyRiffsClient({
   // Only the invitation to start one. People with clubs reach them from My
   // Clubs in the nav bar.
   const clubsSection = (inFeed: boolean) =>
-    showStarters &&
+    loudStarters &&
     userClubs.length === 0 && (
       <SectionColumn narrowOnly={inFeed}>
         <SectionHeading text="CLUBS" color="#955CB5" width={66} />
@@ -992,6 +1024,14 @@ export default function MyRiffsClient({
           action="Start a club"
           onClick={clubOverlay.open}
         />
+      </SectionColumn>
+    );
+  // The quiet invitations: after everything of the writer's own in one
+  // column, under Friends in the rail.
+  const startSection = (inFeed: boolean) =>
+    quietStarters.length > 0 && (
+      <SectionColumn narrowOnly={inFeed}>
+        <HomeStarterList starters={quietStarters} />
       </SectionColumn>
     );
 
@@ -1187,7 +1227,7 @@ export default function MyRiffsClient({
             {clubsSection(true)}
 
             {/* Riffs — active riffs you're writing for, plus ones you can join */}
-            {(currentRiffs.length > 0 || showStarters) && (
+            {(currentRiffs.length > 0 || loudStarters) && (
               <SectionColumn>
                 <SectionHeading
                   text="CURRENT RIFFS"
@@ -1269,7 +1309,7 @@ export default function MyRiffsClient({
             {/* Drafts — starts at feed width capped to 2, "View all" widens the
             section to the 1000px 3-column grid. */}
             {drafts.length === 0 ? (
-              showStarters && (
+              loudStarters && (
                 <SectionColumn>
                   <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
                   <HomeStarterCard
@@ -1419,6 +1459,7 @@ export default function MyRiffsClient({
                 </div>
               </SectionColumn>
             )}
+            {startSection(true)}
           </div>
 
           {/* The rail: who you write with and where, on wide screens. One
@@ -1427,6 +1468,7 @@ export default function MyRiffsClient({
             {guideSection(false)}
             {friendsSection(false)}
             {clubsSection(false)}
+            {startSection(false)}
             {/* What friends have been up to. Wide screens only: one column
                 has no spare room for it. */}
             {activity && (

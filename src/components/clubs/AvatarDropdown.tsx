@@ -34,7 +34,7 @@ export default function AvatarDropdown({ user }: AvatarDropdownProps) {
     },
     {
       type: "action",
-      label: "How Riff works",
+      label: "Get started",
       onClick: () => {
         if (pathname === "/home") {
           window.history.pushState(null, "", "/home?view=guide");

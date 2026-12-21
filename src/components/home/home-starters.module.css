@@ -73,6 +73,52 @@
 .dueDate {
   color: #dc2626;
 }
+/* The quiet starters (HomeStarterList): a plain label and rows, no brush
+   heading, no button with a shadow, so they never compete with the writer's
+   own work. */
+.startHeading {
+  margin: 0;
+  color: #808080;
+  font: 700 12px/1.4 var(--font-dm-sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.starters {
+  margin-top: 8px;
+}
+.starters button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: calc(100% + 16px);
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border: 0;
+  border-bottom: 1px solid #e6e6e6;
+  background: none;
+  color: #808080;
+  cursor: pointer;
+  text-align: left;
+  font: 300 16px/1.4 var(--font-dm-sans);
+}
+.starters button:last-child {
+  border-bottom: 0;
+}
+.starters button:hover {
+  background: #f5f5f5;
+}
+.starters strong {
+  display: block;
+  color: #000;
+  font-weight: 700;
+}
+.starters button > span:last-child {
+  color: #000;
+  font-size: 24px;
+  line-height: 1;
+}
 /* Who did what lately: quiet rows, so the cards beside them stay the loudest
    thing on the page. */
 .activity {
@@ -212,7 +258,7 @@
 
 /* Home layout. Phones and narrow windows get one column: the feed's sections
    in order, with no rail. From 1120px a 632px feed sits on the left with a
-   320px rail (How Riff works, Friends, Clubs, Activity) on the right. Feed +
+   320px rail (Get started, Friends, the starters, From friends) on the right. Feed +
    48px gap + rail is the app's 1000px page width, the same width NavBar holds
    its contents to, so the logo and avatar sit exactly over the block's outer
    edges. */

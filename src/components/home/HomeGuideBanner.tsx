@@ -23,15 +23,15 @@ export default function HomeGuideBanner({
           fill
           sizes="(max-width: 680px) 100vw, 632px"
         />
-        <strong>How Riff works</strong>
+        <strong>Get started</strong>
         <span>
-          Writing, riffs, and clubs <span aria-hidden="true">→</span>
+          Write, riff, or start a club <span aria-hidden="true">→</span>
         </span>
       </Link>
       <button
         type="button"
         className={styles.bannerDismiss}
-        aria-label="Dismiss How Riff works banner"
+        aria-label="Dismiss Get started banner"
         onClick={onDismiss}
       >
         ×

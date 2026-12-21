@@ -13,7 +13,6 @@ export interface HomeActivityItem {
   at: string;
   href: string;
   pieceTitle: string;
-  isYourPiece: boolean;
   /** The newest comment's words, or the reaction's emoji. Empty for a piece. */
   text: string;
   /** How many written comments this row stands for. */
@@ -42,12 +41,14 @@ const HIDDEN_FROM_PROFILE = {
 } as const;
 
 /**
- * What this person's friends have been doing lately on pieces they can read:
- * comments and reactions, plus pieces friends published outside a riff.
- * Comments on this person's own pieces count whoever left them. Follows the
- * read page's access rules, so every row opens, and leaves out pieces a
- * friend hid from their profile. One person's comments and reactions on one
- * piece share a row, led by their newest written comment if there is one.
+ * What this person's friends have been doing lately that isn't addressed to
+ * them: comments and reactions on other people's pieces, plus pieces friends
+ * published outside a riff. Anything aimed at this person (a comment on their
+ * piece, a reply to their comment, a mention of them) belongs to the bell and
+ * stays out, so the two never show the same thing. Follows the read page's
+ * access rules, so every row opens, and leaves out pieces a friend hid from
+ * their profile. One person's comments and reactions on one piece share a
+ * row, led by their newest written comment if there is one.
  */
 export async function getHomeActivity(
   userId: string,
@@ -57,42 +58,31 @@ export async function getHomeActivity(
     prisma.comment.findMany({
       where: {
         authorId: { not: userId },
-        AND: [
-          // Who: a friend, or anyone at all on this person's own piece. The
-          // read page shows more people than that (a friend's other friends,
-          // say), but Home doesn't put strangers in front of you.
+        // Who: a friend. The read page shows more people than that (a
+        // friend's other friends, say), but Home doesn't put strangers in
+        // front of you.
+        author: friendOfWhere(userId),
+        // Not about this person: those are the bell's
+        piece: { authorId: { not: userId } },
+        NOT: { parent: { authorId: userId } },
+        // Where: somewhere this person can read
+        OR: [
           {
-            OR: [
-              { author: friendOfWhere(userId) },
-              { piece: { authorId: userId } },
-            ],
+            riff: {
+              status: "REVEALED",
+              OR: [
+                { club: { members: { some: { userId } } } },
+                { participants: { some: { userId } } },
+              ],
+            },
           },
-          // Where: somewhere this person can read
           {
-            OR: [
-              {
-                riff: {
-                  status: "REVEALED",
-                  OR: [
-                    { club: { members: { some: { userId } } } },
-                    { participants: { some: { userId } } },
-                  ],
-                },
-              },
-              {
-                riffId: null,
-                piece: {
-                  publishedAt: { not: null },
-                  OR: [
-                    { authorId: userId },
-                    {
-                      author: friendOfWhere(userId),
-                      NOT: HIDDEN_FROM_PROFILE,
-                    },
-                  ],
-                },
-              },
-            ],
+            riffId: null,
+            piece: {
+              publishedAt: { not: null },
+              author: friendOfWhere(userId),
+              NOT: HIDDEN_FROM_PROFILE,
+            },
           },
         ],
       },
@@ -106,7 +96,6 @@ export async function getHomeActivity(
           select: {
             id: true,
             title: true,
-            authorId: true,
             riffs: { select: { riffId: true } },
           },
         },
@@ -138,7 +127,9 @@ export async function getHomeActivity(
     // has nowhere to open.
     if (c.riffId && !c.piece.riffs.some((r) => r.riffId === c.riffId)) continue;
 
-    const { text } = readComment(c.content);
+    const { text, mentions } = readComment(c.content);
+    // A mention of this person is in their bell too
+    if (mentions.some((mention) => mention.id === userId)) continue;
     const reaction = isReaction(text);
     const params = new URLSearchParams();
     if (c.riffId) params.set("riff", c.riffId);
@@ -160,7 +151,6 @@ export async function getHomeActivity(
         actor: c.author,
         at: c.createdAt.toISOString(),
         pieceTitle: c.piece.title || "Untitled",
-        isYourPiece: c.piece.authorId === userId,
         comments: reaction ? 0 : 1,
         reactions: reaction ? 1 : 0,
       });
@@ -199,7 +189,6 @@ export async function getHomeActivity(
         at: p.publishedAt!.toISOString(),
         href: `/read/${p.id}`,
         pieceTitle: p.title || "Untitled",
-        isYourPiece: false,
         text: "",
         comments: 0,
         reactions: 0,
