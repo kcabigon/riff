@@ -89,6 +89,67 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// The founders' note that prefaces the guide. The words are taken from the
+// About page, which the note links to.
+const FOUNDERS = [
+  {
+    name: "Jarric",
+    avatarSrc: "/images/about/founderAvatars/jarric-avatar.png",
+  },
+  {
+    name: "Chris",
+    avatarSrc: "/images/about/founderAvatars/chris-avatar.jpeg",
+  },
+  { name: "Kyle", avatarSrc: "/images/about/founderAvatars/kyle-avatar.jpg" },
+  { name: "Derek", avatarSrc: "/images/about/founderAvatars/derek-avatar.png" },
+  { name: "Kyla", avatarSrc: "/images/about/founderAvatars/kyla-avatar.jpg" },
+];
+
+function FounderAvatars() {
+  return (
+    <div style={{ display: "flex", justifyContent: "center" }}>
+      {FOUNDERS.map((founder, n) => (
+        <div
+          key={founder.name}
+          style={{ marginLeft: n === 0 ? 0 : -8, zIndex: FOUNDERS.length - n }}
+        >
+          <Avatar
+            user={{
+              id: founder.name,
+              name: founder.name,
+              username: null,
+              avatarUrl: founder.avatarSrc,
+            }}
+            size={40}
+            borderColor="#FFFFFF"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StoryLink() {
+  return (
+    <Link
+      href="/about"
+      style={{
+        fontFamily: "var(--font-dm-sans)",
+        fontSize: "16px",
+        fontWeight: 400,
+        color: "#000000",
+        // Padding brings the tap area up to 44px, like the close button
+        display: "inline-block",
+        padding: "12px 16px",
+        textDecoration: "underline",
+        textUnderlineOffset: "4px",
+      }}
+    >
+      Read our story
+    </Link>
+  );
+}
+
 // On the Avatar size scale — big enough to sit level with a two-line
 // bubble without outweighing it.
 const QUIP_AVATAR_SIZE = 56;
@@ -254,9 +315,10 @@ export default function MyRiffsEmptyState({
       {/* Sized down hard on mobile via the .hero-heading media query below
           (not a JS isMobile check) — at the desktop size this wrapped to
           4-5 lines on a narrow screen and pushed every card below the
-          fold. Smaller size + tighter margin leaves room for about 1.5
-          cards to peek in under the hero. CSS avoids the flash-of-wrong-size
-          a JS viewport check would cause pre-hydration. */}
+          fold. With the founders' note under it, only the top edge of the
+          first card now peeks in on a phone. CSS avoids the
+          flash-of-wrong-size a JS viewport check would cause
+          pre-hydration. */}
       <h1
         className="hero-heading"
         style={{
@@ -273,6 +335,54 @@ export default function MyRiffsEmptyState({
         Write with friends,{" "}
         <span style={{ fontStyle: "italic" }}>for fun.</span>
       </h1>
+
+      {/* A note from the founders, placed like the cards */}
+      <div
+        className="preface"
+        style={{
+          position: "relative",
+          zIndex: 1,
+          width: "100%",
+          maxWidth: "520px",
+          boxSizing: "border-box",
+          padding: "24px 24px 12px 24px",
+          backgroundColor: "#FFFFFF",
+          border: "2px solid #000000",
+          boxShadow: "8px 8px 0 0 #C01582",
+          transform: "rotate(-1deg)",
+          textAlign: "center",
+        }}
+      >
+        <FounderAvatars />
+        <p
+          style={{
+            margin: "16px 0 8px 0",
+            fontFamily: "var(--font-dm-sans)",
+            fontSize: "12px",
+            fontWeight: 700,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            color: "#000000",
+          }}
+        >
+          A note from the five of us
+        </p>
+        <p
+          style={{
+            margin: "0 0 4px 0",
+            fontFamily: "var(--font-playfair)",
+            fontSize: "18px",
+            lineHeight: 1.5,
+            color: "#000000",
+          }}
+        >
+          We built a writing app, but not for &ldquo;writers.&rdquo; We had this
+          crazy idea: what if the five of us wrote something and shared it all
+          at the same time? We were instantly hooked, and not just on the
+          writing.
+        </p>
+        <StoryLink />
+      </div>
 
       <div
         ref={panelsRef}
@@ -507,8 +617,8 @@ export default function MyRiffsEmptyState({
       <style>{`
         /* Stacked, each card needs room above it for its bubble (~66px
            tall + 16px offset) — the gap between cards, plus padding over
-           the first one so its bubble clears the heading. Padding + the
-           heading's 32px margin = 112px, the same as the gap between
+           the first one so its bubble clears the founders' note. Padding +
+           the note's 32px margin = 112px, the same as the gap between
            cards, so the whole stack keeps one rhythm. */
         .panels {
           flex-direction: column;
@@ -523,8 +633,14 @@ export default function MyRiffsEmptyState({
         }
         .hero-heading {
           font-size: 64px;
-          margin: 0 0 32px 0;
+          margin: 0 0 24px 0;
           max-width: 300px;
+        }
+        /* The gap that used to sit under the headline (32px, 80px on
+           desktop) now sits under the founders' note, so the cards'
+           bubbles clear it */
+        .preface {
+          margin-bottom: 32px;
         }
         @media (min-width: 768px) {
           .panels {
@@ -539,8 +655,11 @@ export default function MyRiffsEmptyState({
           }
           .hero-heading {
             font-size: 80px;
-            margin: 0 0 80px 0;
+            margin: 0 0 32px 0;
             max-width: 750px;
+          }
+          .preface {
+            margin-bottom: 80px;
           }
         }
       `}</style>
