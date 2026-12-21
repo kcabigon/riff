@@ -22,7 +22,7 @@ const LABEL_MAX_WORDS = 4;
 // words ("LOL" is not a section)
 const LABEL_LEADS_WORDS = 8;
 // At most this many label lines open a piece
-const OPENING_LABELS_MAX = 3;
+const OPENING_LABELS_MAX = 4;
 const LETTER = /\p{L}/u;
 
 const isHeading = (node: ProseMirrorNode) => node.type.name === "heading";
@@ -80,10 +80,10 @@ function decorationsFor(doc: ProseMirrorNode): DecorationSet {
   const styles = rawStyles.map((style) => (style === "plain" ? null : style));
   const labels = new Set<number>();
 
-  // Where the piece opens, a writer may stack a title, a part and a section
-  // ("The Ingredients of Satisfaction", then "Part 1: Scarcity"), styled or
-  // plain, with headings among them. They are labels if a real paragraph
-  // comes next.
+  // Where the piece opens, a writer may stack a title, a byline, a part and
+  // a section ("The Ingredients of Satisfaction", then "Part 1: Scarcity"),
+  // styled or plain, with headings among them. The run of short lines ends
+  // at the first block that isn't one.
   const openingLabels: number[] = [];
   let at = 0;
   for (; at < blocks.length; at += 1) {
@@ -93,30 +93,17 @@ function decorationsFor(doc: ProseMirrorNode): DecorationSet {
     openingLabels.push(at);
   }
   const afterOpening = blocks[at]?.node;
-  const last = openingLabels[openingLabels.length - 1];
-  if (afterOpening && rawStyles[at]) {
-    // More short lines than titles ever stack: a poem or a list, not labels
-  } else if (
-    afterOpening &&
-    isParagraph(afterOpening) &&
-    words(afterOpening) >= LABEL_LEADS_WORDS
-  ) {
-    // A real paragraph follows: every line above it is a title
-    openingLabels.forEach((index) => labels.add(index));
-  } else if (
-    last !== undefined &&
-    blocks.some(({ node }, index) => index > last && !isBlank(node))
-  ) {
+  // More short lines than titles ever stack is a poem or a list; and a
+  // title has to sit above something.
+  if (afterOpening && !rawStyles[at]) {
     // A styled line (bold, capitals, italics) says it is a title by itself,
-    // whatever follows it ("INTRO", then "I was nine.", a photo or a
-    // heading), and so does a plain line above one. A plain line with
-    // nothing styled under it is just a short first line.
-    const lastStyled = openingLabels.findLast(
-      (index) => rawStyles[index] !== "plain"
-    );
-    openingLabels.forEach((index) => {
-      if (lastStyled !== undefined && index <= lastStyled) labels.add(index);
-    });
+    // so the lines above "I was nine." or a photo are titles if one of them
+    // is styled. Plain lines alone need a real paragraph under them: "Dear
+    // Mom" above "I miss you." is a first line, not a title.
+    const styled = openingLabels.some((index) => rawStyles[index] !== "plain");
+    const real =
+      isParagraph(afterOpening) && words(afterOpening) >= LABEL_LEADS_WORDS;
+    if (styled || real) openingLabels.forEach((index) => labels.add(index));
   }
 
   // Further in, a label has to introduce something: it is never the last
