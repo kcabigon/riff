@@ -200,11 +200,11 @@ export default async function MyRiffsPage({
     clubsWithWrapped(userId),
     // And your own, if you wrote enough this year
     personalWrappedCard(userId),
-    // Recent comments and pieces from the people you write with, for the
-    // rail on wide screens. Phones never show it, so they skip the queries,
-    // and it's an extra: if it fails, Home still loads without it. Null
-    // means "not loaded", which leaves the section out instead of claiming
-    // nothing has happened.
+    // Recent comments and pieces from your friends, for the rail on wide
+    // screens. Phones never show it, so they skip the queries, and it's an
+    // extra: if it fails, Home still loads without it. Null means "not
+    // loaded", which leaves the section out instead of claiming nothing has
+    // happened.
     isPhone
       ? null
       : getHomeActivity(userId).catch((error) => {
