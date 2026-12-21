@@ -78,9 +78,9 @@ function FriendTile({
 // Horizontal-scroll row of people you've shared a club or riff with — the
 // circular avatar + name-below layout borrows from Instagram Stories, kept
 // flat and minimal (no gradients, no "seen" state) to match Substack Home's
-// plainer people row and this app's neo-brutalist palette. The trailing "+"
-// tile is the one entry point into inviting someone (always shown, even with
-// zero friends yet).
+// plainer people row and this app's neo-brutalist palette. The "+" tile is
+// the one entry point into inviting someone (always shown, even with zero
+// friends yet). It trails the row, or leads it with `inviteFirst`.
 export default function FriendsRow({
   friends,
   onInvite,
