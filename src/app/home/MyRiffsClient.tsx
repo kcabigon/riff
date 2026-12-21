@@ -27,7 +27,9 @@ import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
 import { useHomePreference } from "@/hooks/useHomePreference";
 import HomeActivity from "@/components/home/HomeActivity";
-import HomeStarterList from "@/components/home/HomeStarterList";
+import HomeStarterList, {
+  type HomeStarter,
+} from "@/components/home/HomeStarterList";
 import type { HomeActivityItem } from "@/lib/home-activity";
 import HomeStarterCard from "@/components/home/HomeStarterCard";
 import styles from "@/components/home/home-starters.module.css";
@@ -636,27 +638,27 @@ export default function MyRiffsClient({
     currentRiffs.length > 0 ||
     pastRiffs.length > 0;
   const loudStarters = showStarters && !hasOwnWork;
-  const quietStarters = [
-    currentRiffs.length === 0 && {
-      label: "Start a riff",
-      description: "Write with friends on a prompt and a deadline.",
-      onClick: riffOverlay.open,
-    },
-    userClubs.length === 0 && {
-      label: "Start a club",
-      description: "The same friends, a new riff every week or month.",
-      onClick: clubOverlay.open,
-    },
-    drafts.length === 0 && {
-      label: "Start writing",
-      description: "A piece of your own, in your own time.",
-      onClick: () => createDraft(),
-    },
-  ].filter((starter) => showStarters && hasOwnWork && !!starter) as {
-    label: string;
-    description: string;
-    onClick: () => void;
-  }[];
+  const quietStarters: HomeStarter[] = [];
+  if (showStarters && hasOwnWork) {
+    if (currentRiffs.length === 0)
+      quietStarters.push({
+        label: "Start a riff",
+        description: "Write with friends on a prompt and a deadline.",
+        onClick: riffOverlay.open,
+      });
+    if (userClubs.length === 0)
+      quietStarters.push({
+        label: "Start a club",
+        description: "The same friends, a new riff every week or month.",
+        onClick: clubOverlay.open,
+      });
+    if (drafts.length === 0)
+      quietStarters.push({
+        label: "Start writing",
+        description: "A piece of your own, in your own time.",
+        onClick: () => createDraft(),
+      });
+  }
 
   const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
     e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;

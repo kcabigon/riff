@@ -62,9 +62,13 @@ export async function getHomeActivity(
         // friend's other friends, say), but Home doesn't put strangers in
         // front of you.
         author: friendOfWhere(userId),
-        // Not about this person: those are the bell's
+        // Not about this person: those are the bell's. The first two are the
+        // bell's own rules (comments on your piece, replies to you); the
+        // third catches whatever else it told you about, such as a mention
+        // that was later edited out.
         piece: { authorId: { not: userId } },
         NOT: { parent: { authorId: userId } },
+        notifications: { none: { recipientId: userId } },
         // Where: somewhere this person can read
         OR: [
           {
