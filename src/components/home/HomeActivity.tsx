@@ -8,10 +8,10 @@ import styles from "./home-starters.module.css";
 function whatHappened(item: HomeActivityItem): string {
   if (item.kind === "piece") return "published";
   const where = item.isYourPiece ? " your piece" : "";
-  if (item.count > 1) return `left ${item.count} comments on${where}`;
-  return item.kind === "reaction"
-    ? `reacted to${where}`
-    : `commented on${where}`;
+  if (item.comments > 1) return `left ${item.comments} comments on${where}`;
+  if (item.comments === 1) return `commented on${where}`;
+  if (item.reactions > 1) return `left ${item.reactions} reactions on${where}`;
+  return `reacted to${where}`;
 }
 
 export default function HomeActivity({ items }: { items: HomeActivityItem[] }) {

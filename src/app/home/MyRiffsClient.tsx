@@ -26,7 +26,6 @@ import HomeLoading from "./loading";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
 import { useHomePreference } from "@/hooks/useHomePreference";
-import HomeClubs, { type HomeClub } from "@/components/home/HomeClubs";
 import HomeActivity from "@/components/home/HomeActivity";
 import type { HomeActivityItem } from "@/lib/home-activity";
 import HomeStarterCard from "@/components/home/HomeStarterCard";
@@ -157,7 +156,7 @@ interface MyRiffsClientProps {
     username: string | null;
     avatarUrl: string | null;
   };
-  userClubs: HomeClub[];
+  userClubs: Array<{ id: string; name: string }>;
   currentClub: { id: string; name: string } | null;
   riffs: Riff[];
   currentUserId: string;
@@ -272,14 +271,6 @@ const PAST_RIFFS_CAP = 2;
 // 632px, so "View all" shows everything in the same two-across grid.
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
-
-// TEMPORARY: what the rail holds under Friends (see the switcher below).
-const RAIL_OPTIONS = [
-  { id: "clubs", label: "A · Clubs" },
-  { id: "activity", label: "B · Activity" },
-  { id: "both", label: "C · Both" },
-] as const;
-type RailOption = (typeof RAIL_OPTIONS)[number]["id"];
 
 // The rail shows two rows of friends (invite tile + 7) before "View all".
 const RAIL_FRIENDS_CAP = 7;
@@ -597,7 +588,6 @@ export default function MyRiffsClient({
     initialVisitedFeed
   );
   const [friendsExpanded, setFriendsExpanded] = useState(false);
-  const [railOption, setRailOption] = useState<RailOption>("clubs");
   // Lets the rail's CSS work out where to stick when it's taller than the window
   const railRef = useCallback((rail: HTMLElement | null) => {
     if (!rail) return;
@@ -1424,29 +1414,12 @@ export default function MyRiffsClient({
                 />
               </SectionColumn>
             )}
-            {userClubs.length > 0 && railOption !== "activity" && (
-              <SectionColumn order={5} wideOnly>
-                <HomeClubs clubs={userClubs} />
-              </SectionColumn>
-            )}
-            {railOption !== "clubs" && (
-              <SectionColumn order={5} wideOnly>
-                <HomeActivity items={activity} />
-              </SectionColumn>
-            )}
+            {/* What friends have been up to. Wide screens only: one column
+                has no spare room for it. */}
+            <SectionColumn order={6} wideOnly>
+              <HomeActivity items={activity} />
+            </SectionColumn>
           </aside>
-          {/* TEMPORARY: flip between rail versions. Remove once one is picked. */}
-          <div className={styles.railSwitch}>
-            {RAIL_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                aria-pressed={railOption === option.id}
-                onClick={() => setRailOption(option.id)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
         </div>
       )}
       <CreateClubOverlay
