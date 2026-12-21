@@ -72,6 +72,7 @@ A private essay-sharing platform for creative communities. People write together
 - Emails (all in `src/lib/resend.ts`, each built by a `build…Email`; anything sent to more than one person goes through `deliverMany()`, Resend's batch API, and one-person emails keep a `send…Email`): sign-in, welcome, new riff, riff revealed, deadline changed, grace week, club paused, piece submitted, riff reminder (halfway + last call, one template), reading reminders (5 and 10 days after a reveal, to every member with pieces left to read, listing them), member joined, open-riff participant joined (creator only), co-host assigned, host transferred, piece shared (opens like the piece — cover, title, first ~600 chars), piece invite accepted (author only, new friendships only; email only — no bell notification yet), daily comment digest
 - **Email preview** (`/dev/emails`, dev only): every email and its variants rendered from sample data, with subject and preview line — nothing is sent. Sample data lives in `src/app/dev/emails/fixtures.ts`; add a fixture when you add an email
 - Email dates are formatted in Pacific time; all text people typed is HTML-escaped by the shared email frame
+- Every outgoing email automatically includes a multipart plain-text fallback (`email-text.ts`), and non-auth emails carry signed one-click unsubscribe links (`/unsubscribe`, `/api/email/unsubscribe`, `email-unsubscribe.ts`) plus RFC 8058 `List-Unsubscribe` headers so logged-out users can opt out without signing in
 - Sends retry when Resend rate-limits them (the daily jobs run side by side). The reminder jobs log only the emails that actually went out
 
 **Riff magazine**
@@ -249,6 +250,8 @@ src/lib/
 ├── participant-joined.ts      # Open-riff join notification (in-app to all, email to creator)
 ├── resend.ts                  # All transactional emails (build + send) + opt-out checks
 ├── email-excerpt.ts           # A piece's opening for email — paragraphs, breaks, bold, italic only
+├── email-text.ts              # HTML → plain-text fallback for multipart Resend payloads
+├── email-unsubscribe.ts       # HMAC-signed one-click unsubscribe tokens (no login required)
 ├── supabase.ts, upload-image.ts, convert-heic.ts, crop-image.ts, extract-first-image.ts
 ├── compress-image.ts          # Browser-side resize + re-encode before upload (size caps per image kind)
 ├── image-urls.ts              # extractImageNames()/extractImageUrls(): exact Riff image links in URLs or HTML
