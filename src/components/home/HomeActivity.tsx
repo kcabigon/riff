@@ -16,29 +16,19 @@ function whatHappened(item: HomeActivityItem): string {
   return `reacted to${where}`;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 // A piece's publish date is a calendar day, not a moment (it's saved as noon
-// UTC of the day the author chose), so it reads as a day: "Today", "Dec 3".
+// UTC of the day the author chose), so it reads as that day: "Dec 3". Read in
+// UTC on both the server and the browser, so the two always agree.
 function publishedDay(iso: string): string {
   const date = new Date(iso);
   if (!isDateOnlyUtc(date)) return relativeTime(iso);
-  const now = new Date();
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const day = Date.UTC(
-    date.getUTCFullYear(),
-    date.getUTCMonth(),
-    date.getUTCDate()
-  );
-  const daysAgo = Math.round((today - day) / DAY_MS);
-  if (daysAgo <= 0) return "Today";
-  if (daysAgo === 1) return "Yesterday";
-  if (daysAgo < 7) return `${daysAgo} days ago`;
   return date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     timeZone: "UTC",
-    ...(date.getUTCFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    ...(date.getUTCFullYear() === new Date().getUTCFullYear()
+      ? {}
+      : { year: "numeric" }),
   });
 }
 

@@ -185,8 +185,9 @@ interface MyRiffsClientProps {
     firstName: string;
     openings: { text: string; cover: string | null }[];
   } | null;
-  // Recent comments and pieces from friends (the rail on wide screens)
-  activity: HomeActivityItem[];
+  // Recent comments and pieces from friends (the rail on wide screens).
+  // Null when it wasn't loaded: the section is left out.
+  activity: HomeActivityItem[] | null;
   // Server-read browser preferences so first paint matches saved state
   initialVisitedFeed?: boolean;
   initialHideBanner?: boolean;
@@ -1416,9 +1417,11 @@ export default function MyRiffsClient({
             )}
             {/* What friends have been up to. Wide screens only: one column
                 has no spare room for it. */}
-            <SectionColumn order={6} wideOnly>
-              <HomeActivity items={activity} />
-            </SectionColumn>
+            {activity && (
+              <SectionColumn order={6} wideOnly>
+                <HomeActivity items={activity} />
+              </SectionColumn>
+            )}
           </aside>
         </div>
       )}

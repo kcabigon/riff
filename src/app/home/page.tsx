@@ -95,7 +95,7 @@ export default async function MyRiffsPage({
         pastRiffsCursor={null}
         wrapped={null}
         personalWrapped={null}
-        activity={[]}
+        activity={null}
         initialVisitedFeed={initialVisitedFeed}
         initialHideBanner={initialHideBanner}
       />
@@ -202,12 +202,14 @@ export default async function MyRiffsPage({
     personalWrappedCard(userId),
     // Recent comments and pieces from the people you write with, for the
     // rail on wide screens. Phones never show it, so they skip the queries,
-    // and it's an extra: if it fails, Home still loads without it.
+    // and it's an extra: if it fails, Home still loads without it. Null
+    // means "not loaded", which leaves the section out instead of claiming
+    // nothing has happened.
     isPhone
-      ? []
+      ? null
       : getHomeActivity(userId).catch((error) => {
           console.error("Error loading home activity:", error);
-          return [];
+          return null;
         }),
   ]);
 
