@@ -42,12 +42,12 @@ const HIDDEN_FROM_PROFILE = {
 } as const;
 
 /**
- * What other people have been doing lately on pieces this person can read:
+ * What this person's friends have been doing lately on pieces they can read:
  * comments and reactions, plus pieces friends published outside a riff.
- * Follows the read page's access rules, so every row opens, and leaves out
- * pieces a friend hid from their profile. One person's comments and reactions
- * on one piece share a row, led by their newest written comment if there is
- * one.
+ * Comments on this person's own pieces count whoever left them. Follows the
+ * read page's access rules, so every row opens, and leaves out pieces a
+ * friend hid from their profile. One person's comments and reactions on one
+ * piece share a row, led by their newest written comment if there is one.
  */
 export async function getHomeActivity(
   userId: string,
@@ -57,25 +57,42 @@ export async function getHomeActivity(
     prisma.comment.findMany({
       where: {
         authorId: { not: userId },
-        OR: [
+        AND: [
+          // Who: a friend, or anyone at all on this person's own piece. The
+          // read page shows more people than that (a friend's other friends,
+          // say), but Home doesn't put strangers in front of you.
           {
-            riff: {
-              status: "REVEALED",
-              OR: [
-                { club: { members: { some: { userId } } } },
-                { participants: { some: { userId } } },
-              ],
-            },
+            OR: [
+              { author: friendOfWhere(userId) },
+              { piece: { authorId: userId } },
+            ],
           },
+          // Where: somewhere this person can read
           {
-            riffId: null,
-            piece: {
-              publishedAt: { not: null },
-              OR: [
-                { authorId: userId },
-                { author: friendOfWhere(userId), NOT: HIDDEN_FROM_PROFILE },
-              ],
-            },
+            OR: [
+              {
+                riff: {
+                  status: "REVEALED",
+                  OR: [
+                    { club: { members: { some: { userId } } } },
+                    { participants: { some: { userId } } },
+                  ],
+                },
+              },
+              {
+                riffId: null,
+                piece: {
+                  publishedAt: { not: null },
+                  OR: [
+                    { authorId: userId },
+                    {
+                      author: friendOfWhere(userId),
+                      NOT: HIDDEN_FROM_PROFILE,
+                    },
+                  ],
+                },
+              },
+            ],
           },
         ],
       },
