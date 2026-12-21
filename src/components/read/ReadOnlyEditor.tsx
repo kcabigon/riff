@@ -5,6 +5,7 @@ import { useEditor, EditorContent, Extension } from "@tiptap/react";
 import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
+import { LeadParagraph } from "./leadParagraph";
 import "@/app/write/[pieceId]/editor.css";
 import {
   imageStackIndex,
@@ -307,6 +308,7 @@ export default function ReadOnlyEditor({
     extensions: [
       ...getSharedExtensions({ exclude: excludeExtensions }),
       CommentHighlights,
+      LeadParagraph,
     ],
     content,
     editable: false,
