@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { track } from "@/lib/insights/browser";
 import { signIn } from "next-auth/react";
 import LandingNavBar from "@/components/LandingNavBar";
 import NavBar from "@/components/clubs/NavBar";
@@ -416,7 +417,10 @@ export default function JoinRiffClient({
                       name="email"
                       placeholder="Email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        if (!email && e.target.value) track("sign_in_started");
+                        setEmail(e.target.value);
+                      }}
                       error={error ?? undefined}
                       disabled={loading}
                       required

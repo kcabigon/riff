@@ -1,10 +1,13 @@
-import NextAuth from "next-auth";
+import NextAuth, { type NextAuthConfig } from "next-auth";
+import { signInJourney } from "./insights/sign-in";
+import { validId } from "./insights/events";
+import { record } from "./insights/store";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Resend from "next-auth/providers/resend";
 import { prisma } from "./prisma";
 import { sendSignInEmail, sendOnboardingEmail } from "./resend";
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+const config = {
   adapter: {
     ...PrismaAdapter(prisma),
     // Override createUser to allow partial user creation (email only)
@@ -27,6 +30,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       from: process.env.EMAIL_FROM || "noreply@localhost",
       // Custom email sender - will be called for both new and existing users
       sendVerificationRequest: async ({ identifier: email, url }) => {
+        const journey = await signInJourney(url);
         try {
           // Check if user exists to determine which email template to use
           const user = await prisma.user.findUnique({
@@ -36,12 +40,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           if (user && user.onboardingCompleted) {
             // Existing user - send sign-in email
-            await sendSignInEmail(email, url);
+            await sendSignInEmail(email, journey.url);
           } else {
             // New user or incomplete onboarding - send onboarding email
-            await sendOnboardingEmail(email, url);
+            await sendOnboardingEmail(email, journey.url);
           }
+          await journey.sent?.(true);
         } catch (error) {
+          await journey.sent?.(false);
           console.error("Failed to send authentication email:", error);
           throw new Error("Failed to send authentication email");
         }
@@ -93,4 +99,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return `${baseUrl}/auth/post-login`;
     },
   },
-});
+} satisfies NextAuthConfig;
+
+export const { handlers, signIn, signOut, auth } = NextAuth((request) => ({
+  ...config,
+  events: {
+    async signIn({ user, isNewUser }) {
+      if (!user.id) return;
+      const flow = request?.nextUrl.searchParams.get("journey");
+      await record({
+        kind: isNewUser ? "signed_up" : "signed_in",
+        userId: user.id,
+        flowId: validId(flow) ? flow : null,
+      });
+    },
+  },
+}));

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { record } from "@/lib/insights/store";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 
@@ -85,6 +86,22 @@ export async function PATCH(
         updatedAt: true,
       },
     });
+
+    if (data.wordCount !== undefined && data.wordCount > piece.wordCount) {
+      const milestones = [
+        [1, "first_word"],
+        [10, "ten_words"],
+        [100, "hundred_words"],
+      ] as const;
+      const savedWords = data.wordCount;
+      await Promise.all(
+        milestones
+          .filter(([count]) => piece.wordCount < count && savedWords >= count)
+          .map(([, kind]) =>
+            record({ kind, userId: user.id, subjectId: pieceId }, pieceId)
+          )
+      );
+    }
 
     // Re-anchor comments when content changes (Google Docs behavior)
     if (currentContent) {

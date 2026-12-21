@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { record } from "@/lib/insights/store";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { parsePieceDateInput } from "@/lib/riff-utils";
@@ -76,6 +77,7 @@ export async function PATCH(
       data: { publishedAt: publishDate },
     });
 
+    await record({ kind: "published", userId: user.id, subjectId: id }, id);
     return NextResponse.json(updated);
   } catch (error: any) {
     if (error.message === "Unauthorized") {

@@ -1,0 +1,142 @@
+.main {
+  max-width: 1000px;
+  margin: auto;
+  padding: 32px 24px 64px;
+  font: 300 16px/1.5 var(--font-dm-sans);
+  color: #000;
+}
+.main h1,
+.main h2,
+.main h3 {
+  font: 400 24px/1.2 var(--font-dm-serif-text);
+  margin-bottom: 12px;
+}
+.main h1 {
+  font-size: 32px;
+  margin-top: 24px;
+}
+.main h3 {
+  font-size: 20px;
+  margin-top: 32px;
+}
+.main section {
+  margin-top: 48px;
+}
+.main a,
+.clear {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.main button,
+.main select {
+  cursor: pointer;
+}
+.main :focus-visible {
+  outline: 3px solid #00ff66;
+  outline-offset: 2px;
+}
+.main select {
+  border: 2px solid black;
+  padding: 8px;
+  margin-left: 8px;
+  max-width: 100%;
+}
+.notice {
+  border-left: 4px solid #eecf01;
+  padding-left: 16px;
+  margin-top: 16px;
+}
+.cards,
+.retention {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 20px;
+}
+.retention strong {
+  display: block;
+  font-size: 20px;
+}
+.stats,
+.metrics {
+  margin-top: 20px;
+}
+.stats > div,
+.metrics button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  width: 100%;
+  align-items: center;
+  padding: 12px 8px;
+  text-align: left;
+  border-bottom: 1px solid #e6e6e6;
+}
+.stats dd {
+  font-weight: 700;
+}
+.metrics button {
+  grid-template-columns: minmax(0, 2fr) 3ch 1fr 5ch;
+}
+.metrics button > :last-child,
+.metrics b {
+  text-align: right;
+}
+.metrics button:hover {
+  background: #f5f5f5;
+}
+.metrics button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #000;
+}
+.bar {
+  background: #e6e6e6;
+  height: 12px;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: #01effc;
+}
+.metrics button[aria-pressed="true"] .bar span {
+  background: #00ff66;
+}
+.journey {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.detail {
+  padding: 16px;
+  border: 2px solid black;
+  border-top: 0;
+}
+.detail li {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+}
+.detail time {
+  font-weight: 700;
+  min-width: 200px;
+}
+.clear {
+  margin-bottom: 16px;
+  text-align: left;
+}
+@media (max-width: 650px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .retention {
+    gap: 8px;
+  }
+  .retention strong {
+    font-size: 16px;
+  }
+  .metrics button {
+    grid-template-columns: 1fr 3ch 5ch;
+  }
+  .bar {
+    display: none;
+  }
+}
