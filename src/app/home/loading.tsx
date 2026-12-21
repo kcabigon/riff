@@ -18,7 +18,6 @@ export default function HomeLoading() {
             className={styles.section}
             style={{
               ["--section-max" as string]: "680px",
-              order: 2,
               display: "flex",
               flexDirection: "column",
               gap: "16px",
@@ -32,7 +31,6 @@ export default function HomeLoading() {
             className={styles.section}
             style={{
               ["--section-max" as string]: "680px",
-              order: 3,
               display: "flex",
               flexDirection: "column",
               gap: "16px",
@@ -46,8 +44,8 @@ export default function HomeLoading() {
           </div>
         </div>
 
-        <div className={`${styles.rail} ${styles.hiddenUntilWide}`}>
-          <div className={styles.section} style={{ order: 1 }}>
+        <div className={styles.rail}>
+          <div className={styles.section}>
             <SkeletonBlock width="100%" height={120} />
           </div>
           <div
