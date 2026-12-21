@@ -519,14 +519,23 @@
   margin-bottom: 1.2em;
 }
 
-/* Drop cap on the piece's opening paragraph */
-.magazine .mag-body .ProseMirror > p:first-child::first-letter {
+/* Drop cap on the piece's opening paragraph: the first real paragraph, not
+   a heading or a label ("INTRO") the writer put above it. The reader marks
+   it (read/leadParagraph.ts). */
+.magazine .mag-body .ProseMirror > p.lead-paragraph::first-letter {
   float: left;
   margin: 0.06em 0.1em 0 0;
   font-family: var(--font-dm-serif-text), serif;
   font-size: 5.1em;
+  font-style: normal;
   font-weight: 400;
   line-height: 0.8;
+}
+
+/* A label the writer typed above a section ("INTRO", "Prologue"): in the
+   writer's own styling, sitting close to the section it names */
+.magazine .mag-body .ProseMirror > p.section-label {
+  margin-bottom: 0.4em;
 }
 
 .magazine .mag-body .ProseMirror h1,
