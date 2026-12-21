@@ -1,7 +1,7 @@
 .main {
-  max-width: 1000px;
-  margin: auto;
-  padding: 32px 24px 64px;
+  min-height: 100vh;
+  background: #fff;
+  padding: 32px max(24px, (100% - 952px) / 2) 64px;
   font: 300 16px/1.5 var(--font-dm-sans);
   color: #000;
 }
@@ -30,6 +30,15 @@
 .main button,
 .main select {
   cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.main button {
+  border: 0;
+  background: transparent;
+}
+.main a {
+  color: inherit;
 }
 .main :focus-visible {
   outline: 3px solid #00ff66;
