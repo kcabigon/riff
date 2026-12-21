@@ -210,21 +210,25 @@
   box-shadow: 8px 8px #000;
 }
 
-/* Home layout. Phones and narrow windows get one column: .main and .rail
-   dissolve (display: contents) and every section sorts itself by its `order`.
-   From 1120px a 632px feed sits on the left with a 320px rail (How Riff
-   works, Friends, Clubs, Activity) on the right. Feed + 48px gap + rail is the app's
-   1000px page width, the same width NavBar holds its contents to, so the
-   logo and avatar sit exactly over the block's outer edges. */
+/* Home layout. Phones and narrow windows get one column: the feed's sections
+   in order, with no rail. From 1120px a 632px feed sits on the left with a
+   320px rail (How Riff works, Friends, Clubs, Activity) on the right. Feed +
+   48px gap + rail is the app's 1000px page width, the same width NavBar holds
+   its contents to, so the logo and avatar sit exactly over the block's outer
+   edges. */
 .home {
   display: flex;
   flex-direction: column;
   gap: 48px;
   padding: 32px 0 64px;
 }
-.main,
-.rail {
+.main {
   display: contents;
+}
+/* The rail's sections have their own copies in the feed (.narrowOnly) for one
+   column. Only one of the two is ever displayed. */
+.rail {
+  display: none;
 }
 .section {
   width: 100%;
@@ -233,10 +237,6 @@
   padding: 0 24px;
   box-sizing: border-box;
   transition: max-width 0.2s ease;
-}
-.desktopOnly,
-.rail.hiddenUntilWide {
-  display: none;
 }
 @media (min-width: 1120px) {
   .home {
@@ -254,16 +254,13 @@
     gap: 48px;
     min-width: 0;
   }
-  .rail.hiddenUntilWide {
-    display: flex;
-  }
   .section {
     max-width: none;
     margin: 0;
     padding: 0;
   }
-  .desktopOnly {
-    display: revert;
+  .narrowOnly {
+    display: none;
   }
   /* A starter card has no room for copy beside its button in the rail. */
   .rail .card {
@@ -274,8 +271,9 @@
   .rail .banner strong {
     font-size: 28px;
   }
-  /* Friends wrap four to a row, invite first. Past the first two rows they
-     wait behind "View all" (FriendsRow sets data-expanded). */
+  /* Friends wrap four to a row, invite first (FriendsRow's inviteFirst).
+     Past the first two rows they wait behind "View all" (FriendsRow sets
+     data-expanded). */
   .rail :global(.friends-row-scroll) {
     flex-wrap: wrap;
     row-gap: 16px;
@@ -285,12 +283,9 @@
     -webkit-mask-image: none;
     mask-image: none;
   }
-  .rail :global(.friends-invite) {
-    order: -1;
-  }
   .rail
     :global(.friends-row-scroll[data-expanded="false"])
-    > :global(button:nth-child(n + 8):not(.friends-invite)) {
+    > :global(button:nth-child(n + 9)) {
     /* The tiles set display inline, so this has to outrank it. */
     display: none !important;
   }
