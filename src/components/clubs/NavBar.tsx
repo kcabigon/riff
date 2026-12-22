@@ -60,11 +60,11 @@ export default function NavBar({
       <div
         style={{
           width: "100%",
-          // The black bar runs the full width, but its contents keep to the
-          // 1000px page width (plus the side padding), centered, so the logo
-          // and avatar stay put between pages and share the edges of content
-          // that uses the full 1000px (the profile grid, the club banner).
-          // Home's column is narrower, 680px. NavBarSkeleton matches.
+          // The black bar runs the full width, but its contents keep to one
+          // centered 1000px width on every page, so the logo and avatar stay
+          // put between pages and don't drift to the corners of a wide
+          // screen. Page content below is narrower (Home's column is 680px;
+          // the widest pages start 24px further in). NavBarSkeleton matches.
           maxWidth: "1048px",
           margin: "0 auto",
           boxSizing: "border-box",
