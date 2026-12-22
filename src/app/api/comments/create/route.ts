@@ -63,10 +63,17 @@ export async function POST(req: Request) {
       );
     }
 
+    // A position is a whole number, or null: reacting to a passage the author
+    // has since edited sends null for both (the autosave clears them).
+    const isPosition = (value: unknown) =>
+      value === null ||
+      (Number.isInteger(value) &&
+        (value as number) >= 0 &&
+        (value as number) <= 2147483647);
     if (
       !parentId &&
-      (typeof selectionStart !== "number" ||
-        typeof selectionEnd !== "number" ||
+      (!isPosition(selectionStart) ||
+        !isPosition(selectionEnd) ||
         typeof selectedText !== "string" ||
         !selectedText)
     ) {
