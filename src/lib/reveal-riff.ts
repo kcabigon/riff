@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { prisma } from "@/lib/prisma";
 import { NotificationType } from "@prisma/client";
 import { notifyUsers } from "@/lib/notifications";
@@ -133,9 +134,7 @@ export async function revealRiff(
         NotificationType.RIFF_COMPLETED,
         actorId,
         { clubId: riff.clubId, riffId }
-      ).catch((err) =>
-        console.error("[notification error] riff revealed:", err)
-      );
+      ).catch((err) => logFailure("[notification error] riff revealed:", err));
       const enabled = await batchNotificationsEnabled(
         members.map((m) => m.user.email)
       );
@@ -174,9 +173,7 @@ export async function revealRiff(
         NotificationType.RIFF_COMPLETED,
         actorId,
         { riffId }
-      ).catch((err) =>
-        console.error("[notification error] riff revealed:", err)
-      );
+      ).catch((err) => logFailure("[notification error] riff revealed:", err));
       const enabled = await batchNotificationsEnabled(
         participants.map((p) => p.user.email)
       );
@@ -205,7 +202,7 @@ export async function revealRiff(
       );
     }
   } catch (err) {
-    console.error("[notification error] riff revealed pipeline failed:", err);
+    logFailure("[notification error] riff revealed pipeline failed:", err);
   }
 
   return result;

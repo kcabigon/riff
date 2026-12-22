@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
@@ -49,7 +50,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error updating onboarding:", error);
+    logFailure("Error updating onboarding:", error);
     return NextResponse.json(
       { error: "An error occurred while updating onboarding status" },
       { status: 500 }

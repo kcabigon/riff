@@ -3,6 +3,8 @@
  * Handles sending magic link emails and notification emails with custom branding
  */
 
+import { logFailure } from "@/lib/log-failure";
+import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/env";
@@ -264,8 +266,20 @@ function draftTitleOrNull(title: string | null | undefined): string | null {
 
 // One email on its way to one person.
 export interface OutgoingEmail {
+  reminderKey?: string;
   to: string;
   email: BuiltEmail;
+}
+
+export function reminderKey(
+  stream: "writing" | "reading",
+  riffId: string,
+  userId: string,
+  milestone: number
+) {
+  return createHash("sha256")
+    .update(JSON.stringify([stream, riffId, userId, milestone]))
+    .digest("hex");
 }
 
 function toResendPayload({ to, email }: OutgoingEmail) {
@@ -304,21 +318,48 @@ async function withRateLimitRetry<T extends { error: { name: string } | null }>(
 async function deliver(
   to: string,
   email: BuiltEmail,
-  label: string
+  label: string,
+  idempotencyKey?: string
 ): Promise<boolean> {
   try {
     const { error } = await withRateLimitRetry(() =>
-      getResend().emails.send(toResendPayload({ to, email }))
+      getResend().emails.send(toResendPayload({ to, email }), {
+        idempotencyKey,
+      })
     );
     if (error) {
-      console.error(`[email error] ${label}:`, error);
+      logFailure(`[email error] ${label}:`, error);
       return false;
     }
     return true;
   } catch (err) {
-    console.error(`[email error] ${label} threw:`, err);
+    logFailure(`[email error] ${label} threw:`, err);
     return false;
   }
+}
+
+// Resend applies one idempotency key to a whole request. Daily digests
+// need one key per recipient and piece because the audience can change on
+// retry. Keep concurrency bounded and reuse the normal rate-limit retries.
+export async function deliverCommentDigests(
+  digests: Array<{ message: OutgoingEmail; key: string }>
+): Promise<boolean[]> {
+  const delivered: boolean[] = [];
+  let next = 0;
+  async function worker() {
+    while (next < digests.length) {
+      const index = next++;
+      const { message, key } = digests[index];
+      delivered[index] = await deliver(
+        message.to,
+        message.email,
+        "commentNotification",
+        "comment-digest/" + key
+      );
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  return delivered;
 }
 
 // Resend's batch endpoint takes up to 100 emails a request.
@@ -345,26 +386,36 @@ export async function deliverMany(
   const delivered: boolean[] = [];
   for (let i = 0; i < messages.length; i += BATCH_SIZE) {
     const chunk = messages.slice(i, i + BATCH_SIZE);
+    const idempotencyKey = chunk.every((m) => m.reminderKey)
+      ? "reminders/" +
+        createHash("sha256")
+          .update(
+            JSON.stringify([getBaseUrl(), ...chunk.map((m) => m.reminderKey)])
+          )
+          .digest("hex")
+      : undefined;
     try {
       const { error } = await withRateLimitRetry(() =>
-        getResend().batch.send(chunk.map(toResendPayload))
+        getResend().batch.send(chunk.map(toResendPayload), { idempotencyKey })
       );
       if (!error) {
         delivered.push(...chunk.map(() => true));
       } else if (PER_EMAIL_REJECTIONS.has(error.name)) {
-        console.error(
+        logFailure(
           `[email error] ${label} batch rejected, sending one by one:`,
           error
         );
         for (const message of chunk) {
-          delivered.push(await deliver(message.to, message.email, label));
+          delivered.push(
+            await deliver(message.to, message.email, label, message.reminderKey)
+          );
         }
       } else {
-        console.error(`[email error] ${label} batch:`, error);
+        logFailure(`[email error] ${label} batch:`, error);
         delivered.push(...chunk.map(() => false));
       }
     } catch (err) {
-      console.error(`[email error] ${label} batch threw:`, err);
+      logFailure(`[email error] ${label} batch threw:`, err);
       delivered.push(...chunk.map(() => false));
     }
   }

@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { firstNameOf } from "@/lib/names";
 import { record } from "@/lib/insights/store";
@@ -90,7 +91,7 @@ export async function PATCH(
           user.id,
           { clubId: riff.clubId, riffId }
         ).catch((err) =>
-          console.error("[notification error] piece submitted:", err)
+          logFailure("[notification error] piece submitted:", err)
         );
         const pieceEnabled = await batchNotificationsEnabled(
           pieceMembers.map((m) => m.user.email)
@@ -134,7 +135,7 @@ export async function PATCH(
           user.id,
           { riffId }
         ).catch((err) =>
-          console.error("[notification error] piece submitted:", err)
+          logFailure("[notification error] piece submitted:", err)
         );
         const pieceEnabled = await batchNotificationsEnabled(
           pieceParticipants.map((p) => p.user.email)
@@ -165,10 +166,7 @@ export async function PATCH(
         );
       }
     } catch (err) {
-      console.error(
-        "[notification error] piece submitted pipeline failed:",
-        err
-      );
+      logFailure("[notification error] piece submitted pipeline failed:", err);
     }
 
     return NextResponse.json({ success: true, submission: updated });
@@ -176,7 +174,7 @@ export async function PATCH(
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error submitting piece to riff:", error);
+    logFailure("Error submitting piece to riff:", error);
     return NextResponse.json({ error: "An error occurred" }, { status: 500 });
   }
 }
@@ -245,7 +243,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error removing piece from riff:", error);
+    logFailure("Error removing piece from riff:", error);
     return NextResponse.json(
       { error: "An error occurred while removing the piece" },
       { status: 500 }

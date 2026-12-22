@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { record } from "@/lib/insights/store";
 import { prisma } from "@/lib/prisma";
@@ -68,7 +69,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error fetching clubs:", error);
+    logFailure("Error fetching clubs:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching clubs" },
       { status: 500 }
@@ -182,7 +183,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Club creation error:", error);
+    logFailure("Club creation error:", error);
     return NextResponse.json(
       { error: "An error occurred while creating the club" },
       { status: 500 }

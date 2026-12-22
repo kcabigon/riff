@@ -7,6 +7,7 @@ import {
   batchRemindersEnabled,
   buildReadingReminderEmail,
   deliverMany,
+  reminderKey,
   type OutgoingEmail,
 } from "@/lib/resend";
 
@@ -192,8 +193,8 @@ export async function runReadingReminders({
 
   // Built first and sent together, then logged — only the ones that went out.
   const outgoing: Array<{
-    message: OutgoingEmail;
-    logs: Array<{ riffId: string; recipientId: string }>;
+    message: OutgoingEmail & { reminderKey: string };
+    logs: Array<{ id: string; riffId: string; recipientId: string }>;
   }> = [];
 
   for (const { riff, reached, owed } of work) {
@@ -219,6 +220,7 @@ export async function runReadingReminders({
       const rows = reached >= 2 ? Math.max(2 - priorSends, 1) : 1;
       outgoing.push({
         message: {
+          reminderKey: reminderKey("reading", riff.id, person.userId, reached),
           to: person.email,
           email: buildReadingReminderEmail({
             clubName: riff.club?.name ?? null,
@@ -237,7 +239,13 @@ export async function runReadingReminders({
             riffUrl: `${baseUrl}/riffs/${riff.id}`,
           }),
         },
-        logs: Array.from({ length: rows }, () => ({
+        logs: Array.from({ length: rows }, (_, index) => ({
+          id: reminderKey(
+            "reading",
+            riff.id,
+            person.userId,
+            priorSends + index + 1
+          ),
           riffId: riff.id,
           recipientId: person.userId,
         })),
@@ -246,6 +254,11 @@ export async function runReadingReminders({
   }
 
   if (outgoing.length === 0) return result;
+  // Stable batches let the provider recognize concurrent retries even
+  // when the database returned recipients in a different order.
+  outgoing.sort((a, b) =>
+    a.message.reminderKey.localeCompare(b.message.reminderKey)
+  );
   const delivered = await deliverMany(
     outgoing.map((o) => o.message),
     "readingReminder"
@@ -254,6 +267,7 @@ export async function runReadingReminders({
   result.sent = delivered.filter(Boolean).length;
   if (logs.length > 0) {
     await prisma.notification.createMany({
+      skipDuplicates: true,
       data: logs.map((l) => ({ ...l, type: READING_LOG, isRead: true })),
     });
   }

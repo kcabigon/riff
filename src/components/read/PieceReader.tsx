@@ -203,10 +203,21 @@ export default function PieceReader({
     }
 
     const dismiss = () => setReadQuotePill(null);
+    // On a phone the selection is changed by dragging its handles, which
+    // sends the page no touch events: follow the selection itself, once it
+    // has settled, so the pill quotes what is selected now.
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+    let settle: number | undefined;
     const onSelectionChange = () => {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+        window.clearTimeout(settle);
         setReadQuotePill(null);
+        return;
+      }
+      if (isTouch) {
+        window.clearTimeout(settle);
+        settle = window.setTimeout(onPointerUp, 300);
       }
     };
     const onPointerUp = () => {
@@ -259,6 +270,7 @@ export default function PieceReader({
     window.addEventListener("wheel", dismiss, { passive: true });
     window.addEventListener("keydown", dismiss);
     return () => {
+      window.clearTimeout(settle);
       document.removeEventListener("mouseup", onPointerUp);
       document.removeEventListener("touchend", onPointerUp);
       document.removeEventListener("selectionchange", onSelectionChange);
@@ -781,12 +793,20 @@ export default function PieceReader({
         createPortal(
           (() => {
             const { rect } = readQuotePill;
-            const placeBelow = rect.top < 72;
+            // A phone puts its own menu (Copy, Translate…) above the
+            // selection, so the pill goes under it there, clear of the
+            // selection's handle and never off the bottom of the screen.
+            const isTouch = window.matchMedia("(pointer: coarse)").matches;
+            const placeBelow = isTouch || rect.top < 72;
             const centerX = Math.max(
               84,
               Math.min(window.innerWidth - 84, rect.left + rect.width / 2)
             );
-            const top = placeBelow ? rect.bottom + 10 : rect.top - 10;
+            const top = isTouch
+              ? Math.min(rect.bottom + 32, window.innerHeight - 64)
+              : placeBelow
+                ? rect.bottom + 10
+                : rect.top - 10;
             return (
               <button
                 type="button"

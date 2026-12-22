@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
+import { activePublicShare } from "@/lib/piece-access";
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl, isProduction } from "@/lib/env";
 import { getPieceDisplayDate } from "@/lib/riff-utils";
@@ -37,7 +38,7 @@ async function getPiece(pieceId: string) {
         select: { id: true, name: true, username: true, avatarUrl: true },
       },
       newShares: {
-        where: { shareType: "PUBLIC", isPublic: true, isVisible: true },
+        where: activePublicShare,
         select: { id: true },
         take: 1,
       },

@@ -4,6 +4,7 @@ import { validId } from "./insights/events";
 import { record } from "./insights/store";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Resend from "next-auth/providers/resend";
+import { logFailure } from "@/lib/log-failure";
 import { prisma } from "./prisma";
 import { sendSignInEmail, sendOnboardingEmail } from "./resend";
 
@@ -48,7 +49,7 @@ const config = {
           await journey.sent?.(true);
         } catch (error) {
           await journey.sent?.(false);
-          console.error("Failed to send authentication email:", error);
+          logFailure("Failed to send authentication email:", error);
           throw new Error("Failed to send authentication email");
         }
       },
@@ -56,6 +57,12 @@ const config = {
   ],
   session: {
     strategy: "jwt",
+  },
+  // Provider failures can include addresses and callback URLs.
+  logger: {
+    error(error) {
+      logFailure("Authentication failed:", error);
+    },
   },
   pages: {
     signIn: "/login",

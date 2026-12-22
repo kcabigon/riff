@@ -43,13 +43,7 @@ interface AdminDashboardProps {
     members: number;
     riffs: number;
   }>;
-  recentPieces: Array<{
-    id: string;
-    title: string;
-    wordCount: number;
-    created: string;
-    author: string;
-  }>;
+  weeklyWriting: { pieces: number; words: number };
 }
 
 type UserFilter = "all" | "quiet14" | "quiet30" | "pending";
@@ -88,7 +82,7 @@ export default function AdminDashboard({
   riffsByStatus,
   users,
   topClubs,
-  recentPieces,
+  weeklyWriting,
 }: AdminDashboardProps) {
   const nowMs = new Date(generatedAt).getTime();
   const [search, setSearch] = useState("");
@@ -363,7 +357,7 @@ export default function AdminDashboard({
           <RiffStatusBar statuses={riffsByStatus} total={overview.riffs} />
         </section>
 
-        {/* Two-column layout: Top Clubs + Recent Pieces */}
+        {/* Two-column layout: Top Clubs + New Pieces in the Last 7 Days */}
         <div
           style={{
             display: "grid",
@@ -458,7 +452,7 @@ export default function AdminDashboard({
             </div>
           </section>
 
-          {/* Recent Pieces */}
+          {/* New Pieces in the Last 7 Days */}
           <section>
             <h2
               style={{
@@ -469,73 +463,27 @@ export default function AdminDashboard({
                 margin: "0 0 24px 0",
               }}
             >
-              Recent Pieces
+              New Pieces in the Last 7 Days
             </h2>
             <div
               style={{
-                border: "2px solid #000000",
-                overflow: "hidden",
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(min(160px, 100%), 1fr))",
+                gap: "24px",
               }}
             >
-              {recentPieces.map((piece, i) => (
-                <div
-                  key={piece.id}
-                  style={{
-                    padding: "12px 20px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "12px",
-                    borderBottom:
-                      i < recentPieces.length - 1
-                        ? "1px solid #E6E6E6"
-                        : undefined,
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p
-                      style={{
-                        fontFamily: "var(--font-dm-sans)",
-                        fontSize: "14px",
-                        fontWeight: 300,
-                        color: "#000000",
-                        margin: 0,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {piece.title || "Untitled"}
-                    </p>
-                    <p
-                      style={{
-                        fontFamily: "var(--font-dm-sans)",
-                        fontSize: "12px",
-                        fontWeight: 300,
-                        color: "#808080",
-                        margin: 0,
-                      }}
-                    >
-                      {piece.author} &middot; {piece.wordCount.toLocaleString()}{" "}
-                      words &middot; {timeAgo(piece.created, nowMs)}
-                    </p>
-                  </div>
-                </div>
-              ))}
-              {recentPieces.length === 0 && (
-                <div
-                  style={{
-                    padding: "24px 20px",
-                    fontFamily: "var(--font-dm-sans)",
-                    fontSize: "14px",
-                    fontWeight: 300,
-                    color: "#808080",
-                    textAlign: "center",
-                  }}
-                >
-                  No pieces yet
-                </div>
-              )}
+              <StatCard
+                label="Pieces started"
+                value={weeklyWriting.pieces}
+                accent="#FF6B35"
+              />
+              <StatCard
+                label="Words in those pieces"
+                value={weeklyWriting.words}
+                accent="#955CB5"
+                format
+              />
             </div>
           </section>
         </div>

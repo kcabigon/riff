@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Riff creation error:", error);
+    logFailure("Riff creation error:", error);
     return NextResponse.json(
       { error: "An error occurred while creating the riff" },
       { status: 500 }

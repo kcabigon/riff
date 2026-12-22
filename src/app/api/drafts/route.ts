@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { notifyOpenRiffParticipantJoined } from "@/lib/participant-joined";
 import { record } from "@/lib/insights/store";
@@ -132,7 +133,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error creating draft:", error);
+    logFailure("Error creating draft:", error);
     return NextResponse.json(
       { error: "An error occurred while creating the draft" },
       { status: 500 }
@@ -178,7 +179,7 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error listing standalone drafts:", error);
+    logFailure("Error listing standalone drafts:", error);
     return NextResponse.json(
       { error: "An error occurred while listing drafts" },
       { status: 500 }

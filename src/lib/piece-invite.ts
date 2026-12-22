@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { prisma } from "@/lib/prisma";
 import { isFriendOf } from "@/lib/friends";
 import { getBaseUrl } from "@/lib/env";
@@ -103,7 +104,7 @@ export async function acceptPieceInvite(
       });
     }
   } catch (err) {
-    console.error("[notification error] piece invite accepted:", err);
+    logFailure("[notification error] piece invite accepted:", err);
   }
 
   return { ok: true, alreadyFriend: false };
