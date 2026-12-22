@@ -67,7 +67,7 @@ export async function POST(
 
     // Validate piece belongs to this riff
     const pieceRiff = await prisma.pieceRiff.findFirst({
-      where: { pieceId, riffId },
+      where: { pieceId, riffId, submittedAt: { not: null } },
       include: { piece: { select: { authorId: true } } },
     });
 

@@ -60,7 +60,7 @@ export async function attachAntennaStory(
         updatedAt: true,
         publishedAt: true,
         riffs: {
-          where: { riff: { status: "REVEALED" } },
+          where: { submittedAt: { not: null }, riff: { status: "REVEALED" } },
           select: { riffId: true },
           take: 1,
         },

@@ -153,7 +153,7 @@ src/app/api/
 │   └── [id]/shares/[shareId]     # DELETE revokes a share (Share modal)
 │   └── [id]/profile-visibility   # Hide or show a piece on your profile (PieceVisibilitySettings)
 │   └── [id]/release-images       # Author only: delete images removed from the piece, sent on leaving the editor
-├── comments/                     # list, create, [id]
+├── comments/                     # create, [id]
 ├── notifications/                # list, [id] mark read, unread-count
 ├── cron/daily-notifications      # Vercel Cron (13:00 UTC): comment digest + riff/reading reminders + cadence sweep
 ├── users/me/                     # current user, update, delete, export, email-preferences, admin-clubs
