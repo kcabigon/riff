@@ -3,6 +3,7 @@
  * Handles redirecting users after successful authentication
  */
 
+import { logFailure } from "@/lib/log-failure";
 import { prisma } from "./prisma";
 
 /**
@@ -40,7 +41,7 @@ export async function getPostAuthRedirect(userId: string): Promise<string> {
     // If no clubs, redirect to club discovery/creation
     return "/clubs";
   } catch (error) {
-    console.error("Error getting post-auth redirect:", error);
+    logFailure("Error getting post-auth redirect:", error);
     // Fallback to clubs page
     return "/clubs";
   }

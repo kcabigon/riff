@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { mentionEventPrefix } from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -82,7 +83,7 @@ export async function GET(req: Request) {
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error fetching notifications:", error);
+    logFailure("Error fetching notifications:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
@@ -103,7 +104,7 @@ export async function PATCH() {
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error marking notifications read:", error);
+    logFailure("Error marking notifications read:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

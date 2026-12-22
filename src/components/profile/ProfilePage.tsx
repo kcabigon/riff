@@ -62,7 +62,7 @@ export default function ProfilePage({
         body: JSON.stringify({ hidden: true }),
       });
       if (!res.ok) {
-        console.error("Error hiding piece:", await res.text());
+        console.error("Error hiding piece:", res.status);
         return;
       }
       setPieces((prev) => prev.filter((p) => p.id !== pieceId));

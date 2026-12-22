@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { firstNameOf } from "@/lib/names";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +12,8 @@ import {
   mentionEventPrefix,
   type Mention,
 } from "@/lib/comment-mentions";
-import { friendOfWhere, isFriendOf } from "@/lib/friends";
+import { isFriendOf } from "@/lib/friends";
+import { readableSubmissions } from "@/lib/piece-access";
 import { isReaction } from "@/lib/reactions";
 
 export async function POST(req: Request) {
@@ -108,24 +110,9 @@ export async function POST(req: Request) {
     let threadClubId: string | null = null;
 
     if (riffId) {
-      // The same test /read/[pieceId] uses to pick the riffs a reader can
-      // see a piece through; keep the two in step. The piece has to be
-      // submitted to this riff, the riff has to be revealed, and the
-      // commenter has to be a member of the riff's club, a participant, the
-      // author, or a friend of the author.
+      // Match the reader, including the submission and reveal checks.
       const pieceRiff = await prisma.pieceRiff.findFirst({
-        where: {
-          pieceId,
-          riffId,
-          submittedAt: { not: null },
-          riff: { status: "REVEALED" },
-          OR: [
-            { riff: { club: { members: { some: { userId } } } } },
-            { riff: { participants: { some: { userId } } } },
-            { piece: { authorId: userId } },
-            { piece: { author: friendOfWhere(userId) } },
-          ],
-        },
+        where: { pieceId, riffId, ...readableSubmissions(userId) },
         select: { riff: { select: { clubId: true } } },
       });
 
@@ -290,11 +277,7 @@ export async function POST(req: Request) {
         }
       });
     } catch (error) {
-      console.error(
-        "Error creating notifications for comment",
-        comment.id,
-        error
-      );
+      logFailure("Error creating notifications for comment", error);
     }
 
     return NextResponse.json(
@@ -305,7 +288,7 @@ export async function POST(req: Request) {
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error creating comment:", error);
+    logFailure("Error creating comment:", error);
     return NextResponse.json(
       { error: "An error occurred while creating the comment" },
       { status: 500 }

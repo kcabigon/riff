@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import {
   readComment,
   storeComment,
@@ -170,11 +171,7 @@ export async function PATCH(
           });
         });
       } catch (error) {
-        console.error(
-          "Error creating mention notifications for comment",
-          commentId,
-          error
-        );
+        logFailure("Error creating mention notifications for comment", error);
       }
     }
 
@@ -187,7 +184,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error updating comment:", error);
+    logFailure("Error updating comment:", error);
     return NextResponse.json(
       { error: "An error occurred while updating the comment" },
       { status: 500 }
@@ -293,7 +290,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error deleting comment:", error);
+    logFailure("Error deleting comment:", error);
     return NextResponse.json(
       { error: "An error occurred while deleting the comment" },
       { status: 500 }

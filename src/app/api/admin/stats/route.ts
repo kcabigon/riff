@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -64,7 +65,8 @@ export async function GET() {
         completed: riffStatusMap["COMPLETED"] ?? 0,
       },
       recentUsers: recentUsers.map((u) => ({
-        name: [u.firstName, u.lastName].filter(Boolean).join(" ") || "(no name)",
+        name:
+          [u.firstName, u.lastName].filter(Boolean).join(" ") || "(no name)",
         email: u.email,
         joined: u.createdAt,
         onboarded: u.onboardingCompleted,
@@ -74,7 +76,7 @@ export async function GET() {
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Admin stats error:", error);
+    logFailure("Admin stats error:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

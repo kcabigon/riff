@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -23,12 +24,12 @@ export async function GET() {
     }
 
     return NextResponse.json({ user: currentUser });
-  } catch (error: any) {
-    if (error.message === "Unauthorized") {
+  } catch (error) {
+    if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error fetching current user:", error);
+    logFailure("Error fetching current user:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching user data" },
       { status: 500 }
@@ -70,12 +71,12 @@ export async function PATCH(req: Request) {
     });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    if (error.message === "Unauthorized") {
+  } catch (error) {
+    if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error updating user:", error);
+    logFailure("Error updating user:", error);
     return NextResponse.json(
       { error: "An error occurred while updating user data" },
       { status: 500 }
@@ -111,7 +112,7 @@ export async function DELETE() {
       await Promise.all([
         prisma.user.findUnique({
           where: { id: userId },
-          select: { avatarUrl: true },
+          select: { avatarUrl: true, email: true },
         }),
         prisma.piece.findMany({
           where: { authorId: userId },
@@ -123,7 +124,14 @@ export async function DELETE() {
         }),
         prisma.comment.findMany({
           where: {
-            OR: [{ authorId: userId }, { piece: { authorId: userId } }],
+            OR: [
+              { authorId: userId },
+              { piece: { authorId: userId } },
+              { parent: { authorId: userId } },
+              { riff: { creatorId: userId } },
+              { club: { adminId: userId } },
+              { riff: { club: { adminId: userId } } },
+            ],
           },
           select: { content: true },
         }),
@@ -137,8 +145,16 @@ export async function DELETE() {
         }),
       ]);
 
-    // Delete in order of dependencies
+    if (!account) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    // Sign-in tokens use the email as their identifier, without a User
+    // relation. Remove them in the same transaction as the account.
     await prisma.$transaction([
+      prisma.verificationToken.deleteMany({
+        where: { identifier: { equals: account.email, mode: "insensitive" } },
+      }),
       prisma.notification.deleteMany({ where: { recipientId: userId } }),
       prisma.notification.deleteMany({ where: { actorId: userId } }),
       prisma.comment.deleteMany({ where: { authorId: userId } }),
@@ -150,7 +166,7 @@ export async function DELETE() {
     ]);
 
     deleteImagesIfUnused(
-      account?.avatarUrl,
+      account.avatarUrl,
       ...pieces.flatMap((p) => [p.coverImage, p.currentContent]),
       ...versions.map((v) => v.content),
       ...comments.map((c) => c.content),
@@ -159,11 +175,11 @@ export async function DELETE() {
     );
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    if (error.message === "Unauthorized") {
+  } catch (error) {
+    if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error deleting account:", error);
+    logFailure("Error deleting account:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

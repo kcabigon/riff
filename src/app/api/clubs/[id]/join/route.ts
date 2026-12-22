@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { firstNameOf, fullNameOf } from "@/lib/names";
 import { requireAuth } from "@/lib/auth-utils";
@@ -61,9 +62,7 @@ export async function POST(
         NotificationType.CLUB_MEMBER_JOINED,
         userId,
         {}
-      ).catch((err) =>
-        console.error("[notification error] member joined:", err)
-      );
+      ).catch((err) => logFailure("[notification error] member joined:", err));
 
       const members = await prisma.clubMember.findMany({
         where: { clubId, userId: { not: userId } },
@@ -96,7 +95,7 @@ export async function POST(
         `[notify] member joined club ${clubId}: ${sent} sent, ${failed} failed`
       );
     } catch (err) {
-      console.error("[notification error] member joined pipeline failed:", err);
+      logFailure("[notification error] member joined pipeline failed:", err);
     }
 
     return NextResponse.json({ success: true });
@@ -104,7 +103,7 @@ export async function POST(
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error joining club:", error);
+    logFailure("Error joining club:", error);
     return NextResponse.json({ error: "Failed to join club" }, { status: 500 });
   }
 }

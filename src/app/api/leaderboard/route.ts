@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 
 interface GitHubCommit {
@@ -113,7 +114,7 @@ export async function GET() {
 
     return NextResponse.json({ users });
   } catch (error) {
-    console.error("Leaderboard API error:", error);
+    logFailure("Leaderboard API error:", error);
     return NextResponse.json(
       { error: "Failed to fetch commit data" },
       { status: 500 }

@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { RiffStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -89,7 +90,7 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error fetching riffs:", error);
+    logFailure("Error fetching riffs:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching riffs" },
       { status: 500 }
@@ -175,7 +176,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Riff creation error:", error);
+    logFailure("Riff creation error:", error);
     return NextResponse.json(
       { error: "An error occurred while creating the riff" },
       { status: 500 }
