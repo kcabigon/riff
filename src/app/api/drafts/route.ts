@@ -1,6 +1,7 @@
 import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { notifyOpenRiffParticipantJoined } from "@/lib/participant-joined";
+import { record } from "@/lib/insights/store";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { getContentPreview } from "@/lib/riff-utils";
@@ -23,6 +24,10 @@ export async function POST(req: Request) {
         select: { id: true, title: true, currentContent: true },
       });
 
+      await record(
+        { kind: "draft_created", userId, subjectId: piece.id },
+        piece.id
+      );
       return NextResponse.json({ success: true, piece }, { status: 201 });
     }
 
@@ -113,6 +118,10 @@ export async function POST(req: Request) {
       return { piece, didJoin: !existingParticipant };
     });
 
+    await record(
+      { kind: "draft_created", userId, subjectId: piece.id },
+      piece.id
+    );
     // Open riffs only — see notifyOpenRiffParticipantJoined.
     if (didJoin && !riff.clubId) {
       await notifyOpenRiffParticipantJoined(riffId, userId);

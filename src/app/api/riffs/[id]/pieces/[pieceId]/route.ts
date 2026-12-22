@@ -1,6 +1,7 @@
 import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { firstNameOf } from "@/lib/names";
+import { record } from "@/lib/insights/store";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { notifyUsers } from "@/lib/notifications";
@@ -55,6 +56,10 @@ export async function PATCH(
       data: { submittedAt: new Date() },
     });
 
+    await record(
+      { kind: "submitted", userId: user.id, subjectId: pieceId },
+      submission.id
+    );
     // Fire notifications — isolated so failures don't affect the submission response
     const riff = submission.riff;
     const actorName = firstNameOf(user);

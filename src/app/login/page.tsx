@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, FormEvent } from "react";
+import { signInEmailChange } from "@/lib/insights/browser";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import AuthCard from "@/components/auth/AuthCard";
@@ -67,7 +68,7 @@ export default function LoginPage() {
           name="email"
           placeholder="Email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={signInEmailChange(email, setEmail)}
           error={error}
           disabled={loading}
           required

@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, FormEvent } from "react";
+import { track } from "@/lib/insights/browser";
+import { useEffect, useRef, useState, FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import TextInput from "@/components/TextInput";
 import Tagline from "@/components/Tagline";
@@ -41,6 +42,10 @@ export default function CreateClubOverlay({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const uploadFlowRef = useRef<ImageUploadFlowHandle>(null);
+
+  useEffect(() => {
+    if (isOpen) track("club_started");
+  }, [isOpen]);
 
   const reset = () => {
     setStep(1);
@@ -154,6 +159,7 @@ export default function CreateClubOverlay({
             transition={{ duration: 0.2, ease: "easeOut" }}
             onSubmit={(e) => {
               e.preventDefault();
+              track("club_details");
               setStep(2);
             }}
             style={{
@@ -230,6 +236,7 @@ export default function CreateClubOverlay({
             transition={{ duration: 0.2, ease: "easeOut" }}
             onSubmit={(e) => {
               e.preventDefault();
+              track("club_cadence");
               setStep(3);
             }}
             style={{

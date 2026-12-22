@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { inviteLink, track } from "@/lib/insights/browser";
 import Toast from "@/components/shared/Toast";
 
 // Custom hook for responsive design
@@ -47,7 +48,8 @@ export default function ShareLinkOptions({
 
   // Handler: Send a text
   const handleSendText = async () => {
-    const message = `${shareText} ${url}`;
+    const link = inviteLink(url);
+    const message = `${shareText} ${link.url}`;
 
     // Try Web Share API first (works on mobile)
     if (navigator.share) {
@@ -55,6 +57,7 @@ export default function ShareLinkOptions({
         await navigator.share({
           text: message,
         });
+        track("invite_shared", link.referral);
         return;
       } catch (err) {
         // User cancelled or error occurred
@@ -64,6 +67,7 @@ export default function ShareLinkOptions({
 
     // Fallback to SMS URI scheme
     const smsBody = encodeURIComponent(message);
+    track("sms_opened", link.referral);
     window.location.href = `sms:?&body=${smsBody}`;
   };
 
@@ -72,7 +76,9 @@ export default function ShareLinkOptions({
   const handleGenerateLink = async () => {
     if (toastTimeout.current) clearTimeout(toastTimeout.current);
     try {
-      await navigator.clipboard.writeText(url);
+      const link = inviteLink(url);
+      await navigator.clipboard.writeText(link.url);
+      track("invite_copied", link.referral);
       setToast({ message: "Copied", type: "success" });
       toastTimeout.current = setTimeout(() => setToast(null), 2000);
     } catch {
