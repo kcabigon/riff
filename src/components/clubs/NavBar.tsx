@@ -63,8 +63,8 @@ export default function NavBar({
           // The black bar runs the full width, but its contents keep to one
           // centered 1000px width on every page, so the logo and avatar stay
           // put between pages and don't drift to the corners of a wide
-          // screen. Page content below is narrower (Home's column is 680px;
-          // the widest pages start 24px further in). NavBarSkeleton matches.
+          // screen. Each page sets its own content width below it, so the
+          // edges don't line up with any one page. NavBarSkeleton matches.
           maxWidth: "1048px",
           margin: "0 auto",
           boxSizing: "border-box",
