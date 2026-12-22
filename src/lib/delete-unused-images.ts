@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -82,14 +83,17 @@ async function deleteNow(names: string[]): Promise<void> {
     const unused = names.filter((name) => !used.has(name));
     if (unused.length === 0) return;
 
-    const { error } = await getSupabaseAdmin()
-      .storage.from("images")
-      .remove(unused);
-    if (error) console.error("Failed to delete unused images:", error);
+    // Keep large account removals within the same bounds as the lookups.
+    for (const batch of chunks(unused)) {
+      const { error } = await getSupabaseAdmin()
+        .storage.from("images")
+        .remove(batch);
+      if (error) logFailure("Failed to delete unused images:", error);
+    }
   } catch (error) {
     // Cleanup is best-effort: a failure leaves an orphan, never breaks the
     // action that triggered it.
-    console.error("Error deleting unused images:", error);
+    logFailure("Error deleting unused images:", error);
   }
 }
 
