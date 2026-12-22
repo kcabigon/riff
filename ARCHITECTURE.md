@@ -27,6 +27,7 @@ A private essay-sharing platform for creative communities. People write together
 - Skeleton loading screens (`loading.tsx` + `shared/Skeleton`) on Home, club, riff, read, write, profile and account pages; cards show a pressed state the moment they're tapped (`useTapFeedback`), and on desktop a card's page starts loading on hover
 - **Creating a riff or club** opens a full-screen, multi-step overlay (`CreateRiffOverlay`, `CreateClubOverlay`, built on `HeroCardOverlay`). It's opened from the Create menu, the club switcher and the Home empty state, and `useCreationOverlay` sends you to the new riff or club when it's done. Riff creation offers one **Quick start** prompt (`TemplatePicker` + `src/lib/riff-quick-start.ts`): deliberately a single open-ended prompt, not a menu of topics, because topics put riffs in a box
 - The navbar and its menus (`NavBar`, `CreateDropdown`, `ClubDropdown`, `AvatarDropdown`) live in `src/components/clubs/` for historical reasons, but they're app-wide
+- **Explore** (`/explore`, public; `?path=piece|riff|club` opens on one): for people who don't know which way to start. They pick what sounds like them and scroll through how it goes, from first action to end result, with something to do in each (react, try to peek at a draft and press Reveal, flip through club names and pick a rhythm). Linked from the avatar menu and the Get started guide. All of it is sample content in `src/components/explore/content.ts`; nothing is read from or saved to the database except the viewer's own name and photo. Its buttons open the real creation flows, or sign-in for guests
 - Landing page (detects logged-in users), About page (founder's note with fake comment highlights), Terms page
 
 **Clubs**
@@ -109,6 +110,7 @@ A private essay-sharing platform for creative communities. People write together
 src/app/
 ├── page.tsx                      # Landing page
 ├── about/                        # Founder's note
+├── explore/                      # What a piece, a riff and a club are, as three scroll stories (public)
 ├── terms/                        # Terms of Service
 ├── login/                        # Magic link login
 ├── auth/post-login/              # Post-login routing (onboarding vs /home)
@@ -197,6 +199,7 @@ src/components/
 ├── onboarding/    # OnboardingCard, OnboardingInput, OnboardingTextarea, OnboardingProgress
 ├── auth/          # AuthCard, AuthInput
 ├── about/         # FoundersNotePage, FakeCommentHighlight, AboutCommentSidebar
+├── explore/       # ExplorePage, PinnedStory (scroll-driven scene), PieceStory, RiffStory, ClubStory, content (all copy and covers)
 ├── admin/         # AdminDashboard, StatCard, RiffStatusBar
 ├── leaderboard/   # LeaderboardPage
 ├── whats-new/     # WhatsNewPage (release notes)
