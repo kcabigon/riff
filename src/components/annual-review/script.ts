@@ -129,7 +129,7 @@ export const STEPS: Step[] = [
       { id: "bestday", label: "Best day" },
       { id: "bestmeal", label: "Best meal" },
       { id: "bestbuy", label: "Best thing you bought" },
-      { id: "newperson", label: "Favorite new person" },
+      { id: "newperson", label: "Someone new in your life" },
       { id: "song", label: "Song of the year" },
       { id: "surprise", label: "Biggest surprise" },
     ],
