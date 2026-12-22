@@ -37,9 +37,12 @@ function fixture(overrides = {}) {
   function load(name) {
     if (modules.has(name)) return modules.get(name);
     if (!name.startsWith("@/")) return require(name);
-    const file = path.resolve(__dirname, "../src", name.slice(2) + ".ts");
+    const base = path.resolve(__dirname, "../src", name.slice(2));
+    const file = fs.existsSync(base + ".ts") ? base + ".ts" : base + ".tsx";
     const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+      fileName: file,
       compilerOptions: {
+        jsx: ts.JsxEmit.ReactJSX,
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2022,
       },
@@ -416,10 +419,12 @@ test("rejected digests remain retryable without exposing provider details", asyn
   ]);
 });
 
-test("image cleanup keeps a referenced file and batches large removals", async () => {
+function cleanupFixture(remove) {
+  const delays = [];
   let pending;
   const calls = [];
   const { prisma, load } = fixture({
+    "node:timers/promises": { setTimeout: async (ms) => delays.push(ms) },
     "next/server": {
       after: (cb) => {
         pending = cb;
@@ -431,7 +436,7 @@ test("image cleanup keeps a referenced file and batches large removals", async (
           from: () => ({
             remove: async (names) => {
               calls.push(names);
-              return { error: null };
+              return remove ? remove(calls.length) : { error: null };
             },
           }),
         },
@@ -454,12 +459,125 @@ test("image cleanup keeps a referenced file and batches large removals", async (
     "club",
   ])
     prisma[table] = { findMany: async () => [] };
+  const run = async (count) => {
+    load("@/lib/delete-unused-images").deleteImagesIfUnused(
+      ...urls.slice(0, count)
+    );
+    await pending();
+  };
+  return { calls, delays, prisma, run, urls };
+}
+
+test("image cleanup keeps a referenced file and batches large removals", async () => {
+  const { calls, prisma, run, urls } = cleanupFixture();
   prisma.user.findMany = async () => [{ avatarUrl: urls[0] }];
-  load("@/lib/delete-unused-images").deleteImagesIfUnused(...urls);
-  await pending();
+  await run(102);
   assert.deepEqual(
     calls.map((a) => a.length),
-    [50, 50, 1]
+    [49, 50, 2]
   );
   assert.ok(!calls.flat().includes(urls[0].split("/").at(-1)));
+});
+
+test("cleanup rechecks references before retrying storage", async () => {
+  const { calls, delays, prisma, run, urls } = cleanupFixture((attempt) => ({
+    error: attempt === 1 ? new Error("interrupted") : null,
+  }));
+  prisma.pieceVersion.findMany = async () =>
+    calls.length ? [{ content: urls[0] }] : [];
+  await run(2);
+  assert.deepEqual(delays, [250]);
+  assert.deepEqual(calls, [
+    urls.slice(0, 2).map((u) => u.split("/").at(-1)),
+    [urls[1].split("/").at(-1)],
+  ]);
+});
+
+test("failed reference checks never remove files or block later batches", async (t) => {
+  const logs = [];
+  t.mock.method(console, "error", (...args) => logs.push(args));
+  const { calls, delays, prisma, run, urls } = cleanupFixture();
+  let checks = 0;
+  prisma.comment.findMany = async () => {
+    if (++checks <= 3) throw new Error(urls[0]);
+    return [];
+  };
+  await run(51);
+  assert.deepEqual(delays, [250, 1000]);
+  assert.deepEqual(calls, [[urls[50].split("/").at(-1)]]);
+  assert.deepEqual(logs, [
+    ["Unused image cleanup failed after retries", "error"],
+  ]);
+});
+
+test("admin writing metrics only query totals and handle an empty week", async () => {
+  const { load, prisma } = fixture({
+    "next/navigation": { redirect: () => assert.fail("unexpected redirect") },
+    "@/lib/auth-utils": {
+      getSession: async () => ({ user: { email: "admin@example.org" } }),
+    },
+    "@/lib/admin-access": { hasAdminAccess: () => true },
+    "@/components/admin/AdminDashboard": { default: "dashboard" },
+  });
+  for (const model of [
+    "club",
+    "user",
+    "comment",
+    "riff",
+    "notification",
+    "clubMember",
+    "riffParticipant",
+    "pieceRead",
+  ]) {
+    prisma[model] = { count: () => 0, groupBy: () => [], findMany: () => [] };
+  }
+  const queries = [];
+  prisma.piece = {
+    count: () => 0,
+    groupBy: () => [],
+    aggregate: (args) => {
+      queries.push(args);
+      return { _sum: { wordCount: null }, _count: { _all: 0 } };
+    },
+  };
+  const week = 7 * 24 * 60 * 60 * 1000;
+  const start = Date.now() - week;
+  const { props } = await load("@/app/admin/page").default();
+  assert.deepEqual(props.weeklyWriting, { pieces: 0, words: 0 });
+  assert.equal("recentPieces" in props, false);
+  const cutoff = queries[1].where.createdAt.gte;
+  assert.ok(cutoff.getTime() >= start && cutoff.getTime() <= Date.now() - week);
+  assert.deepEqual(queries[1], {
+    where: { createdAt: { gte: cutoff } },
+    _sum: { wordCount: true },
+    _count: { _all: true },
+  });
+});
+
+test("comments use the reader's submission gate before accessing a reply", async () => {
+  const { load, prisma } = fixture();
+  prisma.piece = {
+    findUnique: async () => ({ authorId: "other", publishedAt: null }),
+  };
+  let where;
+  prisma.pieceRiff = {
+    findFirst: async (args) => {
+      where = args.where;
+      return null;
+    },
+  };
+  const result = await load("@/app/api/comments/create/route").POST({
+    json: async () => ({
+      pieceId: "piece",
+      riffId: "riff",
+      parentId: "parent",
+      content: "A reply",
+    }),
+  });
+  assert.equal(result.status, 403);
+  assert.deepEqual(where, {
+    pieceId: "piece",
+    riffId: "riff",
+    ...load("@/lib/piece-access").readableSubmissions("writer"),
+  });
 });

@@ -12,7 +12,8 @@ import {
   mentionEventPrefix,
   type Mention,
 } from "@/lib/comment-mentions";
-import { friendOfWhere, isFriendOf } from "@/lib/friends";
+import { isFriendOf } from "@/lib/friends";
+import { readableSubmissions } from "@/lib/piece-access";
 import { isReaction } from "@/lib/reactions";
 
 export async function POST(req: Request) {
@@ -109,23 +110,9 @@ export async function POST(req: Request) {
     let threadClubId: string | null = null;
 
     if (riffId) {
-      // The same test /read/[pieceId] uses to pick the riffs a reader can
-      // see a piece through; keep the two in step. The piece has to be in
-      // this riff, the riff has to be revealed, and the commenter has to be
-      // a member of the riff's club, a participant, the author, or a friend
-      // of the author.
+      // Match the reader, including the submission and reveal checks.
       const pieceRiff = await prisma.pieceRiff.findFirst({
-        where: {
-          pieceId,
-          riffId,
-          riff: { status: "REVEALED" },
-          OR: [
-            { riff: { club: { members: { some: { userId } } } } },
-            { riff: { participants: { some: { userId } } } },
-            { piece: { authorId: userId } },
-            { piece: { author: friendOfWhere(userId) } },
-          ],
-        },
+        where: { pieceId, riffId, ...readableSubmissions(userId) },
         select: { riff: { select: { clubId: true } } },
       });
 

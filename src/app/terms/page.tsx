@@ -76,7 +76,7 @@ export default function TermsPage() {
             margin: "0 0 48px 0",
           }}
         >
-          Last updated: May 17, 2026
+          Updated December 21, 2026
         </p>
 
         <p style={body}>
@@ -95,32 +95,52 @@ export default function TermsPage() {
           on Riff — essays, comments, cover images — is stored so the app works.
         </p>
 
-        <h2 style={heading}>Where it&apos;s stored</h2>
+        <h2 style={heading}>Who handles your data</h2>
         <p style={body}>
-          Your data lives on <strong>Supabase</strong> (database and image
-          storage) and <strong>Vercel</strong> (hosting). We use{" "}
-          <strong>Resend</strong> to send you emails. That&apos;s it — no
-          analytics services, no tracking pixels, no third-party ad networks.
+          Vercel hosts Riff. Supabase stores our database and images. Anyone
+          with a direct image link can open that image, even if the piece itself
+          is private.
+        </p>
+        <p style={body}>
+          We use Resend to send sign-in links, notifications and occasional
+          product updates. Notifications can include names, titles and excerpts.
+          You can manage email preferences in Settings.
         </p>
 
-        <h2 style={heading}>Cookies</h2>
+        <h2 style={heading}>Activity and cookies</h2>
         <p style={body}>
-          We use a single session cookie to keep you logged in. No tracking
-          cookies, no fingerprinting.
+          We use cookies to sign you in and keep you signed in. We also record
+          activity to run Riff and understand how people use it. Riff admins can
+          see your account details and when you last signed in, wrote, read,
+          commented or visited a club. The dashboard shows writing totals
+          without draft titles or text.
         </p>
-
-        <h2 style={heading}>Emails</h2>
         <p style={body}>
-          We send you emails when things happen in your club — new riffs, pieces
-          revealed, comments on your writing. We also send occasional product
-          updates. We&apos;ll never spam you or share your email with anyone.
+          When we study how people get started, Riff may set cookies for up to
+          24 hours to remember a random visit ID, how you found us and any
+          referral code. Your sign-in link can carry that ID so we can connect a
+          visit to your account, even across devices.
+        </p>
+        <p style={body}>
+          During a study, admins can see when you reach steps like starting
+          sign-in, writing your first words, publishing a piece or creating a
+          club. This helps us see where people get stuck. These records can last
+          longer than the cookies. They exclude the text of your writing and
+          comments.
         </p>
 
         <h2 style={heading}>Deleting your data</h2>
         <p style={body}>
-          You can delete your account anytime from <strong>Settings</strong>.
-          This permanently removes your profile, your writing, and all
-          associated data. Once it&apos;s gone, it&apos;s gone.
+          You can delete your account in <strong>Settings</strong>. If you host
+          a club with other members, transfer hosting or delete the club first.
+          Deleting your account removes your profile, writing and comments from
+          Riff. You can’t undo it.
+        </p>
+        <p style={body}>
+          We try to remove unused images after deletion and retry if storage
+          fails. Some files may remain if cleanup fails or another post still
+          uses them. Backups, records of visits before sign-in, emails already
+          sent and copies other people saved may also remain.
         </p>
 
         {/* Terms */}

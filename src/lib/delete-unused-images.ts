@@ -1,5 +1,6 @@
 import { logFailure } from "@/lib/log-failure";
 import { after } from "next/server";
+import { setTimeout as delay } from "node:timers/promises";
 import { prisma } from "@/lib/prisma";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { extractImageNames } from "@/lib/image-urls";
@@ -25,76 +26,81 @@ async function findStillUsed(names: string[]): Promise<Set<string>> {
     for (const name of names) if (value.includes(name)) used.add(name);
   };
 
-  for (const batch of chunks(names)) {
-    const has = batch.map((name) => ({ contains: name }));
+  const has = names.map((name) => ({ contains: name }));
 
-    const [users, clubs, pieces, versions, riffs, comments] = await Promise.all(
-      [
-        prisma.user.findMany({
-          where: { OR: has.map((c) => ({ avatarUrl: c })) },
-          select: { avatarUrl: true },
-        }),
-        prisma.club.findMany({
-          where: { OR: has.map((c) => ({ bannerImage: c })) },
-          select: { bannerImage: true },
-        }),
-        prisma.piece.findMany({
-          where: {
-            OR: [
-              ...has.map((c) => ({ coverImage: c })),
-              ...has.map((c) => ({ currentContent: c })),
-            ],
-          },
-          select: { coverImage: true, currentContent: true },
-        }),
-        prisma.pieceVersion.findMany({
-          where: { OR: has.map((c) => ({ content: c })) },
-          select: { content: true },
-        }),
-        prisma.riff.findMany({
-          where: { OR: has.map((c) => ({ prompt: c })) },
-          select: { prompt: true },
-        }),
-        prisma.comment.findMany({
-          where: { OR: has.map((c) => ({ content: c })) },
-          select: { content: true },
-        }),
-      ]
-    );
+  const [users, clubs, pieces, versions, riffs, comments] = await Promise.all([
+    prisma.user.findMany({
+      where: { OR: has.map((c) => ({ avatarUrl: c })) },
+      select: { avatarUrl: true },
+    }),
+    prisma.club.findMany({
+      where: { OR: has.map((c) => ({ bannerImage: c })) },
+      select: { bannerImage: true },
+    }),
+    prisma.piece.findMany({
+      where: {
+        OR: [
+          ...has.map((c) => ({ coverImage: c })),
+          ...has.map((c) => ({ currentContent: c })),
+        ],
+      },
+      select: { coverImage: true, currentContent: true },
+    }),
+    prisma.pieceVersion.findMany({
+      where: { OR: has.map((c) => ({ content: c })) },
+      select: { content: true },
+    }),
+    prisma.riff.findMany({
+      where: { OR: has.map((c) => ({ prompt: c })) },
+      select: { prompt: true },
+    }),
+    prisma.comment.findMany({
+      where: { OR: has.map((c) => ({ content: c })) },
+      select: { content: true },
+    }),
+  ]);
 
-    users.forEach((u) => markUsed(u.avatarUrl));
-    clubs.forEach((c) => markUsed(c.bannerImage));
-    pieces.forEach((p) => {
-      markUsed(p.coverImage);
-      markUsed(p.currentContent);
-    });
-    versions.forEach((v) => markUsed(v.content));
-    riffs.forEach((r) => markUsed(r.prompt));
-    comments.forEach((c) => markUsed(c.content));
-  }
+  users.forEach((u) => markUsed(u.avatarUrl));
+  clubs.forEach((c) => markUsed(c.bannerImage));
+  pieces.forEach((p) => {
+    markUsed(p.coverImage);
+    markUsed(p.currentContent);
+  });
+  versions.forEach((v) => markUsed(v.content));
+  riffs.forEach((r) => markUsed(r.prompt));
+  comments.forEach((c) => markUsed(c.content));
 
   return used;
 }
 
-async function deleteNow(names: string[]): Promise<void> {
-  if (names.length === 0) return;
-  try {
-    const used = await findStillUsed(names);
-    const unused = names.filter((name) => !used.has(name));
-    if (unused.length === 0) return;
+const RETRY_DELAYS_MS = [250, 1000];
 
-    // Keep large account removals within the same bounds as the lookups.
-    for (const batch of chunks(unused)) {
+async function deleteBatch(names: string[]): Promise<void> {
+  let pending = names;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      // A writer may have reused an image since the last attempt.
+      const used = await findStillUsed(pending);
+      pending = pending.filter((name) => !used.has(name));
+      if (pending.length === 0) return;
+
       const { error } = await getSupabaseAdmin()
         .storage.from("images")
-        .remove(batch);
-      if (error) logFailure("Failed to delete unused images:", error);
+        .remove(pending);
+      if (!error) return;
+      throw error;
+    } catch (error) {
+      if (attempt >= RETRY_DELAYS_MS.length) {
+        logFailure("Unused image cleanup failed after retries", error);
+        return;
+      }
+      await delay(RETRY_DELAYS_MS[attempt]);
     }
-  } catch (error) {
-    // Cleanup is best-effort: a failure leaves an orphan, never breaks the
-    // action that triggered it.
-    logFailure("Error deleting unused images:", error);
   }
+}
+
+async function deleteNow(names: string[]): Promise<void> {
+  for (const batch of chunks(names)) await deleteBatch(batch);
 }
 
 /**
