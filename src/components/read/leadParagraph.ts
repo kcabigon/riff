@@ -63,7 +63,8 @@ function labelStyleOf(node: ProseMirrorNode): LabelStyle | null {
   const text = node.textContent.trim();
   if (!text || !LETTER.test(text)) return null;
   // A short sentence is a sentence, however it's styled
-  if (/[.!?,;…]$/.test(text)) return null;
+  // (also inside a closing quote or bracket: a line of dialogue)
+  if (/[.!?,;…]["'”’»)\]]*$/.test(text)) return null;
   if (words(node) > LABEL_MAX_WORDS) return null;
   if (bold) return "bold";
   if (text === text.toUpperCase() && text !== text.toLowerCase()) {

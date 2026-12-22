@@ -202,7 +202,8 @@ function labelStyleOf(block: HTMLElement): LabelStyle | null {
   const text = block.textContent?.trim() ?? "";
   if (!text || !LETTER.test(text)) return null;
   // (a short sentence is a sentence, however it's styled)
-  if (/[.!?,;…]$/.test(text)) return null;
+  // (also inside a closing quote or bracket: a line of dialogue)
+  if (/[.!?,;…]["'”’»)\]]*$/.test(text)) return null;
   if (text.split(/\s+/).length > LABEL_MAX_WORDS) return null;
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   let bold = true;
