@@ -244,7 +244,8 @@ src/lib/
 ├── engagement-reminders.ts    # Riff reminders job — halfway + last call, max two per person per riff
 ├── reading-reminders.ts      # Reading reminders job — 5 and 10 days after a reveal, unread pieces only
 ├── lifecycle-emails.ts        # Daily lifecycle job (gated by LIFECYCLE_EMAILS_ENABLED=true, capped per run, optional LIFECYCLE_EMAILS_START) — Day 4 new-user check-in, Day 7 draft nudge, Day 21 dormant check-in (max 2, 30d apart)
-├── user-activity.ts           # Shared latest-activity lookup used by /admin and lifecycle emails
+├── admin-broadcast.ts         # Segment resolution & validation for /admin Founder Broadcasts (`/api/admin/broadcast`)
+├── user-activity.ts           # Shared latest-activity lookup used by /admin, broadcasts, and lifecycle emails
 ├── cadence.ts                 # Club schedule options (Weekly … Quarterly, Pause, Freestyle) and their lengths
 ├── club-cadence.ts            # Daily cadence sweep: reveal / extend (grace week) / pause / open the next riff
 ├── reveal-riff.ts, club-riff.ts # revealRiff() shared by host + cron; opening a club riff; predictVolumeNumber()

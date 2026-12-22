@@ -20,6 +20,7 @@ import {
   buildNewUserStalledEmail,
   buildDraftNudgeEmail,
   buildDormantCheckInEmail,
+  buildFounderBroadcastEmail,
 } from "@/lib/resend";
 import { getBaseUrl } from "@/lib/env";
 
@@ -791,6 +792,38 @@ export function getEmailPreviews(): EmailPreview[] {
               draft: null,
               prompt:
                 "Tell the story of a trip, meal, or night that went completely off script.",
+            }),
+        },
+      ],
+    },
+    {
+      id: "founder-broadcast",
+      name: "Founder broadcast",
+      trigger:
+        "Manual send from /admin to a chosen segment of opted-in users (with test-to-self and confirmation modal).",
+      variants: [
+        {
+          label: "With button",
+          build: () =>
+            buildFounderBroadcastEmail({
+              firstName: "Rivy",
+              includeGreeting: true,
+              subject: "Quick note from Riff",
+              body: "Chris here — just wanted to check in and share a quick prompt for the week.\n\nWhat's one small moment from the last month you don't want to forget?\n\nTwo paragraphs is plenty. Hit reply if you want a hand inviting a friend or starting a club.",
+              signature: "— Chris",
+              ctaLabel: "Open Riff",
+              ctaUrl: `${base}/home`,
+            }),
+        },
+        {
+          label: "Letter only (no button)",
+          build: () =>
+            buildFounderBroadcastEmail({
+              firstName: "Rivy",
+              includeGreeting: true,
+              subject: "New Year's idea",
+              body: "Thinking about kicking off a small New Year's writing round next week.\n\nIf you want in, just reply to this email and I'll send you the link.",
+              signature: "— Chris",
             }),
         },
       ],
