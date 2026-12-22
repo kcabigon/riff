@@ -17,9 +17,10 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 // A label is at most this many words
 const LABEL_MAX_WORDS = 4;
-// Bold is strong evidence of a label. Anything weaker (capitals, italics, a
-// plain opening line) must be followed by a paragraph of at least this many
-// words ("LOL" is not a section)
+// Bold is strong evidence of a label. Further in, anything weaker (capitals,
+// italics) must be followed by a paragraph of at least this many words
+// ("LOL" is not a section). At the opening, plain lines with no styled line
+// among them need the same.
 const LABEL_LEADS_WORDS = 8;
 // At most this many label lines open a piece
 const OPENING_LABELS_MAX = 4;
@@ -63,7 +64,8 @@ function labelStyleOf(node: ProseMirrorNode): LabelStyle | null {
   const text = node.textContent.trim();
   if (!text || !LETTER.test(text)) return null;
   // A short sentence is a sentence, however it's styled
-  if (/[.!?,;…]$/.test(text)) return null;
+  // (also inside a closing quote or bracket: a line of dialogue)
+  if (/[.!?,;…]["'”’»)\]]*$/.test(text)) return null;
   if (words(node) > LABEL_MAX_WORDS) return null;
   if (bold) return "bold";
   if (text === text.toUpperCase() && text !== text.toLowerCase()) {
