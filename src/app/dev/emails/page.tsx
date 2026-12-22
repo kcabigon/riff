@@ -34,6 +34,11 @@ const GROUPS: Array<{ label: string; color: string; ids: string[] }> = [
     ids: ["reminders", "reading-reminders"],
   },
   {
+    label: "Lifecycle",
+    color: "#FF6B35",
+    ids: ["new-user-stalled", "draft-nudge", "dormant-check-in"],
+  },
+  {
     label: "Club & friends",
     color: "#C01582",
     ids: [

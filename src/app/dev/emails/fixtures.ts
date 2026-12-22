@@ -17,6 +17,9 @@ import {
   buildPieceSharedEmail,
   buildPieceInviteAcceptedEmail,
   buildCommentNotificationEmail,
+  buildNewUserStalledEmail,
+  buildDraftNudgeEmail,
+  buildDormantCheckInEmail,
 } from "@/lib/resend";
 import { getBaseUrl } from "@/lib/env";
 
@@ -671,6 +674,123 @@ export function getEmailPreviews(): EmailPreview[] {
               replyCount: 1,
               actorNames: ["Rivy", "Johnny", "Jay", "Kyle"],
               pieceUrl: `${base}/read/preview`,
+            }),
+        },
+      ],
+    },
+    {
+      id: "new-user-stalled",
+      name: "New user check-in",
+      trigger:
+        "Daily cron: 4–14 days after signup if the user hasn't written a piece or joined a club/riff yet. Max once ever.",
+      variants: [
+        {
+          label: "Default",
+          build: () =>
+            buildNewUserStalledEmail({
+              firstName: "Rivy",
+              homeUrl: `${base}/home`,
+              prompt:
+                "What's a song that instantly drops you back into another time in your life?",
+            }),
+        },
+      ],
+    },
+    {
+      id: "draft-nudge",
+      name: "Standalone draft nudge",
+      trigger:
+        "Daily cron: quiet 7+ days with an unfinished standalone draft (>= 20 words, updated in the last 60 days). Max once per draft.",
+      variants: [
+        {
+          label: "Titled draft",
+          build: () =>
+            buildDraftNudgeEmail({
+              firstName: "Rivy",
+              draftTitle: "Notes from Big Sur",
+              wordCount: 412,
+              draftUrl: `${base}/write/preview`,
+            }),
+        },
+        {
+          label: "Untitled draft",
+          build: () =>
+            buildDraftNudgeEmail({
+              firstName: "Rivy",
+              draftTitle: "Untitled",
+              wordCount: 185,
+              draftUrl: `${base}/write/preview`,
+            }),
+        },
+      ],
+    },
+    {
+      id: "dormant-check-in",
+      name: "Dormant check-in",
+      trigger:
+        "Daily cron: quiet 21+ days with no active riff. Max 2 check-ins (30 days apart), then auto-stops unless they return.",
+      variants: [
+        {
+          label: "1st check-in · unread friend pieces",
+          build: () =>
+            buildDormantCheckInEmail({
+              firstName: "Rivy",
+              nudgeNumber: 1,
+              homeUrl: `${base}/home`,
+              unreadPieces: [
+                { title: "Mt. Whitney", authorName: WRITER, readLengthMin: 3 },
+                {
+                  title: "366 Days of Summer",
+                  authorName: HOST,
+                  readLengthMin: 4,
+                },
+              ],
+              draft: null,
+              prompt:
+                "Write about a small moment from the last few months you don't want to forget.",
+            }),
+        },
+        {
+          label: "1st check-in · unfinished draft",
+          build: () =>
+            buildDormantCheckInEmail({
+              firstName: "Rivy",
+              nudgeNumber: 1,
+              homeUrl: `${base}/home`,
+              unreadPieces: [],
+              draft: {
+                title: "Notes from Big Sur",
+                wordCount: 412,
+                url: `${base}/write/preview`,
+              },
+              prompt:
+                "Write about a small moment from the last few months you don't want to forget.",
+            }),
+        },
+        {
+          label: "1st check-in · solo / 0 friends",
+          build: () =>
+            buildDormantCheckInEmail({
+              firstName: "Rivy",
+              nudgeNumber: 1,
+              homeUrl: `${base}/home`,
+              unreadPieces: [],
+              draft: null,
+              prompt:
+                "What's a song that instantly drops you back into another time in your life?",
+            }),
+        },
+        {
+          label: "Final check-in · solo / 0 friends",
+          build: () =>
+            buildDormantCheckInEmail({
+              firstName: "Rivy",
+              nudgeNumber: 2,
+              homeUrl: `${base}/home`,
+              unreadPieces: [],
+              draft: null,
+              prompt:
+                "Tell the story of a trip, meal, or night that went completely off script.",
             }),
         },
       ],
