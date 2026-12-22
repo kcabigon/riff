@@ -45,8 +45,12 @@ export async function POST(req: Request) {
       );
     }
 
-    if (riffId != null && typeof riffId !== "string") {
+    if (riffId != null && (typeof riffId !== "string" || !riffId)) {
       return NextResponse.json({ error: "Invalid riffId" }, { status: 400 });
+    }
+
+    if (parentId != null && (typeof parentId !== "string" || !parentId)) {
+      return NextResponse.json({ error: "Invalid parentId" }, { status: 400 });
     }
 
     // clubId is only present for comments on a club riff — a clubless (open)
@@ -61,8 +65,9 @@ export async function POST(req: Request) {
 
     if (
       !parentId &&
-      (selectionStart === undefined ||
-        selectionEnd === undefined ||
+      (typeof selectionStart !== "number" ||
+        typeof selectionEnd !== "number" ||
+        typeof selectedText !== "string" ||
         !selectedText)
     ) {
       return NextResponse.json(
@@ -77,46 +82,6 @@ export async function POST(req: Request) {
     if (!validMentions(content, mentions)) {
       return NextResponse.json({ error: "Invalid mention" }, { status: 400 });
     }
-    // If reply, validate parent exists and belongs to the same piece
-    let parentAuthorId: string | null = null;
-    if (parentId) {
-      const parentComment = await prisma.comment.findUnique({
-        where: { id: parentId },
-        select: {
-          authorId: true,
-          pieceId: true,
-          riffId: true,
-          parentId: true,
-          content: true,
-        },
-      });
-      if (
-        !parentComment ||
-        parentComment.pieceId !== pieceId ||
-        parentComment.riffId !== (riffId ?? null)
-      ) {
-        return NextResponse.json(
-          { error: "Parent comment not found" },
-          { status: 404 }
-        );
-      }
-      // Reactions take no replies: taking one back deletes it, and a reply
-      // would be deleted with it
-      if (isReaction(parentComment.content)) {
-        return NextResponse.json(
-          { error: "Reactions can't be replied to" },
-          { status: 400 }
-        );
-      }
-      if (mentions.length > 0 && parentComment.parentId) {
-        return NextResponse.json(
-          { error: "Mentions aren't supported in nested replies" },
-          { status: 400 }
-        );
-      }
-      parentAuthorId = parentComment.authorId;
-    }
-
     // Verify piece exists and get author
     const piece = await prisma.piece.findUnique({
       where: { id: pieceId },
@@ -176,6 +141,47 @@ export async function POST(req: Request) {
         { error: "You must be a friend of the author to comment" },
         { status: 403 }
       );
+    }
+
+    // If reply, validate parent exists and belongs to the same piece. This
+    // comes after the access check so it tells a non-reader nothing.
+    let parentAuthorId: string | null = null;
+    if (parentId) {
+      const parentComment = await prisma.comment.findUnique({
+        where: { id: parentId },
+        select: {
+          authorId: true,
+          pieceId: true,
+          riffId: true,
+          parentId: true,
+          content: true,
+        },
+      });
+      if (
+        !parentComment ||
+        parentComment.pieceId !== pieceId ||
+        parentComment.riffId !== (riffId ?? null)
+      ) {
+        return NextResponse.json(
+          { error: "Parent comment not found" },
+          { status: 404 }
+        );
+      }
+      // Reactions take no replies: taking one back deletes it, and a reply
+      // would be deleted with it
+      if (isReaction(parentComment.content)) {
+        return NextResponse.json(
+          { error: "Reactions can't be replied to" },
+          { status: 400 }
+        );
+      }
+      if (mentions.length > 0 && parentComment.parentId) {
+        return NextResponse.json(
+          { error: "Mentions aren't supported in nested replies" },
+          { status: 400 }
+        );
+      }
+      parentAuthorId = parentComment.authorId;
     }
 
     const selected: Mention[] = mentions;
