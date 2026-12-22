@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-utils";
 import { getPiecesPage } from "@/lib/home-data";
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error fetching home pieces page:", error);
+    logFailure("Error fetching home pieces page:", error);
     return NextResponse.json(
       { error: "Failed to fetch pieces" },
       { status: 500 }

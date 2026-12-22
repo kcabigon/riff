@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-utils";
 import { acceptPieceInvite } from "@/lib/piece-invite";
@@ -29,7 +30,7 @@ export async function POST(
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error joining piece:", error);
+    logFailure("Error joining piece:", error);
     return NextResponse.json(
       { error: "An error occurred while joining this piece" },
       { status: 500 }

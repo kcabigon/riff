@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { firstNameOf } from "@/lib/names";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -268,11 +269,7 @@ export async function POST(req: Request) {
         }
       });
     } catch (error) {
-      console.error(
-        "Error creating notifications for comment",
-        comment.id,
-        error
-      );
+      logFailure("Error creating notifications for comment", error);
     }
 
     return NextResponse.json(
@@ -283,7 +280,7 @@ export async function POST(req: Request) {
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error creating comment:", error);
+    logFailure("Error creating comment:", error);
     return NextResponse.json(
       { error: "An error occurred while creating the comment" },
       { status: 500 }

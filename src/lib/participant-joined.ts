@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { prisma } from "@/lib/prisma";
 import { NotificationType } from "@prisma/client";
 import { notifyUsers } from "@/lib/notifications";
@@ -59,6 +60,6 @@ export async function notifyOpenRiffParticipantJoined(
       participantCount: riff.participants.length,
     });
   } catch (err) {
-    console.error("[notification error] participant joined:", err);
+    logFailure("[notification error] participant joined:", err);
   }
 }

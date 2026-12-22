@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Resend from "next-auth/providers/resend";
+import { logFailure } from "@/lib/log-failure";
 import { prisma } from "./prisma";
 import { sendSignInEmail, sendOnboardingEmail } from "./resend";
 
@@ -42,7 +43,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             await sendOnboardingEmail(email, url);
           }
         } catch (error) {
-          console.error("Failed to send authentication email:", error);
+          logFailure("Failed to send authentication email:", error);
           throw new Error("Failed to send authentication email");
         }
       },
@@ -50,6 +51,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ],
   session: {
     strategy: "jwt",
+  },
+  // Provider failures can include addresses and callback URLs.
+  logger: {
+    error(error) {
+      logFailure("Authentication failed:", error);
+    },
   },
   pages: {
     signIn: "/login",

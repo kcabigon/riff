@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { exposeThread } from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -77,7 +78,7 @@ export async function GET(req: Request) {
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error fetching comments:", error);
+    logFailure("Error fetching comments:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching comments" },
       { status: 500 }
