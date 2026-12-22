@@ -60,10 +60,11 @@ export default function NavBar({
       <div
         style={{
           width: "100%",
-          // The black bar runs the full width, but its contents keep to the
-          // 1000px page width (plus the side padding), centered, so the logo
-          // and avatar share the left and right edges of the page below on
-          // every screen size. NavBarSkeleton matches.
+          // The black bar runs the full width, but its contents keep to one
+          // centered 1000px width on every page, so the logo and avatar stay
+          // put between pages and don't drift to the corners of a wide
+          // screen. Each page sets its own content width below it, so the
+          // edges don't line up with any one page. NavBarSkeleton matches.
           maxWidth: "1048px",
           margin: "0 auto",
           boxSizing: "border-box",
