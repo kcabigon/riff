@@ -17,9 +17,10 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 // A label is at most this many words
 const LABEL_MAX_WORDS = 4;
-// Bold is strong evidence of a label. Anything weaker (capitals, italics, a
-// plain opening line) must be followed by a paragraph of at least this many
-// words ("LOL" is not a section)
+// Bold is strong evidence of a label. Further in, anything weaker (capitals,
+// italics) must be followed by a paragraph of at least this many words
+// ("LOL" is not a section). At the opening, plain lines with no styled line
+// among them need the same.
 const LABEL_LEADS_WORDS = 8;
 // At most this many label lines open a piece
 const OPENING_LABELS_MAX = 4;
