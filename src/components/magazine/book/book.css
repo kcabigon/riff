@@ -862,6 +862,11 @@ html:has(.mb-root) {
   margin-top: 0;
 }
 
+/* Stacked labels (a title, then "Part 1") sit together */
+.mb-col p.mb-label + p.mb-label {
+  margin-top: 0;
+}
+
 .mb-col blockquote {
   /* The page-maker adds to the space beneath to keep the line grid */
   margin: var(--mb-line) 0 calc(var(--mb-line) / 2);
