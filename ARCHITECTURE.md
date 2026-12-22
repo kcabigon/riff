@@ -139,11 +139,11 @@ src/app/
 src/app/api/
 ├── auth/[...nextauth], auth/check-email
 ├── onboarding/name, onboarding/complete
-├── clubs/                        # CRUD, members, riffs, join, stats
+├── clubs/                        # CRUD, members, riffs (create only), join, stats
 │   └── [id]/assign-cohost, [id]/transfer-admin
 │   └── [id]/members/[userId]     # PATCH a member's role; DELETE removes a member (also how you leave a club)
 ├── riffs/                        # POST creates an open (clubless) riff
-│   └── [id]/                     # CRUD, participants, pieces, attach-draft, comments, read, mark-read
+│   └── [id]/                     # PATCH and DELETE only (pages read riffs on the server), participants, pieces, attach-draft, comments, read, mark-read
 ├── drafts/                       # Create draft (optionally attached to a riff)
 ├── home/pieces, home/past-riffs # "View all" paging on /home (same queries as lib/home-data.ts)
 ├── pieces/                       # create, [id] CRUD, autosave, versions, shares

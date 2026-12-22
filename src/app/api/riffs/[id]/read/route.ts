@@ -27,7 +27,10 @@ export async function POST(
         id: true,
         status: true,
         clubId: true,
-        _count: { select: { pieces: true } },
+        // Submitted only, the pieces a reader can open
+        _count: {
+          select: { pieces: { where: { submittedAt: { not: null } } } },
+        },
       },
     });
 
