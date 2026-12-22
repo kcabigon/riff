@@ -277,6 +277,12 @@ export async function PATCH(
             { status: 403 }
           );
         }
+        if (riff.status !== "REVEALED") {
+          return NextResponse.json(
+            { error: "Only revealed riffs can be completed" },
+            { status: 400 }
+          );
+        }
       } else {
         // A riff only moves forward: DRAFT to ACTIVE, ACTIVE to REVEALED, and
         // on to COMPLETED. Nothing goes back to DRAFT, and a revealed or

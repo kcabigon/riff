@@ -39,6 +39,16 @@ export async function POST(
         currentContent: true,
         readLengthMin: true,
         authorId: true,
+        publishedAt: true,
+        // Submitted to a riff that has been revealed
+        riffs: {
+          where: {
+            submittedAt: { not: null },
+            riff: { status: { in: ["REVEALED", "COMPLETED"] } },
+          },
+          select: { riffId: true },
+          take: 1,
+        },
         author: { select: { firstName: true, name: true, username: true } },
       },
     });
@@ -50,6 +60,15 @@ export async function POST(
     if (piece.authorId !== user.id) {
       return NextResponse.json(
         { error: "Only the author can do this" },
+        { status: 403 }
+      );
+    }
+
+    // The email links to the read page, which only opens a piece once it's
+    // published or revealed with its riff.
+    if (piece.publishedAt === null && piece.riffs.length === 0) {
+      return NextResponse.json(
+        { error: "Only revealed or published pieces can be sent" },
         { status: 403 }
       );
     }

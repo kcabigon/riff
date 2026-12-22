@@ -198,13 +198,23 @@ function isFinished(piece: WritingPiece): boolean {
   );
 }
 
+function isOnRevealedRiff(piece: WritingPiece): boolean {
+  return piece.riffs.some(
+    (r) => r.riff.status === "REVEALED" || r.riff.status === "COMPLETED"
+  );
+}
+
 // Mirrors the profile page's isRevealed check (ProfilePage's viewer-access
 // clause is skipped — every piece here already belongs to the current user).
+// A draft that was attached to a riff but never submitted isn't revealed with
+// it: it stays a draft that opens in the editor and can't be shared.
 function isPieceRevealed(piece: WritingPiece): boolean {
   return (
     piece.publishedAt !== null ||
     piece.riffs.some(
-      (r) => r.riff.status === "REVEALED" || r.riff.status === "COMPLETED"
+      (r) =>
+        r.submittedAt !== null &&
+        (r.riff.status === "REVEALED" || r.riff.status === "COMPLETED")
     )
   );
 }
@@ -775,7 +785,11 @@ export default function MyRiffsClient({
             label: "Edit",
             onClick: () => router.push(`/write/${piece.id}`),
           },
-          ...(piece.riffs.length > 0 && !isPieceRevealed(piece)
+          // A riff that has been revealed keeps its attachments, so there's
+          // nothing to detach from once it has
+          ...(piece.riffs.length > 0 &&
+          !isPieceRevealed(piece) &&
+          !isOnRevealedRiff(piece)
             ? [
                 {
                   type: "action" as const,
