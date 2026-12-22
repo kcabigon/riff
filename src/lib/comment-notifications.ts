@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import {
   buildCommentNotificationEmail,
-  deliverMany,
+  deliverCommentDigests,
   type OutgoingEmail,
 } from "@/lib/resend";
 import { getBaseUrl } from "@/lib/env";
@@ -26,18 +27,32 @@ type DigestGroup = {
 
 export async function runCommentNotifications({
   dryRun = true,
+  now = new Date(),
 }: {
   dryRun?: boolean;
+  now?: Date;
 } = {}): Promise<{
   plannedEmails?: number;
   emailsSent: number;
   piecesWithComments: number;
 }> {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  // End at the last scheduled run (13:00 UTC in vercel.json). A delayed
+  // start or a manual retry must not move the boundary between digests.
+  const until = new Date(now);
+  until.setUTCHours(13, 0, 0, 0);
+  if (until > now) until.setUTCDate(until.getUTCDate() - 1);
+  const since = new Date(until.getTime() - 24 * 60 * 60 * 1000);
 
   const comments = await prisma.comment.findMany({
-    where: { createdAt: { gte: since } },
-    include: {
+    where: { createdAt: { gte: since, lt: until } },
+    select: {
+      id: true,
+      authorId: true,
+      parentId: true,
+      pieceId: true,
+      riffId: true,
+      content: true,
+      createdAt: true,
       piece: {
         select: {
           id: true,
@@ -47,7 +62,7 @@ export async function runCommentNotifications({
       },
       author: { select: { firstName: true, name: true, username: true } },
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
 
   // Threads touched by a new reply, keyed by the comment each reply hangs off.
@@ -66,7 +81,10 @@ export async function runCommentNotifications({
   if (threadIds.size > 0) {
     const ids = [...threadIds];
     const threadComments = await prisma.comment.findMany({
-      where: { OR: [{ id: { in: ids } }, { parentId: { in: ids } }] },
+      where: {
+        createdAt: { lt: until },
+        OR: [{ id: { in: ids } }, { parentId: { in: ids } }],
+      },
       select: { id: true, parentId: true, authorId: true },
     });
     for (const comment of threadComments) {
@@ -146,7 +164,11 @@ export async function runCommentNotifications({
   const emailById = new Map(recipients.map((user) => [user.id, user.email]));
 
   const baseUrl = getBaseUrl();
-  const outgoing: Array<{ message: OutgoingEmail; pieceId: string }> = [];
+  const outgoing: Array<{
+    message: OutgoingEmail;
+    pieceId: string;
+    key: string;
+  }> = [];
 
   for (const group of groups.values()) {
     const email = emailById.get(group.recipientId);
@@ -158,7 +180,15 @@ export async function runCommentNotifications({
     if (group.riffId) params.set("riff", group.riffId);
     params.set("notify", "1");
 
+    // Stable per recipient and piece even when other people unsubscribe
+    // between attempts. Keep addresses, titles and names out of the key.
+    const key = createHash("sha256")
+      .update(
+        JSON.stringify([baseUrl, until, group.recipientId, group.pieceId])
+      )
+      .digest("hex");
     outgoing.push({
+      key,
       message: {
         to: email,
         email: buildCommentNotificationEmail({
@@ -182,10 +212,7 @@ export async function runCommentNotifications({
     };
   }
 
-  const delivered = await deliverMany(
-    outgoing.map((o) => o.message),
-    "commentNotification"
-  );
+  const delivered = await deliverCommentDigests(outgoing);
   const sentOut = outgoing.filter((_, i) => delivered[i]);
   return {
     emailsSent: sentOut.length,
