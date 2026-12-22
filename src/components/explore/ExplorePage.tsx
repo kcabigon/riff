@@ -222,7 +222,7 @@ export default function ExplorePage({
                 onClick={() => start(path)}
                 style={{
                   padding: "8px 16px",
-                  fontSize: "14px",
+                  fontSize: "16px",
                   boxShadow: `4px 4px 0 0 ${info.accent}`,
                 }}
               >
