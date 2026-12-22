@@ -1,4 +1,4 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth-utils";
 import { homePreferenceCookieName } from "@/lib/home-preferences";
@@ -10,7 +10,6 @@ import {
   RIFF_INCLUDE,
   serializeRiff,
 } from "@/lib/home-data";
-import { getHomeActivity } from "@/lib/home-activity";
 import MyRiffsClient from "./MyRiffsClient";
 import { clubsWithWrapped, personalWrappedCard } from "@/lib/wrapped";
 
@@ -95,15 +94,11 @@ export default async function MyRiffsPage({
         pastRiffsCursor={null}
         wrapped={null}
         personalWrapped={null}
-        activity={null}
         initialVisitedFeed={initialVisitedFeed}
         initialHideBanner={initialHideBanner}
       />
     );
   }
-
-  // Phone browsers say "Mobi" in their user agent; tablets and laptops don't
-  const isPhone = /Mobi/.test((await headers()).get("user-agent") ?? "");
 
   const [
     participations,
@@ -118,7 +113,6 @@ export default async function MyRiffsPage({
     joinableRiffs,
     wrapped,
     personalWrapped,
-    activity,
   ] = await Promise.all([
     // ACTIVE + REVEALED only — this set stays naturally small (people tend
     // to read soon after reveal), so it's fetched in full. COMPLETED riffs
@@ -200,17 +194,6 @@ export default async function MyRiffsPage({
     clubsWithWrapped(userId),
     // And your own, if you wrote enough this year
     personalWrappedCard(userId),
-    // Recent comments and pieces from your friends, for the rail on wide
-    // screens. Phones never show it, so they skip the queries, and it's an
-    // extra: if it fails, Home still loads without it. Null means "not
-    // loaded", which leaves the section out instead of claiming nothing has
-    // happened.
-    isPhone
-      ? null
-      : getHomeActivity(userId).catch((error) => {
-          console.error("Error loading home activity:", error);
-          return null;
-        }),
   ]);
 
   if (!user) redirect("/login");
@@ -384,7 +367,6 @@ export default async function MyRiffsPage({
       pastRiffsCursor={pastRiffsPage.nextCursor}
       wrapped={wrapped}
       personalWrapped={personalWrapped}
-      activity={activity}
       initialVisitedFeed={initialVisitedFeed}
       initialHideBanner={initialHideBanner}
     />

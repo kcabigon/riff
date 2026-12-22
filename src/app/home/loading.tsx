@@ -1,5 +1,4 @@
 import { NavBarSkeleton, SkeletonBlock } from "@/components/shared/Skeleton";
-import styles from "@/components/home/home-starters.module.css";
 
 export default function HomeLoading() {
   return (
@@ -10,60 +9,28 @@ export default function HomeLoading() {
     >
       <NavBarSkeleton showCreate />
 
-      {/* Same shape as the loaded page: one column, or feed + rail from
-          1120px (home-starters.module.css). */}
-      <div className={styles.home}>
-        <div className={styles.main}>
-          <div
-            className={styles.section}
-            style={{
-              ["--section-max" as string]: "680px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
-            <SkeletonBlock width={112} height={24} />
-            <SkeletonBlock width="100%" height={200} />
-          </div>
-
-          <div
-            className={styles.section}
-            style={{
-              ["--section-max" as string]: "680px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
-            <SkeletonBlock width={96} height={24} />
-            <div className="riff-sk-grid-2">
-              <SkeletonBlock style={{ aspectRatio: "4 / 5" }} />
-              <SkeletonBlock style={{ aspectRatio: "4 / 5" }} />
-            </div>
-          </div>
+      <div
+        style={{
+          maxWidth: "680px",
+          width: "100%",
+          margin: "0 auto",
+          padding: "32px 24px 64px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "40px",
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <SkeletonBlock width={112} height={24} />
+          <SkeletonBlock width="100%" height={200} />
         </div>
 
-        <div className={styles.rail}>
-          <div className={styles.section}>
-            <SkeletonBlock width="100%" height={120} />
-          </div>
-          <div
-            className={styles.section}
-            style={{ display: "flex", flexDirection: "column", gap: "16px" }}
-          >
-            <SkeletonBlock width={78} height={24} />
-            <SkeletonBlock width="100%" height={88} />
-          </div>
-          {/* From friends */}
-          <div
-            className={styles.section}
-            style={{ display: "flex", flexDirection: "column", gap: "16px" }}
-          >
-            <SkeletonBlock width={128} height={24} />
-            <SkeletonBlock width="100%" height={56} />
-            <SkeletonBlock width="100%" height={56} />
-            <SkeletonBlock width="100%" height={56} />
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <SkeletonBlock width={96} height={24} />
+          <div className="riff-sk-grid-2">
+            <SkeletonBlock style={{ aspectRatio: "4 / 5" }} />
+            <SkeletonBlock style={{ aspectRatio: "4 / 5" }} />
           </div>
         </div>
       </div>
