@@ -24,7 +24,12 @@ type DigestGroup = {
   actorNames: string[];
 };
 
-export async function runCommentNotifications(): Promise<{
+export async function runCommentNotifications({
+  dryRun = true,
+}: {
+  dryRun?: boolean;
+} = {}): Promise<{
+  plannedEmails?: number;
   emailsSent: number;
   piecesWithComments: number;
 }> {
@@ -167,6 +172,14 @@ export async function runCommentNotifications(): Promise<{
       },
       pieceId: group.pieceId,
     });
+  }
+
+  if (dryRun) {
+    return {
+      emailsSent: 0,
+      plannedEmails: outgoing.length,
+      piecesWithComments: new Set(outgoing.map((item) => item.pieceId)).size,
+    };
   }
 
   const delivered = await deliverMany(

@@ -20,7 +20,8 @@ function settled<T>(r: PromiseSettledResult<T>) {
 
 export async function GET(req: Request) {
   const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -43,16 +44,20 @@ export async function GET(req: Request) {
   }
   const jobs: JobName[] = only ? [only as JobName] : ALL_JOBS;
 
-  // The cadence sweep and both reminder jobs decide without acting while dryRun
-  // is on, so either can be run against real data to inspect its reasoning
-  // without writing or mailing. Scheduled runs act. The comment digest has no
-  // such mode, which is the reason to pair dryRun with ?only=.
-  const dryRun = url.searchParams.get("dryRun") === "1";
+  // Reject ambiguous manual runs before any job can write or send mail.
+  const flags = url.searchParams.getAll("dryRun");
+  if (flags.length > 1 || flags.some((flag) => flag !== "1" && flag !== "0")) {
+    return NextResponse.json(
+      { error: "Use dryRun=1 or dryRun=0" },
+      { status: 400 }
+    );
+  }
+  const dryRun = flags[0] === "1";
 
   const results = await Promise.allSettled(
     jobs.map((job) =>
       job === "comments"
-        ? runCommentNotifications()
+        ? runCommentNotifications({ dryRun })
         : job === "engagement"
           ? runEngagementReminders({ dryRun })
           : job === "reading"
