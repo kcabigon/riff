@@ -277,6 +277,14 @@ export async function PATCH(
             { status: 403 }
           );
         }
+      } else {
+        // A riff only moves forward: DRAFT to ACTIVE, ACTIVE to REVEALED, and
+        // on to COMPLETED. Nothing goes back to DRAFT, and a revealed or
+        // completed riff can't be made active again.
+        return NextResponse.json(
+          { error: "That status change isn't allowed" },
+          { status: 400 }
+        );
       }
     }
 
