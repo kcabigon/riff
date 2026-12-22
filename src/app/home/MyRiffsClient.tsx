@@ -27,9 +27,6 @@ import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
 import HomeGuideBanner from "@/components/home/HomeGuideBanner";
 import { useHomePreference } from "@/hooks/useHomePreference";
 import HomeActivity from "@/components/home/HomeActivity";
-import HomeStarterList, {
-  type HomeStarter,
-} from "@/components/home/HomeStarterList";
 import type { HomeActivityItem } from "@/lib/home-activity";
 import HomeStarterCard from "@/components/home/HomeStarterCard";
 import styles from "@/components/home/home-starters.module.css";
@@ -628,14 +625,6 @@ export default function MyRiffsClient({
     (r) => r.status === "REVEALED" || r.status === "COMPLETED"
   );
   const showStarters = !isEstablished;
-  // With nothing on their Home yet, the placeholders are the page, each in
-  // its section's place. Once there is a draft, a piece or a current riff
-  // (their own, or one open to join in a club), that leads and the
-  // invitations shrink to a short list after it (startSection below).
-  // Unread and past riffs need a reveal, and starters stop at the first one.
-  const hasOwnWork =
-    drafts.length > 0 || submittedPieces.length > 0 || currentRiffs.length > 0;
-  const loudStarters = showStarters && !hasOwnWork;
 
   const isPlainLeftClick = (e: React.MouseEvent<HTMLAnchorElement>) =>
     e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -678,28 +667,6 @@ export default function MyRiffsClient({
   const { createDraft, isCreating: isCreatingDraft } = useDraftCreation(
     beforeLeavingToCreate
   );
-  const quietStarters: HomeStarter[] = [];
-  if (showStarters && hasOwnWork) {
-    if (currentRiffs.length === 0)
-      quietStarters.push({
-        label: "Start a riff",
-        description: "Write with friends on a prompt and a deadline.",
-        onClick: riffOverlay.open,
-      });
-    if (userClubs.length === 0)
-      quietStarters.push({
-        label: "Start a club",
-        description: "The same friends, a new riff every week or month.",
-        onClick: clubOverlay.open,
-      });
-    if (drafts.length === 0)
-      quietStarters.push({
-        label: "Start writing",
-        description: "A piece of your own, in your own time.",
-        onClick: () => createDraft(),
-        loading: isCreatingDraft,
-      });
-  }
   const handleClubCreated = (id: string) => {
     beforeLeavingToCreate();
     clubOverlay.onCreated(id);
@@ -974,7 +941,7 @@ export default function MyRiffsClient({
 
   if (needsFeedData) return <HomeLoading />;
 
-  // Get started, Friends and the starters sit in the feed in one
+  // Get started, Friends and the Clubs starter sit in the feed in one
   // column and in the rail in two. Each is in the page twice, once per place,
   // and CSS shows one copy at a time (home-starters.module.css). A hidden
   // copy is out of tab and reading order too, so at every width the order
@@ -1015,7 +982,7 @@ export default function MyRiffsClient({
   // Only the invitation to start one. People with clubs reach them from My
   // Clubs in the nav bar.
   const clubsSection = (inFeed: boolean) =>
-    loudStarters &&
+    showStarters &&
     userClubs.length === 0 && (
       <SectionColumn narrowOnly={inFeed}>
         <SectionHeading text="CLUBS" color="#955CB5" width={66} />
@@ -1025,14 +992,6 @@ export default function MyRiffsClient({
           action="Start a club"
           onClick={clubOverlay.open}
         />
-      </SectionColumn>
-    );
-  // The quiet invitations: after everything of the writer's own in one
-  // column, under Friends in the rail.
-  const startSection = (inFeed: boolean) =>
-    quietStarters.length > 0 && (
-      <SectionColumn narrowOnly={inFeed}>
-        <HomeStarterList starters={quietStarters} />
       </SectionColumn>
     );
 
@@ -1185,6 +1144,54 @@ export default function MyRiffsClient({
 
             {friendsSection(true)}
 
+            {/* Drafts — straight after Friends, ahead of everything else:
+            getting people to write comes first, even when the only draft is
+            a blank one. Starts at feed width capped to 2, "View all" widens
+            the section to the 1000px 3-column grid. */}
+            {drafts.length === 0 ? (
+              showStarters && (
+                <SectionColumn>
+                  <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
+                  <HomeStarterCard
+                    title="Write something."
+                    description="Start a piece of your own. Come back here to keep writing."
+                    action="Start writing"
+                    onClick={() => createDraft()}
+                    loading={isCreatingDraft}
+                  />
+                </SectionColumn>
+              )
+            ) : (
+              <SectionColumn
+                maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    marginBottom: "16px",
+                  }}
+                >
+                  <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
+                  {(drafts.length > DRAFTS_CAP || draftsMore.hasMore) && (
+                    <button
+                      onClick={handleExpandDrafts}
+                      disabled={loadingSection === "drafts"}
+                      style={viewAllButtonStyle}
+                    >
+                      {loadingSection === "drafts"
+                        ? "Loading…"
+                        : draftsExpanded
+                          ? "View less"
+                          : "View all"}
+                    </button>
+                  )}
+                </div>
+                {renderPieceGrid(visibleDrafts, "draft", draftsExpanded)}
+              </SectionColumn>
+            )}
+
             {/* Unread — revealed riffs with pieces you haven't read yet. Full width
             of the page column (flexes with it — 602px on desktop, whatever's
             available on mobile) instead of a fixed grid-cell width, so the
@@ -1228,7 +1235,7 @@ export default function MyRiffsClient({
             {clubsSection(true)}
 
             {/* Riffs — active riffs you're writing for, plus ones you can join */}
-            {(currentRiffs.length > 0 || loudStarters) && (
+            {(currentRiffs.length > 0 || showStarters) && (
               <SectionColumn>
                 <SectionHeading
                   text="CURRENT RIFFS"
@@ -1304,52 +1311,6 @@ export default function MyRiffsClient({
                     })}
                   </div>
                 )}
-              </SectionColumn>
-            )}
-
-            {/* Drafts — starts at feed width capped to 2, "View all" widens the
-            section to the 1000px 3-column grid. */}
-            {drafts.length === 0 ? (
-              loudStarters && (
-                <SectionColumn>
-                  <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-                  <HomeStarterCard
-                    title="Write something."
-                    description="Start a piece of your own. Come back here to keep writing."
-                    action="Start writing"
-                    onClick={() => createDraft()}
-                    loading={isCreatingDraft}
-                  />
-                </SectionColumn>
-              )
-            ) : (
-              <SectionColumn
-                maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    justifyContent: "space-between",
-                    marginBottom: "16px",
-                  }}
-                >
-                  <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-                  {(drafts.length > DRAFTS_CAP || draftsMore.hasMore) && (
-                    <button
-                      onClick={handleExpandDrafts}
-                      disabled={loadingSection === "drafts"}
-                      style={viewAllButtonStyle}
-                    >
-                      {loadingSection === "drafts"
-                        ? "Loading…"
-                        : draftsExpanded
-                          ? "View less"
-                          : "View all"}
-                    </button>
-                  )}
-                </div>
-                {renderPieceGrid(visibleDrafts, "draft", draftsExpanded)}
               </SectionColumn>
             )}
 
@@ -1460,7 +1421,6 @@ export default function MyRiffsClient({
                 </div>
               </SectionColumn>
             )}
-            {startSection(true)}
           </div>
 
           {/* The rail: who you write with and where, on wide screens. One
@@ -1469,7 +1429,6 @@ export default function MyRiffsClient({
             {guideSection(false)}
             {friendsSection(false)}
             {clubsSection(false)}
-            {startSection(false)}
             {/* What friends have been up to. Wide screens only: one column
                 has no spare room for it. */}
             {activity && (
