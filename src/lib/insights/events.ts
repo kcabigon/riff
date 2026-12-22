@@ -1,3 +1,5 @@
+export const VISIT_WINDOW_MS = 30 * 60_000;
+
 export const browserEvents = [
   "visit",
   "sign_in_started",

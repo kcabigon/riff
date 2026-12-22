@@ -1,6 +1,25 @@
-import { sourceFor, validId, type BrowserEvent } from "./events";
+import type { ChangeEvent } from "react";
+import {
+  VISIT_WINDOW_MS,
+  sourceFor,
+  validId,
+  type BrowserEvent,
+} from "./events";
 
 let enabled = false;
+// A fresh document (including a magic-link redirect) starts a fresh check.
+let lastVisit: string | undefined;
+
+export function signInEmailChange(
+  email: string,
+  setEmail: (value: string) => void
+) {
+  return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const value = event.target.value;
+    if (!email && value) track("sign_in_started");
+    setEmail(value);
+  };
+}
 
 export function enableInsights() {
   enabled = true;
@@ -37,12 +56,26 @@ export function track(kind: BrowserEvent, referral?: string) {
   if (!enabled) return;
   try {
     const flowId = getFlow();
+    // Resolve referral changes even if this visit was already sent.
+    const visit =
+      kind === "visit"
+        ? `${flowId}:${Math.floor(Date.now() / VISIT_WINDOW_MS)}`
+        : undefined;
+    if (visit && lastVisit === visit) return;
+    if (visit) lastVisit = visit;
+    const retryLater = () => {
+      if (visit && lastVisit === visit) lastVisit = undefined;
+    };
     void fetch("/api/insights", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind, flowId, referral }),
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then((response) => {
+        if (!response.ok && response.status !== 429) retryLater();
+      })
+      .catch(retryLater);
   } catch {
     // Cookie restrictions must never interrupt a form or navigation.
   }

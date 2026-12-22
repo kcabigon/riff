@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { track } from "@/lib/insights/browser";
+import { signInEmailChange } from "@/lib/insights/browser";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -429,10 +429,7 @@ export default function PieceJoinClient({
                 name="email"
                 placeholder="Email"
                 value={email}
-                onChange={(e) => {
-                  if (!email && e.target.value) track("sign_in_started");
-                  setEmail(e.target.value);
-                }}
+                onChange={signInEmailChange(email, setEmail)}
                 disabled={loading}
                 required
                 autoFocus

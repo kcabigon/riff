@@ -94,6 +94,7 @@ A private essay-sharing platform for creative communities. People write together
 
 **Internal**
 - Admin analytics dashboard (`/admin`) — Kyle, Chris, Jarric and Derek; leaderboard (`/leaderboard`) — Kyle only
+- Riff Insights at `/admin/insights` uses the same admin list. It shows the first 100 non-team accounts since `RIFF_INSIGHTS_START` (ISO timestamp with time zone). With no start it previews the most recent 100. Collection requires the reviewed Prisma event model and a start time that has arrived. See `RIFF-INSIGHTS.md` for setup and deletion planning. The browser sends milestones to `POST /api/insights`. Server actions record successful milestones directly.
 - Release notes page (`/release-notes`) — built but hidden/unlinked
 
 ### Known Gaps / In Progress
@@ -129,6 +130,7 @@ src/app/
 ├── write/[pieceId]/              # Draft editor
 ├── profile/[userId]/             # User profile
 ├── account/                      # Account settings
+├── admin/insights/             # Acquisition report and individual journeys
 ├── admin/, leaderboard/          # Admin: Kyle, Chris, Jarric, Derek; leaderboard: Kyle only
 ├── release-notes/                # Hidden
 └── dev-signin/, dev/emails/      # Dev-only (not linked): account switching, email preview
@@ -159,6 +161,7 @@ src/app/api/
 ├── users/me/                     # current user, update, delete, export, email-preferences, admin-clubs
 ├── users/[id]/                   # public profile data
 ├── upload/image/                 # Signed upload URL for Supabase Storage (auth required, 10MB max after compression)
+├── insights/                   # POST browser visits and milestones
 ├── admin/stats, leaderboard      # Admin stats: Kyle, Chris, Jarric, Derek; leaderboard: Kyle only
 ├── antenna/ticket, antenna/piece # "Create Antenna": the author's signed ticket; Antenna's signed read of a piece (no session)
 └── dev/set-user                  # Dev-only user switching
@@ -197,6 +200,7 @@ src/components/
 ├── onboarding/    # OnboardingCard, OnboardingInput, OnboardingTextarea, OnboardingProgress
 ├── auth/          # AuthCard, AuthInput
 ├── about/         # FoundersNotePage, FakeCommentHighlight, AboutCommentSidebar
+├── InsightVisits.tsx           # Observe visible visits during a campaign
 ├── admin/         # AdminDashboard, StatCard, RiffStatusBar
 ├── leaderboard/   # LeaderboardPage
 ├── whats-new/     # WhatsNewPage (release notes)
@@ -229,6 +233,7 @@ src/lib/
 ├── auth-utils.ts              # requireAuth(), getSession() (dev cookie override), getCurrentUser()
 ├── auth-redirect.ts           # Post-auth redirect helpers
 ├── env.ts                     # getBaseUrl() and environment helpers
+├── insights/                   # src/lib/insights/ events, browser, sign-in, store and report
 ├── admin-access.ts            # hasAdminAccess(): the emails allowed into /admin
 ├── names.ts                   # How people are named in emails: first names by default, full names for join announcements and bylines
 ├── html.ts                    # escapeHtml() for anything people typed that goes into an email
