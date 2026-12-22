@@ -9,12 +9,6 @@ import type { FriendSummary } from "@/lib/friends";
 interface FriendsRowProps {
   friends: FriendSummary[];
   onInvite: () => void;
-  /** Home's rail wraps the row and shows two rows until this is set (the
-   * rules live in home-starters.module.css). No effect on the scrolling row. */
-  expanded?: boolean;
-  /** Put the invite tile before the friends instead of after them. Home's
-   * rail does, so it stays in view when the rest are cut to two rows. */
-  inviteFirst?: boolean;
 }
 
 const FADE_PX = 48;
@@ -78,15 +72,10 @@ function FriendTile({
 // Horizontal-scroll row of people you've shared a club or riff with — the
 // circular avatar + name-below layout borrows from Instagram Stories, kept
 // flat and minimal (no gradients, no "seen" state) to match Substack Home's
-// plainer people row and this app's neo-brutalist palette. The "+" tile is
-// the one entry point into inviting someone (always shown, even with zero
-// friends yet). It trails the row, or leads it with `inviteFirst`.
-export default function FriendsRow({
-  friends,
-  onInvite,
-  expanded = false,
-  inviteFirst = false,
-}: FriendsRowProps) {
+// plainer people row and this app's neo-brutalist palette. The trailing "+"
+// tile is the one entry point into inviting someone (always shown, even with
+// zero friends yet).
+export default function FriendsRow({ friends, onInvite }: FriendsRowProps) {
   const handleClick = useProfileNavigation();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -112,59 +101,6 @@ export default function FriendsRow({
 
   const firstName = (friend: FriendSummary) =>
     (friend.name || friend.username || "Friend").split(" ")[0];
-
-  const inviteTile = (
-    <button
-      onClick={onInvite}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: "8px",
-        background: "none",
-        border: "none",
-        padding: 0,
-        cursor: "pointer",
-        flexShrink: 0,
-        width: "74px",
-      }}
-    >
-      <div
-        style={{
-          width: "64px",
-          height: "64px",
-          borderRadius: "64px",
-          border: "2px dashed #CCCCCC",
-          backgroundColor: "#FFFFFF",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: "var(--font-dm-sans)",
-          fontSize: "24px",
-          fontWeight: 300,
-          color: "#CCCCCC",
-          lineHeight: "normal",
-        }}
-      >
-        +
-      </div>
-      <span
-        style={{
-          fontFamily: "var(--font-dm-sans)",
-          fontSize: "12px",
-          fontWeight: 300,
-          color: "#000000",
-          textAlign: "center",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          width: "100%",
-        }}
-      >
-        Invite friends
-      </span>
-    </button>
-  );
 
   return (
     <>
@@ -195,7 +131,6 @@ export default function FriendsRow({
         ref={scrollerRef}
         onScroll={updateEdges}
         className="friends-row-scroll"
-        data-expanded={expanded}
         style={{
           ["--fade-left" as string]: canScrollLeft ? `${FADE_PX}px` : "0px",
           ["--fade-right" as string]: canScrollRight ? `${FADE_PX}px` : "0px",
@@ -204,7 +139,6 @@ export default function FriendsRow({
           overflowX: "auto",
         }}
       >
-        {inviteFirst && inviteTile}
         {friends.map((friend) => (
           <FriendTile
             key={friend.id}
@@ -214,7 +148,56 @@ export default function FriendsRow({
           />
         ))}
 
-        {!inviteFirst && inviteTile}
+        <button
+          onClick={onInvite}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "8px",
+            background: "none",
+            border: "none",
+            padding: 0,
+            cursor: "pointer",
+            flexShrink: 0,
+            width: "74px",
+          }}
+        >
+          <div
+            style={{
+              width: "64px",
+              height: "64px",
+              borderRadius: "64px",
+              border: "2px dashed #CCCCCC",
+              backgroundColor: "#FFFFFF",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: "var(--font-dm-sans)",
+              fontSize: "24px",
+              fontWeight: 300,
+              color: "#CCCCCC",
+              lineHeight: "normal",
+            }}
+          >
+            +
+          </div>
+          <span
+            style={{
+              fontFamily: "var(--font-dm-sans)",
+              fontSize: "12px",
+              fontWeight: 300,
+              color: "#000000",
+              textAlign: "center",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              width: "100%",
+            }}
+          >
+            Invite friends
+          </span>
+        </button>
       </div>
     </>
   );
