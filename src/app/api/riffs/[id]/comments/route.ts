@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { exposeThread } from "@/lib/comment-mentions";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -103,7 +104,7 @@ export async function GET(
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error fetching riff comments:", error);
+    logFailure("Error fetching riff comments:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

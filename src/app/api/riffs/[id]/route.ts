@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -130,7 +131,7 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error fetching riff:", error);
+    logFailure("Error fetching riff:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching the riff" },
       { status: 500 }
@@ -381,7 +382,7 @@ export async function PATCH(
             actorId,
             { clubId: riff.clubId, riffId }
           ).catch((err) =>
-            console.error("[notification error] riff created:", err)
+            logFailure("[notification error] riff created:", err)
           );
           const riffCreatedEnabled = await batchNotificationsEnabled(
             riffCreatedMembers.map((m) => m.user.email)
@@ -414,10 +415,7 @@ export async function PATCH(
             `[notify] riff created ${riffId}: ${sent} sent, ${delivered.length - sent} failed`
           );
         } catch (err) {
-          console.error(
-            "[notification error] riff created pipeline failed:",
-            err
-          );
+          logFailure("[notification error] riff created pipeline failed:", err);
         }
       } else if (isRevealing) {
         // Delegated: revealRiff owns the status change, the atomic volume
@@ -425,7 +423,7 @@ export async function PATCH(
         // the host from their own notification; the cron passes null so nobody
         // is excluded.
         await revealRiff(riffId, { actorId }).catch((err) =>
-          console.error("[notification error] riff revealed:", err)
+          logFailure("[notification error] riff revealed:", err)
         );
       }
     }
@@ -451,7 +449,7 @@ export async function PATCH(
           user.id,
           { clubId: riff.clubId, riffId }
         ).catch((err) =>
-          console.error("[notification error] deadline changed:", err)
+          logFailure("[notification error] deadline changed:", err)
         );
         const deadlineEnabled = await batchNotificationsEnabled(
           deadlineMembers.map((m) => m.user.email)
@@ -482,7 +480,7 @@ export async function PATCH(
           `[notify] deadline changed ${riffId}: ${sent} sent, ${delivered.length - sent} failed`
         );
       } catch (err) {
-        console.error(
+        logFailure(
           "[notification error] deadline changed pipeline failed:",
           err
         );
@@ -503,7 +501,7 @@ export async function PATCH(
           user.id,
           { riffId }
         ).catch((err) =>
-          console.error("[notification error] deadline changed:", err)
+          logFailure("[notification error] deadline changed:", err)
         );
         const deadlineEnabled = await batchNotificationsEnabled(
           deadlineParticipants.map((p) => p.user.email)
@@ -530,7 +528,7 @@ export async function PATCH(
           `[notify] deadline changed ${riffId}: ${sent} sent, ${delivered.length - sent} failed`
         );
       } catch (err) {
-        console.error(
+        logFailure(
           "[notification error] deadline changed pipeline failed:",
           err
         );
@@ -563,7 +561,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error updating riff:", error);
+    logFailure("Error updating riff:", error);
     return NextResponse.json(
       { error: "An error occurred while updating the riff" },
       { status: 500 }
@@ -642,7 +640,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error deleting riff:", error);
+    logFailure("Error deleting riff:", error);
     return NextResponse.json(
       { error: "An error occurred while deleting the riff" },
       { status: 500 }

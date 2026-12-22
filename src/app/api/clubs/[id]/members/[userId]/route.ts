@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -100,7 +101,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error updating member role:", error);
+    logFailure("Error updating member role:", error);
     return NextResponse.json(
       { error: "An error occurred while updating the member role" },
       { status: 500 }
@@ -201,7 +202,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error removing member:", error);
+    logFailure("Error removing member:", error);
     return NextResponse.json(
       { error: "An error occurred while removing the member" },
       { status: 500 }

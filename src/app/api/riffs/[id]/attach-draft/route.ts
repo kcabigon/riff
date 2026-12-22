@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { notifyOpenRiffParticipantJoined } from "@/lib/participant-joined";
 import { prisma } from "@/lib/prisma";
@@ -122,7 +123,7 @@ export async function POST(
       );
     }
 
-    console.error("Error attaching draft:", error);
+    logFailure("Error attaching draft:", error);
     return NextResponse.json(
       { error: "An error occurred while attaching the draft" },
       { status: 500 }

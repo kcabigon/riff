@@ -673,7 +673,7 @@ export default function MyRiffsClient({
         method: "DELETE",
       });
       if (!res.ok) {
-        console.error("Error detaching draft:", await res.text());
+        console.error("Error detaching draft:", res.status);
         return;
       }
 
@@ -704,7 +704,7 @@ export default function MyRiffsClient({
         body: JSON.stringify({ hidden }),
       });
       if (!res.ok) {
-        console.error("Error updating profile visibility:", await res.text());
+        console.error("Error updating profile visibility:", res.status);
         return;
       }
       setAllPieces((prev) =>

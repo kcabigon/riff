@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -24,7 +25,7 @@ export async function GET() {
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error fetching email preferences:", error);
+    logFailure("Error fetching email preferences:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
@@ -57,7 +58,7 @@ export async function PATCH(req: Request) {
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error updating email preferences:", error);
+    logFailure("Error updating email preferences:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

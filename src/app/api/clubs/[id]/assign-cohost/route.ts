@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { firstNameOf } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
@@ -117,7 +118,7 @@ export async function POST(
           clubName: club.name,
           clubUrl: `${getBaseUrl()}/clubs/${clubId}`,
         }).catch((err) =>
-          console.error("Error sending co-host assigned email:", err)
+          logFailure("Error sending co-host assigned email:", err)
         );
       }
     }
@@ -128,7 +129,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error assigning co-host:", error);
+    logFailure("Error assigning co-host:", error);
     return NextResponse.json(
       { error: "An error occurred while assigning co-host" },
       { status: 500 }

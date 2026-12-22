@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -126,7 +127,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error marking piece as read:", error);
+    logFailure("Error marking piece as read:", error);
     return NextResponse.json(
       { error: "An error occurred while marking piece as read" },
       { status: 500 }
