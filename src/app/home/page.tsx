@@ -165,7 +165,8 @@ export default async function MyRiffsPage({
     }),
     // Whether the Friends row gets its invite tile — needs *any* revealed or
     // published piece, not just the capped Pieces page above (whose newest
-    // two can both sit in riffs that haven't revealed yet).
+    // two can both sit in riffs that haven't revealed yet). A draft that was
+    // attached to a riff but never submitted isn't revealed with it.
     prisma.piece.findFirst({
       where: {
         authorId: userId,
@@ -173,7 +174,10 @@ export default async function MyRiffsPage({
           { publishedAt: { not: null } },
           {
             riffs: {
-              some: { riff: { status: { in: ["REVEALED", "COMPLETED"] } } },
+              some: {
+                submittedAt: { not: null },
+                riff: { status: { in: ["REVEALED", "COMPLETED"] } },
+              },
             },
           },
         ],
