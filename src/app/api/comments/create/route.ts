@@ -109,14 +109,15 @@ export async function POST(req: Request) {
 
     if (riffId) {
       // The same test /read/[pieceId] uses to pick the riffs a reader can
-      // see a piece through; keep the two in step. The piece has to be in
-      // this riff, the riff has to be revealed, and the commenter has to be
-      // a member of the riff's club, a participant, the author, or a friend
-      // of the author.
+      // see a piece through; keep the two in step. The piece has to be
+      // submitted to this riff, the riff has to be revealed, and the
+      // commenter has to be a member of the riff's club, a participant, the
+      // author, or a friend of the author.
       const pieceRiff = await prisma.pieceRiff.findFirst({
         where: {
           pieceId,
           riffId,
+          submittedAt: { not: null },
           riff: { status: "REVEALED" },
           OR: [
             { riff: { club: { members: { some: { userId } } } } },
