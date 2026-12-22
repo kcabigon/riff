@@ -11,7 +11,7 @@ import {
   mentionEventPrefix,
   type Mention,
 } from "@/lib/comment-mentions";
-import { isFriendOf } from "@/lib/friends";
+import { friendOfWhere, isFriendOf } from "@/lib/friends";
 import { isReaction } from "@/lib/reactions";
 
 export async function POST(req: Request) {
@@ -38,11 +38,15 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!pieceId) {
+    if (typeof pieceId !== "string" || !pieceId) {
       return NextResponse.json(
         { error: "pieceId is required" },
         { status: 400 }
       );
+    }
+
+    if (riffId != null && typeof riffId !== "string") {
+      return NextResponse.json({ error: "Invalid riffId" }, { status: 400 });
     }
 
     // clubId is only present for comments on a club riff — a clubless (open)
@@ -123,58 +127,62 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Piece not found" }, { status: 404 });
     }
 
-    // Auth: user must be a riff participant OR the piece author
+    // Access: you can comment on what you can read. Everything is checked
+    // against the piece and riff themselves; nothing the request says about
+    // them is taken on trust.
     const isAuthor = piece.authorId === userId;
+    // The riff's own club, for the stored comment and its notifications. The
+    // clubId in the request decides nothing.
+    let threadClubId: string | null = null;
 
-    if (!isAuthor) {
-      if (riffId) {
-        const isParticipant = await prisma.riffParticipant.findUnique({
-          where: { riffId_userId: { riffId, userId } },
-          select: { id: true },
-        });
+    if (riffId) {
+      // The same test /read/[pieceId] uses to pick the riffs a reader can
+      // see a piece through; keep the two in step. The piece has to be in
+      // this riff, the riff has to be revealed, and the commenter has to be
+      // a member of the riff's club, a participant, the author, or a friend
+      // of the author.
+      const pieceRiff = await prisma.pieceRiff.findFirst({
+        where: {
+          pieceId,
+          riffId,
+          riff: { status: "REVEALED" },
+          OR: [
+            { riff: { club: { members: { some: { userId } } } } },
+            { riff: { participants: { some: { userId } } } },
+            { piece: { authorId: userId } },
+            { piece: { author: friendOfWhere(userId) } },
+          ],
+        },
+        select: { riff: { select: { clubId: true } } },
+      });
 
-        if (!isParticipant) {
-          // Also allow club members who have read access (riff is REVEALED),
-          // or a Friend of the author (clubmate elsewhere, or riffmate) — same
-          // relation that grants read access on /read/[pieceId]. Clubless
-          // (open) riffs have no club, so the member check is skipped there.
-          const isMember = clubId
-            ? await prisma.clubMember.findFirst({
-                where: { clubId, userId },
-                select: { id: true },
-              })
-            : null;
-
-          if (!isMember && !(await isFriendOf(userId, piece.authorId))) {
-            return NextResponse.json(
-              {
-                error:
-                  "You must be a riff participant, club member, or friend of the author to comment",
-              },
-              { status: 403 }
-            );
-          }
-        }
-      } else {
-        // Riff-less (standalone published piece) — no riff/club membership
-        // to check against, so access mirrors /read/[pieceId]: the piece
-        // must be published, and the commenter must be a friend of the author.
-        if (!piece.publishedAt || !(await isFriendOf(userId, piece.authorId))) {
-          return NextResponse.json(
-            {
-              error: "You must be a friend of the author to comment",
-            },
-            { status: 403 }
-          );
-        }
+      if (!pieceRiff) {
+        return NextResponse.json(
+          {
+            error:
+              "You must be a riff participant, club member, or friend of the author to comment",
+          },
+          { status: 403 }
+        );
       }
+      threadClubId = pieceRiff.riff.clubId;
+    } else if (
+      // Riff-less (standalone published piece): the piece must be published,
+      // and the commenter must be its author or a friend of the author.
+      !piece.publishedAt ||
+      (!isAuthor && !(await isFriendOf(userId, piece.authorId)))
+    ) {
+      return NextResponse.json(
+        { error: "You must be a friend of the author to comment" },
+        { status: 403 }
+      );
     }
 
     const selected: Mention[] = mentions;
     let verified: Mention[] = [];
     if (selected.length) {
       const audience = await mentionAudience(pieceId, riffId ?? null, userId);
-      if (!audience || audience.clubId !== (clubId ?? null)) {
+      if (!audience || audience.clubId !== threadClubId) {
         return NextResponse.json(
           { error: "Thread unavailable" },
           { status: 403 }
@@ -195,8 +203,8 @@ export async function POST(req: Request) {
       data: {
         content: storeComment(content, verified),
         pieceId,
-        riffId,
-        clubId,
+        riffId: riffId ?? null,
+        clubId: threadClubId,
         authorId: userId,
         selectionStart: parentId ? null : selectionStart,
         selectionEnd: parentId ? null : selectionEnd,
@@ -214,8 +222,8 @@ export async function POST(req: Request) {
         const event = {
           actorId: userId,
           pieceId,
-          clubId,
-          riffId,
+          clubId: threadClubId,
+          riffId: riffId ?? null,
           commentId: comment.id,
         };
         const usualRecipient = parentId ? parentAuthorId : piece.authorId;
