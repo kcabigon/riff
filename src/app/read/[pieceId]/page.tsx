@@ -100,6 +100,8 @@ export default async function ReadPage({
 
   // Round 1: the piece, every revealed riff it's in that this reader can
   // see, and the reader's own info. None depend on each other.
+  // POST /api/comments/create applies the same riff test before it accepts a
+  // comment; change the two together.
   const [piece, readableRiffs, currentUser] = await Promise.all([
     getPiece(pieceId),
     prisma.pieceRiff.findMany({
