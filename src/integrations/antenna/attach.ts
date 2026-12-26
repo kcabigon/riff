@@ -31,6 +31,13 @@ export function antennaEmbedHtml(story: AntennaStory): string {
   );
 }
 
+/** Whether the piece already has the story, saved with or without the "@". */
+function hasStory(content: string, story: AntennaStory): boolean {
+  return [...content.matchAll(/data-story="([^"]*)"/g)].some(
+    ([, link]) => parseAntennaStory(link)?.url === story.url
+  );
+}
+
 /**
  * Puts the story at the top of the author's piece, once (not again when the
  * piece already has it). Returns null when it doesn't apply: Antenna is off,
@@ -70,7 +77,7 @@ export async function attachAntennaStory(
     const readable = piece.publishedAt !== null || piece.riffs.length > 0;
 
     const content = piece.currentContent ?? "";
-    if (content.includes(`data-story="${escapeAttr(story.url)}"`)) {
+    if (hasStory(content, story)) {
       return { readable };
     }
 

@@ -1,8 +1,9 @@
 // integration: antenna
 //
-// Antenna stories by their link (`<antenna>/<username>/<slug>`): which links
+// Antenna stories by their link (`<antenna>/@<username>/<slug>`): which links
 // count, the addresses of a story's embeds, and the messages a story's
-// embed sends Riff.
+// embed sends Riff. Links without the "@" are the older form, still saved in
+// pieces, and count too.
 
 import { ANTENNA_URL } from "./config";
 
@@ -14,9 +15,10 @@ const MAX_SLUG = 60;
 const NOT_STORIES = new Set(["embed", "import"]);
 
 export interface AntennaStory {
+  /** Without the "@": the embed addresses and return signature use it bare */
   username: string;
   slug: string;
-  /** The story's link, `<antenna>/<username>/<slug>`: what the piece stores */
+  /** The story's link, `<antenna>/@<username>/<slug>`: what the piece stores */
   url: string;
   /**
    * Whether it's on the Antenna this build talks to (ANTENNA_URL). A piece
@@ -45,7 +47,8 @@ function storyParts(
 
   const parts = link.pathname.replace(/\/$/, "").split("/").slice(1);
   if (parts.length !== 2) return null;
-  const [username, slug] = parts;
+  const username = parts[0].replace(/^@/, "");
+  const slug = parts[1];
   if (!USERNAME.test(username) || NOT_STORIES.has(username)) return null;
   if (!SLUG.test(slug) || slug.length > MAX_SLUG) return null;
   return { link, username, slug };
@@ -76,15 +79,16 @@ export function parseAntennaStory(
   return {
     username,
     slug,
-    url: `${ANTENNA_URL}/${username}/${slug}`,
+    url: `${ANTENNA_URL}/@${username}/${slug}`,
     current: true,
   };
 }
 
 /**
- * A story already saved in a piece, kept as it was written whatever its
- * host, so opening and saving a piece never drops it. Only `current` stories
- * are shown (Riff frames its own Antenna only); others stay in the piece.
+ * A story already saved in a piece, kept whatever its host (an older link
+ * gains the "@"), so opening and saving a piece never drops it. Only
+ * `current` stories are shown (Riff frames its own Antenna only); others stay
+ * in the piece.
  */
 export function readStoredStory(
   input: string | null | undefined
@@ -97,7 +101,7 @@ export function readStoredStory(
   return {
     username,
     slug,
-    url: `${link.origin}/${username}/${slug}`,
+    url: `${link.origin}/@${username}/${slug}`,
     current: false,
   };
 }
