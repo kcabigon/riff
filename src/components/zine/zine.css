@@ -525,7 +525,8 @@
   background: #808080;
 }
 
-.zn-cover-back::after {
+.zn-cover[data-style="photo"] .zn-cover-back::after,
+.zn-cover[data-style="full-grid"] .zn-cover-back::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -540,7 +541,8 @@
   );
 }
 
-.zn-cover-back + .zn-cover-words {
+.zn-cover[data-style="photo"] .zn-cover-words,
+.zn-cover[data-style="full-grid"] .zn-cover-words {
   text-shadow:
     0 0 16px rgba(0, 0, 0, 0.45),
     0 0 48px rgba(0, 0, 0, 0.5);
@@ -551,14 +553,6 @@
   text-shadow:
     0 0 3px rgba(0, 0, 0, 0.6),
     0 0 12px rgba(0, 0, 0, 0.7);
-}
-
-.zn-cover[data-style="poster"] .zn-cover-back::after {
-  content: none;
-}
-
-.zn-cover[data-style="poster"] .zn-cover-words {
-  text-shadow: none;
 }
 
 .zn-cover[data-style="photo"] {
@@ -1030,11 +1024,13 @@
   --name: 330px;
 }
 
-.zn-cover[data-style="riff"] .zn-cover-words {
+.zn-cover[data-style="riff"] .zn-cover-words,
+.zn-cover[data-style="riff-diagonal"] .zn-cover-words {
   bottom: 46%;
 }
 
-.zn-cover[data-style="riff"] .zn-cover-issue + h1 {
+.zn-cover[data-style="riff"] .zn-cover-issue + h1,
+.zn-cover[data-style="riff-diagonal"] .zn-cover-issue + h1 {
   margin-top: 28px;
 }
 
@@ -1069,14 +1065,6 @@
   --name: 232px;
 }
 
-.zn-cover[data-style="riff-diagonal"] .zn-cover-words {
-  bottom: 46%;
-}
-
-.zn-cover[data-style="riff-diagonal"] .zn-cover-issue + h1 {
-  margin-top: 28px;
-}
-
 .zn-cover[data-style="riff-diagonal"] h1 {
   --drip: 0.0085em;
 }
@@ -1093,12 +1081,13 @@
 
 /* Small words on noise, a little bigger and bolder than on a plain color */
 .zn-cover[data-outlined="true"] .zn-cover-issue,
-.zn-cover[data-style="riff-band"] [data-corner="right"] p {
-  font-size: calc(24px * var(--fit, 1));
+.zn-cover[data-style="riff-band"] .zn-cover-words p {
+  font-size: 24px;
   font-weight: 700;
+  line-height: 1.4;
 }
 
-/* Riff 2: words at the top, the title in the band and the logo at the bottom */
+/* Riff 2: the name and date at the top, the title in the band and the logo at the bottom */
 .zn-cover[data-style="riff-band"] .zn-cover-band {
   position: absolute;
   top: 50%;
@@ -1120,41 +1109,24 @@
   transform: translateX(-50%);
 }
 
-.zn-cover-words[data-corner] {
+.zn-cover[data-style="riff-band"] {
+  --name: 92px;
+}
+
+.zn-cover[data-style="riff-band"] .zn-cover-words {
   bottom: 60%;
+  flex-direction: row;
+  align-items: flex-start;
 }
 
-.zn-cover-words[data-corner="left"] {
-  right: 44%;
-}
-
-.zn-cover-words[data-corner="right"] {
-  left: 58%;
-  text-align: right;
-}
-
-.zn-cover-words[data-corner] p {
-  margin: 0;
-  /* (the letters reach past the line, which would count as not fitting) */
-  padding-bottom: 0.16em;
-  font-family: var(--display);
-  font-size: calc(92px * var(--fit, 1));
-  font-style: var(--slant);
-  font-weight: var(--weight);
+.zn-cover[data-style="riff-band"] h1 {
+  flex: 0 1 410px;
+  min-width: 0;
   line-height: 0.98;
-  letter-spacing: var(--tracking);
-  text-wrap: balance;
 }
 
-.zn-cover-words[data-corner="right"] p {
-  font-family: inherit;
-  font-size: calc(24px * var(--fit, 1));
-  font-style: normal;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: 0;
-  /* (a writer on each line) */
-  white-space: pre-line;
+.zn-cover[data-style="riff-band"] .zn-cover-words p {
+  margin: 0 0 0 auto;
 }
 
 /* The back: a left-hand page, so its left edge is trimmed. The logo sits in
@@ -1246,8 +1218,7 @@
 }
 
 .zn-field > label,
-.zn-field > legend,
-.zn-label {
+.zn-field > legend {
   padding: 0;
   font-size: 12px;
   font-weight: 700;

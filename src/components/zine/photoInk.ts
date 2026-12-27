@@ -4,6 +4,7 @@
 // telling what color of type will read on it.
 
 import { useEffect, useState } from "react";
+import { channels, luminance } from "./covers";
 import { SHEET } from "./sheet";
 
 // While a color is being dragged, wait for it to settle before redrawing
@@ -14,6 +15,8 @@ const JPEG_QUALITY = 0.92;
 // Dots across a photocopied photo, and how wide it's drawn to keep them crisp
 const DOTS_ACROSS = 130;
 const COPY_WIDTH = 1600;
+// How wide a photo is drawn for a small preview of a cover
+const SMALL_WIDTH = 320;
 // Recolored photos kept at once; a cover and its previews need about ten
 const MAX_KEPT = 30;
 
@@ -31,8 +34,11 @@ async function loadPixels(src: string): Promise<ImageBitmap> {
   }
 }
 
-const channels = (color: string) =>
-  [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+interface InkedOptions {
+  // In dots, like a photocopy
+  dots?: boolean;
+  small?: boolean;
+}
 
 /**
  * The photo with its darks in one color and its lights in the other, smoothly
@@ -42,11 +48,11 @@ async function printInTwoInks(
   src: string,
   ink: string,
   paper: string,
-  dots: boolean
+  { dots = false, small = false }: InkedOptions
 ): Promise<Blob> {
   const photo = await loadPixels(src);
   const canvas = document.createElement("canvas");
-  canvas.width = dots ? COPY_WIDTH : photo.width;
+  canvas.width = small ? SMALL_WIDTH : dots ? COPY_WIDTH : photo.width;
   canvas.height = Math.round((photo.height * canvas.width) / photo.width);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("No canvas");
@@ -136,15 +142,15 @@ export function useInked(
   src: string | null,
   ink: string,
   paper: string,
-  dots = false
+  { dots = false, small = false }: InkedOptions = {}
 ): string | null {
   const [drawn, setDrawn] = useState<{ src: string; url: string } | null>(null);
   useEffect(() => {
     if (!src) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      keep([src, ink, paper, dots].join(" "), () =>
-        printInTwoInks(src, ink, paper, dots)
+      keep([src, ink, paper, dots, small].join(" "), () =>
+        printInTwoInks(src, ink, paper, { dots, small })
       )
         .then((url) => {
           if (!cancelled) setDrawn({ src, url });
@@ -157,7 +163,7 @@ export function useInked(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [src, ink, paper, dots]);
+  }, [src, ink, paper, dots, small]);
   return drawn && drawn.src === src ? drawn.url : null;
 }
 
@@ -194,17 +200,9 @@ async function readNameArea(
   );
   photo.close();
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const linear = (part: number) => {
-    const c = part / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
   const lights: number[] = [];
   for (let at = 0; at < data.length; at += 4) {
-    lights.push(
-      0.2126 * linear(data[at]) +
-        0.7152 * linear(data[at + 1]) +
-        0.0722 * linear(data[at + 2])
-    );
+    lights.push(luminance(data[at], data[at + 1], data[at + 2]));
   }
   lights.sort((a, b) => a - b);
   return {
@@ -212,6 +210,14 @@ async function readNameArea(
     darkest: lights[Math.floor(lights.length * 0.1)],
     lightest: lights[Math.floor(lights.length * 0.9)],
   };
+}
+
+// The last one read: a cover, its preview and its controls all ask
+let lastArea: { key: string; area: Promise<NameArea> } | null = null;
+function nameAreaOf(src: string, focus: [number, number]): Promise<NameArea> {
+  const key = [src, ...focus].join(" ");
+  if (lastArea?.key !== key) lastArea = { key, area: readNameArea(src, focus) };
+  return lastArea.area;
 }
 
 /** What a poster's name would sit on; null until it's known. */
@@ -226,7 +232,7 @@ export function useNameArea(
   useEffect(() => {
     if (!src) return;
     let cancelled = false;
-    readNameArea(src, [x, y])
+    nameAreaOf(src, [x, y])
       .then((read) => {
         if (!cancelled) setArea({ src, area: read });
       })

@@ -6,7 +6,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { FullPhoto } from "./FullPhoto";
 import { between, randomFrom, torn } from "./chance";
-import { MAX_COLLAGE } from "./covers";
+import { MAX_GRID } from "./covers";
 import { useInked } from "./photoInk";
 
 const LETTER_FONTS: CSSProperties[] = [
@@ -124,14 +124,16 @@ function Scrap({
   paper,
   edge,
   inner,
+  small,
 }: {
   src: string;
   focus?: [number, number];
   paper: string;
   edge: string;
   inner: string;
+  small: boolean;
 }) {
-  const drawn = useInked(src, "#000000", paper, true);
+  const drawn = useInked(src, "#000000", paper, { dots: true, small });
   return (
     <div className="zn-scrap-paper" style={{ clipPath: edge }}>
       <div className="zn-cover-photo" style={{ clipPath: inner }}>
@@ -146,6 +148,7 @@ export default function Collage({
   focus,
   seed,
   accent,
+  small,
   children,
 }: {
   photos: string[];
@@ -153,13 +156,15 @@ export default function Collage({
   seed: number;
   // The color some of the copies are printed on
   accent: string;
+  // Drawn as a small preview
+  small: boolean;
   children: ReactNode;
 }) {
   const random = randomFrom(seed + 101);
-  const spots = SPOTS[photos.length] ?? SPOTS[MAX_COLLAGE];
+  const spots = SPOTS[photos.length] ?? SPOTS[MAX_GRID];
   return (
     <div className="zn-collage">
-      {photos.slice(0, MAX_COLLAGE).map((src, n) => {
+      {photos.slice(0, MAX_GRID).map((src, n) => {
         const [left, top, width, height] = spots[n];
         return (
           <div
@@ -179,6 +184,7 @@ export default function Collage({
               paper={n % 3 === 1 ? accent : "#FFFFFF"}
               edge={torn(random, 14, 2.4)}
               inner={torn(random, 14, 2)}
+              small={small}
             />
             <i
               className="zn-tape"

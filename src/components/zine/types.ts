@@ -153,7 +153,9 @@ export interface Zine {
 export type CoverTab = "design" | "photos" | "colors" | "words";
 
 /** The words on the front cover that can be clicked to change them. */
-export type CoverWords = "name" | "title" | "issue" | "date" | "writers";
+export type CoverWords = CoverText | "writers";
+/** The ones that are typed in. */
+export type CoverText = "name" | "title" | "issue" | "date";
 
 /** What the controls beside the pages are showing. */
 export type Selection =

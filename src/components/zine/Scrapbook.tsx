@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { FullPhoto } from "./FullPhoto";
 import { between, randomFrom, shuffled, torn } from "./chance";
-import { MAX_COLLAGE, PAPER_COLORS } from "./covers";
+import { MAX_GRID, PAPER_COLORS } from "./covers";
 
 // Where the prints go, by how many: left, top, width and height in percent of
 // the space under the name, and how far each is turned
@@ -86,7 +86,7 @@ export default function Scrapbook({
     randomFrom(colorSeed + 401)
   );
   const colorAt = (n: number) => colors[n % colors.length];
-  const spots = SPOTS[photos.length] ?? SPOTS[MAX_COLLAGE];
+  const spots = SPOTS[photos.length] ?? SPOTS[MAX_GRID];
   const doodles = shuffled(Object.entries(DOODLES), random);
   return (
     <div className="zn-scrapbook">
@@ -111,7 +111,7 @@ export default function Scrapbook({
         />
       ))}
       <div className="zn-prints">
-        {photos.slice(0, MAX_COLLAGE).map((src, n) => {
+        {photos.slice(0, MAX_GRID).map((src, n) => {
           const [left, top, width, height, turn] = spots[n];
           const taped = random() < 0.65;
           return (

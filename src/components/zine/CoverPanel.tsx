@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PrintedPiece } from "@/components/magazine/book/parts";
 import ZineCover, { fitCover, useFontsLoaded, writerNames } from "./ZineCover";
 import type { ZineFacts } from "./ZinePages";
@@ -19,6 +19,7 @@ import {
   MATCH_NAME,
   MIN_GRID,
   TEMPLATES,
+  TEMPLATE_GROUPS,
   allPhotos,
   anotherBackground,
   backgroundOf,
@@ -26,21 +27,14 @@ import {
   edgeColorOf,
   edgeOf,
   gridPhotos,
-  isRiffs,
   inkOf,
   inkOnLight,
   lightOf,
   maxPhotos,
   nameColorOf,
-  noisesFor,
-  takesAutoName,
-  takesEdge,
-  takesNameColor,
-  takesFonts,
-  takesShuffle,
+  prints,
   takesOnePhoto,
   takesPhotos,
-  wordsOn,
 } from "./covers";
 import { SHEET } from "./sheet";
 import { shuffled } from "./chance";
@@ -50,7 +44,7 @@ import type {
   CoverChoice,
   CoverStyle,
   CoverTab,
-  CoverWords,
+  CoverText,
   Selection,
 } from "./types";
 
@@ -66,51 +60,61 @@ const READABLE = 3;
 // Width of a template's preview; three fit side by side in the panel
 const PREVIEW_WIDTH = 94;
 
-/** A template with this zine's own photos and words, in miniature. */
-function Preview({
-  label,
-  picked,
-  onPick,
-  ...cover
-}: {
-  label: string;
-  picked: boolean;
-  onPick: () => void;
-} & Parameters<typeof ZineCover>[0]) {
-  const ref = useRef<HTMLSpanElement>(null);
-  // (draws again, and so fits again, when a font comes in)
-  useFontsLoaded();
-  useLayoutEffect(() => {
-    if (ref.current) fitCover(ref.current);
-  });
-  const scale = PREVIEW_WIDTH / SHEET.width;
+const TEXTS: { words: CoverText; label: string; maxLength: number }[] = [
+  { words: "name", label: "Name", maxLength: 60 },
+  { words: "title", label: "Title", maxLength: 120 },
+  { words: "issue", label: "Issue number", maxLength: 40 },
+  { words: "date", label: "Date", maxLength: 40 },
+];
+
+type PreviewProps = Parameters<typeof ZineCover>[0] & { fontsLoaded: number };
+
+/**
+ * Whether two previews look the same. Most changes to a cover leave most of
+ * its previews alone, and they're a lot to draw.
+ */
+function looksSame(before: PreviewProps, after: PreviewProps): boolean {
+  const same = <T extends object>(a: T, b: T, skip?: keyof T) =>
+    (Object.keys({ ...a, ...b }) as (keyof T)[]).every(
+      (key) => key === skip || a[key] === b[key]
+    );
+  const { cover, photos, ...rest } = before;
+  const { cover: nextCover, photos: nextPhotos, ...nextRest } = after;
   return (
-    <button
-      type="button"
-      className="zn-template"
-      aria-pressed={picked}
-      onClick={onPick}
-    >
-      <span
-        ref={ref}
-        className="zn-template-page"
-        style={{ height: SHEET.height * scale }}
-        aria-hidden="true"
-      >
-        <span
-          style={{
-            width: SHEET.width,
-            height: SHEET.height,
-            transform: `scale(${scale})`,
-          }}
-        >
-          <ZineCover {...cover} />
-        </span>
-      </span>
-      {label}
-    </button>
+    same(rest, nextRest) &&
+    // (each draws its own style, not the cover's)
+    same(cover, nextCover, "style") &&
+    photos.join() === nextPhotos.join()
   );
 }
+
+/** A template with this zine's own photos and words, in miniature. */
+const Preview = memo(function Preview({ fontsLoaded, ...cover }: PreviewProps) {
+  const ref = useRef<HTMLSpanElement>(null);
+  // (and again when a font comes in)
+  useLayoutEffect(() => {
+    if (ref.current) fitCover(ref.current);
+  }, [fontsLoaded, cover]);
+  const scale = PREVIEW_WIDTH / SHEET.width;
+  return (
+    <span
+      ref={ref}
+      className="zn-template-page"
+      style={{ height: SHEET.height * scale }}
+      aria-hidden="true"
+    >
+      <span
+        style={{
+          width: SHEET.width,
+          height: SHEET.height,
+          transform: `scale(${scale})`,
+        }}
+      >
+        <ZineCover {...cover} small />
+      </span>
+    </span>
+  );
+}, looksSame);
 
 /** Everything about the front cover. */
 export default function CoverPanel({
@@ -140,7 +144,7 @@ export default function CoverPanel({
   const [adjusting, setAdjusting] = useState<string | null>(null);
 
   const [tab, setTab] = useState<CoverTab>(clicked.tab ?? "design");
-  const fields = useRef<Partial<Record<CoverWords, HTMLElement | null>>>({});
+  const fields = useRef<Partial<Record<CoverText, HTMLElement | null>>>({});
   useEffect(() => {
     if (!clicked.tab) return;
     setTab(clicked.tab);
@@ -148,7 +152,7 @@ export default function CoverPanel({
   }, [clicked]);
   // (once the words' own controls are up)
   useEffect(() => {
-    if (tab === "words" && clicked.words)
+    if (tab === "words" && clicked.words && clicked.words !== "writers")
       fields.current[clicked.words]?.focus();
   }, [tab, clicked]);
 
@@ -158,12 +162,15 @@ export default function CoverPanel({
     onChange((c) => ({ ...c, focus: { ...c.focus, [key]: focus } }));
 
   const { style } = cover;
+  const template = TEMPLATES[style];
+  const names = writerNames(pieces);
+  const fontsLoaded = useFontsLoaded();
   const inPieces = facts?.photos ?? {};
   const fromPieces = allPhotos(pieces, inPieces);
   const photos = [...new Set([...fromPieces, ...(banner ? [banner] : [])])];
-  const photosFor = (template: CoverStyle) =>
-    takesPhotos(template)
-      ? gridPhotos(cover, template, pieces, inPieces, banner)
+  const photosFor = (value: CoverStyle) =>
+    takesPhotos(value)
+      ? gridPhotos(cover, value, pieces, inPieces, banner)
       : [];
   const grid = photosFor(style);
   const most = maxPhotos(style);
@@ -178,7 +185,7 @@ export default function CoverPanel({
     value === "banner"
       ? !!banner
       : !takesPhotos(value) || photos.length >= MIN_GRID;
-  const hasPhotos = onePhoto || takesPhotos(style);
+  const hasPhotos = !!template.photos;
   const pickStyle = (value: CoverStyle) => {
     set({
       style: value,
@@ -191,13 +198,13 @@ export default function CoverPanel({
     onChange((c) => ({ ...c, inks: { ...c.inks, [c.style]: color } }));
   const edge = edgeOf(cover, style);
   const edgeColor = edgeColorOf(cover);
-  const words = wordsOn(cover, style);
   const shownTab = tab === "photos" && !hasPhotos ? "design" : tab;
 
   // ── Whether the name can be read ───────────────────────────────────────
   const poster = style === "poster" ? coverPhoto : null;
   const nameArea = useNameArea(poster, cover.focus[cover.photo ?? ""]);
-  const nameColor = cover.inks?.poster ?? inkOnLight(nameArea?.average ?? 1);
+  const nameColor =
+    nameColorOf(cover, "poster") ?? inkOnLight(nameArea?.average ?? 1);
   const lost =
     !!nameArea &&
     [nameArea.darkest, nameArea.lightest].some(
@@ -267,7 +274,7 @@ export default function CoverPanel({
         </p>
       )}
 
-      {takesShuffle(style) && shownTab !== "words" && (
+      {template.shuffles && shownTab !== "words" && (
         <div>
           <button
             type="button"
@@ -283,36 +290,39 @@ export default function CoverPanel({
 
       {shownTab === "design" && (
         <>
-          {TEMPLATES.filter(({ styles }) =>
-            styles.some(({ value }) => canUse(value))
-          ).map(({ label, styles }) => (
-            <Field key={label} label={label}>
-              <div className="zn-templates">
-                {styles
-                  .filter(({ value }) => canUse(value))
-                  .map(({ value, label: name }) => (
-                    <Preview
+          {TEMPLATE_GROUPS.map(({ label, styles }) => ({
+            label,
+            styles: styles.filter(canUse),
+          }))
+            .filter(({ styles }) => styles.length > 0)
+            .map(({ label, styles }) => (
+              <Field key={label} label={label}>
+                <div className="zn-templates">
+                  {styles.map((value) => (
+                    <button
                       key={value}
-                      label={name}
-                      picked={value === style}
-                      onPick={() => pickStyle(value)}
-                      cover={
-                        takesOnePhoto(value) && !coverPhoto
-                          ? { ...cover, photo: firstPhoto }
-                          : cover
-                      }
-                      style={value}
-                      photo={firstPhoto}
-                      photos={photosFor(value)}
-                      banner={banner}
-                      pieces={pieces}
-                      names={writerNames(pieces)}
-                      bannerSize={facts?.bannerSize ?? null}
-                    />
+                      type="button"
+                      className="zn-template"
+                      aria-pressed={value === style}
+                      onClick={() => pickStyle(value)}
+                    >
+                      <Preview
+                        cover={cover}
+                        style={value}
+                        photo={firstPhoto}
+                        photos={photosFor(value)}
+                        banner={banner}
+                        pieces={pieces}
+                        names={names}
+                        bannerSize={facts?.bannerSize ?? null}
+                        fontsLoaded={fontsLoaded}
+                      />
+                      {TEMPLATES[value].label}
+                    </button>
                   ))}
-              </div>
-            </Field>
-          ))}
+                </div>
+              </Field>
+            ))}
           <p className="zn-help">
             Click a photo or any words on the cover to change them.
           </p>
@@ -405,14 +415,14 @@ export default function CoverPanel({
 
       {shownTab === "colors" && (
         <>
-          {takesNameColor(style) && (
+          {template.name && (
             <Colors
               label="Name"
               colors={COVER_COLORS}
               value={nameColorOf(cover, style)}
               onChange={setInk}
               onNone={
-                takesAutoName(style) ? () => setInk(undefined) : undefined
+                template.name === "auto" ? () => setInk(undefined) : undefined
               }
               noneLabel="Black or white"
             />
@@ -421,7 +431,7 @@ export default function CoverPanel({
             <Colors
               label={style === "two-ink" ? "Light ink" : "Background"}
               colors={COVER_COLORS}
-              noises={noisesFor(style)}
+              noises={template.noises}
               value={background}
               onChange={(value) =>
                 onChange((c) => ({
@@ -445,7 +455,7 @@ export default function CoverPanel({
               make out.
             </p>
           )}
-          {takesEdge(style) && (
+          {template.edge !== null && (
             <Options
               label="Edge"
               value={edge}
@@ -472,7 +482,7 @@ export default function CoverPanel({
 
       {shownTab === "words" && (
         <>
-          {takesFonts(style) && (
+          {!template.ownFonts && (
             <Options
               label="Fonts"
               className={`zn-fonts ${fontVariables}`}
@@ -481,7 +491,7 @@ export default function CoverPanel({
               onChange={(fonts) => set({ fonts })}
             />
           )}
-          {isRiffs(style) && (
+          {template.riffs && (
             <Options
               label="Lettering"
               className={`zn-fonts ${fontVariables}`}
@@ -493,45 +503,23 @@ export default function CoverPanel({
               onChange={(fonts) => set({ italic: fonts === "riff-italic" })}
             />
           )}
-          <Text
-            label="Name"
-            maxLength={60}
-            value={cover.name}
-            onChange={(name) => set({ name })}
-            inputRef={(el) => {
-              fields.current.name = el;
-            }}
-          />
-          <Text
-            label="Title"
-            maxLength={120}
-            value={cover.title}
-            onChange={(title) => set({ title })}
-            help={words.title ? undefined : "Only inside, with this design."}
-            inputRef={(el) => {
-              fields.current.title = el;
-            }}
-          />
-          <Text
-            label="Issue number"
-            maxLength={40}
-            value={cover.issue}
-            onChange={(issue) => set({ issue })}
-            inputRef={(el) => {
-              fields.current.issue = el;
-            }}
-          />
-          <Text
-            label="Date"
-            maxLength={40}
-            value={cover.date}
-            onChange={(date) => set({ date })}
-            help={words.date ? undefined : "Only inside, with this design."}
-            inputRef={(el) => {
-              fields.current.date = el;
-            }}
-          />
-          {words.writers && (
+          {TEXTS.map(({ words, ...text }) => (
+            <Text
+              key={words}
+              {...text}
+              value={cover[words]}
+              onChange={(value) => set({ [words]: value })}
+              help={
+                prints(cover, style, words)
+                  ? undefined
+                  : "Only inside, with this design."
+              }
+              inputRef={(el) => {
+                fields.current[words] = el;
+              }}
+            />
+          ))}
+          {prints(cover, style, "writers") && (
             <Options
               label={style === "color" ? "Pieces and writers" : "Writers"}
               value={cover.writers ? "show" : "hide"}

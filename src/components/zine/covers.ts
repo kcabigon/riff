@@ -11,43 +11,171 @@ import type {
   ZineSourceInfo,
 } from "./types";
 
-/** The templates to choose from, by what they're made of. */
-export const TEMPLATES: {
+export const NOISE = "noise";
+export const DARK_NOISE = "dark-noise";
+
+/** A cover design: what it's made of, and what can be changed about it. */
+interface Template {
   label: string;
-  styles: { value: CoverStyle; label: string }[];
-}[] = [
-  {
-    label: "One photo",
-    styles: [
-      { value: "poster", label: "Poster" },
-      { value: "photo", label: "Shaded" },
-      { value: "two-ink", label: "Two inks" },
-      { value: "framed", label: "Framed" },
-      { value: "minimal", label: "Minimal" },
-    ],
+  // The photos it can't be drawn without
+  photos?: "one" | "many";
+  // The most photos it has room for, and the most it starts with
+  most?: number;
+  start?: number;
+  // What's behind it to start with; without one, it's all photo
+  background?: string;
+  // The kinds of Riff's noise it stays readable on
+  noises?: string[];
+  // The color the name starts out in, "auto" to go by what's behind it.
+  // Without one it can't be changed: it's in a band, or cut-out letters.
+  name?: string;
+  // The edge it starts with; null when it goes over its edges
+  edge?: CoverEdge | null;
+  // The words it prints besides the name and issue number. One without a date
+  // prints it when there's no number.
+  words: CoverWords[];
+  // Looks thrown together, and can be thrown again
+  shuffles?: boolean;
+  // Riff's own, always in its fonts
+  riffs?: boolean;
+  // Which way the name drips, like Riff's logo
+  drips?: "down" | "diagonal";
+  // A mix of fonts that can't be changed
+  ownFonts?: boolean;
+}
+
+const EVERY_WORD: CoverWords[] = ["title", "date", "writers"];
+const RIFFS = {
+  background: "#000000",
+  noises: [NOISE, DARK_NOISE],
+  riffs: true,
+  ownFonts: true,
+};
+
+/** Every design, in the order they're listed. */
+export const TEMPLATES: Record<CoverStyle, Template> = {
+  poster: { label: "Poster", photos: "one", name: "auto", words: ["title"] },
+  photo: {
+    label: "Shaded",
+    photos: "one",
+    name: "#EECF01",
+    edge: "spine",
+    words: EVERY_WORD,
   },
-  {
-    label: "Several photos",
-    styles: [
-      { value: "full-grid", label: "Full page" },
-      { value: "grid", label: "Black band" },
-      { value: "framed-grid", label: "Framed grid" },
-      { value: "collage", label: "Punk collage" },
-      { value: "scrapbook", label: "Scrapbook" },
-    ],
+  "two-ink": {
+    label: "Two inks",
+    photos: "one",
+    background: "#EECF01",
+    words: ["title"],
   },
-  {
-    label: "No photo needed",
-    styles: [
-      { value: "riff", label: "Riff" },
-      { value: "riff-small", label: "Riff small" },
-      { value: "riff-diagonal", label: "Riff diagonal" },
-      { value: "riff-band", label: "Riff 2" },
-      { value: "color", label: "Color" },
-      { value: "banner", label: "Club banner" },
-    ],
+  framed: {
+    label: "Framed",
+    photos: "one",
+    background: "#FFFFFF",
+    name: "#C01582",
+    edge: "spine",
+    words: EVERY_WORD,
   },
-];
+  minimal: {
+    label: "Minimal",
+    photos: "one",
+    background: "#FFFFFF",
+    name: "auto",
+    words: ["title"],
+  },
+  "full-grid": {
+    label: "Full page",
+    photos: "many",
+    most: 8,
+    name: "#FFFFFF",
+    words: EVERY_WORD,
+  },
+  grid: { label: "Black band", photos: "many", most: 8, words: [] },
+  "framed-grid": {
+    label: "Framed grid",
+    photos: "many",
+    // (a frame has less room)
+    start: 4,
+    background: "#FFFFFF",
+    name: "#C01582",
+    edge: "spine",
+    words: EVERY_WORD,
+  },
+  collage: {
+    label: "Punk collage",
+    photos: "many",
+    background: "#EECF01",
+    noises: [NOISE],
+    edge: null,
+    words: ["title", "writers"],
+    shuffles: true,
+    ownFonts: true,
+  },
+  scrapbook: {
+    label: "Scrapbook",
+    photos: "many",
+    background: "#FFFFFF",
+    edge: null,
+    words: ["title", "writers"],
+    shuffles: true,
+  },
+  riff: {
+    ...RIFFS,
+    label: "Riff",
+    name: "auto",
+    drips: "down",
+    words: ["date"],
+  },
+  "riff-small": {
+    ...RIFFS,
+    label: "Riff small",
+    name: "auto",
+    drips: "down",
+    words: ["date"],
+  },
+  "riff-diagonal": {
+    ...RIFFS,
+    label: "Riff diagonal",
+    name: "auto",
+    drips: "diagonal",
+    words: ["date"],
+  },
+  "riff-band": {
+    ...RIFFS,
+    label: "Riff 2",
+    background: NOISE,
+    words: ["title", "date"],
+  },
+  color: {
+    label: "Color",
+    background: "#00FF66",
+    name: "auto",
+    words: EVERY_WORD,
+  },
+  banner: {
+    label: "Club banner",
+    background: NOISE,
+    noises: [NOISE],
+    words: ["title", "writers"],
+  },
+};
+
+/** The designs by what they're made of, as the controls list them. */
+export const TEMPLATE_GROUPS = [
+  { label: "One photo", photos: "one" },
+  { label: "Several photos", photos: "many" },
+  { label: "No photo needed", photos: undefined },
+].map(({ label, photos }) => ({
+  label,
+  styles: (Object.keys(TEMPLATES) as CoverStyle[]).filter(
+    (style) => TEMPLATES[style].photos === photos
+  ),
+}));
+
+export const takesOnePhoto = (style: CoverStyle) =>
+  TEMPLATES[style].photos === "one";
+export const takesPhotos = (style: CoverStyle) =>
+  TEMPLATES[style].photos === "many";
 
 // Riff's colors (DESIGN-SYSTEM.md)
 export const COVER_COLORS = [
@@ -66,64 +194,16 @@ export const INK_COLORS = COVER_COLORS.filter(({ label }) =>
   ["Black", "Pink", "Purple"].includes(label)
 );
 
-const ONE_PHOTO: CoverStyle[] = [
-  "poster",
-  "photo",
-  "two-ink",
-  "framed",
-  "minimal",
-];
-const MANY_PHOTOS: CoverStyle[] = [
-  "full-grid",
-  "grid",
-  "framed-grid",
-  "collage",
-  "scrapbook",
-];
-export const takesOnePhoto = (style: CoverStyle) => ONE_PHOTO.includes(style);
-export const takesPhotos = (style: CoverStyle) => MANY_PHOTOS.includes(style);
-
-// What's behind each template to start with. The ones left out are all photo.
-export const NOISE = "noise";
-export const DARK_NOISE = "dark-noise";
-const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
-  color: "#00FF66",
-  "two-ink": "#EECF01",
-  framed: "#FFFFFF",
-  minimal: "#FFFFFF",
-  "framed-grid": "#FFFFFF",
-  collage: "#EECF01",
-  scrapbook: "#FFFFFF",
-  riff: "#000000",
-  "riff-small": "#000000",
-  "riff-diagonal": "#000000",
-  "riff-band": NOISE,
-  banner: NOISE,
-};
-/** The covers where the name drips like Riff's logo. */
-export const drips = (style: CoverStyle) =>
-  style === "riff" || style === "riff-small" || style === "riff-diagonal";
-/** Riff's own covers, always in its fonts. */
-export const isRiffs = (style: CoverStyle) =>
-  drips(style) || style === "riff-band";
-
-/** Which kinds of Riff's noise a template stays readable on. */
-export const noisesFor = (style: CoverStyle) =>
-  isRiffs(style)
-    ? [NOISE, DARK_NOISE]
-    : style === "banner" || style === "collage"
-      ? [NOISE]
-      : [];
 const isNoise = (background: string) => !background.startsWith("#");
 /** The template's background, or null when photos cover all of it. */
 export function backgroundOf(
   cover: CoverChoice,
   style: CoverStyle
 ): string | null {
-  const start = BACKGROUNDS[style] ?? null;
+  const { background: start = null, noises = [] } = TEMPLATES[style];
   const picked = start && cover.backgrounds[style];
   // (the color cover could once be noise)
-  return picked && (!isNoise(picked) || noisesFor(style).includes(picked))
+  return picked && (!isNoise(picked) || noises.includes(picked))
     ? picked
     : start;
 }
@@ -132,38 +212,17 @@ export function backgroundOf(
 export const inkOf = (cover: CoverChoice) =>
   cover.inks?.["two-ink"] ?? "#000000";
 
-// The color a name starts out in; the ones left out go by what's behind them
-const NAME_COLORS: Partial<Record<CoverStyle, string>> = {
-  photo: "#EECF01",
-  "full-grid": "#FFFFFF",
-  framed: "#C01582",
-  "framed-grid": "#C01582",
-};
-const AUTO_NAME: CoverStyle[] = [
-  "poster",
-  "minimal",
-  "color",
-  "riff",
-  "riff-small",
-  "riff-diagonal",
-];
 /** The color picked for the name, or null when what's behind it decides. */
-export const nameColorOf = (cover: CoverChoice, style: CoverStyle) =>
-  cover.inks?.[style] ?? NAME_COLORS[style] ?? null;
-/** Whether the name can be any color: not in a band, or in cut-out letters. */
-export const takesNameColor = (style: CoverStyle) =>
-  style in NAME_COLORS || AUTO_NAME.includes(style);
-/** Whether it can be left to go by what's behind it. */
-export const takesAutoName = (style: CoverStyle) => AUTO_NAME.includes(style);
+export function nameColorOf(cover: CoverChoice, style: CoverStyle) {
+  const { name = "auto" } = TEMPLATES[style];
+  return cover.inks?.[style] ?? (name === "auto" ? null : name);
+}
 
 // Papers for the scrapbook and collage
 export const PAPER_COLORS = COVER_COLORS.filter(
   ({ label }) => !["Black", "White", "Purple"].includes(label)
 ).map(({ value }) => value);
-/** The covers that look thrown together, and can be thrown again. */
-export const takesShuffle = (style: CoverStyle) =>
-  style === "collage" || style === "scrapbook";
-/** Another background for one of them, never the one it has. */
+/** Another background for a cover that's shuffled, never the one it has. */
 export function anotherBackground(
   cover: CoverChoice,
   style: CoverStyle,
@@ -174,60 +233,34 @@ export function anotherBackground(
   return others[Math.floor(random() * others.length)];
 }
 
-/** Whether its fonts can be changed: a collage is a mix of its own. */
-export const takesFonts = (style: CoverStyle) =>
-  style !== "collage" && !isRiffs(style);
 /** The fonts it's in, as zine.css names them. */
 export const fontsOf = (cover: CoverChoice, style: CoverStyle) =>
-  isRiffs(style)
+  TEMPLATES[style].riffs
     ? cover.italic
       ? "riff-italic"
       : "classic"
     : (cover.fonts ?? "classic");
 
-/** Which of its words a cover prints. */
-export function wordsOn(
+/** Whether a cover prints these words. */
+export function prints(
   cover: CoverChoice,
-  style: CoverStyle
-): Record<CoverWords, boolean> {
-  const band =
-    style === "grid" ||
-    (style === "banner" && backgroundOf(cover, style) === NOISE);
-  // (it's where the writers would be, without them)
-  const corner = style === "riff-band";
-  const brief =
-    style === "poster" || style === "two-ink" || style === "minimal";
-  return {
-    name: true,
-    title: !band && !drips(style),
-    issue: true,
-    // (these have room for one of the two)
-    date:
-      !(
-        band ||
-        brief ||
-        style === "banner" ||
-        takesShuffle(style) ||
-        (corner && cover.writers)
-      ) || !cover.issue,
-    writers: !band && !brief && !drips(style),
-  };
+  style: CoverStyle,
+  words: CoverWords
+): boolean {
+  if (words === "name" || words === "issue") return true;
+  if (words === "date" && !cover.issue) return true;
+  // (on noise, a banner has only its band)
+  if (style === "banner" && backgroundOf(cover, style) === NOISE) return false;
+  return TEMPLATES[style].words.includes(words);
 }
 
-// Fewest photos that make a grid, and the most each template has room for
+// Fewest photos that make a grid, and the most one has room for
 export const MIN_GRID = 2;
-export const MAX_COLLAGE = 6;
-const MAX_GRID: Partial<Record<CoverStyle, number>> = {
-  grid: 8,
-  "framed-grid": 6,
-  "full-grid": 8,
-  collage: MAX_COLLAGE,
-  scrapbook: MAX_COLLAGE,
-};
-export const maxPhotos = (style: CoverStyle) => MAX_GRID[style] ?? 1;
-// A grid left alone has a photo from each piece, up to this many (a frame has
-// less room), and is filled up to a page's worth from inside the pieces
-const autoMost = (style: CoverStyle) => (style === "framed-grid" ? 4 : 6);
+export const MAX_GRID = 6;
+export const maxPhotos = (style: CoverStyle) =>
+  TEMPLATES[style].most ?? MAX_GRID;
+// A grid left alone has a photo from each piece, up to MAX_GRID of them, and is
+// filled up to a page's worth from inside the pieces
 const AUTO_ENOUGH = 4;
 
 /** Every photo a cover can use: piece covers first, then photos in pieces. */
@@ -250,21 +283,21 @@ export function gridPhotos(
   banner: string | null
 ): string[] {
   const all = allPhotos(pieces, inPieces);
-  const most = maxPhotos(style);
+  const { start = MAX_GRID, shuffles } = TEMPLATES[style];
   if (cover.photos) {
     // (a picked photo's piece can have been taken out since)
     return cover.photos
       .filter((src) => src === banner || all.includes(src))
-      .slice(0, most);
+      .slice(0, maxPhotos(style));
   }
   const each = pieces.flatMap((p) => p.coverImage ?? inPieces[p.id]?.[0] ?? []);
-  const picked = [...new Set(each)].slice(0, Math.min(most, autoMost(style)));
+  const picked = [...new Set(each)].slice(0, start);
   for (const src of all) {
     if (picked.length >= AUTO_ENOUGH) break;
     if (!picked.includes(src)) picked.push(src);
   }
   // Shuffled, any photo can come up
-  if (takesShuffle(style) && cover.photoSeed) {
+  if (shuffles && cover.photoSeed) {
     return shuffled(all, randomFrom(cover.photoSeed)).slice(0, picked.length);
   }
   return picked;
@@ -281,28 +314,29 @@ export function styleOf(
   return cover.style;
 }
 
-// The edge these start with
-const EDGES: Partial<Record<CoverStyle, CoverEdge>> = {
-  photo: "spine",
-  framed: "spine",
-  "framed-grid": "spine",
-};
 export const MATCH_NAME = "name";
-/** (a collage or scrapbook goes over its edges) */
-export const takesEdge = (style: CoverStyle) => !takesShuffle(style);
-export const edgeOf = (cover: CoverChoice, style: CoverStyle): CoverEdge =>
-  takesEdge(style) ? (cover.edge ?? EDGES[style] ?? "none") : "none";
+export function edgeOf(cover: CoverChoice, style: CoverStyle): CoverEdge {
+  const { edge = "none" } = TEMPLATES[style];
+  return edge === null ? "none" : (cover.edge ?? edge);
+}
 /** The edge's color, or MATCH_NAME. */
 export const edgeColorOf = (cover: CoverChoice) =>
   cover.edgeColor ?? MATCH_NAME;
 
-/** How light a color is, from 0 to 1 (its relative luminance). */
+/** How light a color is, from 0 to 1: its relative luminance. */
+export function luminance(red: number, green: number, blue: number): number {
+  const linear = (part: number) => {
+    const c = part / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+}
+/** The red, green and blue of a color, from 0 to 255. */
+export const channels = (color: string) =>
+  [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
 export function lightOf(color: string): number {
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const part = parseInt(color.slice(at, at + 2), 16) / 255;
-    return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const [red, green, blue] = channels(color);
+  return luminance(red, green, blue);
 }
 
 /** Contrast between two lightnesses, from 1 (none) to 21. */

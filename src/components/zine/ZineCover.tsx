@@ -13,8 +13,8 @@ import {
   MATCH_NAME,
   NOISE,
   PAPER_COLORS,
+  TEMPLATES,
   backgroundOf,
-  drips,
   edgeColorOf,
   edgeOf,
   fontsOf,
@@ -22,7 +22,6 @@ import {
   inkOn,
   inkOnLight,
   nameColorOf,
-  takesNameColor,
 } from "./covers";
 import { randomFrom, shuffled } from "./chance";
 import Collage, { CutOutLetters } from "./Collage";
@@ -110,6 +109,7 @@ export default function ZineCover({
   pieces,
   names,
   bannerSize,
+  small = false,
 }: {
   cover: CoverChoice;
   style: CoverStyle;
@@ -120,20 +120,24 @@ export default function ZineCover({
   pieces: PrintedPiece[];
   names: string;
   bannerSize: { width: number; height: number } | null;
+  // Drawn as a small preview
+  small?: boolean;
 }) {
   const background = backgroundOf(cover, style) ?? "#FFFFFF";
+  const { drips, name: startColor } = TEMPLATES[style];
   const dark = background === DARK_NOISE;
   const noisy = background === NOISE || dark;
-  const focus = cover.focus[cover.photo ?? ""];
+  const focus = cover.focus[cover.photo ?? photo ?? ""];
   const twoInks = style === "two-ink";
   const printed = useInked(
     twoInks ? photo : null,
     inkOf(cover),
-    noisy ? "#FFFFFF" : background
+    noisy ? "#FFFFFF" : background,
+    { small }
   );
   const nameArea = useNameArea(style === "poster" ? photo : null, focus);
   // A dripping name has white letters with a black border on noise
-  const outlined = noisy && drips(style);
+  const outlined = noisy && !!drips;
   const ink = noisy
     ? dark
       ? "#FFFFFF"
@@ -144,7 +148,7 @@ export default function ZineCover({
         ? inkOnLight(nameArea?.average ?? 1)
         : inkOn(background);
   const shaded = style === "photo" || style === "full-grid";
-  const nameColor = takesNameColor(style)
+  const nameColor = startColor
     ? (nameColorOf(cover, style) ?? (outlined ? "#FFFFFF" : ink))
     : ink;
   const edge = edgeOf(cover, style);
@@ -180,9 +184,7 @@ export default function ZineCover({
       data-short={cover.name.length <= SHORT_NAME}
       style={{
         color: nameColor,
-        textShadow: drips(style)
-          ? drip(background, style === "riff-diagonal")
-          : undefined,
+        textShadow: drips ? drip(background, drips === "diagonal") : undefined,
       }}
     >
       {style === "collage" ? (
@@ -230,11 +232,18 @@ export default function ZineCover({
       {number}
     </p>
   );
-  // The black band of Riff's volume covers
+  // The black band of Riff's volume covers, with the name (or on Riff 2, the
+  // title)
+  const titled = style === "riff-band" && !!cover.title;
   const band = (
-    <div className="zn-cover-band">
+    <div
+      className="zn-cover-band"
+      data-light={style === "riff-band" && ink === "#FFFFFF"}
+    >
       <p data-fit="0">
-        <span data-words="name">{cover.name}</span>
+        <span data-words={titled ? "title" : "name"}>
+          {titled ? cover.title : cover.name}
+        </span>
         {number}
       </p>
     </div>
@@ -306,6 +315,7 @@ export default function ZineCover({
               focus={cover.focus}
               seed={seed}
               accent={accent ?? "#FFFFFF"}
+              small={small}
             >
               {(cover.issue || cover.date) && (
                 <p
@@ -401,43 +411,17 @@ export default function ZineCover({
           </div>
         );
       // The title in Riff's band, and its logo small at the bottom
-      case "riff-band": {
-        const light = ink === "#FFFFFF";
+      case "riff-band":
         return (
           <>
-            <div className="zn-cover-words" data-corner="left">
-              {cover.title && (
-                <p data-fit="1" data-words="name">
-                  {cover.name}
-                </p>
-              )}
+            <div className="zn-cover-words">
+              {titled && name}
+              {cover.issue && <p data-words="date">{cover.date}</p>}
             </div>
-            <div className="zn-cover-words" data-corner="right">
-              {cover.writers ? (
-                <p data-fit="2" data-words="writers">
-                  {names.replaceAll(", ", "\n")}
-                </p>
-              ) : (
-                cover.issue && (
-                  <p data-fit="2" data-words="date">
-                    {cover.date}
-                  </p>
-                )
-              )}
-            </div>
-            <div className="zn-cover-band" data-light={light}>
-              <p data-fit="0">
-                {cover.title ? (
-                  <span data-words="title">{cover.title}</span>
-                ) : (
-                  <span data-words="name">{cover.name}</span>
-                )}
-                {number}
-              </p>
-            </div>
+            {band}
             <Image
               className="zn-cover-logo"
-              src={`/images/riff_wordmark_${light ? "white" : "black"}_outline.svg`}
+              src={`/images/riff_wordmark_${ink === "#FFFFFF" ? "white" : "black"}_outline.svg`}
               alt="Riff"
               width={140}
               height={92}
@@ -446,7 +430,6 @@ export default function ZineCover({
             />
           </>
         );
-      }
       case "banner": {
         const picture = banner && (
           <div
