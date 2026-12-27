@@ -60,7 +60,7 @@ export default function ZineCreator({
   const [zine, setZine] = useState<Zine | null>(null);
   const [picking, setPicking] = useState(true);
   const [picked, setPicked] = useState<string[]>(() => firstPick(source, info));
-  const [selection, setSelection] = useState<Selection>({ kind: "zine" });
+  const [selection, setSelection] = useState<Selection>({ kind: "cover" });
   const [facts, setFacts] = useState<ZineFacts | null>(null);
   const [exporting, setExporting] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
@@ -206,7 +206,8 @@ export default function ZineCreator({
         pieceIds: [...kept, ...picked.filter((id) => !kept.includes(id))],
       };
     });
-    setSelection({ kind: "zine" });
+    // A new zine starts on its cover; one that's been changed, at its contents
+    setSelection({ kind: zine ? "zine" : "cover" });
     setPicking(false);
   };
 

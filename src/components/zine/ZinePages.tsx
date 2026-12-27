@@ -10,6 +10,7 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent,
+  type WheelEvent,
 } from "react";
 import {
   KINDS,
@@ -59,9 +60,15 @@ import {
 import type { Opener, PieceChoice, Selection, Zine } from "./types";
 
 const NO_CHOICE: PieceChoice = {};
-// Space between the two pages of a spread and the window's edges
-const STAGE_PADDING = 48;
+// Room around the open zine, for the arrows and the line under it
+const STAGE_MARGIN_X = 88;
+const STAGE_MARGIN_Y = 56;
+const MIN_SCALE = 0.2;
 const MAX_SCALE = 1;
+// How long a page takes to turn; matches mb-turn in book.css
+const TURN_MS = 800;
+const WHEEL_COOLDOWN_MS = 900;
+const WHEEL_THRESHOLD = 24;
 
 export interface SoftPhoto {
   src: string;
@@ -100,6 +107,9 @@ function openerFor(
     (isLandscape(imageSizes?.get(piece.coverImage)) ? "banner" : "photo")
   );
 }
+const spreadOfPage = (at: number) => Math.ceil(at / 2);
+const isOfPiece = (page: ZinePage | undefined) =>
+  page?.kind === "opener" || page?.kind === "text";
 // Whether the title is on the opening page, not above the text
 const titleOnOpener = (opener: Opener) =>
   opener === "color" || opener === "banner";
@@ -348,11 +358,15 @@ export default function ZinePages({
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const observer = new ResizeObserver(([entry]) =>
+    const observer = new ResizeObserver(([{ contentRect: room }]) =>
       setScale(
-        Math.min(
-          MAX_SCALE,
-          (entry.contentRect.width - STAGE_PADDING * 2) / (TRIM.width * 2)
+        Math.max(
+          MIN_SCALE,
+          Math.min(
+            MAX_SCALE,
+            (room.width - STAGE_MARGIN_X * 2) / (TRIM.width * 2),
+            (room.height - STAGE_MARGIN_Y * 2) / TRIM.height
+          )
         )
       )
     );
@@ -360,43 +374,178 @@ export default function ZinePages({
     return () => observer.disconnect();
   }, []);
 
-  // Choosing something beside the pages brings it into view here, and a photo
-  // is followed to wherever it was sent. (Not on a click here: it's in view.)
-  const clicked = useRef(false);
-  const photo = selection.kind === "photo" ? selection.src : null;
-  const part =
+  // ── Turning pages ──────────────────────────────────────────────────────
+  // The zine lies closed on its front cover, opens two pages at a time, and
+  // closes on its back cover. Spread n holds pages 2n - 1 (left) and 2n
+  // (right), so the first and last have one page.
+  const lastSpread = pages ? pages.length / 2 : 0;
+  // Remembered by page, since a change can move every page after it
+  const [place, setPlace] = useState({ key: "cover", spread: 0 });
+  const placeAt = pages?.findIndex((page) => page.key === place.key) ?? 0;
+  const shown =
+    placeAt >= 0 ? spreadOfPage(placeAt) : Math.min(place.spread, lastSpread);
+  const [turn, setTurn] = useState<{
+    from: number;
+    to: number;
+    id: number;
+  } | null>(null);
+  const turnCount = useRef(0);
+  const turnTo = useCallback(
+    (target: number) => {
+      const to = Math.max(0, Math.min(lastSpread, target));
+      const first = pages?.[Math.max(0, 2 * to - 1)];
+      if (!first || to === shown) return;
+      turnCount.current += 1;
+      setTurn({ from: shown, to, id: turnCount.current });
+      setPlace({ key: first.key, spread: to });
+    },
+    [pages, shown, lastSpread]
+  );
+
+  // Turning a page brings up the controls for what's on the new ones
+  const pieceId =
     selection.kind === "piece" || selection.kind === "photo"
       ? selection.pieceId
-      : selection.kind;
-  // Only a photo's pages matter here: other changes shouldn't move the view
-  const followed = photo ? pages : null;
+      : null;
+  const flipTo = useCallback(
+    (target: number) => {
+      const to = Math.max(0, Math.min(lastSpread, target));
+      if (!pages || to === shown) return;
+      turnTo(to);
+      if (to === 0) return onSelect({ kind: "cover" });
+      if (to === lastSpread) return onSelect({ kind: "back" });
+      const here = [pages[2 * to - 1], pages[2 * to]].filter(isOfPiece);
+      const page =
+        here.find((p) => p.piece.id === pieceId) ??
+        here.find((p) => p.kind === "opener" || p.first) ??
+        here[0];
+      onSelect(
+        page ? { kind: "piece", pieceId: page.piece.id } : { kind: "zine" }
+      );
+    },
+    [pages, shown, lastSpread, turnTo, onSelect, pieceId]
+  );
+
+  // Choosing something in the controls turns to it, and a photo is followed
+  // to wherever it was sent
+  const photo = selection.kind === "photo" ? selection.src : null;
+  const { kind } = selection;
   useEffect(() => {
-    if (clicked.current) {
-      clicked.current = false;
+    if (!pages) return;
+    const isOn = (at: number) => at >= 0 && spreadOfPage(at) === shown;
+    if (kind === "zine") {
+      // The whole zine is worked on from its contents, not from a cover
+      if (shown === 0 || shown === lastSpread) turnTo(1);
       return;
     }
-    if (part === "zine") return;
-    const root = rootRef.current;
-    const target =
-      (photo &&
-        root?.querySelector(
-          `.zn-page[data-piece-id="${CSS.escape(part)}"] img[src="${CSS.escape(photo)}"]`
-        )) ||
-      root?.querySelector(`[data-part="${CSS.escape(part)}"]`);
-    target?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [part, photo, followed]);
+    if (kind === "cover" || kind === "back" || kind === "note") {
+      const at = pages.findIndex((page) => page.kind === kind);
+      if (at >= 0) turnTo(spreadOfPage(at));
+      return;
+    }
+    const holding = photo
+      ? [
+          ...(rootRef.current?.querySelectorAll<HTMLElement>(
+            `.zn-spread .zn-page[data-piece-id="${CSS.escape(pieceId ?? "")}"]:has(img[src="${CSS.escape(photo)}"])`
+          ) ?? []),
+        ].map((el) => Number(el.dataset.page) - 1)
+      : [];
+    const ofPiece = pages.flatMap((page, at) =>
+      isOfPiece(page) && page.piece.id === pieceId ? [at] : []
+    );
+    const wanted = holding.length ? holding : ofPiece;
+    if (wanted.length && !wanted.some(isOn)) turnTo(spreadOfPage(wanted[0]));
+    // Only when what's chosen, or a chosen photo's pages, changed: turning
+    // pages by hand must not be undone
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, pieceId, photo, photo ? pages : !!pages]);
+
+  // Arrow keys, and a swipe or wheel over the zine
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        target?.closest("input, textarea, [role='dialog']")
+      ) {
+        return;
+      }
+      const by = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[
+        event.key
+      ];
+      if (!by) return;
+      event.preventDefault();
+      flipTo(shown + by);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shown, flipTo]);
+  const lastWheel = useRef(0);
+  const onWheel = (event: WheelEvent) => {
+    const amount =
+      Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? event.deltaX
+        : event.deltaY;
+    const now = Date.now();
+    if (
+      Math.abs(amount) < WHEEL_THRESHOLD ||
+      now - lastWheel.current < WHEEL_COOLDOWN_MS
+    ) {
+      return;
+    }
+    lastWheel.current = now;
+    flipTo(shown + (amount > 0 ? 1 : -1));
+  };
+
+  // The turn itself, as in MagazineBook: the new spread is already in place.
+  // Over it, still copies: the page being turned (the old page on its front,
+  // the new one on its back) and the old page on the far side.
+  const bookRef = useRef<HTMLDivElement>(null);
+  const stillRef = useRef<HTMLDivElement>(null);
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!turn) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTurn(null);
+      return;
+    }
+    const copyOf = (at: number): Node[] => {
+      const slot = bookRef.current?.querySelector(
+        `.zn-spread > .zn-slot[data-at="${at}"]`
+      );
+      if (!slot) return [];
+      const copy = slot.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+      copy.querySelector(".zn-page")?.classList.add("mb-page-copy");
+      return [copy];
+    };
+    const forward = turn.to > turn.from;
+    const left = (spread: number) => 2 * spread - 1;
+    const right = (spread: number) => 2 * spread;
+    stillRef.current?.replaceChildren(
+      ...copyOf(forward ? left(turn.from) : right(turn.from))
+    );
+    frontRef.current?.replaceChildren(
+      ...copyOf(forward ? right(turn.from) : left(turn.from))
+    );
+    backRef.current?.replaceChildren(
+      ...copyOf(forward ? left(turn.to) : right(turn.to))
+    );
+    const timer = window.setTimeout(() => setTurn(null), TURN_MS);
+    return () => window.clearTimeout(timer);
+  }, [turn]);
 
   const select = (event: MouseEvent, page: ZinePage) => {
     event.preventDefault();
-    const go = (to: Selection) => {
-      clicked.current = true;
-      onSelect(to);
-    };
     if (page.kind === "cover" || page.kind === "back" || page.kind === "note") {
-      return go({ kind: page.kind });
+      return onSelect({ kind: page.kind });
     }
     if (page.kind === "opener") {
-      return go({ kind: "piece", pieceId: page.piece.id });
+      return onSelect({ kind: "piece", pieceId: page.piece.id });
     }
     if (page.kind === "text") {
       const pieceId = page.piece.id;
@@ -408,11 +557,11 @@ export default function ZinePages({
         : target?.querySelector("img");
       const src = photo?.getAttribute("src");
       if (src && photos[pieceId]?.includes(src)) {
-        return go({ kind: "photo", pieceId, src });
+        return onSelect({ kind: "photo", pieceId, src });
       }
-      return go({ kind: "piece", pieceId });
+      return onSelect({ kind: "piece", pieceId });
     }
-    go({ kind: "zine" });
+    onSelect({ kind: "zine" });
   };
 
   // ── Rendering ──────────────────────────────────────────────────────────
@@ -664,13 +813,6 @@ export default function ZinePages({
     }
     return coverAccent;
   };
-  const partOf = (page: ZinePage): string | undefined => {
-    if (page.kind === "opener") return page.piece.id;
-    // (a piece with no opening page starts on its first text page)
-    if (page.kind === "text") return page.first ? page.piece.id : undefined;
-    return page.kind;
-  };
-
   const drawPage = (page: ZinePage, pageIndex: number) => {
     const left = pageIndex % 2 === 1;
     const pieceId =
@@ -682,7 +824,7 @@ export default function ZinePages({
         key={page.key}
         className="zn-slot"
         style={{ width: TRIM.width * scale, height: TRIM.height * scale }}
-        data-part={partOf(page)}
+        data-at={pageIndex}
       >
         <div
           className="zn-scaler"
@@ -723,15 +865,13 @@ export default function ZinePages({
     "--zn-bleed-outer": `${BLEED.outer}px`,
   } as CSSProperties;
 
-  // Pages in facing pairs: the cover alone, then two by two
-  const spreads = pages
-    ? Array.from({ length: Math.ceil((pages.length + 1) / 2) }, (_, n) =>
-        [2 * n - 1, 2 * n].filter((at) => at >= 0 && at < pages.length)
-      )
-    : [];
+  // A closed zine sits in the middle, and slides aside as it opens
+  const closed = shown === 0 || shown === lastSpread;
+  const shift = !closed ? 0 : shown === 0 ? -0.5 : 0.5;
+  const forward = !turn || turn.to > turn.from;
 
   return (
-    <div ref={rootRef} className="zn-root" style={rootStyle}>
+    <div ref={rootRef} className="zn-root" style={rootStyle} onWheel={onWheel}>
       {/* The paper's size, for the PDF. Only while a zine is open, so no
           other page of Riff prints this way. */}
       <style>{`@page { size: 8.5in 11in; margin: 0; }`}</style>
@@ -740,11 +880,92 @@ export default function ZinePages({
       )}
 
       {pages ? (
-        spreads.map((spread) => (
-          <div key={spread[0]} className="zn-spread">
-            {spread.map((at) => drawPage(pages[at], at))}
+        <div
+          className="zn-stage"
+          style={
+            {
+              "--mb-shift": `${shift * TRIM.width * scale}px`,
+            } as CSSProperties
+          }
+        >
+          {shown > 0 && (
+            <button
+              type="button"
+              className="mb-arrow mb-arrow-prev"
+              aria-label="Previous pages"
+              onClick={() => flipTo(shown - 1)}
+            >
+              <span aria-hidden="true">←</span>
+            </button>
+          )}
+          <div
+            className="mb-fit"
+            style={{
+              width: TRIM.width * 2 * scale,
+              height: TRIM.height * scale,
+            }}
+          >
+            <div
+              ref={bookRef}
+              className={[
+                "zn-book",
+                turn
+                  ? forward
+                    ? "mb-turning-forward"
+                    : "mb-turning-back"
+                  : "",
+              ].join(" ")}
+            >
+              {/* Every spread is here, since photos are measured on them and
+                  the PDF prints them all; only one shows */}
+              {Array.from({ length: lastSpread + 1 }, (_, n) => (
+                <div
+                  key={n}
+                  className="zn-spread"
+                  data-on={n === shown}
+                  data-closed={closed && !turn}
+                >
+                  {[2 * n - 1, 2 * n].map(
+                    (at) => pages[at] && drawPage(pages[at], at)
+                  )}
+                </div>
+              ))}
+              {turn && (
+                <div
+                  key={turn.id}
+                  className={`mb-turn ${forward ? "mb-turn-forward" : "mb-turn-back"}`}
+                  aria-hidden="true"
+                >
+                  <div ref={stillRef} className="mb-turn-still" />
+                  <div className="mb-leaf">
+                    <div
+                      ref={frontRef}
+                      className="mb-leaf-face mb-leaf-front"
+                    />
+                    <div ref={backRef} className="mb-leaf-face mb-leaf-back" />
+                  </div>
+                </div>
+              )}
+            </div>
+            <p className="zn-where" role="status">
+              {shown === 0
+                ? "Front cover"
+                : shown === lastSpread
+                  ? "Back cover"
+                  : `Pages ${2 * shown} and ${2 * shown + 1}`}
+            </p>
           </div>
-        ))
+          {shown < lastSpread && (
+            <button
+              type="button"
+              className="mb-arrow mb-arrow-next"
+              aria-label={shown === 0 ? "Open the zine" : "Next pages"}
+              onClick={() => flipTo(shown + 1)}
+            >
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
+        </div>
       ) : (
         <p className="zn-loading" role="status">
           Laying out your zine…

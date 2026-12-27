@@ -307,7 +307,8 @@ export default function ZinePanel({
     <aside className="zn-panel" aria-label="Zine">
       <h2 className="zn-heading">Your zine</h2>
       <p className="zn-help">
-        It’s laid out and ready. Click any page or photo to change it.
+        It’s laid out and ready. Flip through it, and click any page or photo to
+        change it.
       </p>
       <Field label="Covers and note">
         <div className="zn-options">
