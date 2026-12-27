@@ -187,14 +187,14 @@ export async function getZineSource(
             volumeNumber: true,
             status: true,
             prompt: true,
-            club: { select: { name: true } },
+            club: { select: { name: true, bannerImage: true } },
           },
         })
       : null,
     source.kind === "club"
       ? prisma.club.findUnique({
           where: { id: source.id },
-          select: { name: true },
+          select: { name: true, bannerImage: true },
         })
       : null,
   ]);
@@ -237,9 +237,9 @@ export async function getZineSource(
     return {
       name: riff.club?.name ?? "Riff",
       title: riff.title || getRiffDisplayTitle(riff),
-      kicker: [riff.volumeNumber ? `Volume ${riff.volumeNumber}` : null, today]
-        .filter(Boolean)
-        .join(" · "),
+      issue: riff.volumeNumber ? `Issue No. ${riff.volumeNumber}` : "",
+      date: today,
+      banner: riff.club?.bannerImage ?? null,
       note: getContentPreview(riff.prompt ?? "", 600),
       pieces: listed,
     };
@@ -247,7 +247,10 @@ export async function getZineSource(
   return {
     name: club?.name ?? fullNameOf(user),
     title: "Selected writing",
-    kicker: today,
+    // (nothing counts a club's zines, so its host types the number)
+    issue: "",
+    date: today,
+    banner: club?.bannerImage ?? null,
     note: "",
     pieces: listed,
   };

@@ -111,7 +111,10 @@ export default function ExportModal({
             </a>
             , start a Magazine and upload the PDF.
           </li>
-          <li>Check MagCloud’s preview before you order.</li>
+          <li>
+            If you choose perfect binding, pick a spine color to match your
+            cover. Then check MagCloud’s preview before you order.
+          </li>
         </ol>
         {(photosFailed || facts.missing.length > 0) && (
           <p className="zn-warn" style={{ marginBottom: 24 }}>

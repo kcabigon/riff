@@ -11,8 +11,6 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from "react";
-import Image from "next/image";
-import Avatar from "@/components/shared/Avatar";
 import {
   KINDS,
   classify,
@@ -36,8 +34,15 @@ import {
   pullQuoteOf,
   type PrintedPiece,
 } from "@/components/magazine/book/parts";
-import { fitToWidth, fitUntil } from "@/components/magazine/fitText";
+import { fitUntil } from "@/components/magazine/fitText";
+import ZineCover, {
+  FullPhoto,
+  ZineBack,
+  fitCover,
+  writerNames,
+} from "./ZineCover";
 import { buildPages, type ZinePage } from "./buildPages";
+import { gridPhotos, insideColor, styleOf, takesPhotos } from "./covers";
 import { isLandscape, photosIn, prepareSource } from "./prepareSource";
 import {
   BLEED,
@@ -57,8 +62,6 @@ const NO_CHOICE: PieceChoice = {};
 // Space between the two pages of a spread and the window's edges
 const STAGE_PADDING = 48;
 const MAX_SCALE = 1;
-// Writers whose faces fit on a color cover; past that, names alone
-const MAX_FACES = 8;
 
 export interface SoftPhoto {
   src: string;
@@ -78,6 +81,7 @@ export interface ZineFacts {
   photos: Record<string, string[]>;
   kinds: Record<string, PieceKind>;
   openers: Record<string, Opener>;
+  bannerSize: { width: number; height: number } | null;
 }
 
 /**
@@ -100,27 +104,11 @@ function openerFor(
 const titleOnOpener = (opener: Opener) =>
   opener === "color" || opener === "banner";
 
-const positionOf = (focus?: [number, number]) =>
-  focus ? `${focus[0]}% ${focus[1]}%` : undefined;
-
-/** A photo at its full resolution: next/image would shrink it for screens. */
-function FullPhoto({ src, focus }: { src: string; focus?: [number, number] }) {
-  return (
-    <Image
-      src={src}
-      alt=""
-      fill
-      unoptimized
-      loading="eager"
-      style={{ objectFit: "cover", objectPosition: positionOf(focus) }}
-    />
-  );
-}
-
 export default function ZinePages({
   pieces,
   zine,
   coverPhoto,
+  banner,
   selection,
   onSelect,
   onFacts,
@@ -129,6 +117,8 @@ export default function ZinePages({
   zine: Zine;
   // Address of the cover's photo, if it has one
   coverPhoto: string | null;
+  // The club's banner image, if there is one
+  banner: string | null;
   selection: Selection;
   onSelect: (selection: Selection) => void;
   onFacts: (facts: ZineFacts) => void;
@@ -140,12 +130,6 @@ export default function ZinePages({
       ACCENTS[(zine.pieces[piece.id]?.accent ?? index) % ACCENTS.length],
     [zine.pieces]
   );
-  const coverAccent = ACCENTS[cover.accent % ACCENTS.length];
-  const writers = useMemo(
-    () => [...new Map(pieces.map((p) => [p.author.id, p.author])).values()],
-    [pieces]
-  );
-
   // ── Sources: each piece's rendered writing, photo sizes, fonts ─────────
   const [sources, setSources] = useState<Record<string, HTMLElement>>({});
   const handleSource = useCallback((pieceId: string, content: HTMLElement) => {
@@ -168,7 +152,7 @@ export default function ZinePages({
     let cancelled = false;
     loadImageSizes(
       pieces.map((piece) => sources[piece.id]),
-      [...pieces.map((piece) => piece.coverImage), coverPhoto].filter(
+      [...pieces.map((piece) => piece.coverImage), coverPhoto, banner].filter(
         (src): src is string => !!src
       )
     ).then((sizes) => {
@@ -177,7 +161,7 @@ export default function ZinePages({
     return () => {
       cancelled = true;
     };
-  }, [sourcesReady, pieces, sources, coverPhoto]);
+  }, [sourcesReady, pieces, sources, coverPhoto, banner]);
 
   // ── Layout: deal every piece onto pages ────────────────────────────────
   const column = useRef<HTMLDivElement>(null);
@@ -275,29 +259,36 @@ export default function ZinePages({
     });
   }, [laid, pieces, openerOf, zine.note]);
 
+  // ── The cover's template and photos ────────────────────────────────────
+  const coverPhotos = useMemo(
+    () =>
+      takesPhotos(cover.style)
+        ? gridPhotos(cover, cover.style, pieces, photos, banner)
+        : [],
+    [cover, pieces, photos, banner]
+  );
+  const coverStyle = styleOf(cover, {
+    photo: !!coverPhoto,
+    photos: coverPhotos.length,
+    banner: !!banner,
+  });
+
+  const coverAccent = insideColor(cover, coverStyle);
+  const bannerSize = (banner && imageSizes?.get(banner)) || null;
+
   // ── Fitting the cover and contents ─────────────────────────────────────
   const rootRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root || !pages) return;
-    const face = root.querySelector<HTMLElement>(".mb-cover");
-    const name = face?.querySelector<HTMLElement>("h1");
-    if (face && name) {
-      const room =
-        face.clientHeight - parseFloat(getComputedStyle(face).paddingBottom);
-      const foot = face.lastElementChild as HTMLElement;
-      const full = () =>
-        foot.offsetTop + foot.offsetHeight > room + 1 ||
-        name.offsetTop + name.offsetHeight > foot.offsetTop + 1;
-      fitToWidth(name);
-      fitUntil(name, full);
-    }
+    const face = root.querySelector<HTMLElement>(".zn-cover");
+    if (face) fitCover(face);
     for (const list of root.querySelectorAll<HTMLElement>(".mb-contents ol")) {
       list.style.setProperty("--fit", "1");
       fitUntil(list, () => list.scrollHeight > list.clientHeight + 1, 0.45);
     }
     // (zine.cover: any change to it can change what fits)
-  }, [pages, zine.cover, writers]);
+  }, [pages, zine.cover, pieces, coverStyle, coverPhoto]);
 
   // ── What the controls need to know ─────────────────────────────────────
   useLayoutEffect(() => {
@@ -326,6 +317,7 @@ export default function ZinePages({
     const wanted = [
       ...pieces.flatMap((p) => [p.coverImage, ...(photos[p.id] ?? [])]),
       coverPhoto,
+      ...(coverStyle === "banner" ? [banner] : []),
     ].filter((src): src is string => !!src);
     onFacts({
       pageCount: pages.length,
@@ -334,6 +326,7 @@ export default function ZinePages({
       photos,
       kinds,
       openers: Object.fromEntries(pieces.map((p) => [p.id, openerOf(p)])),
+      bannerSize,
     });
   }, [
     pages,
@@ -343,6 +336,9 @@ export default function ZinePages({
     openerOf,
     imageSizes,
     coverPhoto,
+    banner,
+    bannerSize,
+    coverStyle,
     cover,
     onFacts,
   ]);
@@ -427,70 +423,29 @@ export default function ZinePages({
       <span>{label}</span>
     </footer>
   );
-  const names = writers.map((writer) => writer.name).join(", ");
-
-  const renderCover = () => {
-    const style = coverPhoto ? cover.style : "color";
-    return (
-      <div
-        className={`mb-cover zn-cover zn-cover-${style} ${
-          style === "photo" && cover.whiteText ? "zn-cover-white" : ""
-        }`}
-      >
-        {style === "photo" && coverPhoto && (
-          <div className="zn-cover-back">
-            <FullPhoto src={coverPhoto} focus={cover.focus} />
-          </div>
-        )}
-        <p className="mb-kicker">{cover.kicker}</p>
-        <h1
-          style={
-            {
-              "--mb-masthead-chars": Math.max(
-                5,
-                ...cover.name.split(/\s+/).map((w) => w.length)
-              ),
-            } as CSSProperties
-          }
-        >
-          {cover.name}
-        </h1>
-        {style === "framed" && coverPhoto && (
-          <div className="zn-cover-frame">
-            <FullPhoto src={coverPhoto} focus={cover.focus} />
-          </div>
-        )}
-        <div className="mb-cover-foot">
-          <p className="mb-cover-title">{cover.title}</p>
-          {cover.writers &&
-            (style === "color" && writers.length <= MAX_FACES ? (
-              <>
-                <p className="mb-kicker mb-cover-by">Written by</p>
-                <ul>
-                  {writers.map((writer) => (
-                    <li key={writer.id}>
-                      <Avatar user={{ ...writer, username: null }} size={40} />
-                      <span>{writer.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="zn-cover-names">{names}</p>
-            ))}
-        </div>
-      </div>
-    );
-  };
+  const names = writerNames(pieces);
 
   const renderPage = (page: ZinePage, pageIndex: number) => {
     switch (page.kind) {
       case "cover":
-        return renderCover();
+        return (
+          <ZineCover
+            cover={cover}
+            style={coverStyle}
+            photo={coverPhoto}
+            photos={coverPhotos}
+            banner={banner}
+            pieces={pieces}
+            names={names}
+            bannerSize={bannerSize}
+          />
+        );
       case "credits":
         return (
           <div className="mb-colophon zn-credits">
-            <p className="mb-kicker">{cover.kicker}</p>
+            <p className="mb-kicker">
+              {[cover.issue, cover.date].filter(Boolean).join(" · ")}
+            </p>
             <p className="mb-colophon-names">Written by {names}</p>
             <p className="mb-kicker">Made with Riff</p>
           </div>
@@ -695,13 +650,7 @@ export default function ZinePages({
         );
       }
       case "back":
-        // (its lower right corner is MagCloud's: a label goes there)
-        return (
-          <div className="mb-filler zn-back">
-            <p className="mb-filler-next">{cover.name}</p>
-            {zine.back && <p className="zn-back-text">{zine.back}</p>}
-          </div>
-        );
+        return <ZineBack paper={zine.back} />;
     }
   };
 

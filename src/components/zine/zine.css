@@ -170,87 +170,355 @@
   margin: 0;
 }
 
-/* ── Covers ──────────────────────────────────────────────────────────── */
+/* ── Covers ──────────────────────────────────────────────────────────────
+   The templates in ZineCover.tsx. A cover is a right-hand page: the spine is
+   on the left, and the top, bottom and right edges are trimmed. */
 
-.zn-root .zn-cover {
-  position: relative;
-  padding: 60px 76px 72px 56px;
+.zn-cover {
+  /* From the paper's edge to the words: the trim, then the margin */
+  --top: 56px;
+  --side: 48px;
+  --outer: 68px;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #ffffff;
+  color: #000000;
 }
 
-.zn-cover > * {
-  position: relative;
-}
-
-.zn-root .zn-cover .zn-cover-back {
+.zn-cover-face {
   position: absolute;
   inset: 0;
 }
 
-/* Keeps the words readable over any photo */
+.zn-cover-strip {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40px;
+}
+
+.zn-cover-strip + .zn-cover-face {
+  left: 40px;
+}
+
+/* The words' box: what's in it is shrunk until it fits (ZinePages) */
+.zn-cover-words {
+  position: absolute;
+  inset: var(--top) var(--outer) var(--top) var(--side);
+  display: flex;
+  flex-direction: column;
+}
+
+.zn-cover h1 {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: calc(var(--name, 148px) * var(--fit, 1));
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.zn-cover-title {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: calc(var(--title, 60px) * var(--fit, 1));
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.zn-cover-names {
+  flex: none;
+  margin: 14px 0 0;
+  font-size: calc(18px * var(--fit, 1));
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.zn-cover-issue {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.zn-cover-foot {
+  margin-top: auto;
+}
+
+.zn-cover-photo {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The black band: the name on the left, the issue on the right */
+.zn-cover-band {
+  flex: none;
+  padding: 20px var(--outer) 22px var(--side);
+  background: #000000;
+  color: #ffffff;
+}
+
+.zn-cover-band p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 40px;
+  margin: 0;
+  overflow: visible;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: calc(40px * var(--fit, 1));
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.zn-cover-middle,
+.zn-cover-stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.zn-cover-middle {
+  justify-content: center;
+}
+
+/* Riff's card, for words on noise */
+.zn-cover-box {
+  --title: 52px;
+  margin-top: auto;
+  padding: 22px 28px 26px;
+  border: 3px solid #000000;
+  box-shadow: 10px 10px 0 0 #000000;
+  background: #ffffff;
+}
+
+.zn-cover-half {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+
+.zn-cover-banner {
+  flex: none;
+  display: grid;
+  width: 100%;
+}
+
+.zn-cover-under {
+  --title: 104px;
+  position: relative;
+  flex: 1;
+}
+
+.zn-cover-under .zn-cover-words {
+  top: 44px;
+}
+
+.zn-cover[data-style="color"] {
+  --name: 208px;
+}
+
+.zn-cover[data-style="color"] .zn-cover-issue + h1 {
+  margin-top: 14px;
+}
+
+.zn-cover[data-style="color"] .zn-cover-title {
+  margin-top: 24px;
+}
+
+.zn-cover-list {
+  margin: auto 0 0;
+  padding: 28px 0 0;
+  list-style: none;
+  font-size: calc(32px * var(--fit, 1));
+}
+
+.zn-cover-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0.36em 0;
+  border-top: 2px solid currentColor;
+  line-height: 1.15;
+}
+
+.zn-cover-list b {
+  font-family: var(--font-dm-serif-text), serif;
+  font-weight: 400;
+}
+
+.zn-cover-list span {
+  flex: none;
+  max-width: 45%;
+  font-size: max(13px, 0.55em);
+  font-weight: 700;
+  text-align: right;
+}
+
+/* A photo over the whole cover, darkened behind the words */
+.zn-cover[data-style="photo"] {
+  color: #ffffff;
+}
+
+.zn-cover-back {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  background: #808080;
+}
+
 .zn-cover-back::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0.6),
-    rgba(255, 255, 255, 0) 45%,
-    rgba(255, 255, 255, 0) 60%,
-    rgba(255, 255, 255, 0.7)
+    rgba(0, 0, 0, 0.7),
+    rgba(0, 0, 0, 0.42) 22%,
+    rgba(0, 0, 0, 0) 44%,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(0, 0, 0, 0.5) 78%,
+    rgba(0, 0, 0, 0.8)
   );
 }
 
-.zn-cover-white .zn-cover-back::after {
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.5),
-    rgba(0, 0, 0, 0) 45%,
-    rgba(0, 0, 0, 0) 60%,
-    rgba(0, 0, 0, 0.65)
-  );
+.zn-cover[data-style="photo"] .zn-cover-issue + h1 {
+  margin-top: 10px;
 }
 
-.zn-cover-white {
-  color: #ffffff;
+.zn-cover[data-style="framed"],
+.zn-cover[data-style="framed-grid"] {
+  --title: 46px;
 }
 
-.zn-root .zn-cover-frame {
-  position: relative;
+.zn-cover-frame {
   flex: 1;
-  min-height: 240px;
-  margin-top: 28px;
-  border: 2px solid #000000;
+  min-height: 320px;
+  margin: 18px 0 24px;
+  display: grid;
+  gap: 10px;
+  grid-auto-rows: 1fr;
 }
 
-.zn-cover-framed .mb-cover-foot {
-  margin-top: 0;
+.zn-cover h1 + .zn-cover-issue {
+  margin-top: 24px;
 }
 
-.zn-cover .mb-cover-title:empty,
-.zn-cover .mb-kicker:empty {
-  display: none;
+.zn-cover-frame[data-count="3"],
+.zn-cover-frame[data-count="4"],
+.zn-cover-frame[data-count="5"],
+.zn-cover-frame[data-count="6"] {
+  grid-template-columns: 1fr 1fr;
 }
 
-.zn-cover-names {
-  margin: 14px 0 0;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.5;
+.zn-cover-frame[data-count="5"] {
+  grid-template-rows: 1.6fr 1fr 1fr;
 }
 
-.zn-root .zn-back {
-  justify-content: flex-start;
+.zn-cover-frame[data-count="3"] > :first-child,
+.zn-cover-frame[data-count="5"] > :first-child {
+  grid-column: 1 / -1;
 }
 
-/* (kept clear of the lower right corner, where MagCloud puts a label) */
-.zn-back-text {
-  margin: 0;
-  max-width: 480px;
-  max-height: 640px;
-  overflow: hidden;
-  font-size: 16px;
-  line-height: 1.6;
-  white-space: pre-line;
+/* Blocks: the name on color, then photos fitted around it */
+.zn-cover-blocks {
+  --name: 172px;
+  --title: 44px;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template:
+    calc(25% + 6px) 1fr 1fr calc(25% + 6px) / 1fr 1fr
+    calc(33% + 16px);
+  gap: 8px;
+  background: #000000;
+}
+
+.zn-cover-block {
+  position: relative;
+  background: #ffffff;
+}
+
+.zn-cover-block:first-child {
+  grid-area: 1 / 1 / 3 / 3;
+  background: var(--zn-cover-color);
+  color: var(--zn-cover-ink);
+}
+
+.zn-cover-block:first-child .zn-cover-words {
+  inset: var(--top) 24px 24px var(--side);
+}
+
+.zn-cover-block:last-child {
+  grid-area: 4 / 1 / 5 / 4;
+}
+
+.zn-cover-block:last-child .zn-cover-words {
+  top: 24px;
+}
+
+.zn-cover-block .zn-cover-issue + .zn-cover-title {
+  margin-top: 12px;
+}
+
+.zn-cover-blocks > :nth-child(2) {
+  grid-area: 1 / 3 / 2 / 4;
+}
+
+.zn-cover-blocks > :nth-child(3) {
+  grid-area: 2 / 3 / 4 / 4;
+}
+
+.zn-cover-blocks > :nth-child(4) {
+  grid-area: 3 / 1 / 4 / 3;
+}
+
+.zn-cover-blocks[data-count="2"] > :nth-child(2) {
+  grid-area: 1 / 3 / 4 / 4;
+}
+
+.zn-cover-blocks[data-count="2"] > :nth-child(3) {
+  grid-area: 3 / 1 / 4 / 3;
+}
+
+.zn-cover-blocks[data-count="4"] > :nth-child(5) {
+  grid-area: 4 / 1 / 5 / 2;
+}
+
+.zn-cover-blocks[data-count="2"] > :last-child {
+  grid-area: 4 / 1 / 5 / 4;
+}
+
+.zn-cover-blocks[data-count="4"] > :last-child {
+  grid-area: 4 / 2 / 5 / 4;
+}
+
+.zn-cover-blocks[data-count="4"] > :last-child .zn-cover-words {
+  left: 24px;
+}
+
+/* The back: a left-hand page, so its left edge is trimmed. The logo sits in
+   the middle of what's left, well clear of the corner MagCloud labels. */
+.zn-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: var(--zn-bleed-outer);
+  background: #ffffff;
 }
 
 .zn-root .zn-note {
@@ -411,6 +679,95 @@
 
 .zn-swatches button[aria-pressed="true"] {
   box-shadow: 4px 4px 0 0 #000000;
+}
+
+.zn-own-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border: 2px solid #000000;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.zn-own-color:hover {
+  background: #f5f5f5;
+}
+
+.zn-own-color:focus-within {
+  outline: 2px solid #00ff66;
+  outline-offset: 2px;
+}
+
+.zn-own-color[data-picked="true"] {
+  background: #000000;
+  color: #ffffff;
+}
+
+.zn-own-color input {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid currentColor;
+  background: none;
+  cursor: pointer;
+}
+
+.zn-own-color input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.zn-own-color input::-webkit-color-swatch {
+  border: none;
+  border-radius: 0;
+}
+
+/* Cover templates, each drawn small with the zine's own photos and words */
+.zn-templates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 12px;
+}
+
+.zn-template {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #000000;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.zn-template[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.zn-template-page {
+  position: relative;
+  display: block;
+  width: 144px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  outline: 2px solid #000000;
+}
+
+.zn-template:hover .zn-template-page {
+  box-shadow: 4px 4px 0 2px #000000;
+}
+
+.zn-template[aria-pressed="true"] .zn-template-page {
+  outline: 4px solid #00ff66;
+}
+
+.zn-template-page > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  transform-origin: 0 0;
 }
 
 .zn-thumbs {

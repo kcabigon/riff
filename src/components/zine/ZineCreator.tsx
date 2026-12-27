@@ -13,6 +13,7 @@ import SmallScreen from "./SmallScreen";
 import ZinePages, { type ZineFacts } from "./ZinePages";
 import ZinePanel from "./ZinePanel";
 import ZinePicker from "./ZinePicker";
+import { takesOnePhoto } from "./covers";
 import {
   loadCoverPhoto,
   loadZine,
@@ -121,8 +122,8 @@ export default function ZineCreator({
         cover: {
           ...z.cover,
           photo: "own",
-          focus: [50, 50],
-          style: z.cover.style === "color" ? "photo" : z.cover.style,
+          focus: { ...z.cover.focus, own: [50, 50] },
+          style: takesOnePhoto(z.cover.style) ? z.cover.style : "photo",
         },
       }));
       await saveCoverPhoto(key, photo).catch(() =>
@@ -264,6 +265,7 @@ export default function ZineCreator({
                   pieces={pieces}
                   zine={zine}
                   coverPhoto={coverPhoto}
+                  banner={info.banner}
                   selection={selection}
                   onSelect={setSelection}
                   onFacts={setFacts}
@@ -273,6 +275,7 @@ export default function ZineCreator({
                   pieces={pieces}
                   facts={facts}
                   coverPhoto={coverPhoto}
+                  banner={info.banner}
                   coverError={coverError}
                   selection={selection}
                   onSelect={setSelection}

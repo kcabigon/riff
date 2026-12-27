@@ -32,8 +32,11 @@ export interface ZineSourceInfo {
   // What the cover and opening note say to start with
   name: string;
   title: string;
-  kicker: string;
+  issue: string;
+  date: string;
   note: string;
+  // The club's banner image, when the source has a club with one
+  banner: string | null;
   pieces: ZinePieceInfo[];
 }
 
@@ -65,28 +68,52 @@ export interface PieceChoice {
   photos?: Record<string, PhotoChoice>;
 }
 
+/**
+ * The cover's layouts (ZineCover.tsx), grouped into templates in covers.ts.
+ * "grid" and "banner" carry the black band of Riff's volume covers.
+ */
+export type CoverStyle =
+  | "color"
+  | "photo"
+  | "framed"
+  | "grid"
+  | "framed-grid"
+  | "blocks"
+  | "banner";
+
 export interface CoverChoice {
-  style: "color" | "photo" | "framed";
-  // A photo's address, or "own" for one picked from this computer
+  style: CoverStyle;
+  // The one photo of "photo" and "framed": its address, or "own" for one
+  // picked from this computer
   photo: string | null;
-  focus: [number, number];
-  accent: number;
-  whiteText: boolean;
+  // The photos of a grid, in order; null leaves them to Riff
+  photos: string[] | null;
+  // The point kept in view in each cropped photo, by address (or "own")
+  focus: Record<string, [number, number]>;
+  // What's behind each layout once it's been changed: any color, as #RRGGBB,
+  // or "noise"
+  backgrounds: Partial<Record<CoverStyle, string>>;
+  // The strip of color down the spine side; null is none, and left out is up
+  // to the template
+  strip?: string | null;
   writers: boolean;
   name: string;
   title: string;
-  kicker: string;
+  issue: string;
+  date: string;
 }
+
+export type BackPaper = "dark-noise" | "noise" | "white";
 
 export type TextSize = "small" | "standard" | "large";
 
 /** Everything about a zine, as saved in this browser. */
 export interface Zine {
-  version: 1;
+  version: 2;
   pieceIds: string[];
   cover: CoverChoice;
   note: string;
-  back: string;
+  back: BackPaper;
   textSize: TextSize;
   pieces: Record<string, PieceChoice>;
 }

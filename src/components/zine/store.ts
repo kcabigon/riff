@@ -2,6 +2,7 @@
 // writing, a riff, a club). Choices go in localStorage; a cover photo picked
 // from the computer is too big for that and goes in IndexedDB.
 
+import { firstCover } from "./covers";
 import {
   sourcePath,
   type Zine,
@@ -9,7 +10,7 @@ import {
   type ZineSourceInfo,
 } from "./types";
 
-const VERSION = 1;
+const VERSION = 2;
 
 export const zineKey = (userId: string, source: ZineSource) =>
   `riff:zine:${userId}:${sourcePath(source).join(":")}`;
@@ -18,19 +19,9 @@ export function newZine(info: ZineSourceInfo, pieceIds: string[]): Zine {
   return {
     version: VERSION,
     pieceIds,
-    cover: {
-      style: "color",
-      photo: null,
-      focus: [50, 50],
-      accent: 0,
-      whiteText: true,
-      writers: true,
-      name: info.name,
-      title: info.title,
-      kicker: info.kicker,
-    },
+    cover: firstCover(info, pieceIds),
     note: info.note,
-    back: "",
+    back: "dark-noise",
     textSize: "standard",
     pieces: {},
   };

@@ -1,14 +1,21 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
-import Image from "next/image";
-import TextInput from "@/components/TextInput";
+import { useState } from "react";
 import { KINDS, type PieceKind } from "@/components/magazine/book/classify";
-import { ACCENTS, type PrintedPiece } from "@/components/magazine/book/parts";
-import type { ZineFacts } from "./ZinePages";
+import type { PrintedPiece } from "@/components/magazine/book/parts";
+import CoverPanel from "./CoverPanel";
 import { BLURRY_BELOW } from "./sheet";
+import type { ZineFacts } from "./ZinePages";
+import {
+  Field,
+  Focus,
+  Options,
+  SoftNote,
+  Swatches,
+  Text,
+  Thumbs,
+} from "./controls";
 import type {
-  CoverChoice,
   Opener,
   PhotoChoice,
   PhotoPlace,
@@ -17,8 +24,6 @@ import type {
   TextSize,
   Zine,
 } from "./types";
-
-const ACCENT_NAMES = ["Green", "Blue", "Yellow", "Orange"];
 
 const PLACES: { value: PhotoPlace; label: string }[] = [
   { value: "auto", label: "Automatic" },
@@ -29,207 +34,13 @@ const PLACES: { value: PhotoPlace; label: string }[] = [
   { value: "hide", label: "Leave out" },
 ];
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <fieldset className="zn-field">
-      <legend>{label}</legend>
-      {children}
-    </fieldset>
-  );
-}
-
-function Options<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <Field label={label}>
-      <div className="zn-options">
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={option.value === value}
-            onClick={() => onChange(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </Field>
-  );
-}
-
-function Swatches({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <Field label="Color">
-      <div className="zn-swatches">
-        {ACCENTS.map((color, n) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={ACCENT_NAMES[n]}
-            aria-pressed={n === value % ACCENTS.length}
-            style={{ background: color }}
-            onClick={() => onChange(n)}
-          />
-        ))}
-      </div>
-    </Field>
-  );
-}
-
-function Text({
-  label,
-  value,
-  onChange,
-  multiline,
-  maxLength,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  multiline?: boolean;
-  maxLength: number;
-}) {
-  const id = useId();
-  return (
-    <div className="zn-field">
-      <label htmlFor={id}>{label}</label>
-      {multiline ? (
-        <TextInput
-          id={id}
-          multiline
-          rows={6}
-          maxLength={maxLength}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      ) : (
-        <TextInput
-          id={id}
-          maxLength={maxLength}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Click the photo where it should stay in view when it's cropped. */
-function Focus({
-  src,
-  value,
-  onChange,
-}: {
-  src: string;
-  value: [number, number];
-  onChange: (value: [number, number]) => void;
-}) {
-  return (
-    <Field label="Keep in view">
-      <button
-        type="button"
-        className="zn-focus"
-        aria-label="Choose the part of the photo to keep in view. Arrow keys move it."
-        onClick={(event) => {
-          // (a press of Enter has no place on the photo)
-          if (event.detail === 0) return;
-          const box = event.currentTarget.getBoundingClientRect();
-          const percent = (at: number, from: number, size: number) =>
-            Math.round(Math.min(100, Math.max(0, ((at - from) / size) * 100)));
-          onChange([
-            percent(event.clientX, box.left, box.width),
-            percent(event.clientY, box.top, box.height),
-          ]);
-        }}
-        onKeyDown={(event) => {
-          const step = {
-            ArrowLeft: [-10, 0],
-            ArrowRight: [10, 0],
-            ArrowUp: [0, -10],
-            ArrowDown: [0, 10],
-          }[event.key];
-          if (!step) return;
-          event.preventDefault();
-          const keep = (n: number) => Math.min(100, Math.max(0, n));
-          onChange([keep(value[0] + step[0]), keep(value[1] + step[1])]);
-        }}
-      >
-        <Image src={src} alt="" width={312} height={312} unoptimized />
-        <i style={{ left: `${value[0]}%`, top: `${value[1]}%` }} />
-      </button>
-      <p className="zn-help">Click the part of the photo that matters most.</p>
-    </Field>
-  );
-}
-
-function Thumbs({
-  photos,
-  isPicked,
-  isHidden,
-  onPick,
-}: {
-  photos: string[];
-  isPicked: (src: string) => boolean;
-  isHidden?: (src: string) => boolean;
-  onPick: (src: string) => void;
-}) {
-  return (
-    <div className="zn-thumbs">
-      {photos.map((src, n) => (
-        <button
-          key={src}
-          type="button"
-          aria-label={`Photo ${n + 1}`}
-          aria-pressed={isPicked(src)}
-          data-hidden={isHidden?.(src) ?? false}
-          onClick={() => onPick(src)}
-        >
-          <Image
-            src={src}
-            alt=""
-            fill
-            unoptimized
-            style={{ objectFit: "cover" }}
-          />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SoftNote({ ppi }: { ppi: number | undefined }) {
-  if (!ppi) return null;
-  return (
-    <p className="zn-warn">
-      {ppi < BLURRY_BELOW
-        ? `This photo is small and will look blurry at this size (${ppi} pixels per inch). Print it smaller.`
-        : `This photo may print a little soft at this size (${ppi} pixels per inch; printers like 300).`}
-    </p>
-  );
-}
-
 export default function ZinePanel({
   zine,
   pieces,
   facts,
   coverPhoto,
   coverError,
+  banner,
   selection,
   onSelect,
   onChange,
@@ -241,17 +52,15 @@ export default function ZinePanel({
   facts: ZineFacts | null;
   coverPhoto: string | null;
   coverError: string | null;
+  banner: string | null;
   selection: Selection;
   onSelect: (selection: Selection) => void;
   onChange: (change: (zine: Zine) => Zine) => void;
   onOwnPhoto: (file: File) => void;
   onPickPieces: () => void;
 }) {
-  const fileInput = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState<string | null>(null);
 
-  const setCover = (change: Partial<CoverChoice>) =>
-    onChange((z) => ({ ...z, cover: { ...z.cover, ...change } }));
   const setPiece = (id: string, change: Partial<PieceChoice>) =>
     onChange((z) => ({
       ...z,
@@ -290,153 +99,58 @@ export default function ZinePanel({
   );
 
   if (selection.kind === "cover") {
-    const { cover } = zine;
-    const photos = [
-      ...new Set(
-        pieces.flatMap((piece) => [
-          ...(piece.coverImage ? [piece.coverImage] : []),
-          ...(facts?.photos[piece.id] ?? []),
-        ])
-      ),
-    ];
     return (
-      <aside className="zn-panel" aria-label="Cover">
+      <CoverPanel
+        cover={zine.cover}
+        pieces={pieces}
+        facts={facts}
+        coverPhoto={coverPhoto}
+        coverError={coverError}
+        banner={banner}
+        onChange={(edit) => onChange((z) => ({ ...z, cover: edit(z.cover) }))}
+        onOwnPhoto={onOwnPhoto}
+        onBack={() => onSelect({ kind: "zine" })}
+      />
+    );
+  }
+
+  if (selection.kind === "note") {
+    return (
+      <aside className="zn-panel" aria-label="Opening note">
         {back({ kind: "zine" }, "Whole zine")}
-        <h2 className="zn-heading">Cover</h2>
-        <Options
-          label="Style"
-          value={coverPhoto ? cover.style : "color"}
-          options={[
-            { value: "color", label: "Color" },
-            { value: "photo", label: "Full photo" },
-            { value: "framed", label: "Framed photo" },
-          ]}
-          onChange={(style) =>
-            setCover({
-              style,
-              // A photo style needs a photo: start with the first one
-              photo:
-                style === "color"
-                  ? cover.photo
-                  : (cover.photo ?? photos[0] ?? null),
-            })
-          }
-        />
-        <Field label="Photo">
-          <Thumbs
-            photos={photos}
-            isPicked={(src) => cover.style !== "color" && cover.photo === src}
-            onPick={(src) =>
-              setCover({
-                photo: src,
-                focus: [50, 50],
-                style: cover.style === "color" ? "photo" : cover.style,
-              })
-            }
-          />
-          <div className="zn-options">
-            <button
-              type="button"
-              aria-pressed={cover.style !== "color" && cover.photo === "own"}
-              onClick={() => fileInput.current?.click()}
-            >
-              Use a photo from this computer
-            </button>
-          </div>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-            hidden
-            aria-label="Cover photo"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) onOwnPhoto(file);
-            }}
-          />
-          {coverError && <p className="zn-warn">{coverError}</p>}
-        </Field>
-        {cover.style !== "color" && coverPhoto && (
-          <>
-            <SoftNote ppi={ppiOf(coverPhoto, null)} />
-            <Focus
-              src={coverPhoto}
-              value={cover.focus}
-              onChange={(focus) => setCover({ focus })}
-            />
-          </>
-        )}
-        {cover.style === "photo" && coverPhoto && (
-          <Options
-            label="Words"
-            value={cover.whiteText ? "white" : "black"}
-            options={[
-              { value: "white", label: "White" },
-              { value: "black", label: "Black" },
-            ]}
-            onChange={(ink) => setCover({ whiteText: ink === "white" })}
-          />
-        )}
-        <Swatches
-          value={cover.accent}
-          onChange={(accent) => setCover({ accent })}
-        />
+        <h2 className="zn-heading">Opening note</h2>
         <Text
-          label="Name"
-          maxLength={60}
-          value={cover.name}
-          onChange={(name) => setCover({ name })}
+          label="Note"
+          multiline
+          maxLength={1200}
+          value={zine.note}
+          onChange={(note) => onChange((z) => ({ ...z, note }))}
         />
-        <Text
-          label="Title"
-          maxLength={120}
-          value={cover.title}
-          onChange={(title) => setCover({ title })}
-        />
-        <Text
-          label="Top line"
-          maxLength={80}
-          value={cover.kicker}
-          onChange={(kicker) => setCover({ kicker })}
-        />
-        <Options
-          label="Writers"
-          value={cover.writers ? "show" : "hide"}
-          options={[
-            { value: "show", label: "Show" },
-            { value: "hide", label: "Hide" },
-          ]}
-          onChange={(shown) => setCover({ writers: shown === "show" })}
-        />
+        <p className="zn-help">
+          It has a page of its own near the front. Leave it empty to skip that
+          page.
+        </p>
       </aside>
     );
   }
 
-  if (selection.kind === "note" || selection.kind === "back") {
-    const note = selection.kind === "note";
+  if (selection.kind === "back") {
     return (
-      <aside
-        className="zn-panel"
-        aria-label={note ? "Opening note" : "Back cover"}
-      >
+      <aside className="zn-panel" aria-label="Back cover">
         {back({ kind: "zine" }, "Whole zine")}
-        <h2 className="zn-heading">{note ? "Opening note" : "Back cover"}</h2>
-        <Text
-          label={note ? "Note" : "Words"}
-          multiline
-          maxLength={note ? 1200 : 600}
-          value={note ? zine.note : zine.back}
-          onChange={(words) =>
-            onChange((z) =>
-              note ? { ...z, note: words } : { ...z, back: words }
-            )
-          }
+        <h2 className="zn-heading">Back cover</h2>
+        <Options
+          label="Background"
+          value={zine.back}
+          options={[
+            { value: "dark-noise", label: "Black noise" },
+            { value: "noise", label: "White noise" },
+            { value: "white", label: "White" },
+          ]}
+          onChange={(paper) => onChange((z) => ({ ...z, back: paper }))}
         />
         <p className="zn-help">
-          {note
-            ? "It has a page of its own near the front. Leave it empty to skip that page."
-            : "The lower right corner stays empty: MagCloud puts a label there."}
+          MagCloud prints a small label in the lower right corner.
         </p>
       </aside>
     );
