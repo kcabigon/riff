@@ -73,6 +73,18 @@ const SHRINK_TO = [
   [3, 10],
 ];
 
+/**
+ * Whether what's in a box of words goes past its bottom. It's measured by the
+ * lines, not scrollHeight: that counts letters reaching past their own line,
+ * which they do at any size, so the type would shrink to nothing.
+ */
+const isOverfull = (box: HTMLElement) =>
+  [...box.children].some(
+    (el) =>
+      el instanceof HTMLElement &&
+      el.offsetTop + el.offsetHeight > box.clientHeight + 1
+  );
+
 /** Shrinks a cover's type, biggest first, until its words fit. */
 export function fitCover(root: HTMLElement) {
   const boxes = [...root.querySelectorAll<HTMLElement>(".zn-cover-words")];
@@ -87,7 +99,7 @@ export function fitCover(root: HTMLElement) {
       const full =
         parseFloat(getComputedStyle(el).fontSize) /
         Number(el.style.getPropertyValue("--fit") || 1);
-      fitUntil(el, () => box.scrollHeight > box.clientHeight + 1, size / full);
+      fitUntil(el, () => isOverfull(box), size / full);
     }
   }
 }
