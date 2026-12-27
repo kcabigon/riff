@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import CTAButton from "@/components/CTAButton";
 import PrimaryButton from "@/components/PrimaryButton";
 import NavBar from "@/components/clubs/NavBar";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
@@ -271,17 +270,22 @@ function Section({
   return (
     <section className="zs-section">
       <div className="zs-inner">
-        <h2>{title}</h2>
+        <div className="zs-heading">
+          <h2>{title}</h2>
+          {covers.length > ROW && (
+            <button
+              type="button"
+              onClick={() => setAll(!all)}
+              aria-expanded={all}
+              aria-label={`${all ? "View less" : "View all"}: ${title}`}
+            >
+              {all ? "View less" : "View all"}
+            </button>
+          )}
+        </div>
         <p>{detail}</p>
         {covers.length > 0 && (
           <ul className="zs-row">{all ? covers : covers.slice(0, ROW)}</ul>
-        )}
-        {covers.length > ROW && (
-          <div>
-            <CTAButton onClick={() => setAll(!all)} aria-expanded={all}>
-              {all ? "Show less" : `Show all ${covers.length}`}
-            </CTAButton>
-          </div>
         )}
       </div>
     </section>

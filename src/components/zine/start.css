@@ -13,18 +13,19 @@
 
 /* (never a bare h1 or p here: covers have their own) */
 .zs-pitch > *,
-.zs-section > .zs-inner > h2,
+.zs-heading > h2,
 .zs-section > .zs-inner > p {
   margin: 0;
 }
 
 .zs-pitch > h1,
-.zs-section > .zs-inner > h2 {
+.zs-heading > h2 {
   font-family: var(--font-dm-serif-text), serif;
   font-weight: 400;
 }
 
-.zs-page a:focus-visible {
+.zs-page a:focus-visible,
+.zs-heading > button:focus-visible {
   outline: 4px solid #00ff66;
   outline-offset: 4px;
 }
@@ -181,9 +182,29 @@
   border-top: 2px solid #000000;
 }
 
-.zs-section > .zs-inner > h2 {
+.zs-heading > h2 {
   font-size: 32px;
   line-height: 1.2;
+}
+
+/* "View all" as on the home page */
+.zs-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.zs-heading > button {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #000000;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 300;
+  cursor: pointer;
 }
 
 .zs-row {
