@@ -289,7 +289,7 @@ export function Colors({
             value={value?.startsWith("#") ? value : "#00FF66"}
             onChange={(event) => onChange(event.target.value.toUpperCase())}
           />
-          Your own color
+          Custom
         </label>
       </div>
     </Field>
