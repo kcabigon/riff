@@ -58,6 +58,10 @@
 //     Spotify player, sits at the side of the page: the text runs down
 //     beside it in a narrower column and carries on at full width beneath.
 //     With no room left for it on the page, it waits for the next one.
+// 18. Rules 7, 12 and 17 are only what happens to a photo by default. A block
+//     marked with a placement (data-mb-place, set by the zine creator) goes
+//     where it says: "text" keeps it in its column, "wide" runs it across
+//     the page, "page" gives it a page to itself (as many as are marked).
 //
 // Every block carries where its text starts in the piece (data-mb-at, a
 // count of characters), which is how comments find their words on a page.
@@ -226,6 +230,9 @@ function imageOf(block: HTMLElement): HTMLImageElement | null {
   if (block.tagName === "FIGURE") return block.querySelector("img");
   return null;
 }
+
+// Rule 18: where a photo was told to go, if anywhere
+const placementOf = (block: HTMLElement) => block.dataset.mbPlace;
 
 const LETTER = /\p{L}/u;
 
@@ -616,7 +623,7 @@ export function paginatePiece({
   const asideOf = (
     block: HTMLElement
   ): { width: number; height: number } | null => {
-    if (columns !== 1) return null;
+    if (columns !== 1 || placementOf(block)) return null;
     if (isSpotify(block)) {
       return {
         width: Math.round(fullWidth * ASIDE_PLAYER_SHARE),
@@ -699,6 +706,8 @@ export function paginatePiece({
   const isSpanning = (block: HTMLElement) => {
     // In one wide column everything already runs the full width
     if (columns === 1) return false;
+    const told = placementOf(block);
+    if (told) return told === "wide";
     if (isPullQuote(block)) return true;
     // Rule 14: a video does; a Spotify player sits in a column
     if (isEmbed(block)) return !isSpotify(block);
@@ -706,7 +715,11 @@ export function paginatePiece({
     return !!size && size.width / size.height >= SPANNER_MIN_ASPECT;
   };
   // Rule 12: what can take a page to itself
+  let plateUsed = false;
   const isPlate = (block: HTMLElement) => {
+    const told = placementOf(block);
+    if (told) return told === "page";
+    if (plateUsed) return false;
     const size = sizeOf(block);
     return (
       !!size &&
@@ -714,7 +727,6 @@ export function paginatePiece({
       size.width / size.height <= PLATE_MAX_ASPECT
     );
   };
-  let plateUsed = false;
   let sectionCount = 0;
 
   /**
@@ -912,8 +924,8 @@ export function paginatePiece({
       if ((isBlank(block) || isBreak(block)) && columnIsEmpty) continue;
 
       const img = imageOf(block);
-      if (spanning && !plateUsed && isPlate(block)) {
-        plateUsed = true;
+      if (spanning && isPlate(block)) {
+        if (!placementOf(block)) plateUsed = true;
         block.classList.add("mb-plate");
         plates.push(block);
         continue;

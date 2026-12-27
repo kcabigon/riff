@@ -1,7 +1,7 @@
 "use client";
 
-// The building blocks a magazine page is made of, apart from the book that
-// shows them (MagazineBook), so another format can set pieces the same way.
+// The building blocks a magazine page is made of, shared by the book on
+// screen (MagazineBook) and the printed zine (components/zine).
 
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
@@ -81,7 +81,13 @@ export function Blocks({
   return <div ref={ref} className={className} style={style} />;
 }
 
-export function Byline({ piece }: { piece: PrintedPiece }) {
+export function Byline({
+  piece,
+  readTime = true,
+}: {
+  piece: PrintedPiece;
+  readTime?: boolean;
+}) {
   return (
     <div className="mb-byline">
       <Avatar
@@ -95,8 +101,12 @@ export function Byline({ piece }: { piece: PrintedPiece }) {
       />
       <p>
         By <strong>{piece.author.name}</strong>
-        <span className="mb-dot">·</span>
-        {piece.readLengthMin} min read
+        {readTime && (
+          <>
+            <span className="mb-dot">·</span>
+            {piece.readLengthMin} min read
+          </>
+        )}
       </p>
     </div>
   );
@@ -148,9 +158,11 @@ export function Title({ text }: { text: string }) {
 export function Headline({
   piece,
   index,
+  readTime = true,
 }: {
   piece: PrintedPiece;
   index: number;
+  readTime?: boolean;
 }) {
   return (
     <header className="mb-headline">
@@ -159,7 +171,7 @@ export function Headline({
         <Title text={piece.title || "Untitled"} />
       </h2>
       {piece.subtitle && <p className="mb-deck">{piece.subtitle}</p>}
-      <Byline piece={piece} />
+      <Byline piece={piece} readTime={readTime} />
     </header>
   );
 }

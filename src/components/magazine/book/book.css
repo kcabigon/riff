@@ -784,7 +784,7 @@ html:has(.mb-root) {
 }
 
 /* Nothing opens a column with a gap */
-.mb-root .mb-col > :first-child,
+:is(.mb-root, .zn-root) .mb-col > :first-child,
 .mb-col > img:first-child,
 .mb-col > figure:first-child img {
   margin-top: 0;

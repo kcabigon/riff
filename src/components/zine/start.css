@@ -1,0 +1,389 @@
+/* The zine creator's first screen (ZineStart.tsx). The covers on it are
+   zine.css's. */
+
+.zs-page {
+  min-height: 100vh;
+  background: #ffffff;
+  color: #000000;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+/* (never a bare h1 or p here: covers have their own) */
+.zs-pitch > *,
+.zs-heading > h2,
+.zs-section > .zs-inner > p {
+  margin: 0;
+}
+
+.zs-pitch > h1,
+.zs-heading > h2 {
+  font-family: var(--font-dm-serif-text), serif;
+  font-weight: 400;
+}
+
+.zs-page a:focus-visible,
+.zs-heading > button:focus-visible {
+  outline: 4px solid #00ff66;
+  outline-offset: 4px;
+}
+
+.zs-inner {
+  max-width: 1048px;
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+/* ── The top ─────────────────────────────────────────────────────────── */
+
+/* With the bar above it, it fills the window */
+.zs-top {
+  display: flex;
+  min-height: max(600px, calc(100vh - 80px));
+  box-sizing: border-box;
+  overflow: hidden;
+  border-bottom: 2px solid #000000;
+}
+
+.zs-top .zs-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  width: 100%;
+  padding-top: 56px;
+  padding-bottom: 56px;
+}
+
+.zs-pitch {
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+
+/* In the font of Riff's wordmark */
+.zs-pitch > h1 {
+  --drip: 0.007em;
+  /* (as far as it drips) */
+  padding-bottom: 2.4em;
+  font-family: var(--font-playfair), serif;
+  font-size: 74px;
+  font-style: italic;
+  font-weight: 900;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.zs-pitch > p {
+  max-width: 440px;
+  font-size: 18px;
+}
+
+/* (words this small need paper behind them on the noise) */
+.zs-pitch > p > span {
+  padding: 4px 8px;
+  background: #ffffff;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.zs-pitch > .zs-actions {
+  display: flex;
+  gap: 24px;
+  width: fit-content;
+  margin-top: 32px;
+}
+
+.zs-pitch > .zs-bigger {
+  display: none;
+}
+
+/* Held like cards: the first in the middle, the others behind it */
+.zs-fan {
+  position: relative;
+  flex: 1;
+  height: 440px;
+  zoom: 1.08;
+}
+
+.zs-fan > div {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin-left: -170px;
+  animation: zs-deal 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+.zs-fan > :nth-child(1) {
+  z-index: 2;
+  --at: rotate(-2deg);
+  animation-delay: 0.16s;
+}
+
+.zs-fan > :nth-child(2) {
+  z-index: 1;
+  --at: translate(-72px, 10px) rotate(-10deg) scale(0.86);
+}
+
+.zs-fan > :nth-child(3) {
+  --at: translate(72px, 10px) rotate(8deg) scale(0.86);
+  animation-delay: 0.08s;
+}
+
+@keyframes zs-deal {
+  from {
+    transform: translate(60vw, 200px) rotate(40deg);
+  }
+
+  to {
+    transform: var(--at);
+  }
+}
+
+/* The edges of the pages inside show, and a hard shadow */
+.zs-page .zn-template-page {
+  margin: 0;
+  box-shadow:
+    4px 2px 0 2px #ffffff,
+    6px 3px 0 2px #808080,
+    8px 4px 0 2px #ffffff,
+    10px 5px 0 2px #000000;
+}
+
+/* ── How it works ────────────────────────────────────────────────────── */
+
+.zs-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  max-width: 1048px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  box-sizing: border-box;
+  list-style: none;
+  counter-reset: step;
+}
+
+.zs-steps li {
+  position: relative;
+  padding-left: 48px;
+  counter-increment: step;
+}
+
+.zs-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 48px;
+  line-height: 1;
+}
+
+.zs-steps strong,
+.zs-steps span {
+  display: block;
+}
+
+.zs-steps strong {
+  font-weight: 700;
+}
+
+/* (drafts are open above them) */
+.zs-section + .zs-steps {
+  max-width: none;
+  padding-inline: max(24px, calc(50% - 500px));
+  border-top: 2px solid #000000;
+}
+
+.zs-top + .zs-section {
+  border-top: none;
+}
+
+/* ── Rows of covers ──────────────────────────────────────────────────── */
+
+.zs-section {
+  padding: 56px 0;
+  border-top: 2px solid #000000;
+}
+
+.zs-heading > h2 {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+/* "View all" as on the home page */
+.zs-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.zs-heading > button {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #000000;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 300;
+  cursor: pointer;
+}
+
+.zs-row {
+  display: grid;
+  grid-template-columns: repeat(4, 220px);
+  justify-content: space-between;
+  gap: 40px 24px;
+  margin: 32px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zs-section .zs-row:last-child {
+  margin-bottom: 0;
+}
+
+.zs-cover {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.zs-cover .zn-template-page {
+  margin-bottom: 16px;
+  transition: transform 0.2s;
+}
+
+.zs-cover:hover .zn-template-page {
+  transform: translate(-2px, -8px) rotate(-2deg);
+}
+
+.zs-cover strong,
+.zs-cover > span:not(.zn-template-page) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.zs-cover strong {
+  font-weight: 700;
+}
+
+.zs-cover > span:not(.zn-template-page) {
+  color: #808080;
+  font-size: 12px;
+}
+
+.zs-cover em {
+  margin-right: 8px;
+  padding: 2px 8px;
+  background: #00ff66;
+  color: #000000;
+  font-style: normal;
+}
+
+/* One on its own has its name beside it */
+@media (min-width: 1024px) {
+  .zs-row > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .zs-row > :only-child .zs-cover {
+    display: grid;
+    grid-template: 1fr auto auto 1fr / 220px 1fr;
+    column-gap: 40px;
+    width: fit-content;
+  }
+
+  .zs-row > :only-child .zn-template-page {
+    grid-row: 1 / -1;
+    margin-bottom: 0;
+  }
+
+  .zs-row > :only-child strong {
+    grid-row: 2;
+    font-family: var(--font-dm-serif-text), serif;
+    font-size: 24px;
+    font-weight: 400;
+  }
+
+  .zs-row > :only-child .zs-cover > span:not(.zn-template-page) {
+    grid-row: 3;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zs-fan > div {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
+
+  .zs-cover .zn-template-page {
+    transition: none;
+  }
+}
+
+/* ── Smaller screens ─────────────────────────────────────────────────── */
+
+/* Zines are made on a computer: here the covers are only to look at */
+@media (max-width: 1023px) {
+  .zs-top {
+    min-height: 0;
+  }
+
+  .zs-top .zs-inner {
+    flex-direction: column;
+    gap: 40px;
+    padding-top: 40px;
+  }
+
+  .zs-pitch {
+    flex: none;
+    width: 100%;
+  }
+
+  .zs-pitch > h1 {
+    --drip: 0.005em;
+    padding-bottom: 1.9em;
+    font-size: 60px;
+  }
+
+  .zs-pitch > .zs-drafts {
+    display: none;
+  }
+
+  .zs-pitch > .zs-bigger {
+    display: block;
+    margin-top: 16px;
+    font-weight: 700;
+  }
+
+  .zs-fan {
+    flex: none;
+    width: 340px;
+    height: 330px;
+    zoom: 0.75;
+  }
+
+  .zs-steps {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .zs-row {
+    grid-template-columns: repeat(auto-fill, 150px);
+  }
+
+  .zs-row .zn-template-page {
+    zoom: 0.68;
+  }
+
+  .zs-cover {
+    pointer-events: none;
+  }
+}

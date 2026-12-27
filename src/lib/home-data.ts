@@ -70,7 +70,7 @@ function serializePiece(p: RawPiece) {
 // "Finished" = submitted to at least one riff, or published standalone.
 // Mirrors MyRiffsClient's isFinished() — kept in one place since it now has
 // to be expressed as a Prisma filter too, not just a client-side predicate.
-const FINISHED_PIECE_WHERE = {
+export const FINISHED_PIECE_WHERE = {
   OR: [
     { riffs: { some: { submittedAt: { not: null } } } },
     { publishedAt: { not: null } },

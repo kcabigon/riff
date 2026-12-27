@@ -5,13 +5,15 @@ export type ImageSizes = Map<string, { width: number; height: number }>;
 const IMAGE_WAIT_MS = 6000;
 
 /**
- * Loads every photo in the given pieces and resolves with their sizes once
- * they and the fonts are in. A photo that fails or takes too long is left out.
+ * Loads every photo in the given pieces (and any `extra` addresses) and
+ * resolves with their sizes once they and the fonts are in. A photo that
+ * fails or takes too long is left out.
  */
 export async function loadImageSizes(
-  sources: HTMLElement[]
+  sources: HTMLElement[],
+  extra: string[] = []
 ): Promise<ImageSizes> {
-  const srcs = new Set<string>();
+  const srcs = new Set<string>(extra);
   for (const source of sources) {
     source
       .querySelectorAll("img")
