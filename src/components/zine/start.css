@@ -59,11 +59,15 @@
   z-index: 1;
 }
 
+/* In the font of Riff's wordmark */
 .zs-pitch > h1 {
   --drip: 0.5px;
   /* (as far as it drips) */
   padding-bottom: 184px;
-  font-size: 84px;
+  font-family: var(--font-playfair), serif;
+  font-size: 74px;
+  font-style: italic;
+  font-weight: 900;
   white-space: nowrap;
   line-height: 1;
 }

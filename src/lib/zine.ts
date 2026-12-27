@@ -137,7 +137,8 @@ const HANDED_IN = {
 
 /**
  * What the first screen shows: everything a zine can be made from, with enough
- * of its pieces to draw covers. Club zines first, then riffs, then your own.
+ * of its pieces to draw covers. Clubs you host first, then riffs (yours to
+ * host before others), then your own.
  */
 export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
   const [mine, riffs, clubs] = await Promise.all([
@@ -154,6 +155,8 @@ export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
         title: true,
         status: true,
         volumeNumber: true,
+        creatorId: true,
+        clubId: true,
         club: { select: { name: true, bannerImage: true } },
         pieces: HANDED_IN,
       },
@@ -196,6 +199,7 @@ export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
       ...clubs
         .map((club) => ({
           source: { kind: "club" as const, id: club.id },
+          hosted: true,
           words: otherWords(club.name, club.bannerImage),
           // (newest first, as its pieces are listed)
           pieceIds: list(
@@ -206,15 +210,21 @@ export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
           ),
         }))
         .sort((a, b) => b.pieceIds.length - a.pieceIds.length),
-      ...riffs.map((riff) => ({
-        source: { kind: "riff" as const, id: riff.id },
-        words: riffWords(riff),
-        pieceIds: list(riff.pieces.map((p) => p.piece)),
-      })),
+      ...riffs
+        .map((riff) => ({
+          source: { kind: "riff" as const, id: riff.id },
+          hosted:
+            riff.creatorId === user.id ||
+            clubs.some((club) => club.id === riff.clubId),
+          words: riffWords(riff),
+          pieceIds: list(riff.pieces.map((p) => p.piece)),
+        }))
+        .sort((a, b) => Number(b.hosted) - Number(a.hosted)),
       ...(mine.length
         ? [
             {
               source: { kind: "mine" as const },
+              hosted: false,
               words: otherWords(fullNameOf(user)),
               pieceIds: list(mine),
             },

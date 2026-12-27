@@ -150,12 +150,18 @@ function Cover({
   );
 }
 
-/** Deals looks so that each design comes up before any comes up twice. */
-function dealer() {
+const looksOf = (item: Item) => looksFor(item.starts, item.words.banner);
+
+/**
+ * Deals looks so that each design comes up before any comes up twice, on from
+ * the ones already on the page.
+ */
+function dealer(before: Dealt[]) {
   const times = new Map<CoverStyle, number>();
-  let dealt = 0;
+  before.forEach(({ look }) => times.set(look.style, 1));
+  let dealt = before.length;
   return (item: Item): Dealt => {
-    const styles = looksFor(item.starts, item.words.banner);
+    const styles = looksOf(item);
     const least = Math.min(...styles.map((style) => times.get(style) ?? 0));
     const style = styles.find((s) => (times.get(s) ?? 0) === least)!;
     times.set(style, least + 1);
@@ -163,18 +169,42 @@ function dealer() {
   };
 }
 
-/** Three covers for the top of the page, the big one first. */
+const hasPhoto = (style: CoverStyle) =>
+  style === "banner" || !!TEMPLATES[style].photos;
+
+/**
+ * Three covers for the top of the page, the big one first: what this person
+ * hosts, then other riffs, then their own writing. They have photos on them
+ * unless there are none to use, and Riff's own designs are the last resort.
+ */
 function dealTop(items: Item[], turn: number): Dealt[] {
-  if (!turn) return [0, 1, 2].map((n) => items[n % items.length]).map(dealer());
+  if (!items.length) return [];
   const random = randomFrom(turn);
-  const from = shuffled(items, random);
+  // (in order to start with)
+  const mix = <T,>(list: T[]) => (turn ? shuffled(list, random) : list);
+  const pictured = items.filter((item) => looksOf(item).some(hasPhoto));
+  const from = pictured.length ? pictured : items;
+  const isRiff = ({ source }: Item) => source.kind === "riff";
+  const order = [
+    ...mix(from.filter((item) => item.hosted)),
+    ...mix(from.filter((item) => !item.hosted && isRiff(item))),
+    ...from.filter((item) => !item.hosted && !isRiff(item)),
+  ];
   const styles = new Set<CoverStyle>();
   return [0, 1, 2].map((n) => {
-    const item = from[n % from.length];
-    const looks = shuffled(looksFor(item.starts, item.words.banner), random);
+    const item = order[n % order.length];
+    const all = looksOf(item);
+    const looks = [
+      ...mix(all.filter(hasPhoto)),
+      ...all.filter((s) => !hasPhoto(s) && !TEMPLATES[s].riffs),
+      ...mix(all.filter((s) => TEMPLATES[s].riffs)),
+    ];
     const style = looks.find((s) => !styles.has(s)) ?? looks[0];
     styles.add(style);
-    return { item, look: { style, seed: Math.floor(random() * 100) } };
+    return {
+      item,
+      look: { style, seed: turn ? Math.floor(random() * 100) : n },
+    };
   });
 }
 
@@ -253,10 +283,11 @@ export default function ZineStart({
     () =>
       shelf.sources
         .filter(({ pieceIds }) => pieceIds.length >= MIN_PIECES)
-        .map(({ source, words, pieceIds }) => {
+        .map(({ pieceIds, ...rest }) => {
           const pieces = pieceIds.map((id) => shelf.pieces[id]);
-          const starts = source.kind === "club" ? clubStart(pieces) : pieces;
-          return { id: idOf(source), source, words, pieces, starts };
+          const starts =
+            rest.source.kind === "club" ? clubStart(pieces) : pieces;
+          return { ...rest, id: idOf(rest.source), pieces, starts };
         }),
     [shelf]
   );
@@ -293,6 +324,7 @@ export default function ZineStart({
         item: {
           id: "",
           source: { kind: "mine" },
+          hosted: false,
           words: { ...shelf.sample, title: "The first issue" },
           pieces: [],
           starts: [],
@@ -320,9 +352,7 @@ export default function ZineStart({
   // ── The covers under it ────────────────────────────────────────────────
   const [allRiffs, setAllRiffs] = useState(false);
   const rows = useMemo(() => {
-    const deal = dealer();
-    // (on from the ones at the top)
-    if (fresh.length) [0, 1, 2].forEach((n) => deal(fresh[n % fresh.length]));
+    const deal = dealer(dealTop(fresh, 0));
     const of = (kind: ZineSource["kind"]) =>
       fresh.filter(({ source }) => source.kind === kind);
     const several = (item: Item, n: number) =>
