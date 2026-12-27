@@ -3,11 +3,13 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import CTAButton from "@/components/CTAButton";
 import PrimaryButton from "@/components/PrimaryButton";
 import NavBar from "@/components/clubs/NavBar";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
@@ -213,30 +215,6 @@ function dealTop(items: Item[], saved: Record<string, Zine>): Dealt[] {
   });
 }
 
-/** What to say under the headline, by what the big cover is made from. */
-function pitch(top: Dealt | undefined, items: Item[], written: number): string {
-  if (!top) {
-    return written
-      ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more and Riff will turn them into a magazine you can hold.`
-      : `Finish ${MIN_PIECES} pieces, or join a riff, and Riff will turn them into a magazine you can hold.`;
-  }
-  const { item: first, zine } = top;
-  if (zine) {
-    return `${titleOf(first, zine.cover)} is started and saved in this browser. Finish it off and get it printed.`;
-  }
-  const pieces = count(first.pieces.length, "piece");
-  const riffs = items.filter(
-    ({ source, hosted }) => source.kind === "riff" && hosted === first.hosted
-  ).length;
-  if (first.source.kind === "club") {
-    return `${first.words.name} has written ${pieces}. Pick a cover and Riff lays them out as a real magazine, ready to print for the whole club.`;
-  }
-  if (first.source.kind === "riff") {
-    return `You ${first.hosted ? "host" : "can print"} ${count(riffs, "riff")}. Pick a cover and Riff lays out everyone’s writing as a real magazine, ready to print.`;
-  }
-  return `You’ve finished ${pieces}. Pick a cover and Riff lays them out as a real magazine, with your name on the front.`;
-}
-
 const STEPS = [
   {
     title: "Pick the pieces",
@@ -350,6 +328,22 @@ export default function ZineStart({
       )
     );
   }, [items, shelf, user.id]);
+  const started = items.flatMap((item): Dealt[] => {
+    const zine = saved?.[item.id];
+    return zine ? [{ item, zine }] : [];
+  });
+  const [showDrafts, setShowDrafts] = useState(false);
+  // They open under the top of the page, which can fill the window
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!showDrafts) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    header.current?.nextElementSibling?.scrollIntoView({
+      behavior: calm ? "auto" : "smooth",
+      block: "nearest",
+    });
+  }, [showDrafts]);
+
   const written =
     shelf.sources.find(({ source }) => source.kind === "mine")?.pieceIds
       .length ?? 0;
@@ -407,7 +401,7 @@ export default function ZineStart({
       const all = count((zine?.pieceIds ?? pieces).length, "piece");
       const named = source.kind === "riff" ? words.title : words.name;
       const [title, detail] = zine
-        ? [titleOf(item, zine.cover), `Started · ${all}`]
+        ? [titleOf(item, zine.cover), `Draft · ${all}`]
         : look && isOne(row)
           ? [TEMPLATES[look.style].label]
           : [named, source.kind === "riff" ? `${words.name} · ${all}` : all];
@@ -436,6 +430,7 @@ export default function ZineStart({
         showClubDropdown={false}
       />
       <header
+        ref={header}
         className="zs-top"
         style={{ background: BACKGROUND, color: inkOn(BACKGROUND) }}
       >
@@ -448,7 +443,24 @@ export default function ZineStart({
             >
               Make a zine
             </h1>
-            <p>{pitch(items.length ? top[0] : undefined, items, written)}</p>
+            <p>Your best writing, in a magazine you can hold.</p>
+            {!items.length && (
+              <p>
+                {written
+                  ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more to make your first.`
+                  : `Finish ${MIN_PIECES} pieces, or join a riff, to make your first.`}
+              </p>
+            )}
+            {started.length > 0 && (
+              <div className="zs-actions zs-drafts">
+                <CTAButton
+                  onClick={() => setShowDrafts(!showDrafts)}
+                  aria-expanded={showDrafts}
+                >
+                  {showDrafts ? "Hide drafts" : "View drafts"}
+                </CTAButton>
+              </div>
+            )}
             {!items.length && (
               <div className="zs-actions">
                 <PrimaryButton
@@ -500,6 +512,14 @@ export default function ZineStart({
           )}
         </div>
       </header>
+
+      {showDrafts && (
+        <Section
+          title="Your drafts"
+          detail="Zines you’ve started, saved in this browser."
+          covers={cards(started)}
+        />
+      )}
 
       <ol className="zs-steps">
         {STEPS.map(({ title, text }) => (

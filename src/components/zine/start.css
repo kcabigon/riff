@@ -175,6 +175,17 @@
   font-weight: 700;
 }
 
+/* (drafts are open above them) */
+.zs-section + .zs-steps {
+  max-width: none;
+  padding-inline: max(24px, calc(50% - 500px));
+  border-top: 2px solid #000000;
+}
+
+.zs-top + .zs-section {
+  border-top: none;
+}
+
 /* ── Rows of covers ──────────────────────────────────────────────────── */
 
 .zs-section {
@@ -281,6 +292,10 @@
     --drip: 0.3px;
     padding-bottom: 116px;
     font-size: 60px;
+  }
+
+  .zs-pitch > .zs-drafts {
+    display: none;
   }
 
   .zs-pitch > .zs-bigger {
