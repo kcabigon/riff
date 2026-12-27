@@ -183,6 +183,8 @@ export interface Zine {
   // The photos its cover last showed, for the first screen: it doesn't have
   // the ones inside pieces to work them out from
   shown?: string[];
+  // When it was last worked on
+  savedAt?: number;
 }
 
 /** The part of the front cover its controls are showing. */

@@ -77,6 +77,8 @@
 }
 
 .zs-pitch > .zs-actions {
+  display: flex;
+  gap: 24px;
   width: fit-content;
   margin-top: 32px;
 }
@@ -260,6 +262,45 @@
 .zs-cover > span:not(.zn-template-page) {
   color: #808080;
   font-size: 12px;
+}
+
+.zs-cover em {
+  margin-right: 8px;
+  padding: 2px 8px;
+  background: #00ff66;
+  color: #000000;
+  font-style: normal;
+}
+
+/* One on its own has its name beside it */
+@media (min-width: 1024px) {
+  .zs-row > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .zs-row > :only-child .zs-cover {
+    display: grid;
+    grid-template: 1fr auto auto 1fr / 220px 1fr;
+    column-gap: 40px;
+    width: fit-content;
+  }
+
+  .zs-row > :only-child .zn-template-page {
+    grid-row: 1 / -1;
+    margin-bottom: 0;
+  }
+
+  .zs-row > :only-child strong {
+    grid-row: 2;
+    font-family: var(--font-dm-serif-text), serif;
+    font-size: 24px;
+    font-weight: 400;
+  }
+
+  .zs-row > :only-child .zs-cover > span:not(.zn-template-page) {
+    grid-row: 3;
+    font-size: 14px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

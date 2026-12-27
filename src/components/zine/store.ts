@@ -59,10 +59,21 @@ export function loadZine(key: string): Zine | null {
 /** Saves the zine; false when the browser wouldn't. */
 export function saveZine(key: string, zine: Zine): boolean {
   try {
-    window.localStorage.setItem(key, JSON.stringify(zine));
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({ ...zine, savedAt: Date.now() })
+    );
     return true;
   } catch {
     return false;
+  }
+}
+
+export function removeZine(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // (nothing could be saved there either)
   }
 }
 

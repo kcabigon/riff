@@ -19,6 +19,7 @@ import {
   loadZine,
   newZine,
   saveCoverPhoto,
+  removeZine,
   saveZine,
   zineKey,
 } from "./store";
@@ -213,6 +214,19 @@ export default function ZineCreator({
     });
   }, [pieceIds, info.pieces, writing]);
 
+  // Someone who leaves while picking finds their pieces picked when they're
+  // back. (Changes to a zine that's laid out wait until it's laid out again.)
+  const pick = (ids: string[]) => {
+    setPicked(ids);
+    if (zine && zine.pieceIds.length >= MIN_PIECES) return;
+    if (ids.length) {
+      saveZine(
+        key,
+        zine ? { ...zine, pieceIds: ids } : newZine(info, ids, look)
+      );
+    } else removeZine(key);
+  };
+
   const make = () => {
     setZine((z) => {
       if (!z) return newZine(info, picked, look);
@@ -274,7 +288,7 @@ export default function ZineCreator({
                 pieces={info.pieces}
                 byWriter={source.kind === "club"}
                 picked={picked}
-                onPick={setPicked}
+                onPick={pick}
               />
             </div>
           </div>
