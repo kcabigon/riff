@@ -373,10 +373,8 @@ export const insideColor = (cover: CoverChoice, style: CoverStyle) =>
 
 // In the order they're dealt, so that neighbors differ
 const DEALT: CoverStyle[] = [
-  "collage",
   "riff",
   "two-ink",
-  "scrapbook",
   "photo",
   "color",
   "full-grid",
@@ -386,6 +384,8 @@ const DEALT: CoverStyle[] = [
   "riff-band",
   "grid",
   "poster",
+  "collage",
+  "scrapbook",
 ];
 
 const coversOf = (pieces: Pick<ZinePieceInfo, "coverImage">[]) => [

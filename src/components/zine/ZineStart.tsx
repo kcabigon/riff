@@ -153,14 +153,16 @@ const looksOf = (item: Item) => looksFor(item.starts, item.words.banner);
 
 /**
  * Deals looks so that each design comes up before any comes up twice, on from
- * the ones already on the page.
+ * the ones already on the page. A collage or scrapbook never leads a row.
  */
 function dealer(before: Dealt[]) {
   const times = new Map<CoverStyle, number>();
   before.forEach(({ look }) => look && times.set(look.style, 1));
   let dealt = before.length;
-  return (item: Item): Dealt => {
-    const styles = looksOf(item);
+  return (item: Item, place: number): Dealt => {
+    const styles = looksOf(item).filter(
+      (style) => place > 0 || !TEMPLATES[style].shuffles
+    );
     const least = Math.min(...styles.map((style) => times.get(style) ?? 0));
     const style = styles.find((s) => (times.get(s) ?? 0) === least)!;
     times.set(style, least + 1);
@@ -378,11 +380,11 @@ export default function ZineStart({
       );
       const [only] = found;
       if (found.length === 1 && !saved?.[only.id]) {
-        return Array.from({ length: ROW }, () => deal(only));
+        return Array.from({ length: ROW }, (_, n) => deal(only, n));
       }
-      return found.map((item): Dealt => {
+      return found.map((item, n): Dealt => {
         const zine = saved?.[item.id];
-        return zine ? { item, zine } : deal(item);
+        return zine ? { item, zine } : deal(item, n);
       });
     };
     return {
@@ -393,7 +395,7 @@ export default function ZineStart({
     };
   }, [items, saved]);
 
-  /** A row's cards: named by their design when they're all of one thing. */
+  /** A row's cards, without names when they're all designs for one thing. */
   const cards = (row: Dealt[]) =>
     row.map((dealt) => {
       const { item, look, zine } = dealt;
@@ -403,18 +405,26 @@ export default function ZineStart({
       const [title, detail] = zine
         ? [titleOf(item, zine.cover), `Draft · ${all}`]
         : look && isOne(row)
-          ? [TEMPLATES[look.style].label]
+          ? []
           : [named, source.kind === "riff" ? `${words.name} · ${all}` : all];
       return (
         <li key={hrefOf(dealt)}>
-          <Link href={hrefOf(dealt)} className="zs-cover">
+          <Link
+            href={hrefOf(dealt)}
+            className="zs-cover"
+            aria-label={
+              look && !title
+                ? `Make a zine of ${named} with the ${TEMPLATES[look.style].label} cover`
+                : undefined
+            }
+          >
             <Cover
               {...dealt}
               zineId={zineKey(user.id, source)}
               width={220}
               fontsLoaded={fontsLoaded}
             />
-            <strong>{title}</strong>
+            {title && <strong>{title}</strong>}
             {detail && <span>{detail}</span>}
           </Link>
         </li>
