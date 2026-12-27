@@ -490,6 +490,14 @@
     display: none;
   }
 
+  .zs-pitch > .zs-actions {
+    flex-wrap: wrap;
+  }
+
+  .zs-pitch > .zs-actions + .zs-bigger {
+    margin-top: 32px;
+  }
+
   .zs-pitch > .zs-bigger {
     display: block;
     margin-top: 16px;

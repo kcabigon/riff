@@ -14,6 +14,11 @@ import CTAButton from "@/components/CTAButton";
 import { noiseTileStyle } from "@/components/NoiseBackground";
 import PrimaryButton from "@/components/PrimaryButton";
 import NavBar from "@/components/clubs/NavBar";
+import CreateRiffOverlay from "@/components/riffs/CreateRiffOverlay";
+import {
+  riffCreatedPath,
+  useCreationOverlay,
+} from "@/hooks/useCreationOverlay";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import "./zine.css";
 import "./start.css";
@@ -376,6 +381,7 @@ export default function ZineStart({
 }) {
   const router = useRouter();
   const { createDraft, isCreating } = useDraftCreation();
+  const riffOverlay = useCreationOverlay(riffCreatedPath);
   const fontsLoaded = useFontsLoaded();
   // Only what has enough pieces
   const items = useMemo<Item[]>(
@@ -504,9 +510,11 @@ export default function ZineStart({
             {!items.length && (
               <p>
                 <span>
+                  To make your first, start a riff with friends or finish{" "}
                   {written
-                    ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more to make your first.`
-                    : `Finish ${MIN_PIECES} pieces, or host a riff, to make your first.`}
+                    ? count(MIN_PIECES - written, "more piece")
+                    : `${MIN_PIECES} pieces`}{" "}
+                  of your own.
                 </span>
               </p>
             )}
@@ -527,12 +535,12 @@ export default function ZineStart({
             )}
             {!items.length && (
               <div className="zs-actions">
-                <PrimaryButton
-                  loading={isCreating}
-                  onClick={() => createDraft()}
-                >
-                  Write something
+                <PrimaryButton onClick={riffOverlay.open}>
+                  Start a riff
                 </PrimaryButton>
+                <CTAButton disabled={isCreating} onClick={() => createDraft()}>
+                  Write something
+                </CTAButton>
               </div>
             )}
             <p className="zs-bigger">
@@ -613,6 +621,11 @@ export default function ZineStart({
           />
         </>
       )}
+      <CreateRiffOverlay
+        isOpen={riffOverlay.isOpen}
+        onClose={riffOverlay.close}
+        onCreated={riffOverlay.onCreated}
+      />
     </div>
   );
 }
