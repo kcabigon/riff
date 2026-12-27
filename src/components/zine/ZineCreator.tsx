@@ -13,7 +13,7 @@ import SmallScreen from "./SmallScreen";
 import ZinePages, { type ZineFacts } from "./ZinePages";
 import ZinePanel from "./ZinePanel";
 import ZinePicker from "./ZinePicker";
-import { takesOnePhoto } from "./covers";
+import { gridPhotos, onePerWriter, takesOnePhoto } from "./covers";
 import {
   loadCoverPhoto,
   loadZine,
@@ -24,6 +24,7 @@ import {
 } from "./store";
 import {
   sourcePath,
+  type Look,
   type Selection,
   type Zine,
   type ZinePieceContent,
@@ -37,10 +38,7 @@ function firstPick(source: ZineSource, info: ZineSourceInfo): string[] {
   if (source.kind === "mine") return [];
   if (source.kind === "riff") return info.pieces.map((p) => p.id);
   // A club starts with everyone's newest piece (they're listed newest first)
-  const seen = new Set<string>();
-  return info.pieces
-    .filter(({ author }) => !seen.has(author.id) && seen.add(author.id))
-    .map((p) => p.id);
+  return onePerWriter(info.pieces).map((p) => p.id);
 }
 
 /**
@@ -51,10 +49,13 @@ export default function ZineCreator({
   userId,
   source,
   info,
+  look,
 }: {
   userId: string;
   source: ZineSource;
   info: ZineSourceInfo;
+  // The cover it was started from, on the first screen
+  look: Look | null;
 }) {
   const key = zineKey(userId, source);
   const [zine, setZine] = useState<Zine | null>(null);
@@ -79,8 +80,22 @@ export default function ZineCreator({
     setPicking(false);
   }, [key, info]);
   useEffect(() => {
-    if (zine) setUnsaved(!saveZine(key, zine));
-  }, [key, zine]);
+    if (!zine) return;
+    const { cover } = zine;
+    // (its photos are known once the pages are laid out)
+    const shown = facts
+      ? gridPhotos(
+          cover,
+          cover.style,
+          zine.pieceIds.flatMap(
+            (id) => info.pieces.find((p) => p.id === id) ?? []
+          ),
+          facts.photos,
+          info.banner
+        )
+      : zine.shown;
+    setUnsaved(!saveZine(key, { ...zine, shown }));
+  }, [key, zine, facts, info]);
   const change = useCallback(
     (edit: (zine: Zine) => Zine) => setZine((z) => (z ? edit(z) : z)),
     []
@@ -198,7 +213,7 @@ export default function ZineCreator({
 
   const make = () => {
     setZine((z) => {
-      if (!z) return newZine(info, picked);
+      if (!z) return newZine(info, picked, look);
       // Pieces already in keep their order; new ones go at the end
       const kept = z.pieceIds.filter((id) => picked.includes(id));
       return {

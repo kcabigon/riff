@@ -6,7 +6,6 @@ import {
   darkNoiseTileStyle,
   noiseTileStyle,
 } from "@/components/NoiseBackground";
-import type { PrintedPiece } from "@/components/magazine/book/parts";
 import { fitToWidth, fitUntil } from "@/components/magazine/fitText";
 import {
   DARK_NOISE,
@@ -30,7 +29,15 @@ import { fontVariables } from "./fonts";
 import { FullPhoto } from "./FullPhoto";
 import Scrapbook from "./Scrapbook";
 import { useInked, useNameArea } from "./photoInk";
-import type { BackPaper, CoverChoice, CoverStyle } from "./types";
+import type {
+  BackPaper,
+  CoverChoice,
+  CoverStyle,
+  ZineShelfPiece,
+} from "./types";
+
+// (the first screen has the pieces without their writing)
+type CoverPiece = ZineShelfPiece & { content?: string };
 
 // Pieces listed on a color cover; past that, just the writers' names
 const MAX_LISTED = 12;
@@ -40,7 +47,7 @@ const TALLEST_BANNER = 1.4;
 const SHORT_NAME = 18;
 
 /** Everyone in the zine once, in the order they appear. */
-export const writerNames = (pieces: PrintedPiece[]) =>
+export const writerNames = (pieces: CoverPiece[]) =>
   [...new Map(pieces.map((p) => [p.author.id, p.author.name])).values()].join(
     ", "
   );
@@ -145,7 +152,7 @@ export default function ZineCover({
   // For the templates with more than one
   photos: string[];
   banner: string | null;
-  pieces: PrintedPiece[];
+  pieces: CoverPiece[];
   names: string;
   bannerSize: { width: number; height: number } | null;
   // Drawn as a small preview
@@ -404,7 +411,7 @@ export default function ZineCover({
               photos.map((src) => [
                 src,
                 pieces.find(
-                  (p) => p.coverImage === src || p.content.includes(src)
+                  (p) => p.coverImage === src || p.content?.includes(src)
                 )?.title ?? "",
               ])
             )}

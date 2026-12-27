@@ -6,6 +6,7 @@ import { NOISE, firstCover } from "./covers";
 import {
   sourcePath,
   type CoverStyle,
+  type Look,
   type Zine,
   type ZineSource,
   type ZineSourceInfo,
@@ -21,11 +22,16 @@ const GONE: Record<string, CoverStyle> = {
 export const zineKey = (userId: string, source: ZineSource) =>
   `riff:zine:${userId}:${sourcePath(source).join(":")}`;
 
-export function newZine(info: ZineSourceInfo, pieceIds: string[]): Zine {
+export function newZine(
+  info: ZineSourceInfo,
+  pieceIds: string[],
+  look: Look | null
+): Zine {
+  const pieces = info.pieces.filter((p) => pieceIds.includes(p.id));
   return {
     version: VERSION,
     pieceIds,
-    cover: firstCover(info, pieceIds),
+    cover: firstCover(info, pieces, look),
     note: info.note,
     back: "dark-noise",
     textSize: "standard",

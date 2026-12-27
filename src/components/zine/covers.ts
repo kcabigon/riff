@@ -7,8 +7,9 @@ import type {
   CoverEdge,
   CoverStyle,
   CoverWords,
+  Look,
+  ZineCoverWords,
   ZinePieceInfo,
-  ZineSourceInfo,
 } from "./types";
 
 export const NOISE = "noise";
@@ -367,31 +368,99 @@ export const insideColor = (cover: CoverChoice, style: CoverStyle) =>
       inkOn(color) === "#000000"
   ) ?? ACCENTS[0];
 
-/** The cover a new zine starts with: whichever its photos suit best. */
+// ── Looks: designs dealt out on the first screen ─────────────────────────
+
+// In the order they're dealt, so that neighbors differ
+const DEALT: CoverStyle[] = [
+  "collage",
+  "riff",
+  "two-ink",
+  "scrapbook",
+  "photo",
+  "color",
+  "full-grid",
+  "riff-diagonal",
+  "framed",
+  "banner",
+  "riff-band",
+  "grid",
+  "poster",
+];
+
+const coversOf = (pieces: Pick<ZinePieceInfo, "coverImage">[]) => [
+  ...new Set(pieces.flatMap((p) => p.coverImage ?? [])),
+];
+
+/** The designs that look good with these pieces' cover photos. */
+export function looksFor(
+  pieces: Pick<ZinePieceInfo, "coverImage">[],
+  banner: string | null
+): CoverStyle[] {
+  const photos = coversOf(pieces).length;
+  return DEALT.filter((style) =>
+    style === "banner"
+      ? !!banner
+      : takesPhotos(style)
+        ? photos >= AUTO_ENOUGH
+        : !takesOnePhoto(style) || photos > 0
+  );
+}
+
+/** A look in an address, like "two-ink.3". */
+export const lookParam = ({ style, seed }: Look) => `${style}.${seed}`;
+export function parseLook(param: string | undefined): Look | null {
+  const [style, number] = (param ?? "").split(".");
+  const seed = Number(number);
+  return Object.hasOwn(TEMPLATES, style) && Number.isInteger(seed) && seed >= 0
+    ? { style: style as CoverStyle, seed }
+    : null;
+}
+
+/** The cover a new zine starts with: the look picked, or what suits it. */
 export function firstCover(
-  info: ZineSourceInfo,
-  pieceIds: string[]
+  info: ZineCoverWords,
+  pieces: Pick<ZinePieceInfo, "coverImage">[],
+  look?: Look | null
 ): CoverChoice {
-  const covers = info.pieces.filter(
-    (p) => p.coverImage && pieceIds.includes(p.id)
+  const covers = coversOf(pieces);
+  const seed = look?.seed ?? 0;
+  const style =
+    look?.style ??
+    (covers.length >= AUTO_ENOUGH
+      ? "grid"
+      : info.banner
+        ? "banner"
+        : covers.length
+          ? "framed"
+          : "color");
+  // Any color goes behind these, but black ink needs a light one
+  const colored =
+    look && ["color", "two-ink", "collage", "scrapbook"].includes(style);
+  const colors = PAPER_COLORS.filter(
+    (color) => style !== "two-ink" || inkOn(color) === "#000000"
   );
   return {
-    style:
-      covers.length >= AUTO_ENOUGH
-        ? "grid"
-        : info.banner
-          ? "banner"
-          : covers.length
-            ? "framed"
-            : "color",
-    photo: covers[0]?.coverImage ?? null,
+    style,
+    photo: covers[seed % covers.length] ?? null,
     photos: null,
     focus: {},
-    backgrounds: {},
+    backgrounds: colored ? { [style]: colors[seed % colors.length] } : {},
+    seed,
+    colorSeed: seed,
     writers: true,
     name: info.name,
     title: info.title,
     issue: info.issue,
     date: info.date,
   };
+}
+
+/** Each writer's first piece in a list: what a club's zine starts with. */
+export function onePerWriter<T extends Pick<ZinePieceInfo, "author">>(
+  pieces: T[]
+): T[] {
+  const seen = new Set<string>();
+  return pieces.filter(
+    ({ author }) => !seen.has(author.id) && seen.add(author.id)
+  );
 }

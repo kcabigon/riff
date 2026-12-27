@@ -1,8 +1,9 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PrintedPiece } from "@/components/magazine/book/parts";
-import ZineCover, { fitCover, useFontsLoaded, writerNames } from "./ZineCover";
+import CoverPreview from "./CoverPreview";
+import { useFontsLoaded, writerNames } from "./ZineCover";
 import type { ZineFacts } from "./ZinePages";
 import {
   Colors,
@@ -36,7 +37,6 @@ import {
   takesOnePhoto,
   takesPhotos,
 } from "./covers";
-import { SHEET } from "./sheet";
 import { shuffled } from "./chance";
 import { COVER_FONTS, fontVariables } from "./fonts";
 import { useNameArea } from "./photoInk";
@@ -57,64 +57,12 @@ const TABS: { value: CoverTab; label: string }[] = [
 // Under this, type is hard to read on what's behind it (WCAG, for large type)
 const READABLE = 3;
 
-// Width of a template's preview; three fit side by side in the panel
-const PREVIEW_WIDTH = 94;
-
 const TEXTS: { words: CoverText; label: string; maxLength: number }[] = [
   { words: "name", label: "Name", maxLength: 60 },
   { words: "title", label: "Title", maxLength: 120 },
   { words: "issue", label: "Issue number", maxLength: 40 },
   { words: "date", label: "Date", maxLength: 40 },
 ];
-
-type PreviewProps = Parameters<typeof ZineCover>[0] & { fontsLoaded: number };
-
-/**
- * Whether two previews look the same. Most changes to a cover leave most of
- * its previews alone, and they're a lot to draw.
- */
-function looksSame(before: PreviewProps, after: PreviewProps): boolean {
-  const same = <T extends object>(a: T, b: T, skip?: keyof T) =>
-    (Object.keys({ ...a, ...b }) as (keyof T)[]).every(
-      (key) => key === skip || a[key] === b[key]
-    );
-  const { cover, photos, ...rest } = before;
-  const { cover: nextCover, photos: nextPhotos, ...nextRest } = after;
-  return (
-    same(rest, nextRest) &&
-    // (each draws its own style, not the cover's)
-    same(cover, nextCover, "style") &&
-    photos.join() === nextPhotos.join()
-  );
-}
-
-/** A template with this zine's own photos and words, in miniature. */
-const Preview = memo(function Preview({ fontsLoaded, ...cover }: PreviewProps) {
-  const ref = useRef<HTMLSpanElement>(null);
-  // (and again when a font comes in)
-  useLayoutEffect(() => {
-    if (ref.current) fitCover(ref.current);
-  }, [fontsLoaded, cover]);
-  const scale = PREVIEW_WIDTH / SHEET.width;
-  return (
-    <span
-      ref={ref}
-      className="zn-template-page"
-      style={{ height: SHEET.height * scale }}
-      aria-hidden="true"
-    >
-      <span
-        style={{
-          width: SHEET.width,
-          height: SHEET.height,
-          transform: `scale(${scale})`,
-        }}
-      >
-        <ZineCover {...cover} small />
-      </span>
-    </span>
-  );
-}, looksSame);
 
 /** Everything about the front cover. */
 export default function CoverPanel({
@@ -306,7 +254,7 @@ export default function CoverPanel({
                       aria-pressed={value === style}
                       onClick={() => pickStyle(value)}
                     >
-                      <Preview
+                      <CoverPreview
                         cover={cover}
                         style={value}
                         photo={firstPhoto}

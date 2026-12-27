@@ -8,8 +8,10 @@ import {
   getRiffDisplayTitle,
 } from "@/lib/riff-utils";
 import type {
+  ZineCoverWords,
   ZinePieceContent,
   ZinePieceInfo,
+  ZineShelf,
   ZineSource,
   ZineSourceInfo,
 } from "@/components/zine/types";
@@ -90,54 +92,138 @@ async function piecesOf(
   };
 }
 
-/** What the first screen lists: the riffs and clubs a zine can be made from. */
-export async function getZineSources(userId: string) {
+// ── What a zine's cover says to start with ───────────────────────────────
+
+const today = () =>
+  new Date().toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Los_Angeles",
+  });
+
+type RiffOnCover = Parameters<typeof getRiffDisplayTitle>[0] & {
+  club: { name: string; bannerImage: string | null } | null;
+};
+const riffWords = (riff: RiffOnCover): ZineCoverWords => ({
+  name: riff.club?.name ?? "Riff",
+  title: riff.title || getRiffDisplayTitle(riff),
+  issue: riff.volumeNumber ? `Issue No. ${riff.volumeNumber}` : "",
+  date: today(),
+  banner: riff.club?.bannerImage ?? null,
+});
+const otherWords = (
+  name: string,
+  banner: string | null = null
+): ZineCoverWords => ({
+  name,
+  title: "Selected writing",
+  // (nothing counts a club's zines, so its host types the number)
+  issue: "",
+  date: today(),
+  banner,
+});
+
+const ON_SHELF = {
+  id: true,
+  title: true,
+  coverImage: true,
+  author: AUTHOR,
+} satisfies Prisma.PieceSelect;
+const HANDED_IN = {
+  where: { submittedAt: { not: null }, piece: NOT_EMPTY },
+  orderBy: { submittedAt: "asc" },
+  select: { submittedAt: true, piece: { select: ON_SHELF } },
+} satisfies Prisma.Riff$piecesArgs;
+
+/**
+ * What the first screen shows: everything a zine can be made from, with enough
+ * of its pieces to draw covers. Club zines first, then riffs, then your own.
+ */
+export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
   const [mine, riffs, clubs] = await Promise.all([
-    prisma.piece.count({ where: { authorId: userId, ...NOT_EMPTY } }),
+    prisma.piece.findMany({
+      where: { authorId: user.id, ...NOT_EMPTY },
+      orderBy: { createdAt: "desc" },
+      select: ON_SHELF,
+    }),
     prisma.riff.findMany({
-      where: {
-        ...riffsOpenTo(userId),
-        pieces: { some: { submittedAt: { not: null } } },
-      },
+      where: { ...riffsOpenTo(user.id), pieces: { some: HANDED_IN.where } },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         title: true,
         status: true,
         volumeNumber: true,
-        club: { select: { name: true } },
-        _count: {
-          select: { pieces: { where: { submittedAt: { not: null } } } },
-        },
+        club: { select: { name: true, bannerImage: true } },
+        pieces: HANDED_IN,
       },
     }),
     prisma.club.findMany({
       where: {
-        ...clubsHostedBy(userId),
-        riffs: {
-          some: {
-            status: OUT,
-            pieces: { some: { submittedAt: { not: null } } },
-          },
-        },
+        ...clubsHostedBy(user.id),
+        riffs: { some: { status: OUT, pieces: { some: HANDED_IN.where } } },
       },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, _count: { select: { members: true } } },
+      select: {
+        id: true,
+        name: true,
+        bannerImage: true,
+        riffs: { where: { status: OUT }, select: { pieces: HANDED_IN } },
+      },
     }),
   ]);
+
+  // (a piece can be in a riff, its club and your own writing)
+  const pieces: ZineShelf["pieces"] = {};
+  const list = (found: typeof mine) =>
+    [...new Map(found.map((piece) => [piece.id, piece])).values()].map(
+      ({ id, title, coverImage, author }) => {
+        pieces[id] = {
+          id,
+          title,
+          coverImage,
+          author: {
+            id: author.id,
+            name: fullNameOf(author),
+            avatarUrl: author.avatarUrl,
+          },
+        };
+        return id;
+      }
+    );
   return {
-    mine,
-    riffs: riffs.map((riff) => ({
-      id: riff.id,
-      title: getRiffDisplayTitle(riff),
-      clubName: riff.club?.name ?? null,
-      pieces: riff._count.pieces,
-    })),
-    clubs: clubs.map((club) => ({
-      id: club.id,
-      name: club.name,
-      members: club._count.members,
-    })),
+    sources: [
+      // (the club with the most to print first)
+      ...clubs
+        .map((club) => ({
+          source: { kind: "club" as const, id: club.id },
+          words: otherWords(club.name, club.bannerImage),
+          // (newest first, as its pieces are listed)
+          pieceIds: list(
+            club.riffs
+              .flatMap((riff) => riff.pieces)
+              .sort((a, b) => Number(b.submittedAt) - Number(a.submittedAt))
+              .map((p) => p.piece)
+          ),
+        }))
+        .sort((a, b) => b.pieceIds.length - a.pieceIds.length),
+      ...riffs.map((riff) => ({
+        source: { kind: "riff" as const, id: riff.id },
+        words: riffWords(riff),
+        pieceIds: list(riff.pieces.map((p) => p.piece)),
+      })),
+      ...(mine.length
+        ? [
+            {
+              source: { kind: "mine" as const },
+              words: otherWords(fullNameOf(user)),
+              pieceIds: list(mine),
+            },
+          ]
+        : []),
+    ],
+    pieces,
+    // For someone with nothing to print yet
+    sample: otherWords(fullNameOf(user)),
   };
 }
 
@@ -228,29 +314,17 @@ export async function getZineSource(
   const direction = source.kind === "riff" ? 1 : -1;
   listed.sort((a, b) => direction * a.date.localeCompare(b.date));
 
-  const today = new Date().toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "America/Los_Angeles",
-  });
   if (riff) {
     return {
-      name: riff.club?.name ?? "Riff",
-      title: riff.title || getRiffDisplayTitle(riff),
-      issue: riff.volumeNumber ? `Issue No. ${riff.volumeNumber}` : "",
-      date: today,
-      banner: riff.club?.bannerImage ?? null,
+      ...riffWords(riff),
       note: getContentPreview(riff.prompt ?? "", 600),
       pieces: listed,
     };
   }
   return {
-    name: club?.name ?? fullNameOf(user),
-    title: "Selected writing",
-    // (nothing counts a club's zines, so its host types the number)
-    issue: "",
-    date: today,
-    banner: club?.bannerImage ?? null,
+    ...(club
+      ? otherWords(club.name, club.bannerImage)
+      : otherWords(fullNameOf(user))),
     note: "",
     pieces: listed,
   };

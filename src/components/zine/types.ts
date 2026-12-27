@@ -28,16 +28,39 @@ export interface ZinePieceContent {
   currentContent: string;
 }
 
-export interface ZineSourceInfo {
-  // What the cover and opening note say to start with
+/** What a cover says to start with. */
+export interface ZineCoverWords {
   name: string;
   title: string;
   issue: string;
   date: string;
-  note: string;
   // The club's banner image, when the source has a club with one
   banner: string | null;
+}
+
+export interface ZineSourceInfo extends ZineCoverWords {
+  // The opening note to start with
+  note: string;
   pieces: ZinePieceInfo[];
+}
+
+/** A piece as covers show it. */
+export type ZineShelfPiece = Pick<
+  ZinePieceInfo,
+  "id" | "title" | "coverImage" | "author"
+>;
+
+/** Something on the first screen to make a zine from. */
+export interface ZineShelfItem {
+  source: ZineSource;
+  words: ZineCoverWords;
+  pieceIds: string[];
+}
+
+export interface ZineShelf {
+  sources: ZineShelfItem[];
+  pieces: Record<string, ZineShelfPiece>;
+  sample: ZineCoverWords;
 }
 
 // ── What a person can change ─────────────────────────────────────────────
@@ -134,6 +157,15 @@ export interface CoverChoice {
   date: string;
 }
 
+/**
+ * A cover design as the first screen deals it: the number varies its color,
+ * photo and arrangement. A zine started from one opens with the same cover.
+ */
+export interface Look {
+  style: CoverStyle;
+  seed: number;
+}
+
 export type BackPaper = "dark-noise" | "noise" | "white";
 
 export type TextSize = "small" | "standard" | "large";
@@ -147,6 +179,9 @@ export interface Zine {
   back: BackPaper;
   textSize: TextSize;
   pieces: Record<string, PieceChoice>;
+  // The photos its cover last showed, for the first screen: it doesn't have
+  // the ones inside pieces to work them out from
+  shown?: string[];
 }
 
 /** The part of the front cover its controls are showing. */
