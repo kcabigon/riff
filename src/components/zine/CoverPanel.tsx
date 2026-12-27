@@ -35,6 +35,7 @@ import {
   takesAutoName,
   takesEdge,
   takesNameColor,
+  takesFonts,
   takesShuffle,
   takesOnePhoto,
   takesPhotos,
@@ -42,6 +43,7 @@ import {
 } from "./covers";
 import { SHEET } from "./sheet";
 import { shuffled } from "./chance";
+import { COVER_FONTS, fontVariables } from "./fonts";
 import { useNameArea } from "./photoInk";
 import type {
   CoverChoice,
@@ -469,6 +471,15 @@ export default function CoverPanel({
 
       {shownTab === "words" && (
         <>
+          {takesFonts(style) && (
+            <Options
+              label="Fonts"
+              className={`zn-fonts ${fontVariables}`}
+              value={cover.fonts ?? "classic"}
+              options={COVER_FONTS}
+              onChange={(fonts) => set({ fonts })}
+            />
+          )}
           <Text
             label="Name"
             maxLength={60}

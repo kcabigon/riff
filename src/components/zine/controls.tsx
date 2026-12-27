@@ -35,19 +35,23 @@ export function Options<T extends string>({
   options,
   value,
   onChange,
+  className = "",
 }: {
   label: string;
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  // For how the options themselves look
+  className?: string;
 }) {
   return (
     <Field label={label}>
-      <div className="zn-options">
+      <div className={`zn-options ${className}`}>
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
+            data-value={option.value}
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
           >

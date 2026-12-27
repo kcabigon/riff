@@ -87,6 +87,14 @@ export type CoverStyle =
   | "riff"
   | "banner";
 
+/** The font combinations (fonts.ts). */
+export type CoverFonts =
+  | "classic"
+  | "bold"
+  | "modern"
+  | "elegant"
+  | "typewriter";
+
 export type CoverEdge = "none" | "spine" | "border";
 
 export interface CoverChoice {
@@ -103,6 +111,8 @@ export interface CoverChoice {
   backgrounds: Partial<Record<CoverStyle, string>>;
   // The color of the name once it's picked, or the dark one of two inks
   inks?: Partial<Record<CoverStyle, string>>;
+  // Left out, it's "classic"
+  fonts?: CoverFonts;
   // Color down the spine side or all around; left out, it's up to the template
   edge?: CoverEdge;
   // Its color, or "name" to match the name; left out, up to the template

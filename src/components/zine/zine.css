@@ -264,6 +264,49 @@
   overflow: hidden;
   background: #ffffff;
   color: #000000;
+  /* The fonts: one for the name and titles, one for what's small */
+  --display: var(--font-dm-serif-text), serif;
+  --weight: 400;
+  --slant: normal;
+  --case: none;
+  --leading: 0.92;
+  --tracking: -0.02em;
+  /* A wide face is set smaller, and a slight one larger */
+  --size: 1;
+  --small-size: 1;
+  font-family: var(--small, var(--font-dm-sans), sans-serif);
+  font-synthesis: none;
+}
+
+.zn-cover[data-fonts="bold"] {
+  --display: var(--font-zine-poster), Impact, sans-serif;
+  --case: uppercase;
+  --leading: 1;
+  --tracking: 0;
+}
+
+.zn-cover[data-fonts="modern"] {
+  --display: var(--font-zine-modern), sans-serif;
+  --small: var(--font-inter), sans-serif;
+  --weight: 800;
+  --size: 0.76;
+  --leading: 0.98;
+  --tracking: -0.04em;
+}
+
+.zn-cover[data-fonts="elegant"] {
+  --display: var(--font-zine-elegant), serif;
+  --small: var(--font-zine-elegant), serif;
+  --slant: italic;
+  --size: 1.12;
+  --small-size: 1.25;
+}
+
+.zn-cover[data-fonts="typewriter"] {
+  --display: var(--font-zine-typewriter), monospace;
+  --small: var(--font-zine-typewriter), monospace;
+  --leading: 1;
+  --tracking: -0.04em;
 }
 
 .zn-cover-face {
@@ -299,19 +342,28 @@
 .zn-cover h1 {
   flex: none;
   margin: 0;
-  font-family: var(--font-dm-serif-text), serif;
+  font-style: var(--slant);
+  font-weight: var(--weight);
+  text-transform: var(--case);
   font-size: calc(var(--name, 148px) * var(--fit, 1));
-  font-weight: 400;
-  line-height: 0.92;
-  letter-spacing: -0.02em;
+  line-height: var(--leading);
+  letter-spacing: var(--tracking);
   text-wrap: balance;
+}
+
+/* (over the app's own headings) */
+.zn-cover[data-fonts] h1 {
+  font-family: var(--display);
 }
 
 .zn-cover-title {
   flex: none;
   margin: 0;
-  font-family: var(--font-dm-serif-text), serif;
-  font-size: calc(var(--title, 60px) * var(--fit, 1));
+  font-family: var(--display);
+  font-style: var(--slant);
+  font-weight: var(--weight);
+  text-transform: var(--case);
+  font-size: calc(var(--title, 60px) * var(--size) * var(--fit, 1));
   line-height: 1.04;
   text-wrap: balance;
 }
@@ -319,7 +371,7 @@
 .zn-cover-names {
   flex: none;
   margin: 14px 0 0;
-  font-size: calc(18px * var(--fit, 1));
+  font-size: calc(18px * var(--small-size) * var(--fit, 1));
   font-weight: 700;
   line-height: 1.45;
 }
@@ -330,7 +382,7 @@
   justify-content: space-between;
   gap: 24px;
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--small-size));
   font-weight: 700;
   line-height: 1.4;
 }
@@ -367,8 +419,11 @@
   gap: 40px;
   margin: 0;
   overflow: visible;
-  font-family: var(--font-dm-serif-text), serif;
-  font-size: calc(40px * var(--fit, 1));
+  font-family: var(--display);
+  font-style: var(--slant);
+  font-weight: var(--weight);
+  text-transform: var(--case);
+  font-size: calc(40px * var(--size) * var(--fit, 1));
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -438,14 +493,17 @@
 }
 
 .zn-cover-list b {
-  font-family: var(--font-dm-serif-text), serif;
-  font-weight: 400;
+  font-size: calc(1em * var(--size));
+  font-family: var(--display);
+  font-style: var(--slant);
+  font-weight: var(--weight);
+  text-transform: var(--case);
 }
 
 .zn-cover-list span {
   flex: none;
   max-width: 45%;
-  font-size: max(13px, 0.55em);
+  font-size: calc(max(13px, 0.55em) * var(--small-size));
   font-weight: 700;
   text-align: right;
 }
@@ -519,7 +577,7 @@
   justify-content: space-between;
   gap: 40px;
   margin: 20px 0 0;
-  font-size: calc(18px * var(--fit, 1));
+  font-size: calc(18px * var(--small-size) * var(--fit, 1));
   font-weight: 700;
   line-height: 1.25;
 }
@@ -807,6 +865,9 @@
 .zn-scrapbook .zn-cover-title,
 .zn-print p,
 .zn-signed {
+  font-style: normal;
+  font-weight: 400;
+  text-transform: none;
   font-family: var(--font-over-the-rainbow), cursive;
 }
 
@@ -919,8 +980,11 @@
   box-sizing: border-box;
   border: 6px solid #ffffff;
   border-radius: 50%;
-  font-family: var(--font-dm-serif-text), serif;
-  font-size: 24px;
+  font-family: var(--display);
+  font-style: var(--slant);
+  font-weight: var(--weight);
+  text-transform: var(--case);
+  font-size: calc(24px * var(--size));
   line-height: 1.05;
   text-align: center;
   transform: rotate(10deg);
@@ -943,34 +1007,27 @@
   transform: translateX(-50%) rotate(-1deg);
 }
 
-/* Riff's own: its noise and band, signed in the corner */
-.zn-cover-riff {
-  position: absolute;
-  inset: 0;
+/* Riff's own: only the name, dripping down the page (drip.ts) */
+.zn-cover[data-style="riff"] {
+  --name: 330px;
 }
 
-.zn-cover-riff .zn-cover-band {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  padding-block: 30px 34px;
-  transform: translateY(-50%);
+.zn-cover[data-style="riff"] .zn-cover-words {
+  bottom: 46%;
 }
 
-.zn-cover-riff .zn-cover-band p {
-  font-size: calc(56px * var(--fit, 1));
+.zn-cover[data-style="riff"] .zn-cover-issue + h1 {
+  margin-top: 28px;
 }
 
-.zn-cover-riff img {
-  position: absolute;
-  right: var(--outer);
-  bottom: var(--top);
+.zn-cover[data-style="riff"] h1 {
+  --drip: 0.012em;
 }
 
-.zn-cover-band[data-light="true"] {
-  background: #ffffff;
-  color: #000000;
+/* Longer steps where the type is small or wide, to get down the page */
+.zn-cover[data-style="riff"] h1[data-short="false"],
+.zn-cover[data-style="riff"][data-fonts="modern"] h1 {
+  --drip: 0.019em;
 }
 
 /* The back: a left-hand page, so its left edge is trimmed. The logo sits in
@@ -1105,6 +1162,32 @@
   font: inherit;
   font-size: 14px;
   cursor: pointer;
+}
+
+/* Each font combination's name in its own font */
+.zn-fonts button {
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 18px;
+}
+
+.zn-fonts button[data-value="bold"] {
+  font-family: var(--font-zine-poster), sans-serif;
+  text-transform: uppercase;
+}
+
+.zn-fonts button[data-value="modern"] {
+  font-family: var(--font-zine-modern), sans-serif;
+  font-weight: 800;
+}
+
+.zn-fonts button[data-value="elegant"] {
+  font-family: var(--font-zine-elegant), serif;
+  font-size: 21px;
+  font-style: italic;
+}
+
+.zn-fonts button[data-value="typewriter"] {
+  font-family: var(--font-zine-typewriter), monospace;
 }
 
 .zn-options button:hover,

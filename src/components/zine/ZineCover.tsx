@@ -24,6 +24,8 @@ import {
 } from "./covers";
 import { randomFrom, shuffled } from "./chance";
 import Collage, { CutOutLetters } from "./Collage";
+import { drip } from "./drip";
+import { fontVariables } from "./fonts";
 import { FullPhoto } from "./FullPhoto";
 import Scrapbook from "./Scrapbook";
 import { useInked, useNameArea } from "./photoInk";
@@ -172,7 +174,10 @@ export default function ZineCover({
       data-words="name"
       // A short name goes across the page on one line
       data-short={cover.name.length <= SHORT_NAME}
-      style={{ color: nameColor }}
+      style={{
+        color: nameColor,
+        textShadow: style === "riff" ? drip(background) : undefined,
+      }}
     >
       {style === "collage" ? (
         <CutOutLetters
@@ -221,10 +226,7 @@ export default function ZineCover({
   );
   // The black band of Riff's volume covers
   const band = (
-    <div
-      className="zn-cover-band"
-      data-light={ink === "#FFFFFF" && style === "riff"}
-    >
+    <div className="zn-cover-band">
       <p data-fit="0">
         <span data-words="name">{cover.name}</span>
         {number}
@@ -382,18 +384,12 @@ export default function ZineCover({
             )}
           </Scrapbook>
         );
+      // The club's own name, dripping like Riff's
       case "riff":
         return (
-          <div className="zn-cover-riff">
-            {band}
-            <Image
-              src={`/images/riff_wordmark_${ink === "#FFFFFF" ? "white" : "black"}_outline.svg`}
-              alt="Riff"
-              width={158}
-              height={104}
-              unoptimized
-              loading="eager"
-            />
+          <div className="zn-cover-words">
+            {issue}
+            {name}
           </div>
         );
       case "banner": {
@@ -455,8 +451,9 @@ export default function ZineCover({
 
   return (
     <div
-      className="zn-cover"
+      className={`zn-cover ${fontVariables}`}
       data-style={style}
+      data-fonts={cover.fonts ?? "classic"}
       data-edge={edge}
       style={
         edge === "none"

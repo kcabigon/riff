@@ -91,7 +91,7 @@ const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
   "framed-grid": "#FFFFFF",
   collage: "#EECF01",
   scrapbook: "#FFFFFF",
-  riff: NOISE,
+  riff: "#000000",
   banner: NOISE,
 };
 /** Which kinds of Riff's noise a template stays readable on. */
@@ -126,7 +126,7 @@ const NAME_COLORS: Partial<Record<CoverStyle, string>> = {
   framed: "#C01582",
   "framed-grid": "#C01582",
 };
-const AUTO_NAME: CoverStyle[] = ["poster", "minimal", "color"];
+const AUTO_NAME: CoverStyle[] = ["poster", "minimal", "color", "riff"];
 /** The color picked for the name, or null when what's behind it decides. */
 export const nameColorOf = (cover: CoverChoice, style: CoverStyle) =>
   cover.inks?.[style] ?? NAME_COLORS[style] ?? null;
@@ -154,6 +154,9 @@ export function anotherBackground(
   return others[Math.floor(random() * others.length)];
 }
 
+/** Whether its fonts can be changed: a collage is a mix of its own. */
+export const takesFonts = (style: CoverStyle) => style !== "collage";
+
 /** Which of its words a cover prints. */
 export function wordsOn(
   cover: CoverChoice,
@@ -161,19 +164,18 @@ export function wordsOn(
 ): Record<CoverWords, boolean> {
   const band =
     style === "grid" ||
-    style === "riff" ||
     (style === "banner" && backgroundOf(cover, style) === NOISE);
   const brief =
     style === "poster" || style === "two-ink" || style === "minimal";
   return {
     name: true,
-    title: !band,
+    title: !band && style !== "riff",
     issue: true,
     // (these have room for one of the two)
     date:
       !(band || brief || style === "banner" || takesShuffle(style)) ||
       !cover.issue,
-    writers: !band && !brief,
+    writers: !band && !brief && style !== "riff",
   };
 }
 
