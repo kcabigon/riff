@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PrintedPiece } from "@/components/magazine/book/parts";
 import ZineCover, { fitCover, writerNames } from "./ZineCover";
 import type { ZineFacts } from "./ZinePages";
@@ -15,23 +15,45 @@ import {
 } from "./controls";
 import {
   COVER_COLORS,
+  INK_COLORS,
   MIN_GRID,
   NOISE,
   TEMPLATES,
   allPhotos,
   backgroundOf,
+  contrast,
   gridPhotos,
+  inkOf,
+  inkOnLight,
+  lightOf,
   maxPhotos,
   stripOf,
   takesNoise,
   takesOnePhoto,
   takesPhotos,
+  wordsOn,
 } from "./covers";
 import { SHEET } from "./sheet";
-import type { CoverChoice, CoverStyle } from "./types";
+import { useNameArea } from "./photoInk";
+import type {
+  CoverChoice,
+  CoverStyle,
+  CoverTab,
+  CoverWords,
+  Selection,
+} from "./types";
 
-// Width of a template's preview; two fit side by side in the panel
-const PREVIEW_WIDTH = 144;
+const TABS: { value: CoverTab; label: string }[] = [
+  { value: "design", label: "Design" },
+  { value: "photos", label: "Photo" },
+  { value: "colors", label: "Colors" },
+  { value: "words", label: "Words" },
+];
+// Under this, type is hard to read on what's behind it (WCAG, for large type)
+const READABLE = 3;
+
+// Width of a template's preview; three fit side by side in the panel
+const PREVIEW_WIDTH = 94;
 
 /** A template with this zine's own photos and words, in miniature. */
 function Preview({
@@ -85,6 +107,7 @@ export default function CoverPanel({
   coverPhoto,
   coverError,
   banner,
+  clicked,
   onChange,
   onOwnPhoto,
   onBack,
@@ -95,6 +118,8 @@ export default function CoverPanel({
   coverPhoto: string | null;
   coverError: string | null;
   banner: string | null;
+  // The cover, with what was last clicked on it
+  clicked: Extract<Selection, { kind: "cover" }>;
   onChange: (edit: (cover: CoverChoice) => CoverChoice) => void;
   onOwnPhoto: (file: File) => void;
   onBack: () => void;
@@ -102,6 +127,19 @@ export default function CoverPanel({
   const fileInput = useRef<HTMLInputElement>(null);
   // The photo of a grid whose crop is being changed
   const [adjusting, setAdjusting] = useState<string | null>(null);
+
+  const [tab, setTab] = useState<CoverTab>(clicked.tab ?? "design");
+  const fields = useRef<Partial<Record<CoverWords, HTMLElement | null>>>({});
+  useEffect(() => {
+    if (!clicked.tab) return;
+    setTab(clicked.tab);
+    if (clicked.src) setAdjusting(clicked.src);
+  }, [clicked]);
+  // (once the words' own controls are up)
+  useEffect(() => {
+    if (tab === "words" && clicked.words)
+      fields.current[clicked.words]?.focus();
+  }, [tab, clicked]);
 
   const set = (change: Partial<CoverChoice>) =>
     onChange((c) => ({ ...c, ...change }));
@@ -124,22 +162,34 @@ export default function CoverPanel({
   const ppiOf = (src: string) =>
     facts?.soft.find((s) => s.src === src && s.pieceId === null)?.ppi;
 
-  const templates = TEMPLATES.filter(({ layouts: [{ value }] }) =>
+  // (one photo can also come from this computer)
+  const canUse = (value: CoverStyle) =>
     value === "banner"
       ? !!banner
-      : takesPhotos(value)
-        ? photos.length >= MIN_GRID
-        : // (one photo can also come from this computer)
-          true
-  );
-  const template = TEMPLATES.find(({ layouts }) =>
-    layouts.some(({ value }) => value === style)
-  );
-  const pickStyle = (value: CoverStyle) =>
+      : !takesPhotos(value) || photos.length >= MIN_GRID;
+  const hasPhotos = onePhoto || takesPhotos(style);
+  const pickStyle = (value: CoverStyle) => {
     set({
       style: value,
       photo: takesOnePhoto(value) && !coverPhoto ? firstPhoto : cover.photo,
     });
+    // It can't be drawn without one, so that's next
+    if (takesOnePhoto(value) && !firstPhoto) setTab("photos");
+  };
+  const setInk = (color: string | undefined) =>
+    onChange((c) => ({ ...c, inks: { ...c.inks, [c.style]: color } }));
+  const words = wordsOn(cover, style);
+  const shownTab = tab === "photos" && !hasPhotos ? "design" : tab;
+
+  // ── Whether the name can be read ───────────────────────────────────────
+  const poster = style === "poster" ? coverPhoto : null;
+  const nameArea = useNameArea(poster, cover.focus[cover.photo ?? ""]);
+  const nameColor = cover.inks?.poster ?? inkOnLight(nameArea?.average ?? 1);
+  const lost =
+    !!nameArea &&
+    [nameArea.darkest, nameArea.lightest].some(
+      (light) => contrast(light, lightOf(nameColor)) < READABLE
+    );
   const background = backgroundOf(cover, style);
   const togglePhoto = (src: string) => {
     const next = grid.includes(src)
@@ -147,6 +197,10 @@ export default function CoverPanel({
       : [...grid, src];
     if (next.length >= MIN_GRID && next.length <= most) set({ photos: next });
   };
+  const faint =
+    style === "two-ink" &&
+    !!background &&
+    contrast(lightOf(background), lightOf(inkOf(cover))) < READABLE;
   const adjusted = adjusting && grid.includes(adjusting) ? adjusting : null;
 
   return (
@@ -158,83 +212,110 @@ export default function CoverPanel({
       </div>
       <h2 className="zn-heading">Cover</h2>
 
-      <Field label="Template">
-        <div className="zn-templates">
-          {templates.map(({ label, layouts }) => {
-            // The one picked is shown in its layout
-            const picked = label === template?.label;
-            const value = picked ? style : layouts[0].value;
-            return (
-              <Preview
-                key={label}
-                label={label}
-                picked={picked}
-                onPick={() => pickStyle(value)}
-                cover={cover}
-                style={value}
-                photo={firstPhoto}
-                photos={photosFor(value)}
-                banner={banner}
-                pieces={pieces}
-                names={writerNames(pieces)}
-                bannerSize={facts?.bannerSize ?? null}
-              />
-            );
-          })}
-        </div>
-      </Field>
-      {template && template.layouts.length > 1 && (
-        <Options
-          label="Layout"
-          value={style}
-          options={template.layouts}
-          onChange={pickStyle}
-        />
+      <div className="zn-tabs" role="tablist" aria-label="Cover controls">
+        {TABS.filter(({ value }) => value !== "photos" || hasPhotos).map(
+          ({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={value === shownTab}
+              onClick={() => setTab(value)}
+            >
+              {value === "photos" && !onePhoto ? "Photos" : label}
+            </button>
+          )
+        )}
+      </div>
+      {lost && shownTab !== "words" && (
+        <p className="zn-warn">
+          The name may be hard to read on this photo. Try another name color,
+          move the photo, or use the Shaded design.
+        </p>
       )}
 
-      {onePhoto && (
-        <Field label="Photo">
-          <Thumbs
-            photos={photos}
-            isPicked={(src) => cover.photo === src}
-            onPick={(src) => set({ photo: src })}
-          />
-          <div className="zn-options">
-            <button
-              type="button"
-              aria-pressed={cover.photo === "own"}
-              onClick={() => fileInput.current?.click()}
-            >
-              Use a photo from this computer
-            </button>
-          </div>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-            hidden
-            aria-label="Cover photo"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) onOwnPhoto(file);
-            }}
-          />
-          {coverError && <p className="zn-warn">{coverError}</p>}
-        </Field>
-      )}
-      {onePhoto && coverPhoto && (
+      {shownTab === "design" && (
         <>
-          <SoftNote ppi={ppiOf(coverPhoto)} />
-          <Focus
-            src={coverPhoto}
-            value={cover.focus[cover.photo ?? ""] ?? [50, 50]}
-            onChange={(focus) => setFocus(cover.photo ?? "", focus)}
-          />
+          {TEMPLATES.filter(({ styles }) =>
+            styles.some(({ value }) => canUse(value))
+          ).map(({ label, styles }) => (
+            <Field key={label} label={label}>
+              <div className="zn-templates">
+                {styles
+                  .filter(({ value }) => canUse(value))
+                  .map(({ value, label: name }) => (
+                    <Preview
+                      key={value}
+                      label={name}
+                      picked={value === style}
+                      onPick={() => pickStyle(value)}
+                      cover={
+                        takesOnePhoto(value) && !coverPhoto
+                          ? { ...cover, photo: firstPhoto }
+                          : cover
+                      }
+                      style={value}
+                      photo={firstPhoto}
+                      photos={photosFor(value)}
+                      banner={banner}
+                      pieces={pieces}
+                      names={writerNames(pieces)}
+                      bannerSize={facts?.bannerSize ?? null}
+                    />
+                  ))}
+              </div>
+            </Field>
+          ))}
+          <p className="zn-help">
+            Click a photo or any words on the cover to change them.
+          </p>
         </>
       )}
 
-      {takesPhotos(style) && (
+      {shownTab === "photos" && onePhoto && (
+        <>
+          <Field label="Photo">
+            <Thumbs
+              photos={photos}
+              isPicked={(src) => cover.photo === src}
+              onPick={(src) => set({ photo: src })}
+            />
+            <div className="zn-options">
+              <button
+                type="button"
+                aria-pressed={cover.photo === "own"}
+                onClick={() => fileInput.current?.click()}
+              >
+                Use a photo from this computer
+              </button>
+            </div>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+              hidden
+              aria-label="Cover photo"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) onOwnPhoto(file);
+              }}
+            />
+            {coverError && <p className="zn-warn">{coverError}</p>}
+          </Field>
+          {coverPhoto && (
+            <>
+              <SoftNote ppi={ppiOf(coverPhoto)} />
+              <Focus
+                src={coverPhoto}
+                value={cover.focus[cover.photo ?? ""] ?? [50, 50]}
+                onChange={(focus) => setFocus(cover.photo ?? "", focus)}
+              />
+            </>
+          )}
+        </>
+      )}
+      {shownTab === "photos" && !onePhoto && (
         <>
           <Field label="Photos">
             <Thumbs
@@ -258,14 +339,7 @@ export default function CoverPanel({
               </div>
             )}
           </Field>
-          <Field label="Move a photo in its frame">
-            <Thumbs
-              photos={grid}
-              isPicked={(src) => src === adjusted}
-              onPick={(src) => setAdjusting(src === adjusted ? null : src)}
-            />
-          </Field>
-          {adjusted && (
+          {adjusted ? (
             <>
               <SoftNote ppi={ppiOf(adjusted)} />
               <Focus
@@ -274,75 +348,126 @@ export default function CoverPanel({
                 onChange={(focus) => setFocus(adjusted, focus)}
               />
             </>
+          ) : (
+            <p className="zn-help">
+              To move a photo in its frame, click it on the cover.
+            </p>
           )}
         </>
       )}
 
-      {style === "banner" && banner && <SoftNote ppi={ppiOf(banner)} />}
-      {background && (
-        <Colors
-          label="Background"
-          colors={COVER_COLORS}
-          noise={takesNoise(style) ? NOISE : undefined}
-          value={background}
-          onChange={(value) =>
-            onChange((c) => ({
-              ...c,
-              backgrounds: { ...c.backgrounds, [c.style]: value },
-            }))
-          }
-        />
+      {shownTab === "colors" && (
+        <>
+          {style === "poster" && (
+            <Colors
+              label="Name"
+              colors={COVER_COLORS}
+              value={cover.inks?.poster ?? null}
+              onChange={setInk}
+              onNone={() => setInk(undefined)}
+              noneLabel="Black or white"
+            />
+          )}
+          {background && (
+            <Colors
+              label={
+                style === "two-ink"
+                  ? "Light ink"
+                  : style === "bordered"
+                    ? "Border"
+                    : "Background"
+              }
+              colors={COVER_COLORS}
+              noise={takesNoise(style) ? NOISE : undefined}
+              value={background}
+              onChange={(value) =>
+                onChange((c) => ({
+                  ...c,
+                  backgrounds: { ...c.backgrounds, [c.style]: value },
+                }))
+              }
+            />
+          )}
+          {style === "two-ink" && (
+            <Colors
+              label="Dark ink"
+              colors={INK_COLORS}
+              value={inkOf(cover)}
+              onChange={setInk}
+            />
+          )}
+          {faint && (
+            <p className="zn-warn">
+              These two colors are close, so the name and photo will be hard to
+              make out.
+            </p>
+          )}
+          <Colors
+            label="Strip by the spine"
+            colors={COVER_COLORS}
+            value={stripOf(cover, style)}
+            onChange={(strip) => set({ strip })}
+            onNone={() => set({ strip: null })}
+          />
+        </>
       )}
-      <Colors
-        label="Strip by the spine"
-        colors={COVER_COLORS}
-        value={stripOf(cover, style)}
-        onChange={(strip) => set({ strip })}
-        onNone={() => set({ strip: null })}
-      />
 
-      <Text
-        label="Name"
-        maxLength={60}
-        value={cover.name}
-        onChange={(name) => set({ name })}
-      />
-      <Text
-        label="Title"
-        maxLength={120}
-        value={cover.title}
-        onChange={(title) => set({ title })}
-      />
-      <Text
-        label="Issue number"
-        maxLength={40}
-        value={cover.issue}
-        onChange={(issue) => set({ issue })}
-      />
-      <Text
-        label="Date"
-        maxLength={40}
-        value={cover.date}
-        onChange={(date) => set({ date })}
-      />
-      <Options
-        label={
-          style === "color" && background !== NOISE
-            ? "Pieces and writers"
-            : "Writers"
-        }
-        value={cover.writers ? "show" : "hide"}
-        options={[
-          { value: "show", label: "Show" },
-          { value: "hide", label: "Hide" },
-        ]}
-        onChange={(shown) => set({ writers: shown === "show" })}
-      />
-      {(style === "grid" || (style === "banner" && background === NOISE)) && (
-        <p className="zn-help">
-          This cover prints only the name and issue number. The title still
-          appears inside.
-        </p>
+      {shownTab === "words" && (
+        <>
+          <Text
+            label="Name"
+            maxLength={60}
+            value={cover.name}
+            onChange={(name) => set({ name })}
+            inputRef={(el) => {
+              fields.current.name = el;
+            }}
+          />
+          <Text
+            label="Title"
+            maxLength={120}
+            value={cover.title}
+            onChange={(title) => set({ title })}
+            help={words.title ? undefined : "Only inside, with this design."}
+            inputRef={(el) => {
+              fields.current.title = el;
+            }}
+          />
+          <Text
+            label="Issue number"
+            maxLength={40}
+            value={cover.issue}
+            onChange={(issue) => set({ issue })}
+            inputRef={(el) => {
+              fields.current.issue = el;
+            }}
+          />
+          <Text
+            label="Date"
+            maxLength={40}
+            value={cover.date}
+            onChange={(date) => set({ date })}
+            help={words.date ? undefined : "Only inside, with this design."}
+            inputRef={(el) => {
+              fields.current.date = el;
+            }}
+          />
+          {words.writers && (
+            <Options
+              label={
+                style === "color" && background !== NOISE
+                  ? "Pieces and writers"
+                  : "Writers"
+              }
+              value={cover.writers ? "show" : "hide"}
+              options={[
+                { value: "show", label: "Show" },
+                { value: "hide", label: "Hide" },
+              ]}
+              onChange={(shown) => set({ writers: shown === "show" })}
+            />
+          )}
+        </>
       )}
     </aside>
   );

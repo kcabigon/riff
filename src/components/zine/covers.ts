@@ -4,34 +4,40 @@ import { ACCENTS } from "@/components/magazine/book/parts";
 import type {
   CoverChoice,
   CoverStyle,
+  CoverWords,
   ZinePieceInfo,
   ZineSourceInfo,
 } from "./types";
 
-/** The templates to choose from, each with its layouts, the usual one first. */
+/** The templates to choose from, by what they're made of. */
 export const TEMPLATES: {
   label: string;
-  layouts: { value: CoverStyle; label: string }[];
+  styles: { value: CoverStyle; label: string }[];
 }[] = [
-  { label: "Color", layouts: [{ value: "color", label: "Color" }] },
   {
     label: "One photo",
-    layouts: [
-      { value: "photo", label: "Full page" },
+    styles: [
+      { value: "poster", label: "Poster" },
+      { value: "photo", label: "Shaded" },
+      { value: "two-ink", label: "Two inks" },
       { value: "framed", label: "Framed" },
+      { value: "bordered", label: "Bordered" },
     ],
   },
   {
-    label: "Photo grid",
-    layouts: [
+    label: "Several photos",
+    styles: [
       { value: "grid", label: "Black band" },
-      { value: "framed-grid", label: "Framed" },
+      { value: "framed-grid", label: "Framed grid" },
       { value: "blocks", label: "Blocks" },
     ],
   },
   {
-    label: "Club banner",
-    layouts: [{ value: "banner", label: "Club banner" }],
+    label: "No photo needed",
+    styles: [
+      { value: "color", label: "Color" },
+      { value: "banner", label: "Club banner" },
+    ],
   },
 ];
 
@@ -47,28 +53,66 @@ export const COVER_COLORS = [
   { value: "#FFFFFF", label: "White" },
 ];
 
-const ONE_PHOTO: CoverStyle[] = ["photo", "framed"];
+// The dark one of two inks: Riff's colors that read on a light one
+export const INK_COLORS = COVER_COLORS.filter(({ label }) =>
+  ["Black", "Pink", "Purple"].includes(label)
+);
+
+const ONE_PHOTO: CoverStyle[] = [
+  "poster",
+  "photo",
+  "two-ink",
+  "framed",
+  "bordered",
+];
 const MANY_PHOTOS: CoverStyle[] = ["grid", "framed-grid", "blocks"];
 export const takesOnePhoto = (style: CoverStyle) => ONE_PHOTO.includes(style);
 export const takesPhotos = (style: CoverStyle) => MANY_PHOTOS.includes(style);
 
-// What's behind each layout to start with. The ones left out are all photo.
+// What's behind each template to start with. The ones left out are all photo.
 export const NOISE = "noise";
 const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
   color: "#00FF66",
+  "two-ink": "#EECF01",
   framed: "#FFFFFF",
+  bordered: "#FF6B35",
   "framed-grid": "#FFFFFF",
   blocks: "#EECF01",
   banner: NOISE,
 };
-/** The layout's background, or null when photos cover all of it. */
+/** The template's background, or null when photos cover all of it. */
 export const backgroundOf = (cover: CoverChoice, style: CoverStyle) =>
   BACKGROUNDS[style]
     ? (cover.backgrounds[style] ?? BACKGROUNDS[style] ?? null)
     : null;
-/** Whether a layout stays readable on noise. */
+/** Whether a template stays readable on noise. */
 export const takesNoise = (style: CoverStyle) =>
   style === "color" || style === "banner";
+
+/** The dark one of two inks. */
+export const inkOf = (cover: CoverChoice) =>
+  cover.inks?.["two-ink"] ?? "#000000";
+
+/** Which of its words a cover prints. */
+export function wordsOn(
+  cover: CoverChoice,
+  style: CoverStyle
+): Record<CoverWords, boolean> {
+  const band =
+    style === "grid" ||
+    (style === "banner" && backgroundOf(cover, style) === NOISE);
+  const noisyColor = style === "color" && backgroundOf(cover, style) === NOISE;
+  const brief =
+    style === "poster" || style === "two-ink" || style === "bordered";
+  return {
+    name: true,
+    title: !band,
+    issue: true,
+    // (these have room for one of the two)
+    date: !(band || brief || noisyColor || style === "banner") || !cover.issue,
+    writers: !band && !brief,
+  };
+}
 
 // Fewest photos that make a grid, and the most each template has room for
 export const MIN_GRID = 2;
@@ -140,16 +184,26 @@ export const stripOf = (cover: CoverChoice, style: CoverStyle) =>
       : null
     : cover.strip;
 
-/** Black or white, whichever reads better on a color. */
-export function inkOn(color: string): "#000000" | "#FFFFFF" {
+/** How light a color is, from 0 to 1 (its relative luminance). */
+export function lightOf(color: string): number {
   const [r, g, b] = [1, 3, 5].map((at) => {
     const part = parseInt(color.slice(at, at + 2), 16) / 255;
     return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
   });
-  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  // (where black's and white's contrast are equal)
-  return light > 0.179 ? "#000000" : "#FFFFFF";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+/** Contrast between two lightnesses, from 1 (none) to 21. */
+export const contrast = (a: number, b: number) =>
+  (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/** Black or white, whichever reads better on something this light. */
+export const inkOnLight = (light: number): "#000000" | "#FFFFFF" =>
+  // (where black's and white's contrast are equal)
+  light > 0.179 ? "#000000" : "#FFFFFF";
+
+/** Black or white, whichever reads better on a color. */
+export const inkOn = (color: string) => inkOnLight(lightOf(color));
 
 /**
  * The color the pages inside pick up from the cover: its background, or its

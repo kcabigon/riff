@@ -107,6 +107,7 @@ export default function ZinePanel({
         coverPhoto={coverPhoto}
         coverError={coverError}
         banner={banner}
+        clicked={selection}
         onChange={(edit) => onChange((z) => ({ ...z, cover: edit(z.cover) }))}
         onOwnPhoto={onOwnPhoto}
         onBack={() => onSelect({ kind: "zine" })}

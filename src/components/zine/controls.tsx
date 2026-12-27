@@ -2,7 +2,7 @@
 
 // The controls that the panels beside a zine's pages are made of.
 
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import Image from "next/image";
 import { noiseTileStyle } from "@/components/NoiseBackground";
 import TextInput from "@/components/TextInput";
@@ -86,12 +86,16 @@ export function Text({
   onChange,
   multiline,
   maxLength,
+  help,
+  inputRef,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   multiline?: boolean;
   maxLength: number;
+  help?: string;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   return (
@@ -109,11 +113,13 @@ export function Text({
       ) : (
         <TextInput
           id={id}
+          ref={inputRef}
           maxLength={maxLength}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
       )}
+      {help && <p className="zn-help">{help}</p>}
     </div>
   );
 }
@@ -219,6 +225,7 @@ export function Colors({
   value,
   onChange,
   onNone,
+  noneLabel = "None",
   noise,
 }: {
   label: string;
@@ -228,6 +235,7 @@ export function Colors({
   onChange: (value: string) => void;
   // For a color that can be left out
   onNone?: () => void;
+  noneLabel?: string;
   // The value for Riff's noise, where that's a choice too
   noise?: string;
 }) {
@@ -262,7 +270,7 @@ export function Colors({
       <div className="zn-options">
         {onNone && (
           <button type="button" aria-pressed={!value} onClick={onNone}>
-            None
+            {noneLabel}
           </button>
         )}
         <label htmlFor={id} className="zn-own-color" data-picked={custom}>

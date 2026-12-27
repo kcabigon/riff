@@ -69,13 +69,16 @@ export interface PieceChoice {
 }
 
 /**
- * The cover's layouts (ZineCover.tsx), grouped into templates in covers.ts.
- * "grid" and "banner" carry the black band of Riff's volume covers.
+ * The cover's templates (ZineCover.tsx), as listed in covers.ts. "poster" and
+ * "two-ink" take after the picture covers of old magazines; "grid" and "banner" carry the black band of Riff's volume covers.
  */
 export type CoverStyle =
   | "color"
+  | "poster"
   | "photo"
+  | "two-ink"
   | "framed"
+  | "bordered"
   | "grid"
   | "framed-grid"
   | "blocks"
@@ -83,16 +86,18 @@ export type CoverStyle =
 
 export interface CoverChoice {
   style: CoverStyle;
-  // The one photo of "photo" and "framed": its address, or "own" for one
-  // picked from this computer
+  // The one photo of the templates that take one: its address, or "own" for
+  // one picked from this computer
   photo: string | null;
   // The photos of a grid, in order; null leaves them to Riff
   photos: string[] | null;
   // The point kept in view in each cropped photo, by address (or "own")
   focus: Record<string, [number, number]>;
-  // What's behind each layout once it's been changed: any color, as #RRGGBB,
+  // What's behind each template once it's been changed: any color, as #RRGGBB,
   // or "noise"
   backgrounds: Partial<Record<CoverStyle, string>>;
+  // The color of a poster's name, or the dark one of two inks, once picked
+  inks?: Partial<Record<CoverStyle, string>>;
   // The strip of color down the spine side; null is none, and left out is up
   // to the template
   strip?: string | null;
@@ -118,10 +123,17 @@ export interface Zine {
   pieces: Record<string, PieceChoice>;
 }
 
+/** The part of the front cover its controls are showing. */
+export type CoverTab = "design" | "photos" | "colors" | "words";
+
+/** The words on the front cover that can be clicked to change them. */
+export type CoverWords = "name" | "title" | "issue" | "date" | "writers";
+
 /** What the controls beside the pages are showing. */
 export type Selection =
   | { kind: "zine" }
-  | { kind: "cover" }
+  // (with what was clicked on it, if anything was)
+  | { kind: "cover"; tab?: CoverTab; words?: CoverWords; src?: string }
   | { kind: "back" }
   | { kind: "note" }
   | { kind: "piece"; pieceId: string }

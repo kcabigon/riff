@@ -57,7 +57,7 @@ import {
   TEXT_HEIGHT,
   TRIM,
 } from "./sheet";
-import type { Opener, PieceChoice, Selection, Zine } from "./types";
+import type { CoverWords, Opener, PieceChoice, Selection, Zine } from "./types";
 
 const NO_CHOICE: PieceChoice = {};
 // Room around the open zine, for the arrows and the line under it
@@ -307,7 +307,7 @@ export default function ZinePages({
     // The lowest resolution each photo is printed at, in pixels per inch
     const lowest = new Map<string, SoftPhoto>();
     for (const img of root.querySelectorAll<HTMLImageElement>(".zn-page img")) {
-      const src = img.getAttribute("src") ?? "";
+      const src = img.dataset.photo ?? img.getAttribute("src") ?? "";
       const size = imageSizes.get(src);
       const page = img.closest<HTMLElement>(".zn-page");
       if (!size || !page || !img.offsetWidth) continue;
@@ -539,9 +539,36 @@ export default function ZinePages({
     return () => window.clearTimeout(timer);
   }, [turn]);
 
+  // Clicking something on the cover brings up the controls for just that
+  const selectOnCover = (event: MouseEvent) => {
+    const words = (event.target as HTMLElement).closest<HTMLElement>(
+      "[data-words]"
+    );
+    if (words) {
+      return onSelect({
+        kind: "cover",
+        tab: "words",
+        words: words.dataset.words as CoverWords,
+      });
+    }
+    // (a photo can be under the words' box)
+    const src = document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .map((el) => (el as HTMLElement).dataset.photo)
+      .find(Boolean);
+    if (coverStyle === "banner" && src)
+      return onSelect({ kind: "cover", tab: "design" });
+    onSelect(
+      src
+        ? { kind: "cover", tab: "photos", src }
+        : { kind: "cover", tab: "colors" }
+    );
+  };
+
   const select = (event: MouseEvent, page: ZinePage) => {
     event.preventDefault();
-    if (page.kind === "cover" || page.kind === "back" || page.kind === "note") {
+    if (page.kind === "cover") return selectOnCover(event);
+    if (page.kind === "back" || page.kind === "note") {
       return onSelect({ kind: page.kind });
     }
     if (page.kind === "opener") {

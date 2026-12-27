@@ -1,0 +1,208 @@
+"use client";
+
+// Reading and recoloring a cover photo's pixels: printing it in two inks, and
+// telling what color of type will read on it.
+
+import { useEffect, useState } from "react";
+import { SHEET } from "./sheet";
+
+// While a color is being dragged, wait for it to settle before redrawing
+const SETTLE_MS = 120;
+// The part of a poster's photo that its name sits on, from the top
+const NAME_AREA = 0.3;
+const JPEG_QUALITY = 0.92;
+
+async function loadPixels(src: string): Promise<ImageBitmap> {
+  const get = async (cache: RequestCache) => {
+    const res = await fetch(src, { cache });
+    if (!res.ok) throw new Error("Photo didn't load");
+    return createImageBitmap(await res.blob());
+  };
+  try {
+    return await get("default");
+  } catch {
+    // (a copy the browser kept from an <img> can't always be read)
+    return get("reload");
+  }
+}
+
+const channels = (color: string) =>
+  [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+
+/** The photo with its darks in one color and its lights in the other. */
+async function printInTwoInks(
+  src: string,
+  ink: string,
+  paper: string
+): Promise<Blob> {
+  const photo = await loadPixels(src);
+  const canvas = document.createElement("canvas");
+  canvas.width = photo.width;
+  canvas.height = photo.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("No canvas");
+  ctx.drawImage(photo, 0, 0);
+  photo.close();
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = image;
+
+  const lightness = new Uint8Array(data.length / 4);
+  const counts = new Uint32Array(256);
+  for (let n = 0; n < lightness.length; n++) {
+    const at = n * 4;
+    lightness[n] =
+      0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2];
+    counts[lightness[n]]++;
+  }
+  // Stretch the contrast, so a flat phone photo still gets both inks
+  const levelAt = (share: number) => {
+    let seen = 0;
+    for (let level = 0; level < 256; level++) {
+      seen += counts[level];
+      if (seen >= lightness.length * share) return level;
+    }
+    return 255;
+  };
+  const darkest = levelAt(0.01);
+  const lightest = Math.max(darkest + 1, levelAt(0.96));
+
+  const from = channels(ink);
+  const to = channels(paper);
+  const mixes = Array.from({ length: 256 }, (_, level) => {
+    const share = Math.min(
+      1,
+      Math.max(0, (level - darkest) / (lightest - darkest))
+    );
+    return from.map((c, n) => Math.round(c + (to[n] - c) * share));
+  });
+  for (let n = 0; n < lightness.length; n++) {
+    const [r, g, b] = mixes[lightness[n]];
+    const at = n * 4;
+    data[at] = r;
+    data[at + 1] = g;
+    data[at + 2] = b;
+  }
+  ctx.putImageData(image, 0, 0);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("No picture"))),
+      "image/jpeg",
+      JPEG_QUALITY
+    )
+  );
+}
+
+/**
+ * Address of the photo in two inks; null until it's drawn, or if its pixels
+ * can't be read. The last one stays up while a new one is drawn.
+ */
+export function useTwoInks(
+  src: string | null,
+  ink: string,
+  paper: string
+): string | null {
+  const [drawn, setDrawn] = useState<{ src: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      printInTwoInks(src, ink, paper)
+        .then((blob) => {
+          if (!cancelled) setDrawn({ src, url: URL.createObjectURL(blob) });
+        })
+        .catch(() => {
+          if (!cancelled) setDrawn(null);
+        });
+    }, SETTLE_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [src, ink, paper]);
+  useEffect(
+    () => () => {
+      if (drawn) URL.revokeObjectURL(drawn.url);
+    },
+    [drawn]
+  );
+  return drawn && drawn.src === src ? drawn.url : null;
+}
+
+/** How light a photo is behind a poster's name, from 0 to 1 (relative luminance). */
+export interface NameArea {
+  average: number;
+  darkest: number;
+  lightest: number;
+}
+
+async function readNameArea(
+  src: string,
+  [x, y]: [number, number]
+): Promise<NameArea> {
+  const photo = await loadPixels(src);
+  // Drawn small, cropped as it is on the cover
+  const canvas = document.createElement("canvas");
+  canvas.width = 60;
+  canvas.height = Math.round(
+    (canvas.width * SHEET.height * NAME_AREA) / SHEET.width
+  );
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("No canvas");
+  const pageHeight = (canvas.width * SHEET.height) / SHEET.width;
+  const scale = Math.max(canvas.width / photo.width, pageHeight / photo.height);
+  const width = photo.width * scale;
+  const height = photo.height * scale;
+  ctx.drawImage(
+    photo,
+    ((canvas.width - width) * x) / 100,
+    ((pageHeight - height) * y) / 100,
+    width,
+    height
+  );
+  photo.close();
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const linear = (part: number) => {
+    const c = part / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const lights: number[] = [];
+  for (let at = 0; at < data.length; at += 4) {
+    lights.push(
+      0.2126 * linear(data[at]) +
+        0.7152 * linear(data[at + 1]) +
+        0.0722 * linear(data[at + 2])
+    );
+  }
+  lights.sort((a, b) => a - b);
+  return {
+    average: lights.reduce((sum, n) => sum + n, 0) / lights.length,
+    darkest: lights[Math.floor(lights.length * 0.1)],
+    lightest: lights[Math.floor(lights.length * 0.9)],
+  };
+}
+
+/** What a poster's name would sit on; null until it's known. */
+export function useNameArea(
+  src: string | null,
+  focus: [number, number] = [50, 50]
+): NameArea | null {
+  const [area, setArea] = useState<{ src: string; area: NameArea } | null>(
+    null
+  );
+  const [x, y] = focus;
+  useEffect(() => {
+    if (!src) return;
+    let cancelled = false;
+    readNameArea(src, [x, y])
+      .then((read) => {
+        if (!cancelled) setArea({ src, area: read });
+      })
+      .catch(() => {
+        // Without it the type is black
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [src, x, y]);
+  return area && area.src === src ? area.area : null;
+}
