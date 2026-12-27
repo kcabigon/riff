@@ -1,6 +1,7 @@
 // The cover templates: what each one needs, and what it starts with.
 
 import { ACCENTS } from "@/components/magazine/book/parts";
+import { randomFrom, shuffled, type Random } from "./chance";
 import type {
   CoverChoice,
   CoverEdge,
@@ -32,11 +33,13 @@ export const TEMPLATES: {
       { value: "grid", label: "Black band" },
       { value: "framed-grid", label: "Framed grid" },
       { value: "collage", label: "Punk collage" },
+      { value: "scrapbook", label: "Scrapbook" },
     ],
   },
   {
     label: "No photo needed",
     styles: [
+      { value: "riff", label: "Riff" },
       { value: "color", label: "Color" },
       { value: "banner", label: "Club banner" },
     ],
@@ -72,28 +75,44 @@ const MANY_PHOTOS: CoverStyle[] = [
   "grid",
   "framed-grid",
   "collage",
+  "scrapbook",
 ];
 export const takesOnePhoto = (style: CoverStyle) => ONE_PHOTO.includes(style);
 export const takesPhotos = (style: CoverStyle) => MANY_PHOTOS.includes(style);
 
 // What's behind each template to start with. The ones left out are all photo.
 export const NOISE = "noise";
+export const DARK_NOISE = "dark-noise";
 const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
   color: "#00FF66",
   "two-ink": "#EECF01",
   framed: "#FFFFFF",
   "framed-grid": "#FFFFFF",
   collage: "#EECF01",
+  scrapbook: "#FFFFFF",
+  riff: NOISE,
   banner: NOISE,
 };
+/** Which kinds of Riff's noise a template stays readable on. */
+export const noisesFor = (style: CoverStyle) =>
+  style === "riff"
+    ? [NOISE, DARK_NOISE]
+    : style === "banner" || style === "collage"
+      ? [NOISE]
+      : [];
+const isNoise = (background: string) => !background.startsWith("#");
 /** The template's background, or null when photos cover all of it. */
-export const backgroundOf = (cover: CoverChoice, style: CoverStyle) =>
-  BACKGROUNDS[style]
-    ? (cover.backgrounds[style] ?? BACKGROUNDS[style] ?? null)
-    : null;
-/** Whether a template stays readable on noise. */
-export const takesNoise = (style: CoverStyle) =>
-  style === "color" || style === "banner" || style === "collage";
+export function backgroundOf(
+  cover: CoverChoice,
+  style: CoverStyle
+): string | null {
+  const start = BACKGROUNDS[style] ?? null;
+  const picked = start && cover.backgrounds[style];
+  // (the color cover could once be noise)
+  return picked && (!isNoise(picked) || noisesFor(style).includes(picked))
+    ? picked
+    : start;
+}
 
 /** The dark one of two inks. */
 export const inkOf = (cover: CoverChoice) =>
@@ -111,11 +130,28 @@ const AUTO_NAME: CoverStyle[] = ["poster", "labels", "color"];
 export const nameColorOf = (cover: CoverChoice, style: CoverStyle) =>
   cover.inks?.[style] ?? NAME_COLORS[style] ?? null;
 /** Whether the name can be any color: not in a band, or in cut-out letters. */
-export const takesNameColor = (cover: CoverChoice, style: CoverStyle) =>
-  (style in NAME_COLORS || AUTO_NAME.includes(style)) &&
-  backgroundOf(cover, style) !== NOISE;
+export const takesNameColor = (style: CoverStyle) =>
+  style in NAME_COLORS || AUTO_NAME.includes(style);
 /** Whether it can be left to go by what's behind it. */
 export const takesAutoName = (style: CoverStyle) => AUTO_NAME.includes(style);
+
+// Papers for the scrapbook and collage
+export const PAPER_COLORS = COVER_COLORS.filter(
+  ({ label }) => !["Black", "White", "Purple"].includes(label)
+).map(({ value }) => value);
+/** The covers that look thrown together, and can be thrown again. */
+export const takesShuffle = (style: CoverStyle) =>
+  style === "collage" || style === "scrapbook";
+/** Another background for one of them, never the one it has. */
+export function anotherBackground(
+  cover: CoverChoice,
+  style: CoverStyle,
+  random: Random
+): string {
+  const now = backgroundOf(cover, style);
+  const others = [...PAPER_COLORS, "#FFFFFF"].filter((color) => color !== now);
+  return others[Math.floor(random() * others.length)];
+}
 
 /** Which of its words a cover prints. */
 export function wordsOn(
@@ -124,8 +160,8 @@ export function wordsOn(
 ): Record<CoverWords, boolean> {
   const band =
     style === "grid" ||
+    style === "riff" ||
     (style === "banner" && backgroundOf(cover, style) === NOISE);
-  const noisyColor = style === "color" && backgroundOf(cover, style) === NOISE;
   const brief = style === "poster" || style === "two-ink" || style === "labels";
   return {
     name: true,
@@ -133,13 +169,8 @@ export function wordsOn(
     issue: true,
     // (these have room for one of the two)
     date:
-      !(
-        band ||
-        brief ||
-        noisyColor ||
-        style === "banner" ||
-        style === "collage"
-      ) || !cover.issue,
+      !(band || brief || style === "banner" || takesShuffle(style)) ||
+      !cover.issue,
     writers: !band && !brief,
   };
 }
@@ -152,6 +183,7 @@ const MAX_GRID: Partial<Record<CoverStyle, number>> = {
   "framed-grid": 6,
   "full-grid": 8,
   collage: MAX_COLLAGE,
+  scrapbook: MAX_COLLAGE,
 };
 export const maxPhotos = (style: CoverStyle) => MAX_GRID[style] ?? 1;
 // A grid left alone has a photo from each piece, up to this many (a frame has
@@ -192,6 +224,10 @@ export function gridPhotos(
     if (picked.length >= AUTO_ENOUGH) break;
     if (!picked.includes(src)) picked.push(src);
   }
+  // Shuffled, any photo can come up
+  if (takesShuffle(style) && cover.photoSeed) {
+    return shuffled(all, randomFrom(cover.photoSeed)).slice(0, picked.length);
+  }
   return picked;
 }
 
@@ -215,8 +251,8 @@ const EDGES: Partial<Record<CoverStyle, CoverEdge>> = {
 };
 const EDGE_COLORS: Partial<Record<CoverStyle, string>> = { labels: "#FF6B35" };
 export const MATCH_NAME = "name";
-/** (a collage goes over its edges) */
-export const takesEdge = (style: CoverStyle) => style !== "collage";
+/** (a collage or scrapbook goes over its edges) */
+export const takesEdge = (style: CoverStyle) => !takesShuffle(style);
 export const edgeOf = (cover: CoverChoice, style: CoverStyle): CoverEdge =>
   takesEdge(style) ? (cover.edge ?? EDGES[style] ?? "none") : "none";
 /** The edge's color, or MATCH_NAME. */
@@ -255,9 +291,7 @@ export const insideColor = (cover: CoverChoice, style: CoverStyle) =>
     nameColorOf(cover, style),
   ].find(
     (color) =>
-      color &&
-      color !== NOISE &&
-      color !== MATCH_NAME &&
+      color?.startsWith("#") &&
       color.toUpperCase() !== "#FFFFFF" &&
       inkOn(color) === "#000000"
   ) ?? ACCENTS[0];

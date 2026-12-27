@@ -1,40 +1,13 @@
 "use client";
 
 // The punk cover: a name in cut-out letters over photocopied photos, torn and
-// taped down. Everything looks thrown together but is set by `seed`, so it
-// prints the way it looks on screen.
+// taped down.
 
 import type { CSSProperties, ReactNode } from "react";
 import { FullPhoto } from "./FullPhoto";
+import { between, randomFrom, torn } from "./chance";
 import { MAX_COLLAGE } from "./covers";
 import { useInked } from "./photoInk";
-
-/** The same run of numbers from 0 to 1 every time for a seed. */
-function randomFrom(seed: number) {
-  let state = (seed + 1) * 0x9e3779b1;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-type Random = () => number;
-const between = (random: Random, from: number, to: number) =>
-  from + (to - from) * random();
-
-/** A rectangle with uneven edges, as a clip-path; `depth` is in percent. */
-function torn(random: Random, steps: number, depth: number) {
-  const along = Array.from({ length: steps }, (_, n) => (n / steps) * 100);
-  const bite = () => random() * depth;
-  const points = [
-    ...along.map((at) => [at, bite()]),
-    ...along.map((at) => [100 - bite(), at]),
-    ...along.map((at) => [100 - at, 100 - bite()]),
-    ...along.map((at) => [bite(), 100 - at]),
-  ];
-  return `polygon(${points.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(",")})`;
-}
 
 const LETTER_FONTS: CSSProperties[] = [
   { fontFamily: "var(--font-dm-serif-text), serif" },
@@ -61,14 +34,18 @@ const LETTER_PAPERS = [
 export function CutOutLetters({
   text,
   seed,
+  colorSeed,
   background,
 }: {
   text: string;
+  // For the shapes, and for the colors
   seed: number;
+  colorSeed: number;
   // What they're stuck on, so none is the same color
   background: string;
 }) {
   const random = randomFrom(seed);
+  const randomColor = randomFrom(colorSeed + 201);
   const papers = LETTER_PAPERS.filter(([paper]) => paper !== background);
   let last = -1;
   return text
@@ -79,7 +56,7 @@ export function CutOutLetters({
       <span key={n} className="zn-ransom-word">
         {[...word].map((letter, at) => {
           // (never two of a color in a row)
-          let pick = Math.floor(random() * papers.length);
+          let pick = Math.floor(randomColor() * papers.length);
           if (pick === last) pick = (pick + 1) % papers.length;
           last = pick;
           const [paper, ink] = papers[pick];

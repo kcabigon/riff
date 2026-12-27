@@ -83,6 +83,8 @@ export type CoverStyle =
   | "framed-grid"
   | "full-grid"
   | "collage"
+  | "scrapbook"
+  | "riff"
   | "banner";
 
 export type CoverEdge = "none" | "spine" | "border";
@@ -97,7 +99,7 @@ export interface CoverChoice {
   // The point kept in view in each cropped photo, by address (or "own")
   focus: Record<string, [number, number]>;
   // What's behind each template once it's been changed: any color, as #RRGGBB,
-  // or "noise"
+  // "noise" or "dark-noise"
   backgrounds: Partial<Record<CoverStyle, string>>;
   // The color of the name once it's picked, or the dark one of two inks
   inks?: Partial<Record<CoverStyle, string>>;
@@ -105,8 +107,11 @@ export interface CoverChoice {
   edge?: CoverEdge;
   // Its color, or "name" to match the name; left out, up to the template
   edgeColor?: string;
-  // Which of its arrangements a collage is in
+  // For the covers that can be shuffled: the arrangement, which photos (until
+  // some are picked) and the colors, each a number to start its chance from
   seed?: number;
+  photoSeed?: number;
+  colorSeed?: number;
   writers: boolean;
   name: string;
   title: string;

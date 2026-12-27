@@ -18,9 +18,9 @@ import {
   INK_COLORS,
   MATCH_NAME,
   MIN_GRID,
-  NOISE,
   TEMPLATES,
   allPhotos,
+  anotherBackground,
   backgroundOf,
   contrast,
   edgeColorOf,
@@ -31,15 +31,17 @@ import {
   lightOf,
   maxPhotos,
   nameColorOf,
+  noisesFor,
   takesAutoName,
   takesEdge,
   takesNameColor,
-  takesNoise,
+  takesShuffle,
   takesOnePhoto,
   takesPhotos,
   wordsOn,
 } from "./covers";
 import { SHEET } from "./sheet";
+import { shuffled } from "./chance";
 import { useNameArea } from "./photoInk";
 import type {
   CoverChoice,
@@ -205,6 +207,31 @@ export default function CoverPanel({
       : [...grid, src];
     if (next.length >= MIN_GRID && next.length <= most) set({ photos: next });
   };
+  // The whole cover, or only the photos or colors from their own tabs
+  const shuffle = (what: CoverTab) =>
+    onChange((c) => {
+      const next = { ...c };
+      if (what === "design") next.seed = (c.seed ?? 0) + 1;
+      if (what !== "colors") {
+        // Photos someone picked stay, and change places. With only a few, a
+        // shuffle can land where it was, so it goes again.
+        const shown = (choice: CoverChoice) =>
+          gridPhotos(choice, c.style, pieces, inPieces, banner).join();
+        for (let tries = 0; tries < 20; tries++) {
+          next.photos = c.photos && shuffled(c.photos, Math.random);
+          next.photoSeed = (next.photoSeed ?? 0) + 1;
+          if (shown(next) !== shown(c)) break;
+        }
+      }
+      if (what !== "photos") {
+        next.colorSeed = (c.colorSeed ?? 0) + 1;
+        next.backgrounds = {
+          ...c.backgrounds,
+          [c.style]: anotherBackground(c, c.style, Math.random),
+        };
+      }
+      return next;
+    });
   const faint =
     style === "two-ink" &&
     !!background &&
@@ -237,18 +264,19 @@ export default function CoverPanel({
         </p>
       )}
 
-      {style === "collage" &&
-        (shownTab === "design" || shownTab === "photos") && (
-          <div>
-            <button
-              type="button"
-              className="zn-button"
-              onClick={() => set({ seed: (cover.seed ?? 0) + 1 })}
-            >
-              Shuffle the collage
-            </button>
-          </div>
-        )}
+      {takesShuffle(style) && shownTab !== "words" && (
+        <div>
+          <button
+            type="button"
+            className="zn-button"
+            onClick={() => shuffle(shownTab)}
+          >
+            {shownTab === "design"
+              ? "Shuffle everything"
+              : `Shuffle the ${shownTab}`}
+          </button>
+        </div>
+      )}
 
       {shownTab === "design" && (
         <>
@@ -374,7 +402,7 @@ export default function CoverPanel({
 
       {shownTab === "colors" && (
         <>
-          {takesNameColor(cover, style) && (
+          {takesNameColor(style) && (
             <Colors
               label="Name"
               colors={COVER_COLORS}
@@ -390,7 +418,7 @@ export default function CoverPanel({
             <Colors
               label={style === "two-ink" ? "Light ink" : "Background"}
               colors={COVER_COLORS}
-              noise={takesNoise(style) ? NOISE : undefined}
+              noises={noisesFor(style)}
               value={background}
               onChange={(value) =>
                 onChange((c) => ({
@@ -481,11 +509,7 @@ export default function CoverPanel({
           />
           {words.writers && (
             <Options
-              label={
-                style === "color" && background !== NOISE
-                  ? "Pieces and writers"
-                  : "Writers"
-              }
+              label={style === "color" ? "Pieces and writers" : "Writers"}
               value={cover.writers ? "show" : "hide"}
               options={[
                 { value: "show", label: "Show" },

@@ -4,9 +4,13 @@
 
 import { useId, type ReactNode, type Ref } from "react";
 import Image from "next/image";
-import { noiseTileStyle } from "@/components/NoiseBackground";
+import {
+  darkNoiseTileStyle,
+  noiseTileStyle,
+} from "@/components/NoiseBackground";
 import TextInput from "@/components/TextInput";
 import { ACCENTS } from "@/components/magazine/book/parts";
+import { DARK_NOISE } from "./covers";
 import { BLURRY_BELOW } from "./sheet";
 
 const ACCENT_NAMES = ["Green", "Blue", "Yellow", "Orange"];
@@ -226,7 +230,7 @@ export function Colors({
   onChange,
   onNone,
   noneLabel = "None",
-  noise,
+  noises = [],
 }: {
   label: string;
   colors: { value: string; label: string }[];
@@ -236,13 +240,13 @@ export function Colors({
   // For a color that can be left out
   onNone?: () => void;
   noneLabel?: string;
-  // The value for Riff's noise, where that's a choice too
-  noise?: string;
+  // The kinds of Riff's noise that are choices too
+  noises?: string[];
 }) {
   const id = useId();
   const custom =
     !!value &&
-    value !== noise &&
+    value.startsWith("#") &&
     !colors.some((color) => color.value === value);
   return (
     <Field label={label}>
@@ -257,15 +261,16 @@ export function Colors({
             onClick={() => onChange(color.value)}
           />
         ))}
-        {noise && (
+        {noises.map((noise) => (
           <button
+            key={noise}
             type="button"
-            aria-label="Noise"
+            aria-label={noise === DARK_NOISE ? "Black noise" : "White noise"}
             aria-pressed={value === noise}
-            style={noiseTileStyle}
+            style={noise === DARK_NOISE ? darkNoiseTileStyle : noiseTileStyle}
             onClick={() => onChange(noise)}
           />
-        )}
+        ))}
       </div>
       <div className="zn-options">
         {onNone && (
@@ -277,7 +282,7 @@ export function Colors({
           <input
             id={id}
             type="color"
-            value={value && value !== noise ? value : "#00FF66"}
+            value={value?.startsWith("#") ? value : "#00FF66"}
             onChange={(event) => onChange(event.target.value.toUpperCase())}
           />
           Your own color

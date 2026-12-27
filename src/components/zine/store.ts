@@ -2,7 +2,7 @@
 // writing, a riff, a club). Choices go in localStorage; a cover photo picked
 // from the computer is too big for that and goes in IndexedDB.
 
-import { firstCover } from "./covers";
+import { NOISE, firstCover } from "./covers";
 import {
   sourcePath,
   type CoverStyle,
@@ -36,9 +36,13 @@ export function loadZine(key: string): Zine | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(key) ?? "null");
     if (saved?.version !== VERSION) return null;
-    // Two covers have gone since the first zines were made
-    const style = GONE[saved.cover.style] ?? saved.cover.style;
-    return { ...saved, cover: { ...saved.cover, style } } as Zine;
+    // Some covers have changed since the first zines were made
+    const { cover } = saved;
+    const style =
+      cover.style === "color" && cover.backgrounds.color === NOISE
+        ? "riff"
+        : (GONE[cover.style] ?? cover.style);
+    return { ...saved, cover: { ...cover, style } } as Zine;
   } catch {
     // Storage can be unavailable (private windows), or hold something broken
     return null;

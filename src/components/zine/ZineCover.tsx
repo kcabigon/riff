@@ -9,8 +9,10 @@ import {
 import type { PrintedPiece } from "@/components/magazine/book/parts";
 import { fitToWidth, fitUntil } from "@/components/magazine/fitText";
 import {
+  DARK_NOISE,
   MATCH_NAME,
   NOISE,
+  PAPER_COLORS,
   backgroundOf,
   edgeColorOf,
   edgeOf,
@@ -20,13 +22,13 @@ import {
   nameColorOf,
   takesNameColor,
 } from "./covers";
+import { randomFrom, shuffled } from "./chance";
 import Collage, { CutOutLetters } from "./Collage";
 import { FullPhoto } from "./FullPhoto";
+import Scrapbook from "./Scrapbook";
 import { useInked, useNameArea } from "./photoInk";
 import type { BackPaper, CoverChoice, CoverStyle } from "./types";
 
-// The colored paper in a collage
-const COLLAGE_ACCENTS = ["#01EFFC", "#EECF01"];
 // Pieces listed on a color cover; past that, just the writers' names
 const MAX_LISTED = 12;
 // A club banner taller than this (width over height) is cropped to it
@@ -116,7 +118,8 @@ export default function ZineCover({
   bannerSize: { width: number; height: number } | null;
 }) {
   const background = backgroundOf(cover, style) ?? "#FFFFFF";
-  const noisy = background === NOISE;
+  const dark = background === DARK_NOISE;
+  const noisy = background === NOISE || dark;
   const focus = cover.focus[cover.photo ?? ""];
   const twoInks = style === "two-ink";
   const printed = useInked(
@@ -126,19 +129,21 @@ export default function ZineCover({
   );
   const nameArea = useNameArea(style === "poster" ? photo : null, focus);
   const ink = noisy
-    ? "#000000"
+    ? dark
+      ? "#FFFFFF"
+      : "#000000"
     : twoInks
       ? inkOf(cover)
       : style === "poster"
         ? inkOnLight(nameArea?.average ?? 1)
         : inkOn(background);
   const shaded = style === "photo" || style === "full-grid";
-  const nameColor = takesNameColor(cover, style)
+  const nameColor = takesNameColor(style)
     ? (nameColorOf(cover, style) ?? ink)
     : ink;
   const edge = edgeOf(cover, style);
   const edgeColor = edgeColorOf(cover, style);
-  const seed = cover.seed ?? 0;
+  const { seed = 0, colorSeed = 0 } = cover;
   const draw = (src: string) => (
     <div key={src} className="zn-cover-photo">
       <FullPhoto src={src} focus={cover.focus[src]} />
@@ -151,6 +156,16 @@ export default function ZineCover({
     </div>
   );
 
+  // Colored paper that isn't the color of what it's on
+  const papers = shuffled(
+    PAPER_COLORS.filter((color) => color !== background),
+    randomFrom(colorSeed)
+  );
+  const namePaper = papers[0];
+  // (a photo printed in black needs a light one)
+  const accent = papers.find((color) => inkOn(color) === "#000000");
+  const badgePaper = papers.find((color) => color !== accent) ?? papers[1];
+
   const name = (
     <h1
       data-fit="1"
@@ -160,7 +175,16 @@ export default function ZineCover({
       style={{ color: nameColor }}
     >
       {style === "collage" ? (
-        <CutOutLetters text={cover.name} seed={seed} background={background} />
+        <CutOutLetters
+          text={cover.name}
+          seed={seed}
+          colorSeed={colorSeed}
+          background={background}
+        />
+      ) : style === "scrapbook" ? (
+        <span style={{ background: namePaper, color: inkOn(namePaper) }}>
+          {cover.name}
+        </span>
       ) : (
         cover.name
       )}
@@ -197,7 +221,10 @@ export default function ZineCover({
   );
   // The black band of Riff's volume covers
   const band = (
-    <div className="zn-cover-band">
+    <div
+      className="zn-cover-band"
+      data-light={ink === "#FFFFFF" && style === "riff"}
+    >
       <p data-fit="0">
         <span data-words="name">{cover.name}</span>
         {number}
@@ -273,14 +300,15 @@ export default function ZineCover({
               photos={photos}
               focus={cover.focus}
               seed={seed}
-              // (the first of these that isn't the background)
-              accent={
-                COLLAGE_ACCENTS.find((color) => color !== background) ??
-                "#FFFFFF"
-              }
+              accent={accent ?? "#FFFFFF"}
             >
               {(cover.issue || cover.date) && (
-                <p className="zn-collage-badge">{number}</p>
+                <p
+                  className="zn-collage-badge"
+                  style={{ background: badgePaper, color: inkOn(badgePaper) }}
+                >
+                  {number}
+                </p>
               )}
               <div className="zn-collage-words">
                 {cover.title && (
@@ -320,6 +348,57 @@ export default function ZineCover({
           </div>
         );
       }
+      case "scrapbook":
+        return (
+          <Scrapbook
+            photos={photos}
+            focus={cover.focus}
+            // (the piece a photo comes from)
+            captions={Object.fromEntries(
+              photos.map((src) => [
+                src,
+                pieces.find(
+                  (p) => p.coverImage === src || p.content.includes(src)
+                )?.title ?? "",
+              ])
+            )}
+            seed={seed}
+            colorSeed={colorSeed}
+            background={background}
+          >
+            <div className="zn-cover-words">
+              {name}
+              {title}
+            </div>
+            {(cover.issue || cover.date) && (
+              <p
+                className="zn-sticker"
+                style={{ background: papers[1], color: inkOn(papers[1]) }}
+              >
+                {number}
+              </p>
+            )}
+            {cover.writers && (
+              <p className="zn-signed" data-words="writers">
+                {names}
+              </p>
+            )}
+          </Scrapbook>
+        );
+      case "riff":
+        return (
+          <div className="zn-cover-riff">
+            <Image
+              src={`/images/riff_logo_drip_${ink === "#FFFFFF" ? "white" : "black"}_outline.svg`}
+              alt="Riff"
+              width={330}
+              height={663}
+              unoptimized
+              loading="eager"
+            />
+            {band}
+          </div>
+        );
       case "banner": {
         const picture = banner && (
           <div
@@ -355,22 +434,6 @@ export default function ZineCover({
         );
       }
       default:
-        // On noise, words need something solid behind them
-        if (noisy) {
-          return (
-            <>
-              <div className="zn-cover-middle">{band}</div>
-              {(title || writers) && (
-                <div className="zn-cover-words">
-                  <div className="zn-cover-box">
-                    {title}
-                    {writers}
-                  </div>
-                </div>
-              )}
-            </>
-          );
-        }
         return (
           <div className="zn-cover-words">
             {issue}
@@ -408,7 +471,9 @@ export default function ZineCover({
         className="zn-cover-face"
         style={
           noisy
-            ? noiseTileStyle
+            ? dark
+              ? darkNoiseTileStyle
+              : noiseTileStyle
             : { background, color: shaded ? "#FFFFFF" : ink }
         }
       >

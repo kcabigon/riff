@@ -385,16 +385,6 @@
   justify-content: center;
 }
 
-/* Riff's card, for words on noise */
-.zn-cover-box {
-  --title: 52px;
-  margin-top: auto;
-  padding: 22px 28px 26px;
-  border: 3px solid #000000;
-  box-shadow: 10px 10px 0 0 #000000;
-  background: #ffffff;
-}
-
 .zn-cover-half {
   flex: 1 1 0;
   min-height: 0;
@@ -799,6 +789,203 @@
   font-size: 16px;
   line-height: 1.35;
   transform: rotate(0.6deg);
+}
+
+/* Scrapbook: prints and handwriting on graph paper */
+.zn-scrapbook {
+  --name: 132px;
+  --title: 46px;
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.13) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+.zn-scrapbook .zn-cover-words {
+  right: 200px;
+  bottom: 66%;
+}
+
+.zn-scrapbook h1 {
+  line-height: 1;
+  transform: rotate(-2deg);
+  transform-origin: 0 50%;
+}
+
+.zn-scrapbook h1 span {
+  display: inline-block;
+  padding: 0.02em 0.14em 0.1em;
+}
+
+/* The paper stops where a short name does */
+.zn-scrapbook h1[data-short="true"] span {
+  width: min-content;
+}
+
+.zn-scrapbook .zn-cover-title,
+.zn-print p,
+.zn-signed {
+  font-family: var(--font-over-the-rainbow), cursive;
+}
+
+.zn-scrapbook .zn-cover-title {
+  margin-top: 14px;
+  padding-left: 14px;
+  line-height: 1.25;
+  transform: rotate(-1deg);
+  transform-origin: 0 50%;
+}
+
+.zn-paper,
+.zn-print,
+.zn-washi,
+.zn-doodle {
+  position: absolute;
+}
+
+.zn-prints {
+  position: absolute;
+  inset: 35% 0 9%;
+}
+
+.zn-print {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 0;
+  box-sizing: border-box;
+  border: 1px solid #cccccc;
+  background: #ffffff;
+  color: #000000;
+}
+
+.zn-print .zn-cover-photo {
+  flex: 1;
+}
+
+.zn-print p {
+  flex: none;
+  height: 46px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 21px;
+  line-height: 46px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Black photo corners, on the prints that aren't taped */
+.zn-print[data-corners="true"]::before,
+.zn-print[data-corners="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  background: #000000;
+  clip-path: polygon(0 0, 44px 0, 0 44px);
+}
+
+.zn-print[data-corners="true"]::after {
+  clip-path: polygon(100% 100%, calc(100% - 44px) 100%, 100% calc(100% - 44px));
+}
+
+.zn-washi {
+  top: -18px;
+  width: 124px;
+  height: 34px;
+  opacity: 0.9;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    97% 17%,
+    100% 33%,
+    97% 50%,
+    100% 67%,
+    97% 83%,
+    100% 100%,
+    0 100%,
+    3% 83%,
+    0 67%,
+    3% 50%,
+    0 33%,
+    3% 17%
+  );
+}
+
+.zn-doodle {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.zn-doodle path {
+  stroke: #000000;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.zn-sticker {
+  position: absolute;
+  top: 60px;
+  right: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 124px;
+  height: 124px;
+  margin: 0;
+  padding: 14px;
+  box-sizing: border-box;
+  border: 6px solid #ffffff;
+  border-radius: 50%;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 24px;
+  line-height: 1.05;
+  text-align: center;
+  transform: rotate(10deg);
+}
+
+.zn-signed {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  width: max-content;
+  max-width: 78%;
+  margin: 0;
+  padding: 6px 22px 8px;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #000000;
+  font-size: 21px;
+  line-height: 1.4;
+  text-align: center;
+  transform: translateX(-50%) rotate(-1deg);
+}
+
+/* Riff's own: the logo running down behind the band */
+.zn-cover-riff {
+  position: absolute;
+  inset: 0;
+}
+
+.zn-cover-riff img {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.zn-cover-riff .zn-cover-band {
+  position: absolute;
+  right: 0;
+  bottom: 96px;
+  left: 0;
+}
+
+.zn-cover-band[data-light="true"] {
+  background: #ffffff;
+  color: #000000;
 }
 
 /* The back: a left-hand page, so its left edge is trimmed. The logo sits in
