@@ -59,9 +59,19 @@ export function useFontsLoaded(): number {
   return loads;
 }
 
-// When words don't fit, the biggest type shrinks to each of these sizes in turn
-// before anything smaller does, so what's small already stays readable
-const SHRINK_TO = [96, 60, 32, 18, 10];
+// When words don't fit, what shrinks first and how far: type by its data-fit
+// (1 is the name, 2 a title, 3 what's under them) and the size it stops at
+const SHRINK_TO = [
+  [1, 96],
+  [3, 22],
+  [1, 72],
+  [2, 32],
+  [3, 18],
+  [1, 32],
+  [2, 18],
+  [1, 18],
+  [3, 10],
+];
 
 /** Shrinks a cover's type, biggest first, until its words fit. */
 export function fitCover(root: HTMLElement) {
@@ -70,8 +80,8 @@ export function fitCover(root: HTMLElement) {
     (a, b) => Number(a.dataset.fit) - Number(b.dataset.fit)
   );
   type.forEach((el) => fitToWidth(el));
-  for (const size of SHRINK_TO) {
-    for (const el of type) {
+  for (const [level, size] of SHRINK_TO) {
+    for (const el of type.filter((t) => Number(t.dataset.fit) === level)) {
       const box = boxes.find((b) => b.contains(el));
       if (!box) continue;
       const full =
@@ -157,6 +167,9 @@ export default function ZineCover({
   const nameColor = startColor
     ? (nameColorOf(cover, style) ?? (outlined ? "#FFFFFF" : ink))
     : ink;
+  const severalWriters = pieces.some(
+    (piece) => piece.author.id !== pieces[0].author.id
+  );
   const edge = edgeOf(cover, style);
   const edgeColor = edgeColorOf(cover);
   const { seed = 0, colorSeed = 0 } = cover;
@@ -481,7 +494,7 @@ export default function ZineCover({
                 {pieces.map((piece) => (
                   <li key={piece.id}>
                     <b>{piece.title || "Untitled"}</b>
-                    <span>{piece.author.name}</span>
+                    {severalWriters && <span>{piece.author.name}</span>}
                   </li>
                 ))}
               </ol>
