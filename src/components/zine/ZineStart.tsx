@@ -52,7 +52,8 @@ interface Item extends Omit<ZineShelfItem, "pieceIds"> {
 /** A cover on the page: a look for a new zine, or one that's been started. */
 interface Dealt {
   item: Item;
-  look: Look;
+  look?: Look;
+  zine?: Zine;
 }
 
 // Covers in a row
@@ -65,7 +66,7 @@ const BACKGROUND = "#01EFFC";
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const idOf = (source: ZineSource) => sourcePath(source).join("/");
 const hrefOf = ({ item, look }: Dealt) =>
-  `/zine/${item.id}?look=${lookParam(look)}`;
+  `/zine/${item.id}${look ? `?look=${lookParam(look)}` : ""}`;
 /** What a started zine is called: a club can have several riffs, so not by its name alone. */
 const titleOf = ({ source, words }: Item, { name, title }: Zine["cover"]) =>
   source.kind === "riff" ? title || words.title : name || words.name;
@@ -157,7 +158,7 @@ const looksOf = (item: Item) => looksFor(item.starts, item.words.banner);
  */
 function dealer(before: Dealt[]) {
   const times = new Map<CoverStyle, number>();
-  before.forEach(({ look }) => times.set(look.style, 1));
+  before.forEach(({ look }) => look && times.set(look.style, 1));
   let dealt = before.length;
   return (item: Item): Dealt => {
     const styles = looksOf(item);
@@ -168,23 +169,34 @@ function dealer(before: Dealt[]) {
   };
 }
 
-const isOne = (row: Dealt[]) => row.length > 0 && row[0].item === row[1]?.item;
+/** Whether a row is all of one thing. */
+const isOne = (row: Dealt[]) => new Set(row.map(({ item }) => item)).size === 1;
 
 const hasPhoto = (style: CoverStyle) =>
   style === "banner" || !!TEMPLATES[style].photos;
 
 /**
- * Three covers for the top of the page, the big one first, from what's first
- * on the shelf. They have photos on them unless there are none to use, and
- * Riff's own designs are the last resort.
+ * Up to three covers for the top of the page, the big one first: what this
+ * person hosts, then their own writing. Riffs hosted by others are only there
+ * for someone with neither. A zine that's been started has its own cover, and
+ * the others have photos on them unless there are none to use, with Riff's own
+ * designs as the last resort.
  */
-function dealTop(items: Item[]): Dealt[] {
-  if (!items.length) return [];
-  const pictured = items.filter((item) => looksOf(item).some(hasPhoto));
-  const from = pictured.length ? pictured : items;
+function dealTop(items: Item[], saved: Record<string, Zine>): Dealt[] {
+  const theirs = items.filter(
+    ({ hosted, source }) => hosted || source.kind === "mine"
+  );
+  const pool = theirs.length ? theirs : items;
+  const pictured = pool.filter(
+    (item) => saved[item.id] || looksOf(item).some(hasPhoto)
+  );
+  const from = pictured.length ? pictured : pool;
   const styles = new Set<CoverStyle>();
-  return [0, 1, 2].map((n) => {
+  return [0, 1, 2].flatMap((n): Dealt[] => {
+    if (!from.length) return [];
     const item = from[n % from.length];
+    const zine = saved[item.id];
+    if (zine) return n < from.length ? [{ item, zine }] : [];
     const all = looksOf(item);
     const looks = [
       ...all.filter(hasPhoto),
@@ -200,28 +212,30 @@ function dealTop(items: Item[]): Dealt[] {
         const cover = firstCover(item.words, item.starts, { style, seed });
         return backgroundOf(cover, style) !== BACKGROUND;
       }) ?? n;
-    return { item, look: { style, seed } };
+    return [{ item, look: { style, seed } }];
   });
 }
 
 /** What to say under the headline, by what the big cover is made from. */
-function pitch(
-  first: Item | undefined,
-  items: Item[],
-  written: number
-): string {
-  if (!first) {
+function pitch(top: Dealt | undefined, items: Item[], written: number): string {
+  if (!top) {
     return written
       ? `You’ve written ${count(written, "piece")}. Write ${MIN_PIECES - written} more and Riff will turn them into a magazine you can hold.`
       : `Write ${MIN_PIECES} pieces, or join a riff, and Riff will turn them into a magazine you can hold.`;
   }
+  const { item: first, zine } = top;
+  if (zine) {
+    return `${titleOf(first, zine.cover)} is started and saved in this browser. Finish it off and get it printed.`;
+  }
   const pieces = count(first.pieces.length, "piece");
-  const riffs = items.filter(({ source }) => source.kind === "riff").length;
+  const riffs = items.filter(
+    ({ source, hosted }) => source.kind === "riff" && hosted === first.hosted
+  ).length;
   if (first.source.kind === "club") {
     return `${first.words.name} has written ${pieces}. Pick a cover and Riff lays them out as a real magazine, ready to print for the whole club.`;
   }
   if (first.source.kind === "riff") {
-    return `You’ve been in ${count(riffs, "riff")}. Pick a cover and Riff lays out everyone’s writing as a real magazine, ready to print.`;
+    return `You ${first.hosted ? "host" : "can print"} ${count(riffs, "riff")}. Pick a cover and Riff lays out everyone’s writing as a real magazine, ready to print.`;
   }
   return `You’ve written ${pieces}. Pick a cover and Riff lays them out as a real magazine, with your name on the front.`;
 }
@@ -246,19 +260,24 @@ function Section({
   title,
   detail,
   covers,
+  always = false,
 }: {
   title: string;
-  detail?: string;
+  detail: string;
   covers: ReactNode[];
+  // Even without covers
+  always?: boolean;
 }) {
   const [all, setAll] = useState(false);
-  if (!covers.length) return null;
+  if (!covers.length && !always) return null;
   return (
     <section className="zs-section">
       <div className="zs-inner">
         <h2>{title}</h2>
-        {detail && <p>{detail}</p>}
-        <ul className="zs-row">{all ? covers : covers.slice(0, FIRST)}</ul>
+        <p>{detail}</p>
+        {covers.length > 0 && (
+          <ul className="zs-row">{all ? covers : covers.slice(0, FIRST)}</ul>
+        )}
         {!all && covers.length > FIRST && (
           <div>
             <CTAButton onClick={() => setAll(true)}>
@@ -314,7 +333,8 @@ export default function ZineStart({
     [shelf]
   );
 
-  // Zines already started, from this browser. Covers wait for them.
+  // Zines already started, from this browser; opening one of those carries on
+  // with it. Covers wait for them.
   const [saved, setSaved] = useState<Record<string, Zine> | null>(null);
   useEffect(() => {
     setSaved(
@@ -328,12 +348,6 @@ export default function ZineStart({
       )
     );
   }, [items, shelf, user.id]);
-  const started = items.filter(({ id }) => saved?.[id]);
-  const fresh = useMemo(
-    () => items.filter(({ id }) => !saved?.[id]),
-    [items, saved]
-  );
-
   const written =
     shelf.sources.find(({ source }) => source.kind === "mine")?.pieceIds
       .length ?? 0;
@@ -355,20 +369,25 @@ export default function ZineStart({
     [shelf.sample]
   );
   const top = useMemo(
-    () => (fresh.length ? dealTop(fresh) : items.length ? [] : samples),
-    [fresh, items, samples]
+    () => (items.length ? dealTop(items, saved ?? {}) : samples),
+    [items, samples, saved]
   );
   // ── The covers under it ────────────────────────────────────────────────
   const rows = useMemo(() => {
-    const deal = dealer(dealTop(fresh));
+    const deal = dealer(dealTop(items, saved ?? {}));
     // One cover each, or with a single thing to print, a choice of designs
     const row = (kind: ZineSource["kind"], hosted: boolean) => {
-      const found = fresh.filter(
+      const found = items.filter(
         (item) => item.source.kind === kind && item.hosted === hosted
       );
-      return found.length === 1
-        ? Array.from({ length: ROW }, () => deal(found[0]))
-        : found.map(deal);
+      const [only] = found;
+      if (found.length === 1 && !saved?.[only.id]) {
+        return Array.from({ length: ROW }, () => deal(only));
+      }
+      return found.map((item): Dealt => {
+        const zine = saved?.[item.id];
+        return zine ? { item, zine } : deal(item);
+      });
     };
     return {
       clubs: row("club", true),
@@ -376,27 +395,35 @@ export default function ZineStart({
       riffs: row("riff", false),
       mine: row("mine", false),
     };
-  }, [fresh]);
+  }, [items, saved]);
 
-  /** The cards of a row: named by their design when they're all of one thing. */
+  /** A row's cards: named by their design when they're all of one thing. */
   const cards = (row: Dealt[]) =>
     row.map((dealt) => {
-      const { source, words, pieces } = dealt.item;
-      const all = count(pieces.length, "piece");
-      if (isOne(row)) return card(dealt, TEMPLATES[dealt.look.style].label);
-      return source.kind === "riff"
-        ? card(dealt, words.title, `${words.name} · ${all}`)
-        : card(dealt, words.name, all);
+      const { item, look, zine } = dealt;
+      const { source, words, pieces } = item;
+      const all = count((zine?.pieceIds ?? pieces).length, "piece");
+      const named = source.kind === "riff" ? words.title : words.name;
+      const [title, detail] = zine
+        ? [titleOf(item, zine.cover), `Started · ${all}`]
+        : look && isOne(row)
+          ? [TEMPLATES[look.style].label]
+          : [named, source.kind === "riff" ? `${words.name} · ${all}` : all];
+      return (
+        <li key={hrefOf(dealt)}>
+          <Link href={hrefOf(dealt)} className="zs-cover">
+            <Cover
+              {...dealt}
+              zineId={zineKey(user.id, source)}
+              width={220}
+              fontsLoaded={fontsLoaded}
+            />
+            <strong>{title}</strong>
+            {detail && <span>{detail}</span>}
+          </Link>
+        </li>
+      );
     });
-  const card = (dealt: Dealt, title: string, detail?: string) => (
-    <li key={hrefOf(dealt)}>
-      <Link href={hrefOf(dealt)} className="zs-cover">
-        <Cover {...dealt} width={220} fontsLoaded={fontsLoaded} />
-        <strong>{title}</strong>
-        {detail && <span>{detail}</span>}
-      </Link>
-    </li>
-  );
 
   return (
     <div className="zs-page">
@@ -419,15 +446,7 @@ export default function ZineStart({
             >
               Make a zine
             </h1>
-            <p>
-              {saved && !fresh.length && started.length
-                ? "Yours is started and saved in this browser. Finish it off and get it printed."
-                : pitch(
-                    items.length ? top[0]?.item : undefined,
-                    items,
-                    written
-                  )}
-            </p>
+            <p>{pitch(items.length ? top[0] : undefined, items, written)}</p>
             {!items.length && (
               <div className="zs-actions">
                 <PrimaryButton
@@ -446,16 +465,26 @@ export default function ZineStart({
           {saved && (
             <div className="zs-fan">
               {top.map((dealt) => {
+                const { item, zine } = dealt;
                 const cover = (
-                  <Cover {...dealt} width={340} fontsLoaded={fontsLoaded} />
+                  <Cover
+                    {...dealt}
+                    zineId={zineKey(user.id, item.source)}
+                    width={340}
+                    fontsLoaded={fontsLoaded}
+                  />
                 );
                 return (
-                  <div key={lookParam(dealt.look)}>
+                  <div key={hrefOf(dealt)}>
                     {items.length ? (
                       <Link
                         href={hrefOf(dealt)}
                         className="zs-cover"
-                        aria-label={`Make a zine of ${dealt.item.words.title || dealt.item.words.name} with this cover`}
+                        aria-label={
+                          zine
+                            ? `Keep going on ${titleOf(item, zine.cover)}`
+                            : `Make a zine of ${item.source.kind === "riff" ? item.words.title : item.words.name} with this cover`
+                        }
                       >
                         {cover}
                       </Link>
@@ -465,25 +494,6 @@ export default function ZineStart({
                   </div>
                 );
               })}
-              {/* (with nothing new to make, what's been started) */}
-              {!top.length &&
-                started.slice(0, 3).map((item) => (
-                  <div key={item.id}>
-                    <Link
-                      href={`/zine/${item.id}`}
-                      className="zs-cover"
-                      aria-label={`Keep going on ${titleOf(item, saved[item.id].cover)}`}
-                    >
-                      <Cover
-                        item={item}
-                        zine={saved[item.id]}
-                        zineId={zineKey(user.id, item.source)}
-                        width={340}
-                        fontsLoaded={fontsLoaded}
-                      />
-                    </Link>
-                  </div>
-                ))}
             </div>
           )}
         </div>
@@ -500,24 +510,6 @@ export default function ZineStart({
 
       {saved && (
         <>
-          <Section
-            title="Pick up where you left off"
-            covers={started.map((item) => (
-              <li key={item.id}>
-                <Link href={`/zine/${item.id}`} className="zs-cover">
-                  <Cover
-                    item={item}
-                    zine={saved[item.id]}
-                    zineId={zineKey(user.id, item.source)}
-                    width={220}
-                    fontsLoaded={fontsLoaded}
-                  />
-                  <strong>{titleOf(item, saved[item.id].cover)}</strong>
-                  <span>{count(saved[item.id].pieceIds.length, "piece")}</span>
-                </Link>
-              </li>
-            ))}
-          />
           <Section
             title={isOne(rows.clubs) ? "The club you host" : "Clubs you host"}
             detail={
@@ -545,7 +537,13 @@ export default function ZineStart({
           />
           <Section
             title="A zine of your own"
-            detail="Pick from everything you’ve written, drafts too."
+            detail={
+              written < MIN_PIECES
+                ? `You’ve written ${count(written, "piece")}. Write ${MIN_PIECES - written} more to make one.`
+                : "Pick from everything you’ve written, drafts too."
+            }
+            // (with nothing at all to print, the top of the page says it)
+            always={items.length > 0}
             covers={cards(rows.mine)}
           />
         </>
