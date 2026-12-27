@@ -1081,10 +1081,27 @@
   --drip: 0.014em;
 }
 
-/* On noise, a dripping name has white letters with a black border */
-.zn-cover[data-outlined="true"] h1 {
+/* White type that drips has a black border (the first screen's headline too).
+   The drip is painted over the border under it, so the letters are drawn once
+   more on top. */
+.zn-cover[data-outlined="true"] h1,
+.zs-pitch > h1[data-outlined="true"] {
+  position: relative;
   -webkit-text-stroke: 0.05em #000000;
   paint-order: stroke fill;
+}
+
+.zn-cover[data-outlined="true"] h1::after,
+.zs-pitch > h1[data-outlined="true"]::after {
+  /* (said once, not twice, by a screen reader) */
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  text-shadow: none;
+  pointer-events: none;
 }
 
 /* Riff 2: the name and date at the top, the title in the band and the logo at the bottom */

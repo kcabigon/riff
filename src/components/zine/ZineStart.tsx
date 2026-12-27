@@ -208,9 +208,12 @@ function dealTop(items: Item[], turn: number): Dealt[] {
   });
 }
 
-/** What to say under the headline, by what there is to print. */
-function pitch(items: Item[], written: number): string {
-  const [first] = items;
+/** What to say under the headline, by what the big cover is made from. */
+function pitch(
+  first: Item | undefined,
+  items: Item[],
+  written: number
+): string {
   if (!first) {
     return written
       ? `You’ve written ${count(written, "piece")}. Write ${MIN_PIECES - written} more and Riff will turn them into a magazine you can hold.`
@@ -392,11 +395,21 @@ export default function ZineStart({
       >
         <div className="zs-inner">
           <div className="zs-pitch">
-            <h1 style={{ textShadow: drip(background) }}>Make a zine</h1>
+            <h1
+              data-text="Make a zine"
+              data-outlined={inkOn(background) === "#FFFFFF"}
+              style={{ textShadow: drip(background) }}
+            >
+              Make a zine
+            </h1>
             <p>
               {saved && !fresh.length && started.length
                 ? "Yours is started and saved in this browser. Finish it off and get it printed."
-                : pitch(fresh.length ? fresh : items, written)}
+                : pitch(
+                    items.length ? top[0]?.item : undefined,
+                    items,
+                    written
+                  )}
             </p>
             <div className="zs-actions">
               {!items.length ? (
