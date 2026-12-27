@@ -12,10 +12,6 @@ import {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEditor, EditorContent } from "@tiptap/react";
-import { getSharedExtensions } from "@/components/editor/extensions/sharedExtensions";
-// integration: antenna
-import { ANTENNA_NODE } from "@/integrations/antenna";
 import Avatar from "@/components/shared/Avatar";
 import PieceReader from "@/components/read/PieceReader";
 import type { CommentAuthor } from "@/types";
@@ -28,11 +24,21 @@ import {
   type Classification,
   type PieceKind,
 } from "./classify";
-import { paginatePiece, type TextPage } from "./paginate";
+import { layOutPiece, type PieceSetting } from "./layOutPiece";
+import { loadImageSizes, type ImageSizes } from "./imageSizes";
+import type { TextPage } from "./paginate";
+import {
+  ACCENTS,
+  Blocks,
+  Byline,
+  Headline,
+  PieceSource,
+  Title,
+  pullQuoteOf,
+  twoDigits,
+} from "./parts";
 import "./book.css";
 
-// One accent per piece, in order (the same rotation as the scrolling view)
-const ACCENTS = ["#00FF66", "#01EFFC", "#EECF01", "#FF6B35"];
 const accentOf = (index: number) => ACCENTS[index % ACCENTS.length];
 
 // The page: a tall magazine page of ONE size, whatever the window. A smaller
@@ -59,14 +65,6 @@ const COLUMN_GAP = 24;
 const LINE_HEIGHT = 21;
 // A piece set in one wide column has larger type on a taller line
 const WIDE_LINE_HEIGHT = 24;
-// When such a piece ends with a few lines alone on a last page, its type is
-// made a little smaller, a step at a time, until they fit on the page
-// before. "A few lines" is at most this share of a page.
-const TYPE_STEPS = [0.94, 0.88, 0.82];
-const STUB_SHARE = 0.34;
-// Space between a piece's headline block and its first lines
-const HEADER_GAP = 28;
-
 // How long a page takes to turn; matches mb-turn in book.css
 const TURN_MS = 800;
 const WHEEL_COOLDOWN_MS = 900;
@@ -86,24 +84,9 @@ const CONTENTS_HEAD = 132;
 const CONTENTS_ROW = 96;
 // Height of a page in the page strip
 const THUMB_HEIGHT = 132;
-// Give up waiting on a photo's size after this long and lay out without it
-const IMAGE_WAIT_MS = 6000;
-
-const twoDigits = (n: number) => String(n).padStart(2, "0");
-
 interface PageSize {
   width: number;
   height: number;
-}
-
-// How a piece ended up set: in one wide column or two, how tall they are,
-// and (one wide column only) its line height and how far its type was
-// scaled down to keep a few last lines off a page of their own
-interface PieceSetting {
-  columns: 1 | 2;
-  columnHeight: number;
-  line: number;
-  type: number;
 }
 
 const PAGE_SIZE: PageSize = {
@@ -161,145 +144,6 @@ type Page =
       last: boolean;
     };
 
-// A pull quote longer than this is too long to set large on a page
-const QUOTE_MAX_LENGTH = 180;
-
-/** The shortest pull quote the writer marked in a piece, if any. */
-function pullQuoteOf(content: string): string | null {
-  const parsed = new DOMParser().parseFromString(content, "text/html");
-  const quotes = [...parsed.querySelectorAll("blockquote")]
-    .map((quote) => quote.textContent?.replace(/\s+/g, " ").trim() ?? "")
-    .filter((text) => text.length > 0 && text.length <= QUOTE_MAX_LENGTH)
-    .sort((a, b) => a.length - b.length);
-  return quotes[0] ?? null;
-}
-
-/** The read-only editor, unseen: the source of a piece's rendered blocks. */
-function PieceSource({
-  piece,
-  onReady,
-}: {
-  piece: MagazinePiece;
-  onReady: (pieceId: string, content: HTMLElement) => void;
-}) {
-  const editor = useEditor({
-    immediatelyRender: false,
-    // integration: antenna (a different way to present the pieces)
-    extensions: getSharedExtensions({ exclude: [ANTENNA_NODE] }),
-    content: piece.content,
-    editable: false,
-  });
-  useEffect(() => {
-    if (!editor) return;
-    // The view's element exists once EditorContent has mounted it
-    const frame = requestAnimationFrame(() =>
-      onReady(piece.id, editor.view.dom as HTMLElement)
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [editor, piece.id, onReady]);
-  return editor ? <EditorContent editor={editor} /> : null;
-}
-
-/** A column of a text page, filled with the blocks the page-maker gave it. */
-function Blocks({
-  nodes,
-  className,
-  style,
-}: {
-  nodes: HTMLElement[];
-  className: string;
-  style?: CSSProperties;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // Left alone when nothing changed, so a reader's text selection survives
-    const same =
-      el.childNodes.length === nodes.length &&
-      nodes.every((node, index) => el.childNodes[index] === node);
-    if (!same) el.replaceChildren(...nodes);
-  });
-  return <div ref={ref} className={className} style={style} />;
-}
-
-function Byline({ piece }: { piece: MagazinePiece }) {
-  return (
-    <div className="mb-byline">
-      <Avatar
-        user={{
-          id: piece.author.id,
-          name: piece.author.name,
-          username: null,
-          avatarUrl: piece.author.avatarUrl,
-        }}
-        size={32}
-      />
-      <p>
-        By <strong>{piece.author.name}</strong>
-        <span className="mb-dot">·</span>
-        {piece.readLengthMin} min read
-      </p>
-    </div>
-  );
-}
-
-/** A word longer than this may break across two lines, so it is never the one */
-const HIT_MAX_LETTERS = 12;
-
-/** A letter or number with the marks on it (an accent, a vowel sign) */
-const LETTER = /[\p{L}\p{N}]\p{M}*/gu;
-/** A word between what is not part of it; marks can end a word, never start one */
-const WORD_EDGES = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}\p{M}]*)$/u;
-
-/**
- * A piece's title with one word on the brush-stroke highlight in the piece's
- * color: the longest word (the last of them, on a tie), which is usually the
- * one that carries the title. Punctuation around the word stays outside the
- * stroke; accents and vowel signs stay with their letters. A one-word or very
- * short title, or one whose longest word is too long to highlight, is left
- * plain.
- */
-function Title({ text }: { text: string }) {
-  const words = text.split(/(\s+)/);
-  const lengths = words.map(
-    (w) => [...(w.match(LETTER) ?? []).join("")].length
-  );
-  const longest = Math.max(...lengths);
-  const hit = lengths.lastIndexOf(longest);
-  if (
-    words.filter((w) => w.trim()).length < 2 ||
-    longest < 4 ||
-    longest > HIT_MAX_LETTERS
-  ) {
-    return text;
-  }
-  const [, before, word, after] = words[hit].match(WORD_EDGES) ?? [];
-  return (
-    <>
-      {words.slice(0, hit).join("")}
-      {before}
-      <span className="mb-hit">{word}</span>
-      {after}
-      {words.slice(hit + 1).join("")}
-    </>
-  );
-}
-
-/** The headline block above a piece's first columns (pieces with a photo). */
-function Headline({ piece, index }: { piece: MagazinePiece; index: number }) {
-  return (
-    <header className="mb-headline">
-      <p className="mb-kicker">No. {twoDigits(index + 1)}</p>
-      <h2>
-        <Title text={piece.title || "Untitled"} />
-      </h2>
-      {piece.subtitle && <p className="mb-deck">{piece.subtitle}</p>}
-      <Byline piece={piece} />
-    </header>
-  );
-}
-
 export default function MagazineBook({
   issue,
   currentUser,
@@ -350,45 +194,13 @@ export default function MagazineBook({
   }, []);
   const sourcesReady = pieces.every((p) => sources[p.id]);
 
-  const [imageSizes, setImageSizes] = useState<Map<
-    string,
-    { width: number; height: number }
-  > | null>(null);
+  const [imageSizes, setImageSizes] = useState<ImageSizes | null>(null);
   useEffect(() => {
     if (!sourcesReady) return;
     let cancelled = false;
-    const srcs = new Set<string>();
-    for (const piece of pieces) {
-      sources[piece.id]
-        .querySelectorAll("img")
-        .forEach((img) => srcs.add(img.getAttribute("src") ?? ""));
-    }
-    srcs.delete("");
-    const sizes = new Map<string, { width: number; height: number }>();
-    const loads = [...srcs].map(
-      (src) =>
-        new Promise<void>((resolve) => {
-          const img = new window.Image();
-          img.onload = () => {
-            sizes.set(src, {
-              width: img.naturalWidth,
-              height: img.naturalHeight,
-            });
-            resolve();
-          };
-          img.onerror = () => resolve();
-          img.src = src;
-        })
-    );
-    const giveUp = new Promise<void>((resolve) =>
-      window.setTimeout(resolve, IMAGE_WAIT_MS)
-    );
-    Promise.race([Promise.all(loads), giveUp])
-      .then(() => document.fonts?.ready)
-      .catch(() => undefined)
-      .then(() => {
-        if (!cancelled) setImageSizes(sizes);
-      });
+    loadImageSizes(pieces.map((piece) => sources[piece.id])).then((sizes) => {
+      if (!cancelled) setImageSizes(sizes);
+    });
     return () => {
       cancelled = true;
     };
@@ -430,94 +242,35 @@ export default function MagazineBook({
       // One wide column or two, by what the piece is made of
       const format =
         guesses[piece.id]?.format ?? KINDS[kindOf(piece.id)].format;
-      const { columns } = format;
-      column.classList.toggle("mb-col-wide", columns === 1);
+      const after = document.createElement("p");
+      after.className = "mb-after";
+      // Turns commenting on (handled by the book's click listener); the
+      // link itself goes to the read page, for a reader without scripts
+      const link = document.createElement("a");
+      link.href = `/read/${piece.id}?riff=${issue.riffId}`;
+      link.dataset.mbComment = "";
+      link.textContent = "Comment on this piece";
+      after.appendChild(link);
 
-      // Lays the piece out with its type at a given scale (1 is full size;
-      // only a piece in one wide column is ever scaled)
-      const layOut = (type: number) => {
-        const line =
-          columns === 1 ? Math.round(WIDE_LINE_HEIGHT * type) : LINE_HEIGHT;
-        // A whole number of that piece's lines
-        const pieceHeight =
-          Math.floor((size.height - MARGIN_TOP - MARGIN_BOTTOM) / line) * line;
-        column.style.setProperty("--mb-col-h", `${pieceHeight}px`);
-        column.style.setProperty("--mb-wide-line", `${line}px`);
-        column.style.setProperty("--mb-type", String(type));
-
+      const laid = layOutPiece({
+        source: sources[piece.id],
+        format,
+        column,
+        span,
+        textHeight: size.height - MARGIN_TOP - MARGIN_BOTTOM,
+        line: LINE_HEIGHT,
+        wideLine: WIDE_LINE_HEIGHT,
         // A piece with a photo carries its headline above its first columns
-        // (rounded up to whole lines, so those columns sit on the line grid)
-        const headlineHeight = piece.coverImage
-          ? Math.ceil(
-              ((headlineMeasurers.current[piece.id]?.offsetHeight ?? 0) +
-                HEADER_GAP) /
-                line
-            ) * line
-          : 0;
-
-        const ending = document.createElement("span");
-        ending.className = "mb-endmark";
-        ending.setAttribute("aria-hidden", "true");
-        const after = document.createElement("p");
-        after.className = "mb-after";
-        // Turns commenting on (handled by the book's click listener); the
-        // link itself goes to the read page, for a reader without scripts
-        const link = document.createElement("a");
-        link.href = `/read/${piece.id}?riff=${issue.riffId}`;
-        link.dataset.mbComment = "";
-        link.textContent = "Comment on this piece";
-        after.appendChild(link);
-
-        const textPages = paginatePiece({
-          source: sources[piece.id],
-          columnMeasurer: column,
-          spanMeasurer: span,
-          columnHeight: pieceHeight,
-          firstColumnHeight: pieceHeight - headlineHeight,
-          lineHeight: line,
-          format,
-          imageSizes,
-          ending,
-          after,
-        });
-        return { textPages, line, pieceHeight, headlineHeight, type };
-      };
-
-      // Whether the piece's last page holds only a few lines of text.
-      // (Measured straight after laying out, at that layout's type size.)
-      const endsOnStub = (laid: ReturnType<typeof layOut>) => {
-        const last = laid.textPages.at(-1);
-        if (laid.textPages.length < 2 || !last || last.plate) return false;
-        if (last.sections.some((s) => s.spanner || s.aside)) return false;
-        column.replaceChildren(...last.sections.flatMap((s) => s.columns[0]));
-        const taken = column.getBoundingClientRect().height;
-        column.replaceChildren();
-        return taken <= laid.pieceHeight * STUB_SHARE;
-      };
-
-      let laid = layOut(1);
-      if (columns === 1 && endsOnStub(laid)) {
-        for (const type of TYPE_STEPS) {
-          const smaller = layOut(type);
-          if (smaller.textPages.length < laid.textPages.length) {
-            laid = smaller;
-            break;
-          }
-        }
-      }
-      next[piece.id] = laid.textPages;
+        headline: piece.coverImage
+          ? (headlineMeasurers.current[piece.id]?.offsetHeight ?? 0)
+          : null,
+        imageSizes,
+        after,
+      });
+      next[piece.id] = laid.pages;
       heads[piece.id] = laid.headlineHeight;
-      set[piece.id] = {
-        columns,
-        columnHeight: laid.pieceHeight,
-        line: laid.line,
-        type: laid.type,
-      };
+      set[piece.id] = laid.setting;
     });
-    column.classList.remove("mb-col-wide");
-    column.style.removeProperty("--mb-col-h");
-    column.style.removeProperty("--mb-wide-line");
-    column.style.removeProperty("--mb-type");
     setLayouts(next);
     setHeadHeights(heads);
     setFormats(set);
