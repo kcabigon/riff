@@ -7,14 +7,20 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
+  type Ref,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CTAButton from "@/components/CTAButton";
+import DestructiveButton from "@/components/DestructiveButton";
 import { noiseTileStyle } from "@/components/NoiseBackground";
 import PrimaryButton from "@/components/PrimaryButton";
 import NavBar from "@/components/clubs/NavBar";
 import CreateRiffOverlay from "@/components/riffs/CreateRiffOverlay";
+import type { DropdownItem } from "@/components/shared/Dropdown";
+import Modal from "@/components/shared/Modal";
+import ThreeDotButton from "@/components/shared/ThreeDotButton";
+import Toast from "@/components/shared/Toast";
 import {
   riffCreatedPath,
   useCreationOverlay,
@@ -34,13 +40,22 @@ import {
   takesPhotos,
 } from "./covers";
 import { drip } from "./drip";
-import { loadCoverPhoto, loadZine, zineKey } from "./store";
+import {
+  copyZine,
+  coverWords,
+  listZines,
+  loadCoverPhoto,
+  newZineId,
+  removeZine,
+  saveZine,
+  zineKey,
+  type SavedZine,
+} from "./store";
 import {
   MIN_PIECES,
   sourcePath,
   type CoverStyle,
   type Look,
-  type Zine,
   type ZineShelf,
   type ZineShelfItem,
   type ZineShelfPiece,
@@ -55,11 +70,11 @@ interface Item extends Omit<ZineShelfItem, "pieceIds"> {
   // The ones a zine from it starts with
   starts: ZineShelfPiece[];
 }
-/** A cover on the page: a look for a new zine, or one that's been started. */
+/** A cover on the page: a look for a new zine, or one that's been made. */
 interface Dealt {
   item: Item;
   look?: Look;
-  zine?: Zine;
+  saved?: SavedZine;
 }
 
 // Covers in a row, and in a section until the rest are asked for
@@ -67,33 +82,46 @@ const ROW = 4;
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const idOf = (source: ZineSource) => sourcePath(source).join("/");
-const hrefOf = ({ item, look }: Dealt) =>
-  `/zine/${item.id}${look ? `?look=${lookParam(look)}` : ""}`;
+const hrefOf = ({ item, look, saved }: Dealt) =>
+  `/zine/${item.id}${saved ? `?zine=${saved.id}` : look ? `?look=${lookParam(look)}` : ""}`;
 /** What a zine is called: a club can have several riffs, so not by its name alone. */
-const titleOf = ({ source, words }: Item, cover?: Zine["cover"]) =>
-  source.kind === "riff"
-    ? cover?.title || words.title
-    : cover?.name || words.name;
+const titleOf = ({ item, saved }: Dealt) => {
+  const { source, words } = item;
+  const cover = saved?.zine.cover;
+  const title =
+    source.kind === "riff"
+      ? cover?.title || words.title
+      : cover?.name || words.name;
+  return cover && saved.zine.copyOf === coverWords(cover)
+    ? `${title} copy`
+    : title;
+};
+/** The line under its title. */
+const detailOf = ({ item, saved }: Dealt) => {
+  const { source, words, pieces } = item;
+  const cover = saved?.zine.cover;
+  return [
+    source.kind === "riff" ? cover?.name || words.name : cover?.title,
+    count((saved?.zine.pieceIds ?? pieces).length, "piece"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 /** A cover from this person's own pieces. */
 function Cover({
   item,
   look,
-  zine,
-  zineId,
+  saved,
   width,
   fontsLoaded,
-}: {
-  item: Item;
-  look?: Look;
-  // One that's been started, and where its own photo is kept
-  zine?: Zine;
-  zineId?: string;
+}: Dealt & {
   width: number;
   fontsLoaded: number;
 }) {
   const { words } = item;
-  const ownPhoto = zine?.cover.photo === "own" ? zineId : undefined;
+  const zine = saved?.zine;
+  const ownPhoto = zine?.cover.photo === "own" ? saved?.key : undefined;
   const [ownUrl, setOwnUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!ownPhoto) return;
@@ -160,12 +188,12 @@ const hasPhoto = (style: CoverStyle) =>
   style === "banner" || !!TEMPLATES[style].photos;
 
 /**
- * Every zine there is to make, with a cover: its own once it's been started,
- * or else a design. Each design comes up before any comes up twice. They have
- * photos on them unless there are none to use, and a section never starts with
- * a collage, scrapbook or one of Riff's own designs.
+ * Every zine there is to make, with a design for its cover. Each design comes
+ * up before any comes up twice. They have photos on them unless there are none
+ * to use, and a section never starts with a collage, scrapbook or one of
+ * Riff's own designs.
  */
-function dealCovers(items: Item[], saved: Record<string, Zine>): Dealt[] {
+function dealCovers(items: Item[]): Dealt[] {
   const times = new Map<CoverStyle, number>();
   return items.map((item, n) => {
     const all = looksOf(item);
@@ -177,21 +205,18 @@ function dealCovers(items: Item[], saved: Record<string, Zine>): Dealt[] {
     const least = Math.min(...styles.map((s) => times.get(s) ?? 0));
     const style = styles.find((s) => (times.get(s) ?? 0) === least)!;
     times.set(style, least + 1);
-    // (dealt either way, so that starting one doesn't change the others)
-    const zine = saved[item.id];
-    return zine ? { item, zine } : { item, look: { style, seed: n } };
+    return { item, look: { style, seed: n } };
   });
 }
 
 /**
  * Three covers for the top of the page, the big one first: the drafts, the
- * last one worked on first, then the others in order, with photos if any have
+ * last one worked on first, then new ones in order, with photos if any have
  * them. With only one or two, more designs for the first new one fill it up.
  */
 function dealTop(covers: Dealt[], drafts: Dealt[]): Dealt[] {
-  const fresh = covers.filter(({ look }) => look);
-  const pictured = fresh.filter(({ look }) => hasPhoto(look!.style));
-  const top = [...drafts, ...(pictured.length ? pictured : fresh)].slice(0, 3);
+  const pictured = covers.filter(({ look }) => hasPhoto(look!.style));
+  const top = [...drafts, ...(pictured.length ? pictured : covers)].slice(0, 3);
   const more = top.find(({ look }) => look);
   if (!more) return top;
   const looks = looksOf(more.item).filter(
@@ -210,7 +235,7 @@ function dealTop(covers: Dealt[], drafts: Dealt[]): Dealt[] {
 
 /** Three covers to show how it works with: not the top's, if there are more. */
 function dealSteps(items: Item[]): Dealt[] {
-  const covers = dealCovers(items, {});
+  const covers = dealCovers(items);
   return dealTop([...covers.slice(3), ...covers.slice(0, 3)], []);
 }
 
@@ -326,49 +351,68 @@ function Steps({
   );
 }
 
-/** A row of covers, with the rest a click away. */
-function Section({
+/** A row of covers under a heading, with the rest a click away. */
+function Row({
   title,
   detail,
   covers,
-  always = false,
+  small = false,
 }: {
   title: string;
   detail: string;
   covers: ReactNode[];
-  // Even without covers
-  always?: boolean;
+  // One of a few in a section
+  small?: boolean;
 }) {
   const [all, setAll] = useState(false);
-  if (!covers.length && !always) return null;
+  const Heading = small ? "h3" : "h2";
   return (
-    <section className="zs-section">
-      <div className="zs-inner">
-        <div className="zs-heading">
-          <h2>{title}</h2>
-          {covers.length > ROW && (
-            <button
-              type="button"
-              onClick={() => setAll(!all)}
-              aria-expanded={all}
-              aria-label={`${all ? "View less" : "View all"}: ${title}`}
-            >
-              {all ? "View less" : "View all"}
-            </button>
-          )}
-        </div>
+    <div className={small ? "zs-group" : undefined}>
+      <div className="zs-heading">
+        <Heading>{title}</Heading>
         <p>{detail}</p>
-        {covers.length > 0 && (
-          <ul className="zs-row">{all ? covers : covers.slice(0, ROW)}</ul>
+        {covers.length > ROW && (
+          <button
+            type="button"
+            onClick={() => setAll(!all)}
+            aria-expanded={all}
+            aria-label={`${all ? "View less" : "View all"}: ${title}`}
+          >
+            {all ? "View less" : "View all"}
+          </button>
         )}
       </div>
+      {covers.length > 0 && (
+        <ul className="zs-row">{all ? covers : covers.slice(0, ROW)}</ul>
+      )}
+    </div>
+  );
+}
+
+function Section({
+  ref,
+  children,
+}: {
+  ref?: Ref<HTMLElement>;
+  children: ReactNode;
+}) {
+  return (
+    <section ref={ref} className="zs-section" tabIndex={-1}>
+      <div className="zs-inner">{children}</div>
     </section>
   );
 }
 
+function scrollTo(section: HTMLElement | null) {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+}
+
 /**
- * The first screen of the zine creator. Everything on it is a cover made from
- * this person's own pieces; clicking one starts a zine with that cover.
+ * The first screen of the zine creator: carry on with a draft, create a new
+ * zine, or look back at finished ones. Everything on it is a cover made from
+ * this person's own pieces; clicking a new one starts a zine with that cover.
  */
 export default function ZineStart({
   user,
@@ -397,35 +441,74 @@ export default function ZineStart({
     [shelf]
   );
 
-  // Zines already started, from this browser; opening one of those carries on
-  // with it. Covers wait for them.
-  const [saved, setSaved] = useState<Record<string, Zine> | null>(null);
-  useEffect(() => {
-    setSaved(
-      Object.fromEntries(
-        items.flatMap((item) => {
-          const zine = loadZine(zineKey(user.id, item.source));
-          return zine?.pieceIds.some((id) => shelf.pieces[id])
-            ? [[item.id, zine]]
-            : [];
-        })
-      )
+  // Zines made in this browser. Covers wait for them.
+  const [saved, setSaved] = useState<SavedZine[] | null>(null);
+  useEffect(() => setSaved(listZines(user.id)), [user.id]);
+  const covers = useMemo(() => dealCovers(items), [items]);
+  const [drafts, past] = useMemo(() => {
+    const made = (saved ?? []).flatMap<Dealt & { saved: SavedZine }>((one) => {
+      const item = items.find(({ id }) => id === one.from);
+      return item && one.zine.pieceIds.some((id) => shelf.pieces[id])
+        ? [{ item, saved: one }]
+        : [];
+    });
+    const finished = (dealt: { saved: SavedZine }) =>
+      dealt.saved.zine.finishedAt ?? 0;
+    return [
+      made.filter((dealt) => !finished(dealt)),
+      made.filter(finished).sort((a, b) => finished(b) - finished(a)),
+    ];
+  }, [saved, items, shelf]);
+
+  // ── What can be done with one ──────────────────────────────────────────
+  const draftsRef = useRef<HTMLElement>(null);
+  const createRef = useRef<HTMLElement>(null);
+  const [deleting, setDeleting] = useState<Dealt | null>(null);
+  const [failed, setFailed] = useState(false);
+  const changed = (kept: boolean) => {
+    setFailed(!kept);
+    setSaved(listZines(user.id));
+  };
+  const copy = async ({ item, saved }: Dealt & { saved: SavedZine }) => {
+    const kept = await copyZine(
+      saved,
+      zineKey(user.id, item.source, newZineId())
     );
-  }, [items, shelf, user.id]);
-  const covers = useMemo(() => dealCovers(items, saved ?? {}), [items, saved]);
-  // (the last one worked on first)
-  const drafts = useMemo(
-    () =>
-      covers
-        .filter(({ zine }) => zine)
-        .sort((a, b) => (b.zine!.savedAt ?? 0) - (a.zine!.savedAt ?? 0)),
-    [covers]
-  );
-  const zines = useRef<HTMLDivElement>(null);
-  const showZines = () => {
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    zines.current?.focus({ preventScroll: true });
-    zines.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+    changed(kept);
+    // (once it's there to scroll to)
+    if (kept) requestAnimationFrame(() => scrollTo(draftsRef.current));
+  };
+  const finish = ({ key, zine }: SavedZine, finishedAt?: number) =>
+    changed(saveZine(key, { ...zine, finishedAt }));
+  const menuFor = (dealt: Dealt & { saved: SavedZine }): DropdownItem[] => {
+    const { zine } = dealt.saved;
+    return [
+      { type: "action", label: "Make a copy", onClick: () => copy(dealt) },
+      ...(zine.finishedAt
+        ? [
+            {
+              type: "action" as const,
+              label: "Move to drafts",
+              onClick: () => finish(dealt.saved),
+            },
+          ]
+        : zine.pieceIds.length >= MIN_PIECES
+          ? [
+              {
+                type: "action" as const,
+                label: "Mark as finished",
+                onClick: () => finish(dealt.saved, Date.now()),
+              },
+            ]
+          : []),
+      { type: "divider" },
+      {
+        type: "action",
+        label: "Delete",
+        color: "#DC2626",
+        onClick: () => setDeleting(dealt),
+      },
+    ];
   };
 
   const written =
@@ -457,37 +540,34 @@ export default function ZineStart({
     [items, samples]
   );
 
-  const cards = (row: Dealt[]) =>
-    row.map((dealt) => {
-      const { item, zine } = dealt;
-      const { source, words, pieces } = item;
-      const all = count((zine?.pieceIds ?? pieces).length, "piece");
-      return (
-        <li key={item.id}>
-          <Link href={hrefOf(dealt)} className="zs-cover">
-            <Cover
-              {...dealt}
-              zineId={zineKey(user.id, source)}
-              width={220}
-              fontsLoaded={fontsLoaded}
-            />
-            <strong>{titleOf(item, zine?.cover)}</strong>
-            <span>
-              {zine && <em>Draft</em>}
-              {source.kind === "riff" ? `${words.name} · ${all}` : all}
-            </span>
-          </Link>
-        </li>
-      );
-    });
-  // (drafts first, so that one is never behind "View all")
-  const of = (kind: ZineSource["kind"]) =>
-    [...drafts, ...covers.filter(({ zine }) => !zine)].filter(
-      ({ item }) => item.source.kind === kind
-    );
-  const [clubZines, riffZines, ownZine] = [of("club"), of("riff"), of("mine")];
+  const card = (dealt: Dealt, width: number) => (
+    <Link href={hrefOf(dealt)} className="zs-cover">
+      <Cover {...dealt} width={width} fontsLoaded={fontsLoaded} />
+      <strong>{titleOf(dealt)}</strong>
+      <span>{detailOf(dealt)}</span>
+    </Link>
+  );
+  const made = (row: (Dealt & { saved: SavedZine })[]) =>
+    row.map((dealt) => (
+      <li key={dealt.saved.key}>
+        {card(dealt, 220)}
+        <div className="zs-menu">
+          <ThreeDotButton
+            variant="light"
+            align="right"
+            items={menuFor(dealt)}
+          />
+        </div>
+      </li>
+    ));
+  const fresh = (kind: ZineSource["kind"]) =>
+    covers
+      .filter(({ item }) => item.source.kind === kind)
+      .map((dealt) => <li key={dealt.item.id}>{card(dealt, 160)}</li>);
+  const [clubZines, riffZines] = [fresh("club"), fresh("riff")];
 
-  // Ahead of the zines for someone new, and after them once there's a draft
+  // Ahead of the zines for someone new, and last once they've made one
+  const isNew = !drafts.length && !past.length;
   const steps = (
     <Steps covers={saved && stepCovers} fontsLoaded={fontsLoaded} />
   );
@@ -528,7 +608,7 @@ export default function ZineStart({
                     {drafts.length ? "Keep going" : "Get started"}
                   </PrimaryButton>
                 ) : (
-                  <PrimaryButton onClick={showZines}>
+                  <PrimaryButton onClick={() => scrollTo(createRef.current)}>
                     Choose one below
                   </PrimaryButton>
                 )}
@@ -554,14 +634,8 @@ export default function ZineStart({
           {saved && (
             <div className="zs-fan">
               {top.map((dealt, n) => {
-                const { item, zine } = dealt;
                 const cover = (
-                  <Cover
-                    {...dealt}
-                    zineId={zineKey(user.id, item.source)}
-                    width={340}
-                    fontsLoaded={fontsLoaded}
-                  />
+                  <Cover {...dealt} width={340} fontsLoaded={fontsLoaded} />
                 );
                 return (
                   <div key={hrefOf(dealt)}>
@@ -570,13 +644,13 @@ export default function ZineStart({
                         href={hrefOf(dealt)}
                         className="zs-cover"
                         aria-label={
-                          zine
-                            ? `Keep going on ${titleOf(item, zine.cover)}`
-                            : `Make a zine of ${titleOf(item)}`
+                          dealt.saved
+                            ? `Keep going on ${titleOf(dealt)}`
+                            : `Make a zine of ${titleOf(dealt)}`
                         }
                       >
                         {cover}
-                        {zine && n === 0 && <em>Draft</em>}
+                        {dealt.saved && n === 0 && <em>Draft</em>}
                       </Link>
                     ) : (
                       cover
@@ -589,33 +663,93 @@ export default function ZineStart({
         </div>
       </header>
 
-      {!drafts.length && steps}
-
+      {drafts.length > 0 && (
+        <Section ref={draftsRef}>
+          <Row
+            title={drafts.length === 1 ? "Your draft" : "Your drafts"}
+            detail="Saved in this browser as you go."
+            covers={made(drafts)}
+          />
+        </Section>
+      )}
+      {isNew && steps}
       {saved && items.length > 0 && (
-        <div ref={zines} className="zs-zines" tabIndex={-1}>
-          <Section
-            title={clubZines.length === 1 ? "Your club" : "Your clubs"}
-            detail="A piece from each writer to start with."
-            covers={cards(clubZines)}
-          />
-          <Section
-            title={riffZines.length === 1 ? "Your riff" : "Your riffs"}
-            detail="Everyone’s pieces, in the order they came in."
-            covers={cards(riffZines)}
-          />
-          <Section
+        <Section ref={createRef}>
+          <div className="zs-heading">
+            <h2>Create a new zine</h2>
+          </div>
+          {clubZines.length > 0 && (
+            <Row
+              small
+              title={clubZines.length === 1 ? "Your club" : "Your clubs"}
+              detail="A piece from each writer to start with."
+              covers={clubZines}
+            />
+          )}
+          {riffZines.length > 0 && (
+            <Row
+              small
+              title={riffZines.length === 1 ? "Your riff" : "Your riffs"}
+              detail="Everyone’s pieces, in the order they came in."
+              covers={riffZines}
+            />
+          )}
+          <Row
+            small
             title="Your writing"
             detail={
               written < MIN_PIECES
                 ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more to make one.`
                 : "Pick from everything you’ve finished."
             }
-            covers={cards(ownZine)}
-            always
+            covers={fresh("mine")}
           />
-        </div>
+        </Section>
       )}
-      {drafts.length > 0 && steps}
+      {past.length > 0 && (
+        <Section>
+          <Row
+            title="Past zines"
+            detail="The ones you’ve finished."
+            covers={made(past)}
+          />
+        </Section>
+      )}
+      {!isNew && steps}
+
+      {deleting && (
+        <Modal
+          isOpen
+          onClose={() => setDeleting(null)}
+          title="Delete zine?"
+          size="sm"
+          footer={
+            <DestructiveButton
+              size="lg"
+              style={{ width: "100%" }}
+              onClick={() => {
+                removeZine(deleting.saved!.key);
+                setDeleting(null);
+                changed(true);
+              }}
+            >
+              Delete
+            </DestructiveButton>
+          }
+        >
+          <p className="zs-confirm">
+            Are you sure you want to delete <b>{titleOf(deleting)}</b>? This
+            can’t be undone. The pieces in it stay on Riff.
+          </p>
+        </Modal>
+      )}
+      {failed && (
+        <Toast
+          type="error"
+          message="Your browser didn’t have room to save that."
+          onDismiss={() => setFailed(false)}
+        />
+      )}
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
         onClose={riffOverlay.close}

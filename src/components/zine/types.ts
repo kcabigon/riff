@@ -185,6 +185,11 @@ export interface Zine {
   shown?: string[];
   // When it was last worked on
   savedAt?: number;
+  // When its host said it's done; without it, it's a draft
+  finishedAt?: number;
+  // What its cover said when it was copied from another, to tell them apart
+  // until the words change
+  copyOf?: string;
 }
 
 /** The part of the front cover its controls are showing. */

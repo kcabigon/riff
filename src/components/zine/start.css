@@ -13,13 +13,13 @@
 
 /* (never a bare h1 or p here: covers have their own) */
 .zs-pitch > *,
-.zs-heading > h2,
-.zs-section > .zs-inner > p {
+.zs-heading > * {
   margin: 0;
 }
 
 .zs-pitch > h1,
-.zs-heading > h2 {
+.zs-heading > h2,
+.zs-heading > h3 {
   font-family: var(--font-dm-serif-text), serif;
   font-weight: 400;
 }
@@ -141,7 +141,9 @@
   margin: 0;
   padding: 4px 12px;
   border: 2px solid #000000;
+  background: #00ff66;
   font-size: 16px;
+  font-style: normal;
 }
 
 @keyframes zs-deal {
@@ -343,15 +345,8 @@
   transform: translate(4px, -4px) rotate(4deg);
 }
 
-.zs-top + .zs-section,
-.zs-top + .zs-zines > :first-child {
+.zs-top + .zs-section {
   border-top: none;
-}
-
-/* (clear of the bar at the top) */
-.zs-zines {
-  scroll-margin-top: 80px;
-  outline: none;
 }
 
 /* ── Rows of covers ──────────────────────────────────────────────────── */
@@ -359,6 +354,9 @@
 .zs-section {
   padding: 56px 0;
   border-top: 2px solid #000000;
+  outline: none;
+  /* (clear of the bar at the top) */
+  scroll-margin-top: 80px;
 }
 
 .zs-heading > h2 {
@@ -366,16 +364,25 @@
   line-height: 1.2;
 }
 
-/* "View all" as on the home page */
+.zs-heading > h3 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+/* "View all" across from the title, as on the home page */
 .zs-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+  column-gap: 16px;
+}
+
+.zs-heading > p {
+  grid-column: 1 / -1;
 }
 
 .zs-heading > button {
-  flex: none;
+  grid-area: 1 / 2;
   padding: 0;
   border: none;
   background: none;
@@ -391,13 +398,54 @@
   grid-template-columns: repeat(4, 220px);
   justify-content: space-between;
   gap: 40px 24px;
-  margin: 32px 0;
+  margin: 32px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.zs-section .zs-row:last-child {
-  margin-bottom: 0;
+.zs-row > li {
+  position: relative;
+}
+
+/* Across from the zine's title, under its cover */
+.zs-menu {
+  position: absolute;
+  top: 304px;
+  right: -8px;
+}
+
+.zs-row > :has(.zs-menu) .zs-cover > strong {
+  padding-right: 32px;
+}
+
+/* What there is to make one from: a kind to a line, its name on the left */
+.zs-group {
+  display: grid;
+  grid-template-columns: 208px 1fr;
+  column-gap: 48px;
+  margin-top: 40px;
+}
+
+.zs-group + .zs-group {
+  padding-top: 40px;
+  border-top: 1px solid #e6e6e6;
+}
+
+.zs-group > .zs-heading {
+  grid-template-columns: 1fr;
+  align-content: start;
+  row-gap: 8px;
+}
+
+.zs-group > .zs-heading > button {
+  grid-area: auto;
+  justify-self: start;
+  text-decoration: underline;
+}
+
+.zs-group > .zs-row {
+  grid-template-columns: repeat(4, 160px);
+  margin: 0;
 }
 
 .zs-cover {
@@ -430,40 +478,39 @@
   font-size: 12px;
 }
 
-.zs-cover em {
-  margin-right: 8px;
-  padding: 2px 8px;
-  background: #00ff66;
-  color: #000000;
-  font-style: normal;
-}
-
 /* One on its own has its name beside it */
 @media (min-width: 1024px) {
-  .zs-row > :only-child {
+  .zs-row > :only-child:has(.zs-menu) {
+    display: flex;
     grid-column: 1 / -1;
+    align-items: center;
+    gap: 24px;
   }
 
-  .zs-row > :only-child .zs-cover {
+  .zs-row > :only-child > .zs-menu {
+    position: static;
+  }
+
+  .zs-row > :only-child:has(.zs-menu) .zs-cover {
     display: grid;
     grid-template: 1fr auto auto 1fr / 220px 1fr;
     column-gap: 40px;
-    width: fit-content;
   }
 
-  .zs-row > :only-child .zn-template-page {
+  .zs-row > :only-child:has(.zs-menu) .zn-template-page {
     grid-row: 1 / -1;
     margin-bottom: 0;
   }
 
-  .zs-row > :only-child strong {
+  .zs-row > :only-child:has(.zs-menu) strong {
     grid-row: 2;
+    padding-right: 0;
     font-family: var(--font-dm-serif-text), serif;
     font-size: 24px;
     font-weight: 400;
   }
 
-  .zs-row > :only-child .zs-cover > span:not(.zn-template-page) {
+  .zs-row > :only-child:has(.zs-menu) .zs-cover > span:not(.zn-template-page) {
     grid-row: 3;
     font-size: 14px;
   }
@@ -478,6 +525,19 @@
   .zs-cover .zn-template-page {
     transition: none;
   }
+}
+
+/* (in a dialog, so outside the page) */
+.zs-confirm {
+  margin: 0;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.zs-confirm b {
+  font-weight: 700;
 }
 
 /* ── Smaller screens ─────────────────────────────────────────────────── */
@@ -542,6 +602,23 @@
 
   .zs-row .zn-template-page {
     zoom: 0.68;
+  }
+
+  .zs-menu {
+    top: 208px;
+  }
+
+  .zs-group {
+    grid-template-columns: 1fr;
+    row-gap: 24px;
+  }
+
+  .zs-group > .zs-row {
+    grid-template-columns: repeat(auto-fill, 150px);
+  }
+
+  .zs-group .zn-template-page {
+    zoom: 0.93;
   }
 
   .zs-cover {

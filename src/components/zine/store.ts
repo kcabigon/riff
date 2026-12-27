@@ -1,6 +1,7 @@
-// Where a zine is kept: in this browser only, one per source (your own
-// writing, a riff, a club). Choices go in localStorage; a cover photo picked
-// from the computer is too big for that and goes in IndexedDB.
+// Where zines are kept: in this browser only, any number of them from each
+// source (your own writing, a riff, a club). Choices go in localStorage; a
+// cover photo picked from the computer is too big for that and goes in
+// IndexedDB, under the same key.
 
 import { NOISE, firstCover } from "./covers";
 import {
@@ -19,8 +20,69 @@ const GONE: Record<string, CoverStyle> = {
   labels: "minimal",
 };
 
-export const zineKey = (userId: string, source: ZineSource) =>
-  `riff:zine:${userId}:${sourcePath(source).join(":")}`;
+// There used to be one zine per source, kept without an id
+const FIRST = "1";
+
+const userPrefix = (userId: string) => `riff:zine:${userId}:`;
+
+export const zineKey = (userId: string, source: ZineSource, id: string) =>
+  userPrefix(userId) +
+  sourcePath(source).join(":") +
+  (id === FIRST ? "" : `#${id}`);
+
+export const newZineId = () => Date.now().toString(36);
+
+/** A zine kept in this browser. */
+export interface SavedZine {
+  id: string;
+  key: string;
+  // Its source, as in the address: "mine", "riff/[id]" or "club/[id]"
+  from: string;
+  zine: Zine;
+}
+
+/** Every zine this person has here, the last one worked on first. */
+export function listZines(userId: string): SavedZine[] {
+  const prefix = userPrefix(userId);
+  let keys: string[] = [];
+  try {
+    keys = Object.keys(window.localStorage);
+  } catch {
+    // (as in loadZine)
+  }
+  return keys
+    .flatMap((key) => {
+      const zine = key.startsWith(prefix) ? loadZine(key) : null;
+      if (!zine) return [];
+      const [path, id = FIRST] = key.slice(prefix.length).split("#");
+      return [{ id, key, from: path.replace(":", "/"), zine }];
+    })
+    .sort((a, b) => (b.zine.savedAt ?? 0) - (a.zine.savedAt ?? 0));
+}
+
+/** What tells one zine from another by its cover. */
+export const coverWords = ({ name, title }: Zine["cover"]) =>
+  `${name}\n${title}`;
+
+/** A second zine just like one, as a draft; false when it couldn't be kept. */
+export async function copyZine(
+  { key, zine }: SavedZine,
+  copyKey: string
+): Promise<boolean> {
+  try {
+    if (zine.cover.photo === "own") {
+      const photo = await loadCoverPhoto(key);
+      if (photo) await saveCoverPhoto(copyKey, photo);
+    }
+  } catch {
+    return false;
+  }
+  return saveZine(copyKey, {
+    ...zine,
+    finishedAt: undefined,
+    copyOf: coverWords(zine.cover),
+  });
+}
 
 export function newZine(
   info: ZineSourceInfo,
@@ -75,6 +137,9 @@ export function removeZine(key: string) {
   } catch {
     // (nothing could be saved there either)
   }
+  withStore("readwrite", (store) => store.delete(key)).catch(() => {
+    // (nor a photo)
+  });
 }
 
 const DB = "riff-zine";

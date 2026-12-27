@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import PrimaryButton from "@/components/PrimaryButton";
 import type { PrintedPiece } from "@/components/magazine/book/parts";
@@ -18,6 +19,7 @@ import {
   loadCoverPhoto,
   loadZine,
   newZine,
+  newZineId,
   saveCoverPhoto,
   removeZine,
   saveZine,
@@ -59,7 +61,11 @@ export default function ZineCreator({
   // The cover it was started from, on the first screen
   look: Look | null;
 }) {
-  const key = zineKey(userId, source);
+  const router = useRouter();
+  // The one in the address, or else this starts another
+  const params = useSearchParams();
+  const [id] = useState(() => params.get("zine") ?? newZineId());
+  const key = zineKey(userId, source, id);
   const [zine, setZine] = useState<Zine | null>(null);
   const [picking, setPicking] = useState(true);
   const [picked, setPicked] = useState<string[]>(() => firstPick(source, info));
@@ -69,6 +75,18 @@ export default function ZineCreator({
   const [unsaved, setUnsaved] = useState(false);
 
   // ── The zine kept in this browser ──────────────────────────────────────
+  const save = useCallback(
+    (zine: Zine) => {
+      const kept = saveZine(key, zine);
+      // Reloading, or coming back to this page, finds the same one
+      const address = `${window.location.pathname}?zine=${id}`;
+      if (kept && !window.location.href.endsWith(address)) {
+        window.history.replaceState(null, "", address);
+      }
+      return kept;
+    },
+    [key, id]
+  );
   useEffect(() => {
     const saved = loadZine(key);
     if (!saved) return;
@@ -97,8 +115,8 @@ export default function ZineCreator({
           info.banner
         )
       : zine.shown;
-    setUnsaved(!saveZine(key, { ...zine, shown }));
-  }, [key, zine, facts, info]);
+    setUnsaved(!save({ ...zine, shown }));
+  }, [save, zine, facts, info]);
   const change = useCallback(
     (edit: (zine: Zine) => Zine) => setZine((z) => (z ? edit(z) : z)),
     []
@@ -220,10 +238,7 @@ export default function ZineCreator({
     setPicked(ids);
     if (zine && zine.pieceIds.length >= MIN_PIECES) return;
     if (ids.length) {
-      saveZine(
-        key,
-        zine ? { ...zine, pieceIds: ids } : newZine(info, ids, look)
-      );
+      save(zine ? { ...zine, pieceIds: ids } : newZine(info, ids, look));
     } else removeZine(key);
   };
 
@@ -353,6 +368,18 @@ export default function ZineCreator({
             onClose={() => setExporting(false)}
             name={zine?.cover.name || "Zine"}
             facts={facts}
+            onFinish={
+              zine && !zine.finishedAt
+                ? () => {
+                    save({
+                      // (as it was last kept, with its cover's photos)
+                      ...(loadZine(key) ?? zine),
+                      finishedAt: Date.now(),
+                    });
+                    router.push("/zine");
+                  }
+                : undefined
+            }
           />
         )}
       </div>

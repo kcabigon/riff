@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Modal from "@/components/shared/Modal";
+import CTAButton from "@/components/CTAButton";
 import PrimaryButton from "@/components/PrimaryButton";
 import type { ZineFacts } from "./ZinePages";
 import { MAX_PAGES, MAX_STAPLED } from "./sheet";
@@ -37,16 +38,25 @@ export default function ExportModal({
   onClose,
   name,
   facts,
+  onFinish,
 }: {
   isOpen: boolean;
   onClose: () => void;
   // What the PDF is called
   name: string;
   facts: ZineFacts;
+  // For a draft: it's done
+  onFinish?: () => void;
 }) {
   const [waiting, setWaiting] = useState(false);
   const [photosFailed, setPhotosFailed] = useState(false);
+  // The browser doesn't say if the PDF was saved, or printed, so this asks
+  const [asking, setAsking] = useState(false);
   const { pageCount } = facts;
+  const close = () => {
+    setAsking(false);
+    onClose();
+  };
 
   const save = async () => {
     setWaiting(true);
@@ -63,14 +73,37 @@ export default function ExportModal({
       "afterprint",
       () => {
         document.title = title;
+        setAsking(true);
       },
       { once: true }
     );
     window.print();
   };
 
+  if (asking && onFinish) {
+    return (
+      <Modal isOpen={isOpen} onClose={close} title="Is this one done?">
+        <div className="zn-export">
+          <p style={{ margin: "0 0 24px", lineHeight: 1.5 }}>
+            If the PDF looks right, move this zine to your past zines. You can
+            still open it there and save it again.
+          </p>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 24,
+            }}
+          >
+            <PrimaryButton onClick={onFinish}>It’s done</PrimaryButton>
+            <CTAButton onClick={close}>Not yet</CTAButton>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Save the PDF" size="lg">
+    <Modal isOpen={isOpen} onClose={close} title="Save the PDF" size="lg">
       <div className="zn-export">
         {isOpen && !canSavePdf() && (
           <p className="zn-warn" style={{ marginBottom: 24 }}>
