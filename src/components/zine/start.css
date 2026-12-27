@@ -1,0 +1,627 @@
+/* The zine creator's first screen (ZineStart.tsx). The covers on it are
+   zine.css's. */
+
+.zs-page {
+  min-height: 100vh;
+  background: #ffffff;
+  color: #000000;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+/* (never a bare h1 or p here: covers have their own) */
+.zs-pitch > *,
+.zs-heading > * {
+  margin: 0;
+}
+
+.zs-pitch > h1,
+.zs-heading > h2,
+.zs-heading > h3 {
+  font-family: var(--font-dm-serif-text), serif;
+  font-weight: 400;
+}
+
+.zs-page a:focus-visible,
+.zs-heading > button:focus-visible {
+  outline: 4px solid #00ff66;
+  outline-offset: 4px;
+}
+
+.zs-inner {
+  max-width: 1048px;
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+/* ── The top ─────────────────────────────────────────────────────────── */
+
+/* With the bar above it, it fills the window */
+.zs-top {
+  display: flex;
+  min-height: max(600px, calc(100vh - 80px));
+  box-sizing: border-box;
+  overflow: hidden;
+  border-bottom: 2px solid #000000;
+}
+
+.zs-top .zs-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  width: 100%;
+  padding-top: 56px;
+  padding-bottom: 56px;
+}
+
+.zs-pitch {
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+
+/* In the font of Riff's wordmark */
+.zs-pitch > h1 {
+  --drip: 0.007em;
+  /* (as far as it drips) */
+  padding-bottom: 2.4em;
+  font-family: var(--font-playfair), serif;
+  font-size: 74px;
+  font-style: italic;
+  font-weight: 900;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.zs-pitch > p {
+  max-width: 440px;
+  font-size: 18px;
+}
+
+/* (words this small need paper behind them on the noise) */
+.zs-pitch > p > span {
+  padding: 4px 8px;
+  background: #ffffff;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.zs-pitch > .zs-actions {
+  display: flex;
+  gap: 24px;
+  width: fit-content;
+  margin-top: 32px;
+}
+
+.zs-pitch > .zs-bigger {
+  display: none;
+}
+
+/* Held like cards: the first in the middle, the others behind it */
+.zs-fan {
+  position: relative;
+  flex: 1;
+  height: 440px;
+  zoom: 1.08;
+}
+
+.zs-fan > div {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin-left: -170px;
+  animation: zs-deal 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+.zs-fan > :nth-child(1) {
+  z-index: 2;
+  --at: rotate(-2deg);
+  animation-delay: 0.16s;
+}
+
+.zs-fan > :nth-child(2) {
+  z-index: 1;
+  --at: translate(-72px, 10px) rotate(-10deg) scale(0.86);
+}
+
+.zs-fan > :nth-child(3) {
+  --at: translate(72px, 10px) rotate(8deg) scale(0.86);
+  animation-delay: 0.08s;
+}
+
+/* On the one being worked on */
+.zs-fan em {
+  position: absolute;
+  z-index: 1;
+  top: -16px;
+  left: -16px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 2px solid #000000;
+  background: #00ff66;
+  font-size: 16px;
+  font-style: normal;
+}
+
+@keyframes zs-deal {
+  from {
+    transform: translate(60vw, 200px) rotate(40deg);
+  }
+
+  to {
+    transform: var(--at);
+  }
+}
+
+/* The edges of the pages inside show, and a hard shadow */
+.zs-page .zn-template-page {
+  margin: 0;
+  box-shadow:
+    4px 2px 0 2px #ffffff,
+    6px 3px 0 2px #808080,
+    8px 4px 0 2px #ffffff,
+    10px 5px 0 2px #000000;
+}
+
+/* ── How it works ────────────────────────────────────────────────────── */
+
+.zs-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  margin: 32px 0 8px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.zs-steps > li {
+  position: relative;
+  padding-bottom: 24px;
+  border: 2px solid #000000;
+  background: #ffffff;
+  box-shadow: 8px 8px 0 0 #000000;
+  counter-increment: step;
+}
+
+/* The number, on the line between the picture and the words */
+.zs-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  z-index: 5;
+  top: 244px;
+  left: 24px;
+  width: 56px;
+  height: 56px;
+  border: 2px solid #000000;
+  box-sizing: border-box;
+  background: #ffffff;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 32px;
+  line-height: 52px;
+  text-align: center;
+}
+
+.zs-steps h3,
+.zs-steps p {
+  margin: 0;
+  padding: 0 24px;
+}
+
+.zs-steps h3 {
+  padding-top: 48px;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.zs-steps p {
+  margin-top: 8px;
+}
+
+.zs-art {
+  position: relative;
+  height: 272px;
+  border-bottom: 2px solid #000000;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.zs-art > div {
+  position: absolute;
+  top: 36px;
+  left: 50%;
+}
+
+/* 1: one is picked out of a row */
+.zs-steps > :nth-child(1) .zs-art {
+  background: #eecf01;
+}
+
+.zs-steps > :nth-child(1) .zs-art > div {
+  margin-left: -75px;
+}
+
+.zs-steps > :nth-child(1) .zs-art > :nth-child(1) {
+  z-index: 1;
+  top: 24px;
+  transform: rotate(-3deg);
+}
+
+.zs-steps > :nth-child(1) .zs-art > :nth-child(1)::after {
+  content: "✓";
+  position: absolute;
+  top: -12px;
+  right: -20px;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #000000;
+  box-sizing: border-box;
+  background: #00ff66;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 36px;
+  text-align: center;
+}
+
+.zs-steps > :nth-child(1) .zs-art > :nth-child(2) {
+  transform: translate(-124px, 40px) rotate(-8deg);
+}
+
+.zs-steps > :nth-child(1) .zs-art > :nth-child(3) {
+  transform: translate(124px, 36px) rotate(7deg);
+}
+
+/* 2: its cover tries on a few designs */
+.zs-steps > :nth-child(2) .zs-art {
+  background: #01effc;
+}
+
+.zs-art > .zs-designs {
+  top: 24px;
+  margin-left: -106px;
+  transform: rotate(2deg);
+}
+
+.zs-designs > div + div {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.zs-designs > [data-up="false"] {
+  visibility: hidden;
+}
+
+.zs-art > .zs-tools {
+  top: 40px;
+  display: grid;
+  gap: 8px;
+  margin-left: 88px;
+}
+
+.zs-tools > * {
+  width: 32px;
+  height: 32px;
+  border: 2px solid #000000;
+  box-sizing: border-box;
+}
+
+.zs-tools > b {
+  background: #ffffff;
+  font-family: var(--font-dm-serif-text), serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 28px;
+  text-align: center;
+}
+
+/* 3: a pile of them */
+.zs-steps > :nth-child(3) .zs-art {
+  background: #c01582;
+}
+
+.zs-steps > :nth-child(3) .zs-art > div {
+  margin-left: -80px;
+}
+
+.zs-steps > :nth-child(3) .zs-art > :nth-child(1) {
+  transform: translate(-40px, 16px) rotate(-22deg);
+}
+
+.zs-steps > :nth-child(3) .zs-art > :nth-child(2) {
+  transform: translate(44px, 12px) rotate(19deg);
+}
+
+.zs-steps > :nth-child(3) .zs-art > :nth-child(3) {
+  transform: translate(-14px, 4px) rotate(-10deg);
+}
+
+.zs-steps > :nth-child(3) .zs-art > :nth-child(4) {
+  transform: translate(4px, -4px) rotate(4deg);
+}
+
+.zs-top + .zs-section {
+  border-top: none;
+}
+
+/* ── Rows of covers ──────────────────────────────────────────────────── */
+
+.zs-section {
+  padding: 56px 0;
+  border-top: 2px solid #000000;
+  outline: none;
+  /* (clear of the bar at the top) */
+  scroll-margin-top: 80px;
+}
+
+.zs-heading > h2 {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+.zs-heading > h3 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+/* "View all" across from the title, as on the home page */
+.zs-heading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 16px;
+}
+
+.zs-heading > p {
+  grid-column: 1 / -1;
+}
+
+.zs-heading > button {
+  grid-area: 1 / 2;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #000000;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 300;
+  cursor: pointer;
+}
+
+.zs-row {
+  display: grid;
+  grid-template-columns: repeat(4, 220px);
+  justify-content: space-between;
+  gap: 40px 24px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zs-row > li {
+  position: relative;
+}
+
+/* Across from the zine's title, under its cover */
+.zs-menu {
+  position: absolute;
+  top: 304px;
+  right: -8px;
+}
+
+.zs-row > :has(.zs-menu) .zs-cover > strong {
+  padding-right: 32px;
+}
+
+/* What there is to make one from: a kind to a line, its name on the left */
+.zs-group {
+  display: grid;
+  grid-template-columns: 208px 1fr;
+  column-gap: 48px;
+  margin-top: 40px;
+}
+
+.zs-group + .zs-group {
+  padding-top: 40px;
+  border-top: 1px solid #e6e6e6;
+}
+
+.zs-group > .zs-heading {
+  grid-template-columns: 1fr;
+  align-content: start;
+  row-gap: 8px;
+}
+
+.zs-group > .zs-heading > button {
+  grid-area: auto;
+  justify-self: start;
+  text-decoration: underline;
+}
+
+.zs-group > .zs-row {
+  grid-template-columns: repeat(4, 160px);
+  margin: 0;
+}
+
+.zs-cover {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.zs-cover .zn-template-page {
+  margin-bottom: 16px;
+  transition: transform 0.2s;
+}
+
+.zs-cover:hover .zn-template-page {
+  transform: translate(-2px, -8px) rotate(-2deg);
+}
+
+.zs-cover strong,
+.zs-cover > span:not(.zn-template-page) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.zs-cover strong {
+  font-weight: 700;
+}
+
+.zs-cover > span:not(.zn-template-page) {
+  color: #808080;
+  font-size: 12px;
+}
+
+/* One on its own has its name beside it */
+@media (min-width: 1024px) {
+  .zs-row > :only-child:has(.zs-menu) {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .zs-row > :only-child > .zs-menu {
+    position: static;
+  }
+
+  .zs-row > :only-child:has(.zs-menu) .zs-cover {
+    display: grid;
+    grid-template: 1fr auto auto 1fr / 220px 1fr;
+    column-gap: 40px;
+  }
+
+  .zs-row > :only-child:has(.zs-menu) .zn-template-page {
+    grid-row: 1 / -1;
+    margin-bottom: 0;
+  }
+
+  .zs-row > :only-child:has(.zs-menu) strong {
+    grid-row: 2;
+    padding-right: 0;
+    font-family: var(--font-dm-serif-text), serif;
+    font-size: 24px;
+    font-weight: 400;
+  }
+
+  .zs-row > :only-child:has(.zs-menu) .zs-cover > span:not(.zn-template-page) {
+    grid-row: 3;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zs-fan > div {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
+
+  .zs-cover .zn-template-page {
+    transition: none;
+  }
+}
+
+/* (in a dialog, so outside the page) */
+.zs-confirm {
+  margin: 0;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+.zs-confirm b {
+  font-weight: 700;
+}
+
+/* ── Smaller screens ─────────────────────────────────────────────────── */
+
+/* Zines are made on a computer: here the covers are only to look at */
+@media (max-width: 1023px) {
+  .zs-top {
+    min-height: 0;
+  }
+
+  .zs-top .zs-inner {
+    flex-direction: column;
+    gap: 40px;
+    padding-top: 40px;
+  }
+
+  .zs-pitch {
+    flex: none;
+    width: 100%;
+  }
+
+  .zs-pitch > h1 {
+    --drip: 0.005em;
+    padding-bottom: 1.9em;
+    font-size: 60px;
+  }
+
+  .zs-pitch > .zs-make {
+    display: none;
+  }
+
+  .zs-pitch > .zs-actions {
+    flex-wrap: wrap;
+  }
+
+  .zs-pitch > .zs-actions + .zs-bigger {
+    margin-top: 32px;
+  }
+
+  .zs-pitch > .zs-bigger {
+    display: block;
+    margin-top: 16px;
+    font-weight: 700;
+  }
+
+  .zs-fan {
+    flex: none;
+    width: 340px;
+    height: 330px;
+    zoom: 0.75;
+  }
+
+  .zs-steps {
+    grid-template-columns: minmax(0, 400px);
+    gap: 32px;
+    padding-right: 8px;
+  }
+
+  .zs-row {
+    grid-template-columns: repeat(auto-fill, 150px);
+  }
+
+  .zs-row .zn-template-page {
+    zoom: 0.68;
+  }
+
+  .zs-menu {
+    top: 208px;
+  }
+
+  .zs-group {
+    grid-template-columns: 1fr;
+    row-gap: 24px;
+  }
+
+  .zs-group > .zs-row {
+    grid-template-columns: repeat(auto-fill, 150px);
+  }
+
+  .zs-group .zn-template-page {
+    zoom: 0.93;
+  }
+
+  .zs-cover {
+    pointer-events: none;
+  }
+}

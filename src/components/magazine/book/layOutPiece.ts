@@ -1,7 +1,7 @@
 // Sets one piece at a page size: works out its line height and columns,
 // hands it to the page-maker (paginate.ts), and tidies a last page that
-// would hold only a few lines. It takes the size of the page, so it works for
-// any format, not only the book on screen.
+// would hold only a few lines. Shared by the book on screen and the printed
+// zine, which differ only in the size of the page.
 
 import type { PieceFormat } from "./classify";
 import type { ImageSizes } from "./imageSizes";
