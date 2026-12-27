@@ -21,6 +21,7 @@ import {
   inkOf,
   inkOn,
   inkOnLight,
+  isRiffs,
   nameColorOf,
   takesNameColor,
 } from "./covers";
@@ -132,6 +133,8 @@ export default function ZineCover({
     noisy ? "#FFFFFF" : background
   );
   const nameArea = useNameArea(style === "poster" ? photo : null, focus);
+  // Riff's own covers have white letters with a black border on noise
+  const outlined = noisy && isRiffs(style);
   const ink = noisy
     ? dark
       ? "#FFFFFF"
@@ -143,7 +146,7 @@ export default function ZineCover({
         : inkOn(background);
   const shaded = style === "photo" || style === "full-grid";
   const nameColor = takesNameColor(style)
-    ? (nameColorOf(cover, style) ?? ink)
+    ? (nameColorOf(cover, style) ?? (outlined ? "#FFFFFF" : ink))
     : ink;
   const edge = edgeOf(cover, style);
   const edgeColor = edgeColorOf(cover);
@@ -178,7 +181,9 @@ export default function ZineCover({
       data-short={cover.name.length <= SHORT_NAME}
       style={{
         color: nameColor,
-        textShadow: drips(style) ? drip(background) : undefined,
+        textShadow: drips(style)
+          ? drip(background, style === "riff-diagonal")
+          : undefined,
       }}
     >
       {style === "collage" ? (
@@ -389,62 +394,57 @@ export default function ZineCover({
       // The club's own name, dripping like Riff's
       case "riff":
       case "riff-small":
+      case "riff-diagonal":
         return (
           <div className="zn-cover-words">
             {issue}
             {name}
           </div>
         );
-      // Riff's logo in the band, and the words in the corners
+      // The title in Riff's band, and its logo small at the bottom
       case "riff-band": {
         const light = ink === "#FFFFFF";
-        const corners = [
-          { at: "top-left", words: "name", text: cover.name },
-          {
-            at: "top-right",
-            words: cover.issue ? "issue" : "date",
-            text: cover.issue || cover.date,
-          },
-          { at: "bottom-left", words: "title", text: cover.title },
-          cover.writers
-            ? { at: "bottom-right", words: "writers", text: names }
-            : { at: "bottom-right", words: "date", text: cover.date },
-        ];
         return (
           <>
-            {corners.map(
-              ({ at, words, text }) =>
-                text && (
-                  <div key={at} className="zn-cover-words" data-corner={at}>
-                    <p
-                      data-fit="1"
-                      data-words={words}
-                      // Clears the noise from around the letters
-                      style={
-                        noisy
-                          ? {
-                              WebkitTextStrokeColor: light
-                                ? "#000000"
-                                : "#FFFFFF",
-                            }
-                          : { WebkitTextStrokeWidth: 0 }
-                      }
-                    >
-                      {text}
-                    </p>
-                  </div>
-                )
-            )}
-            <div className="zn-logo-band" data-light={light}>
-              <Image
-                src={`/images/riff_wordmark_${light ? "black" : "white"}_outline.svg`}
-                alt="Riff"
-                width={334}
-                height={220}
-                unoptimized
-                loading="eager"
-              />
+            <div className="zn-cover-words" data-corner="left">
+              {cover.title && (
+                <p data-fit="1" data-words="name">
+                  {cover.name}
+                </p>
+              )}
             </div>
+            <div className="zn-cover-words" data-corner="right">
+              {cover.writers ? (
+                <p data-fit="2" data-words="writers">
+                  {names.replaceAll(", ", "\n")}
+                </p>
+              ) : (
+                cover.issue && (
+                  <p data-fit="2" data-words="date">
+                    {cover.date}
+                  </p>
+                )
+              )}
+            </div>
+            <div className="zn-cover-band" data-light={light}>
+              <p data-fit="0">
+                {cover.title ? (
+                  <span data-words="title">{cover.title}</span>
+                ) : (
+                  <span data-words="name">{cover.name}</span>
+                )}
+                {number}
+              </p>
+            </div>
+            <Image
+              className="zn-cover-logo"
+              src={`/images/riff_wordmark_${light ? "white" : "black"}_outline.svg`}
+              alt="Riff"
+              width={140}
+              height={92}
+              unoptimized
+              loading="eager"
+            />
           </>
         );
       }
@@ -510,6 +510,7 @@ export default function ZineCover({
       className={`zn-cover ${fontVariables}`}
       data-style={style}
       data-fonts={fontsOf(cover, style)}
+      data-outlined={outlined}
       data-edge={edge}
       style={
         edge === "none"
@@ -525,7 +526,7 @@ export default function ZineCover({
             : dark
               ? darkNoiseTileStyle
               : noiseTileStyle),
-          color: shaded ? "#FFFFFF" : ink,
+          color: shaded || outlined ? "#FFFFFF" : ink,
         }}
       >
         {body()}

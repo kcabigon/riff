@@ -1054,43 +1054,79 @@
   width: min-content;
 }
 
-/* Riff 2: the logo in the band, and words in the corners */
-.zn-logo-band {
+/* The wordmark's colors, down to the right and off the page */
+.zn-cover[data-style="riff-diagonal"] {
+  --name: 232px;
+}
+
+.zn-cover[data-style="riff-diagonal"] .zn-cover-words {
+  bottom: 46%;
+}
+
+.zn-cover[data-style="riff-diagonal"] .zn-cover-issue + h1 {
+  margin-top: 28px;
+}
+
+.zn-cover[data-style="riff-diagonal"] h1 {
+  --drip: 0.0085em;
+}
+
+.zn-cover[data-style="riff-diagonal"] h1[data-short="false"] {
+  --drip: 0.014em;
+}
+
+/* On noise, Riff's covers have white letters with a black border */
+.zn-cover[data-outlined="true"] h1,
+.zn-cover[data-outlined="true"] [data-corner] {
+  -webkit-text-stroke: 0.05em #000000;
+  paint-order: stroke fill;
+}
+
+.zn-cover[data-outlined="true"] [data-corner="left"] p {
+  letter-spacing: 0;
+  -webkit-text-stroke-width: 0.09em;
+}
+
+.zn-cover[data-outlined="true"] [data-corner="right"] p,
+.zn-cover[data-outlined="true"] .zn-cover-issue {
+  font-size: calc(24px * var(--fit, 1));
+  letter-spacing: 0.04em;
+  -webkit-text-stroke: 0.2em #000000;
+  paint-order: stroke fill;
+}
+
+/* Riff 2: words at the top, the title in the band and the logo at the bottom */
+.zn-cover[data-style="riff-band"] .zn-cover-band {
   position: absolute;
   top: 50%;
   right: 0;
   left: 0;
-  display: flex;
-  justify-content: center;
-  /* (the right edge is trimmed) */
-  padding: 44px 24px 44px 0;
-  background: #000000;
   transform: translateY(-50%);
 }
 
-.zn-logo-band[data-light="true"] {
+.zn-cover-band[data-light="true"] {
   background: #ffffff;
+  color: #000000;
+}
+
+.zn-cover-logo {
+  position: absolute;
+  bottom: var(--top);
+  /* (the right edge is trimmed) */
+  left: calc(50% - 12px);
+  transform: translateX(-50%);
 }
 
 .zn-cover-words[data-corner] {
-  width: 330px;
-  height: 250px;
+  bottom: 60%;
 }
 
-.zn-cover-words[data-corner^="top"] {
-  bottom: auto;
+.zn-cover-words[data-corner="left"] {
+  right: 44%;
 }
 
-.zn-cover-words[data-corner^="bottom"] {
-  top: auto;
-}
-
-.zn-cover-words[data-corner$="left"] {
-  right: auto;
-}
-
-.zn-cover-words[data-corner$="right"] {
-  left: auto;
+.zn-cover-words[data-corner="right"] {
+  left: 58%;
   text-align: right;
 }
 
@@ -1099,22 +1135,23 @@
   /* (the letters reach past the line, which would count as not fitting) */
   padding-bottom: 0.16em;
   font-family: var(--display);
-  font-size: calc(44px * var(--fit, 1));
+  font-size: calc(92px * var(--fit, 1));
   font-style: var(--slant);
   font-weight: var(--weight);
-  line-height: 1.12;
+  line-height: 0.98;
+  letter-spacing: var(--tracking);
   text-wrap: balance;
-  -webkit-text-stroke-width: 12px;
-  paint-order: stroke fill;
 }
 
-.zn-cover-words[data-corner^="bottom"] p {
-  margin-top: auto;
-}
-
-.zn-cover-words[data-corner] p[data-words="writers"] {
-  font-size: calc(26px * var(--fit, 1));
-  line-height: 1.3;
+.zn-cover-words[data-corner="right"] p {
+  font-family: inherit;
+  font-size: calc(24px * var(--fit, 1));
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+  /* (a writer on each line) */
+  white-space: pre-line;
 }
 
 /* The back: a left-hand page, so its left edge is trimmed. The logo sits in

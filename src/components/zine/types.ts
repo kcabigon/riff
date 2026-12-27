@@ -86,6 +86,7 @@ export type CoverStyle =
   | "scrapbook"
   | "riff"
   | "riff-small"
+  | "riff-diagonal"
   | "riff-band"
   | "banner";
 

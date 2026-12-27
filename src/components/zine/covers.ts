@@ -41,6 +41,7 @@ export const TEMPLATES: {
     styles: [
       { value: "riff", label: "Riff" },
       { value: "riff-small", label: "Riff small" },
+      { value: "riff-diagonal", label: "Riff diagonal" },
       { value: "riff-band", label: "Riff 2" },
       { value: "color", label: "Color" },
       { value: "banner", label: "Club banner" },
@@ -95,12 +96,13 @@ const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
   scrapbook: "#FFFFFF",
   riff: "#000000",
   "riff-small": "#000000",
+  "riff-diagonal": "#000000",
   "riff-band": NOISE,
   banner: NOISE,
 };
 /** The covers where the name drips like Riff's logo. */
 export const drips = (style: CoverStyle) =>
-  style === "riff" || style === "riff-small";
+  style === "riff" || style === "riff-small" || style === "riff-diagonal";
 /** Riff's own covers, always in its fonts. */
 export const isRiffs = (style: CoverStyle) =>
   drips(style) || style === "riff-band";
@@ -143,6 +145,7 @@ const AUTO_NAME: CoverStyle[] = [
   "color",
   "riff",
   "riff-small",
+  "riff-diagonal",
 ];
 /** The color picked for the name, or null when what's behind it decides. */
 export const nameColorOf = (cover: CoverChoice, style: CoverStyle) =>
@@ -190,7 +193,7 @@ export function wordsOn(
   const band =
     style === "grid" ||
     (style === "banner" && backgroundOf(cover, style) === NOISE);
-  // (in the corner that's for the writers, without them)
+  // (it's where the writers would be, without them)
   const corner = style === "riff-band";
   const brief =
     style === "poster" || style === "two-ink" || style === "minimal";
