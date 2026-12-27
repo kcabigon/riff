@@ -132,6 +132,18 @@
   animation-delay: 0.08s;
 }
 
+/* On the one being worked on */
+.zs-fan em {
+  position: absolute;
+  z-index: 1;
+  top: -16px;
+  left: -16px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 2px solid #000000;
+  font-size: 16px;
+}
+
 @keyframes zs-deal {
   from {
     transform: translate(60vw, 200px) rotate(40deg);
@@ -331,8 +343,15 @@
   transform: translate(4px, -4px) rotate(4deg);
 }
 
-.zs-top + .zs-section {
+.zs-top + .zs-section,
+.zs-top + .zs-zines > :first-child {
   border-top: none;
+}
+
+/* (clear of the bar at the top) */
+.zs-zines {
+  scroll-margin-top: 80px;
+  outline: none;
 }
 
 /* ── Rows of covers ──────────────────────────────────────────────────── */
@@ -486,7 +505,7 @@
     font-size: 60px;
   }
 
-  .zs-pitch > .zs-drafts {
+  .zs-pitch > .zs-make {
     display: none;
   }
 

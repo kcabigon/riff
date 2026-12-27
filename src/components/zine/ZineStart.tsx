@@ -421,17 +421,12 @@ export default function ZineStart({
         .sort((a, b) => (b.zine!.savedAt ?? 0) - (a.zine!.savedAt ?? 0)),
     [covers]
   );
-  const [showDrafts, setShowDrafts] = useState(false);
-  // They open under the top of the page, which can fill the window
-  const header = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!showDrafts) return;
+  const zines = useRef<HTMLDivElement>(null);
+  const showZines = () => {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    header.current?.nextElementSibling?.scrollIntoView({
-      behavior: calm ? "auto" : "smooth",
-      block: "nearest",
-    });
-  }, [showDrafts]);
+    zines.current?.focus({ preventScroll: true });
+    zines.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+  };
 
   const written =
     shelf.sources.find(({ source }) => source.kind === "mine")?.pieceIds
@@ -485,9 +480,17 @@ export default function ZineStart({
         </li>
       );
     });
+  // (drafts first, so that one is never behind "View all")
   const of = (kind: ZineSource["kind"]) =>
-    covers.filter(({ item }) => item.source.kind === kind);
+    [...drafts, ...covers.filter(({ zine }) => !zine)].filter(
+      ({ item }) => item.source.kind === kind
+    );
   const [clubZines, riffZines, ownZine] = [of("club"), of("riff"), of("mine")];
+
+  // Ahead of the zines for someone new, and after them once there's a draft
+  const steps = (
+    <Steps covers={saved && stepCovers} fontsLoaded={fontsLoaded} />
+  );
 
   return (
     <div className="zs-page">
@@ -497,7 +500,7 @@ export default function ZineStart({
         currentClub={null}
         showClubDropdown={false}
       />
-      <header ref={header} className="zs-top" style={noiseTileStyle}>
+      <header className="zs-top" style={noiseTileStyle}>
         <div className="zs-inner">
           <div className="zs-pitch">
             <h1
@@ -518,18 +521,14 @@ export default function ZineStart({
                 </span>
               </p>
             )}
-            {drafts.length > 0 && (
-              <div className="zs-actions zs-drafts">
-                <PrimaryButton onClick={() => router.push(hrefOf(drafts[0]))}>
-                  Keep going
-                </PrimaryButton>
-                {drafts.length > 1 && (
-                  <CTAButton
-                    onClick={() => setShowDrafts(!showDrafts)}
-                    aria-expanded={showDrafts}
-                  >
-                    {showDrafts ? "Hide drafts" : "View drafts"}
-                  </CTAButton>
+            {saved && items.length > 0 && (
+              <div className="zs-actions zs-make">
+                {drafts.length ? (
+                  <PrimaryButton onClick={() => router.push(hrefOf(drafts[0]))}>
+                    Keep going
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton onClick={showZines}>Pick a zine</PrimaryButton>
                 )}
               </div>
             )}
@@ -552,7 +551,7 @@ export default function ZineStart({
           </div>
           {saved && (
             <div className="zs-fan">
-              {top.map((dealt) => {
+              {top.map((dealt, n) => {
                 const { item, zine } = dealt;
                 const cover = (
                   <Cover
@@ -575,6 +574,7 @@ export default function ZineStart({
                         }
                       >
                         {cover}
+                        {zine && n === 0 && <em>Draft</em>}
                       </Link>
                     ) : (
                       cover
@@ -587,18 +587,10 @@ export default function ZineStart({
         </div>
       </header>
 
-      {showDrafts && (
-        <Section
-          title="Your drafts"
-          detail="Saved in this browser, the last one you worked on first."
-          covers={cards(drafts)}
-        />
-      )}
-
-      <Steps covers={saved && stepCovers} fontsLoaded={fontsLoaded} />
+      {!drafts.length && steps}
 
       {saved && items.length > 0 && (
-        <>
+        <div ref={zines} className="zs-zines" tabIndex={-1}>
           <Section
             title={clubZines.length === 1 ? "Your club" : "Your clubs"}
             detail="A piece from each writer to start with."
@@ -619,8 +611,9 @@ export default function ZineStart({
             covers={cards(ownZine)}
             always
           />
-        </>
+        </div>
       )}
+      {drafts.length > 0 && steps}
       <CreateRiffOverlay
         isOpen={riffOverlay.isOpen}
         onClose={riffOverlay.close}
