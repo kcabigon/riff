@@ -561,6 +561,14 @@
   text-shadow: none;
 }
 
+.zn-cover[data-style="photo"] {
+  --title: 80px;
+}
+
+.zn-cover[data-style="photo"] h1[data-short="true"] {
+  --name: 208px;
+}
+
 .zn-cover[data-style="photo"] .zn-cover-issue + h1,
 .zn-cover[data-style="full-grid"] .zn-cover-issue + h1 {
   margin-top: 10px;
@@ -1077,24 +1085,17 @@
   --drip: 0.014em;
 }
 
-/* On noise, Riff's covers have white letters with a black border */
-.zn-cover[data-outlined="true"] h1,
-.zn-cover[data-outlined="true"] [data-corner] {
+/* On noise, a dripping name has white letters with a black border */
+.zn-cover[data-outlined="true"] h1 {
   -webkit-text-stroke: 0.05em #000000;
   paint-order: stroke fill;
 }
 
-.zn-cover[data-outlined="true"] [data-corner="left"] p {
-  letter-spacing: 0;
-  -webkit-text-stroke-width: 0.09em;
-}
-
-.zn-cover[data-outlined="true"] [data-corner="right"] p,
-.zn-cover[data-outlined="true"] .zn-cover-issue {
+/* Small words on noise, a little bigger and bolder than on a plain color */
+.zn-cover[data-outlined="true"] .zn-cover-issue,
+.zn-cover[data-style="riff-band"] [data-corner="right"] p {
   font-size: calc(24px * var(--fit, 1));
-  letter-spacing: 0.04em;
-  -webkit-text-stroke: 0.2em #000000;
-  paint-order: stroke fill;
+  font-weight: 700;
 }
 
 /* Riff 2: words at the top, the title in the band and the logo at the bottom */

@@ -21,7 +21,6 @@ import {
   inkOf,
   inkOn,
   inkOnLight,
-  isRiffs,
   nameColorOf,
   takesNameColor,
 } from "./covers";
@@ -133,8 +132,8 @@ export default function ZineCover({
     noisy ? "#FFFFFF" : background
   );
   const nameArea = useNameArea(style === "poster" ? photo : null, focus);
-  // Riff's own covers have white letters with a black border on noise
-  const outlined = noisy && isRiffs(style);
+  // A dripping name has white letters with a black border on noise
+  const outlined = noisy && drips(style);
   const ink = noisy
     ? dark
       ? "#FFFFFF"
@@ -526,7 +525,7 @@ export default function ZineCover({
             : dark
               ? darkNoiseTileStyle
               : noiseTileStyle),
-          color: shaded || outlined ? "#FFFFFF" : ink,
+          color: shaded ? "#FFFFFF" : ink,
         }}
       >
         {body()}
