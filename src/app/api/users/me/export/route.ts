@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import JSZip from "jszip";
 import { prisma } from "@/lib/prisma";
@@ -77,7 +78,7 @@ export async function GET() {
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error exporting data:", error);
+    logFailure("Error exporting data:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

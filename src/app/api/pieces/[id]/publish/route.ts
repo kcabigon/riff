@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -81,7 +82,7 @@ export async function PATCH(
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error publishing piece:", error);
+    logFailure("Error publishing piece:", error);
     return NextResponse.json({ error: "An error occurred" }, { status: 500 });
   }
 }

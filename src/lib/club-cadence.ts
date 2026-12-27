@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { prisma } from "@/lib/prisma";
 import {
   cadenceDeadline,
@@ -230,7 +231,7 @@ async function notifySafely(label: string, fn: () => Promise<void>) {
   try {
     await fn();
   } catch (err) {
-    console.error(`[cadence] ${label} notification failed:`, err);
+    logFailure(`[cadence] ${label} notification failed:`, err);
   }
 }
 
@@ -476,12 +477,9 @@ export async function runClubCadence({
         errors.push({
           clubId: decision.clubId,
           kind: decision.action.kind,
-          error: String(err),
+          error: "Cadence action failed",
         });
-        console.error(
-          `[cadence] ${decision.action.kind} failed for club ${decision.clubId}:`,
-          err
-        );
+        logFailure(`[cadence] ${decision.action.kind} failed:`, err);
       }
     }
   }

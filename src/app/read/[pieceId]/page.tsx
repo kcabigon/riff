@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSession } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
-import { friendOfWhere, isFriendOf } from "@/lib/friends";
+import { activePublicShare, readableSubmissions } from "@/lib/piece-access";
+import { isFriendOf } from "@/lib/friends";
 import ReadPageLayout from "@/components/read/ReadPageLayout";
 
 // ── Immersive read experience (single piece) ─────────────────────────────────
@@ -39,7 +40,7 @@ function getPiece(pieceId: string) {
         },
       },
       newShares: {
-        where: { shareType: "PUBLIC", isPublic: true, isVisible: true },
+        where: activePublicShare,
         select: { id: true },
         take: 1,
       },
@@ -100,18 +101,14 @@ export default async function ReadPage({
 
   // Round 1: the piece, every revealed riff it's in that this reader can
   // see, and the reader's own info. None depend on each other.
+  // POST /api/comments/create applies the same riff test before it accepts a
+  // comment; change the two together.
   const [piece, readableRiffs, currentUser] = await Promise.all([
     getPiece(pieceId),
     prisma.pieceRiff.findMany({
       where: {
         pieceId,
-        riff: { status: "REVEALED" },
-        OR: [
-          { riff: { club: { members: { some: { userId } } } } },
-          { riff: { participants: { some: { userId } } } },
-          { piece: { authorId: userId } },
-          { piece: { author: friendOfWhere(userId) } },
-        ],
+        ...readableSubmissions(userId),
       },
       select: {
         riffId: true,
@@ -210,7 +207,7 @@ export default async function ReadPage({
       // No siblings for a riff-less published piece, there's no riff to gather them from
       validRiffId
         ? prisma.pieceRiff.findMany({
-            where: { riffId: validRiffId },
+            where: { riffId: validRiffId, ...readableSubmissions(userId) },
             select: {
               piece: {
                 select: { id: true, title: true },

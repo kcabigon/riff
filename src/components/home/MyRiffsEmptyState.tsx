@@ -504,6 +504,25 @@ export default function MyRiffsEmptyState({
         ))}
       </div>
 
+      {/* For anyone who can't choose yet: each path shown start to finish */}
+      <Link
+        href="/explore"
+        style={{
+          position: "relative",
+          zIndex: 1,
+          marginTop: 56,
+          padding: "12px 0",
+          color: "#FFFFFF",
+          fontFamily: "var(--font-dm-sans)",
+          fontWeight: 300,
+          fontSize: 16,
+          textDecoration: "underline",
+          textUnderlineOffset: 4,
+        }}
+      >
+        Not sure yet? See how it works <span aria-hidden="true">→</span>
+      </Link>
+
       <style>{`
         /* Stacked, each card needs room above it for its bubble (~66px
            tall + 16px offset) — the gap between cards, plus padding over

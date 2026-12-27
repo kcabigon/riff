@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -59,7 +60,7 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error fetching club stats:", error);
+    logFailure("Error fetching club stats:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching club stats" },
       { status: 500 }

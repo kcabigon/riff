@@ -15,12 +15,13 @@ type JobName = "comments" | "engagement" | "reading" | "cadence";
 const ALL_JOBS: JobName[] = ["comments", "engagement", "reading", "cadence"];
 
 function settled<T>(r: PromiseSettledResult<T>) {
-  return r.status === "fulfilled" ? r.value : { error: String(r.reason) };
+  return r.status === "fulfilled" ? r.value : { error: "Job failed" };
 }
 
 export async function GET(req: Request) {
   const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -32,6 +33,12 @@ export async function GET(req: Request) {
   // exercise one job without mailing anyone.
   // An unrecognised value is rejected rather than falling back to every job — a
   // typo'd ?only= would otherwise run the comment digest live.
+  if (url.searchParams.getAll("only").length > 1) {
+    return NextResponse.json(
+      { error: "Specify only one job" },
+      { status: 400 }
+    );
+  }
   const only = url.searchParams.get("only");
   if (only !== null && !ALL_JOBS.includes(only as JobName)) {
     return NextResponse.json(
@@ -41,18 +48,25 @@ export async function GET(req: Request) {
       { status: 400 }
     );
   }
+  // Reject ambiguous manual runs before any job can write or send mail.
+  const flags = url.searchParams.getAll("dryRun");
+  if (flags.length > 1 || flags.some((flag) => flag !== "1" && flag !== "0")) {
+    return NextResponse.json(
+      { error: "Use dryRun=1 or dryRun=0" },
+      { status: 400 }
+    );
+  }
   const jobs: JobName[] = only ? [only as JobName] : ALL_JOBS;
 
-  // The cadence sweep and both reminder jobs decide without acting while dryRun
-  // is on, so either can be run against real data to inspect its reasoning
-  // without writing or mailing. Scheduled runs act. The comment digest has no
-  // such mode, which is the reason to pair dryRun with ?only=.
+  // Every job decides without acting while dryRun is on, so the whole route
+  // can be run against real data to inspect its reasoning without writing or
+  // mailing. Scheduled runs act.
   const dryRun = url.searchParams.get("dryRun") === "1";
 
   const results = await Promise.allSettled(
     jobs.map((job) =>
       job === "comments"
-        ? runCommentNotifications()
+        ? runCommentNotifications({ dryRun })
         : job === "engagement"
           ? runEngagementReminders({ dryRun })
           : job === "reading"
@@ -66,10 +80,15 @@ export async function GET(req: Request) {
     body[job] = settled(results[i]);
   });
 
-  const failed = results.some((r) => r.status === "rejected");
+  // Plans can contain private titles. Log job names only.
+  const failures = jobs.filter((_, i) => results[i].status === "rejected");
+  const failed = failures.length > 0;
   if (failed) {
-    console.error("[cron/daily-notifications] partial failure", body);
+    console.error("[cron/daily-notifications] partial failure", failures);
   }
 
-  return NextResponse.json(body, { status: failed ? 500 : 200 });
+  return NextResponse.json(body, {
+    status: failed ? 500 : 200,
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }

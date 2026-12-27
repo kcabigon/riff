@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { notifyOpenRiffParticipantJoined } from "@/lib/participant-joined";
 import { prisma } from "@/lib/prisma";
@@ -97,7 +98,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error joining riff:", error);
+    logFailure("Error joining riff:", error);
     return NextResponse.json(
       { error: "An error occurred while joining the riff" },
       { status: 500 }

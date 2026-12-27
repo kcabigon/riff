@@ -5,6 +5,7 @@ import {
   batchRemindersEnabled,
   buildRiffReminderEmail,
   deliverMany,
+  reminderKey,
   type OutgoingEmail,
 } from "@/lib/resend";
 import { getRiffDisplayTitle } from "@/lib/riff-utils";
@@ -131,9 +132,10 @@ export function milestonesReached(
 const REMINDER_LOG = NotificationType.RIFF_DEADLINE_APPROACHING;
 
 async function logSends(
-  entries: Array<{ riffId: string; recipientId: string }>
+  entries: Array<{ id: string; riffId: string; recipientId: string }>
 ) {
   await prisma.notification.createMany({
+    skipDuplicates: true,
     data: entries.map((e) => ({ ...e, type: REMINDER_LOG, isRead: true })),
   });
 }
@@ -246,8 +248,8 @@ export async function runRiffReminders(
   // ones that went out, since a logged failure would burn one of that
   // person's two reminders for the riff's whole lifetime.
   const outgoing: Array<{
-    message: OutgoingEmail;
-    log: { riffId: string; recipientId: string };
+    message: OutgoingEmail & { reminderKey: string };
+    logs: Array<{ id: string; riffId: string; recipientId: string }>;
     bucket: "continueWriting" | "startWriting";
   }> = [];
 
@@ -289,6 +291,7 @@ export async function runRiffReminders(
 
       outgoing.push({
         message: {
+          reminderKey: reminderKey("writing", riff.id, person.userId, reached),
           to: person.email,
           email: buildRiffReminderEmail({
             clubName: riff.club?.name ?? null,
@@ -299,13 +302,29 @@ export async function runRiffReminders(
             draft,
           }),
         },
-        log: { riffId: riff.id, recipientId: person.userId },
+        // A late final reminder also closes a missed halfway slot. Otherwise
+        // a second run sees only one send and repeats the final reminder.
+        logs: Array.from({ length: reached - priorSends }, (_, index) => ({
+          id: reminderKey(
+            "writing",
+            riff.id,
+            person.userId,
+            priorSends + index + 1
+          ),
+          riffId: riff.id,
+          recipientId: person.userId,
+        })),
         bucket,
       });
     }
   }
 
   if (outgoing.length === 0) return result;
+  // Stable batches let the provider recognize concurrent retries even
+  // when the database returned recipients in a different order.
+  outgoing.sort((a, b) =>
+    a.message.reminderKey.localeCompare(b.message.reminderKey)
+  );
   const delivered = await deliverMany(
     outgoing.map((o) => o.message),
     "riffReminder"
@@ -318,7 +337,7 @@ export async function runRiffReminders(
   // One insert for the whole run, straight after the send, so the gap in
   // which a crash could leave a send unlogged (and repeated tomorrow) is as
   // small as it can be.
-  if (sentOut.length > 0) await logSends(sentOut.map((o) => o.log));
+  if (sentOut.length > 0) await logSends(sentOut.flatMap((o) => o.logs));
 
   return result;
 }

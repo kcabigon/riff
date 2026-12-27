@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { firstNameOf } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
@@ -143,7 +144,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error transferring admin:", error);
+    logFailure("Error transferring admin:", error);
     return NextResponse.json(
       { error: "An error occurred while transferring ownership" },
       { status: 500 }

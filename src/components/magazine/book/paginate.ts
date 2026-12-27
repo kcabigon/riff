@@ -48,9 +48,12 @@
 // 15. A blank line next to a photo, embed, subhead or break is dropped: those
 //     carry their own space.
 // 16. A short line that is all bold or all capitals ("INTRO", "Prologue") is
-//     a label: it is set like a subhead, never as the opening paragraph. The
-//     drop cap goes on the first real paragraph, sized to how many lines
-//     that paragraph has.
+//     a label: it is set like a subhead, never as the opening paragraph.
+//     Where a piece with a drop cap opens, short italic and plain lines
+//     count too, and up to four may be stacked (a title, then "Part 1:
+//     Scarcity"). The drop cap goes on the first real paragraph, sized to
+//     how many lines that paragraph has. The opening follows the scrolling
+//     magazine's rule (read/leadParagraph.ts): change them together.
 // 17. In a piece set in one wide column, a portrait or square photo, or a
 //     Spotify player, sits at the side of the page: the text runs down
 //     beside it in a narrower column and carries on at full width beneath.
@@ -137,9 +140,12 @@ const PLATE_MAX_ASPECT = 0.85;
 const PLATE_MIN_WIDTH = 1000;
 // A label (rule 16) is at most this many words
 const LABEL_MAX_WORDS = 4;
-// A label in plain capitals must be followed by a paragraph of at least this
-// many words
+// Bold is strong evidence of a label. Further in, capitals must be followed
+// by a paragraph of at least this many words ("LOL" is not a section). At
+// the opening, plain lines with no styled line among them need the same.
 const LABEL_LEADS_WORDS = 8;
+// At most this many label lines open a piece
+const OPENING_LABELS_MAX = 4;
 // Height of Spotify's compact player
 const SPOTIFY_HEIGHT = 152;
 // Rule 17: the share of the page's width a photo or player takes at the
@@ -183,29 +189,36 @@ const isText = (block: HTMLElement) =>
   !isLabel(block) &&
   !block.classList.contains("mb-after");
 
-// Rule 16: a short paragraph that is all bold or all capitals may be a label
-// the writer typed above a section, not a paragraph of the piece. Says which
-// of the two it is (bold is the surer sign), or null if it's neither.
-function labelStyleOf(block: HTMLElement): "bold" | "capitals" | null {
+// Rule 16: a short paragraph may be a label the writer typed above a section,
+// not a paragraph of the piece. Says how it is styled (bold is the surest
+// sign, plain the weakest), or null if it can't be a label at all.
+type LabelStyle = "bold" | "capitals" | "italic" | "plain";
+
+function labelStyleOf(block: HTMLElement): LabelStyle | null {
+  // (a line break or a photo: not a label)
   if (block.tagName !== "P" || block.querySelector("img, iframe, br")) {
     return null;
   }
   const text = block.textContent?.trim() ?? "";
   if (!text || !LETTER.test(text)) return null;
   // (a short sentence is a sentence, however it's styled)
-  if (/[.!?,;…]$/.test(text)) return null;
+  // (also inside a closing quote or bracket: a line of dialogue)
+  if (/[.!?,;…]["'”’»)\]]*$/.test(text)) return null;
   if (text.split(/\s+/).length > LABEL_MAX_WORDS) return null;
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   let bold = true;
-  while (bold && walker.nextNode()) {
+  let italic = true;
+  while (walker.nextNode()) {
     const node = walker.currentNode as Text;
     if (!node.data.trim()) continue;
     if (!node.parentElement?.closest("strong, b")) bold = false;
+    if (!node.parentElement?.closest("em, i")) italic = false;
   }
   if (bold) return "bold";
-  return text === text.toUpperCase() && text !== text.toLowerCase()
-    ? "capitals"
-    : null;
+  if (text === text.toUpperCase() && text !== text.toLowerCase()) {
+    return "capitals";
+  }
+  return italic ? "italic" : "plain";
 }
 
 function imageOf(block: HTMLElement): HTMLImageElement | null {
@@ -410,27 +423,62 @@ function prepare(
     }
   }
 
-  // Rule 16 (not in a poem, where a short line is a line of the poem). A
-  // label has to introduce something: it is never the last thing in a
-  // piece or followed by another label or subhead. Capitals alone are
-  // weaker evidence than bold ("LOL" is not a section), so a label in plain
-  // capitals must be followed by a real paragraph.
+  // Rule 16 (not in a poem, where a short line is a line of the poem).
   if (format.indent !== "none") {
-    const styles = blocks.map(labelStyleOf);
-    blocks.forEach((block, index) => {
+    const rawStyles = blocks.map(labelStyleOf);
+    // Past the opening, only bold and capitals mark a label: a short line
+    // in italics or plain is just a short line
+    const styles = rawStyles.map((style) =>
+      style === "bold" || style === "capitals" ? style : null
+    );
+    const labels = new Set<number>();
+
+    // Where the piece opens, a writer may stack a title, a byline, a part
+    // and a section, styled or plain, with subheads among them. The run of
+    // short lines ends at the first block that isn't one. (Only where a
+    // drop cap is at stake: a list of short takes opens with short lines.)
+    const openingLabels: number[] = [];
+    let at = format.dropCap ? 0 : blocks.length;
+    for (; at < blocks.length; at += 1) {
+      if (isBlank(blocks[at]) || HEADINGS.has(blocks[at].tagName)) continue;
+      if (!rawStyles[at] || openingLabels.length === OPENING_LABELS_MAX) break;
+      openingLabels.push(at);
+    }
+    const afterOpening = blocks[at];
+    // More short lines than titles ever stack is a poem or a list; and a
+    // title has to sit above something.
+    if (afterOpening && !rawStyles[at]) {
+      // A styled line says it is a title by itself. Plain lines alone need
+      // a real paragraph under them: "Dear Mom" above "I miss you." is a
+      // first line, not a title.
+      const styled = openingLabels.some(
+        (index) => rawStyles[index] !== "plain"
+      );
+      const real =
+        afterOpening.tagName === "P" &&
+        wordsIn(afterOpening) >= LABEL_LEADS_WORDS;
+      if (styled || real) openingLabels.forEach((index) => labels.add(index));
+    }
+
+    // Further in, a label has to introduce something: it is never the last
+    // thing in a piece or followed by another label or subhead
+    blocks.forEach((_, index) => {
       const style = styles[index];
-      if (!style) return;
-      const nextAt = blocks.findIndex((b, at) => at > index && !isBlank(b));
+      if (!style || labels.has(index)) return;
+      const nextAt = blocks.findIndex(
+        (b, after) => after > index && !isBlank(b)
+      );
       const next = nextAt < 0 ? undefined : blocks[nextAt];
       if (!next || HEADINGS.has(next.tagName) || styles[nextAt]) return;
       if (
-        style === "capitals" &&
+        style !== "bold" &&
         !(next.tagName === "P" && wordsIn(next) >= LABEL_LEADS_WORDS)
       ) {
         return;
       }
-      block.classList.add("mb-label");
+      labels.add(index);
     });
+    labels.forEach((index) => blocks[index].classList.add("mb-label"));
   }
 
   // Blank lines at the start and end add nothing on a page
@@ -789,6 +837,15 @@ export function paginatePiece({
       measuredHeight() - marginBelow(columnMeasurer.lastElementChild);
     const fits = () => used() <= height + 0.5;
     const keep = (block: HTMLElement) => section.columns[column].push(block);
+    // Rule 5 for stacked subheads: takes the ones at the foot of the column
+    // back, so the whole stack moves on with its text. (Never all of a
+    // column: one that holds nothing else keeps them.)
+    const strandedHeads = (): HTMLElement[] => {
+      const kept = section.columns[column];
+      let from = kept.length;
+      while (from > 0 && isHeading(kept[from - 1])) from -= 1;
+      return from === 0 ? [] : kept.splice(from);
+    };
     const place = (block: HTMLElement) => {
       unsnap(block);
       const before = measuredHeight();
@@ -932,8 +989,9 @@ export function paginatePiece({
         ) {
           columnMeasurer.removeChild(block);
           // A break is simply dropped; the new column is break enough
-          if (isHeading(block) && !columnIsEmpty) queue.unshift(block);
-          else if (isHeading(block)) {
+          if (isHeading(block) && !columnIsEmpty) {
+            queue.unshift(...strandedHeads(), block);
+          } else if (isHeading(block)) {
             place(block);
             keep(block);
             continue;
@@ -994,14 +1052,7 @@ export function paginatePiece({
         nextColumn();
       } else {
         // A subhead left at the foot of the column goes with its text
-        const kept = section.columns[column];
-        const stranded = kept.at(-1);
-        if (stranded && isHeading(stranded) && kept.length > 1) {
-          kept.pop();
-          queue.unshift(stranded, block);
-        } else {
-          queue.unshift(block);
-        }
+        queue.unshift(...strandedHeads(), block);
         nextColumn();
       }
     }

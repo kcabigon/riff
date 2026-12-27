@@ -202,7 +202,8 @@ export default function DeleteAccountConfirmModal({
                 lineHeight: 1.6,
               }}
             >
-              Your account and all your data will be permanently deleted.
+              Deleting your account permanently removes your profile, writing
+              and comments from Riff.
             </p>
             <p
               style={{
@@ -214,7 +215,8 @@ export default function DeleteAccountConfirmModal({
                 lineHeight: 1.6,
               }}
             >
-              This cannot be undone.
+              You can’t undo this. We clean up unused images separately. Images
+              still used elsewhere and copies others saved may remain.
             </p>
           </div>
 

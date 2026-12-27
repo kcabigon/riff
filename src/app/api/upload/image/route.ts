@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-utils";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
       .createSignedUploadUrl(filename);
 
     if (error || !data) {
-      console.error("Supabase signed URL error:", error);
+      logFailure("Supabase signed URL error:", error);
       return NextResponse.json(
         { error: "Failed to create upload URL" },
         { status: 500 }
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error creating upload URL:", error);
+    logFailure("Error creating upload URL:", error);
     return NextResponse.json({ error: "An error occurred" }, { status: 500 });
   }
 }

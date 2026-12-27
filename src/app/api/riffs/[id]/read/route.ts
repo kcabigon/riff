@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -26,7 +27,10 @@ export async function POST(
         id: true,
         status: true,
         clubId: true,
-        _count: { select: { pieces: true } },
+        // Submitted only, the pieces a reader can open
+        _count: {
+          select: { pieces: { where: { submittedAt: { not: null } } } },
+        },
       },
     });
 
@@ -66,7 +70,7 @@ export async function POST(
 
     // Validate piece belongs to this riff
     const pieceRiff = await prisma.pieceRiff.findFirst({
-      where: { pieceId, riffId },
+      where: { pieceId, riffId, submittedAt: { not: null } },
       include: { piece: { select: { authorId: true } } },
     });
 
@@ -126,7 +130,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error marking piece as read:", error);
+    logFailure("Error marking piece as read:", error);
     return NextResponse.json(
       { error: "An error occurred while marking piece as read" },
       { status: 500 }

@@ -138,7 +138,7 @@ export default function DataSection() {
                 margin: 0,
               }}
             >
-              Permanently delete your account and all data
+              Permanently delete your profile and writing
             </p>
           </div>
           <button

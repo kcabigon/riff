@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -59,7 +60,7 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error fetching piece:", error);
+    logFailure("Error fetching piece:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching the piece" },
       { status: 500 }
@@ -171,7 +172,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error updating piece:", error);
+    logFailure("Error updating piece:", error);
     return NextResponse.json(
       { error: "An error occurred while updating the piece" },
       { status: 500 }
@@ -283,7 +284,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error deleting piece:", error);
+    logFailure("Error deleting piece:", error);
     return NextResponse.json(
       { error: "An error occurred while deleting the piece" },
       { status: 500 }

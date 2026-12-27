@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
@@ -152,7 +153,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error auto-saving piece:", error);
+    logFailure("Error auto-saving piece:", error);
     return NextResponse.json(
       { error: "An error occurred while auto-saving the piece" },
       { status: 500 }

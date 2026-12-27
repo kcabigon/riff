@@ -19,7 +19,7 @@ declare module "@tiptap/core" {
 
 /**
  * An Antenna story in a piece. The piece stores the story's link
- * (`<antenna>/<username>/<slug>`); the saved HTML carries the cover player
+ * (`<antenna>/@<username>/<slug>`); the saved HTML carries the cover player
  * as an iframe, so places that read the HTML as it is (email drops iframes,
  * Word export writes the link) treat it like the other embeds.
  *

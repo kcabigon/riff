@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
@@ -81,7 +82,7 @@ export async function PATCH(
     if (error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("Error updating user profile:", error);
+    logFailure("Error updating user profile:", error);
     return NextResponse.json(
       { error: "An error occurred while updating profile" },
       { status: 500 }

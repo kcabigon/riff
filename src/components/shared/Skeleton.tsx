@@ -77,6 +77,10 @@ export function NavBarSkeleton({ showCreate = false }: NavBarSkeletonProps) {
       <div
         style={{
           width: "100%",
+          // Same 1000px content width as NavBar, so nothing shifts on load.
+          maxWidth: "1048px",
+          margin: "0 auto",
+          boxSizing: "border-box",
           minHeight: "48px",
           padding: "0 24px",
           display: "flex",

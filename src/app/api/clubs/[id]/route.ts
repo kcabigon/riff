@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { deleteImagesIfUnused } from "@/lib/delete-unused-images";
@@ -93,7 +94,7 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error fetching club:", error);
+    logFailure("Error fetching club:", error);
     return NextResponse.json(
       { error: "An error occurred while fetching the club" },
       { status: 500 }
@@ -236,7 +237,7 @@ export async function PATCH(
       try {
         riffOpened = await openRiffIfDue(clubId);
       } catch (err) {
-        console.error(`Error opening riff for club ${clubId}:`, err);
+        logFailure(`Error opening riff for club:`, err);
       }
     }
 
@@ -254,7 +255,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error updating club:", error);
+    logFailure("Error updating club:", error);
     return NextResponse.json(
       { error: "An error occurred while updating the club" },
       { status: 500 }
@@ -336,7 +337,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.error("Error deleting club:", error);
+    logFailure("Error deleting club:", error);
     return NextResponse.json(
       { error: "An error occurred while deleting the club" },
       { status: 500 }

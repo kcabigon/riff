@@ -50,7 +50,7 @@ export default async function AdminPage() {
     onboardedCount,
     allUsers,
     topClubs,
-    recentPieces,
+    weeklyWriting,
     lastPieceByUser,
     lastReadByUser,
     lastCommentByUser,
@@ -104,18 +104,13 @@ export default async function AdminPage() {
       },
       take: 5,
     }),
-    prisma.piece.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      select: {
-        id: true,
-        title: true,
-        wordCount: true,
-        createdAt: true,
-        author: {
-          select: { firstName: true, lastName: true, name: true },
-        },
+    // Keep individual drafts out of the query and the client payload.
+    prisma.piece.aggregate({
+      where: {
+        createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
       },
+      _count: { _all: true },
+      _sum: { wordCount: true },
     }),
     prisma.piece.groupBy({
       by: ["authorId"],
@@ -244,16 +239,10 @@ export default async function AdminPage() {
         members: c._count.members,
         riffs: c._count.riffs,
       }))}
-      recentPieces={recentPieces.map((p) => ({
-        id: p.id,
-        title: p.title,
-        wordCount: p.wordCount,
-        created: p.createdAt.toISOString(),
-        author:
-          [p.author.firstName, p.author.lastName].filter(Boolean).join(" ") ||
-          p.author.name ||
-          "(no name)",
-      }))}
+      weeklyWriting={{
+        pieces: weeklyWriting._count._all,
+        words: weeklyWriting._sum.wordCount ?? 0,
+      }}
     />
   );
 }

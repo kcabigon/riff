@@ -21,6 +21,7 @@ import type { DropdownItem } from "@/components/shared/Dropdown";
 import DeletePieceModal from "@/components/profile/DeletePieceModal";
 import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
+import { clearHomeStale, isHomeStale, markHomeStale } from "@/lib/home-refresh";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import HomeLoading from "./loading";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
@@ -198,13 +199,23 @@ function isFinished(piece: WritingPiece): boolean {
   );
 }
 
+function isOnRevealedRiff(piece: WritingPiece): boolean {
+  return piece.riffs.some(
+    (r) => r.riff.status === "REVEALED" || r.riff.status === "COMPLETED"
+  );
+}
+
 // Mirrors the profile page's isRevealed check (ProfilePage's viewer-access
 // clause is skipped — every piece here already belongs to the current user).
+// A draft that was attached to a riff but never submitted isn't revealed with
+// it: it stays a draft that opens in the editor and can't be shared.
 function isPieceRevealed(piece: WritingPiece): boolean {
   return (
     piece.publishedAt !== null ||
     piece.riffs.some(
-      (r) => r.riff.status === "REVEALED" || r.riff.status === "COMPLETED"
+      (r) =>
+        r.submittedAt !== null &&
+        (r.riff.status === "REVEALED" || r.riff.status === "COMPLETED")
     )
   );
 }
@@ -265,10 +276,6 @@ const PAST_RIFFS_CAP = 2;
 // section to 1000px and switches its grid to 3 columns.
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
-
-// Creating a draft, riff or club leaves Home. Refresh its cached data on
-// return, after that navigation has finished, so Back includes what was made.
-let pendingRefreshOwner: string | null = null;
 
 function SectionColumn({
   maxWidth,
@@ -348,11 +355,8 @@ export default function MyRiffsClient({
   const { revealRiff, isRevealing } = useRevealRiff();
   useEffect(() => {
     function refreshAfterCreation() {
-      if (
-        pendingRefreshOwner === currentUserId &&
-        window.location.pathname === "/home"
-      ) {
-        pendingRefreshOwner = null;
+      if (isHomeStale(currentUserId) && window.location.pathname === "/home") {
+        clearHomeStale();
         router.refresh();
       }
     }
@@ -587,7 +591,7 @@ export default function MyRiffsClient({
     leavingGuide ||
     view === "guide" ||
     (isEmpty && view !== "feed" && !visitedFeed);
-  // Graduate the "How Riff works" banner off Home once the writer has joined a
+  // Graduate the "Get started" banner off Home once the writer has joined a
   // club, participated in a riff, or finished a piece (still reachable anytime
   // via the avatar menu).
   const isNewWriter =
@@ -643,7 +647,7 @@ export default function MyRiffsClient({
       setLeavingGuide(true);
       setVisitedFeed(true);
     }
-    pendingRefreshOwner = currentUserId;
+    markHomeStale(currentUserId);
   }
   const { createDraft, isCreating: isCreatingDraft } = useDraftCreation(
     beforeLeavingToCreate
@@ -673,7 +677,7 @@ export default function MyRiffsClient({
         method: "DELETE",
       });
       if (!res.ok) {
-        console.error("Error detaching draft:", await res.text());
+        console.error("Error detaching draft:", res.status);
         return;
       }
 
@@ -704,7 +708,7 @@ export default function MyRiffsClient({
         body: JSON.stringify({ hidden }),
       });
       if (!res.ok) {
-        console.error("Error updating profile visibility:", await res.text());
+        console.error("Error updating profile visibility:", res.status);
         return;
       }
       setAllPieces((prev) =>
@@ -775,7 +779,11 @@ export default function MyRiffsClient({
             label: "Edit",
             onClick: () => router.push(`/write/${piece.id}`),
           },
-          ...(piece.riffs.length > 0 && !isPieceRevealed(piece)
+          // A riff that has been revealed keeps its attachments, so there's
+          // nothing to detach from once it has
+          ...(piece.riffs.length > 0 &&
+          !isPieceRevealed(piece) &&
+          !isOnRevealedRiff(piece)
             ? [
                 {
                   type: "action" as const,
@@ -921,6 +929,52 @@ export default function MyRiffsClient({
   );
 
   if (needsFeedData) return <HomeLoading />;
+
+  // Drafts: getting people to write is Home's first job, so the section is
+  // always there, with a Start writing card when there is no draft, for
+  // every writer. Where it sits depends on the writer (see the feed below).
+  // Starts at feed width capped to 2; "View all" widens the section to the
+  // 1000px 3-column grid.
+  const draftsSection =
+    drafts.length === 0 ? (
+      <SectionColumn maxWidth={FEED_WIDTH}>
+        <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
+        <HomeStarterCard
+          title="Write something."
+          description="Start a piece of your own. Come back here to keep writing."
+          action="Start writing"
+          onClick={() => createDraft()}
+          loading={isCreatingDraft}
+        />
+      </SectionColumn>
+    ) : (
+      <SectionColumn maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+            marginBottom: "16px",
+          }}
+        >
+          <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
+          {(drafts.length > DRAFTS_CAP || draftsMore.hasMore) && (
+            <button
+              onClick={handleExpandDrafts}
+              disabled={loadingSection === "drafts"}
+              style={viewAllButtonStyle}
+            >
+              {loadingSection === "drafts"
+                ? "Loading…"
+                : draftsExpanded
+                  ? "View less"
+                  : "View all"}
+            </button>
+          )}
+        </div>
+        {renderPieceGrid(visibleDrafts, "draft", draftsExpanded)}
+      </SectionColumn>
+    );
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }}>
@@ -1089,6 +1143,10 @@ export default function MyRiffsClient({
             </div>
           </SectionColumn>
 
+          {/* A newer writer's drafts come straight after Friends, ahead of
+            the invitations to start a club or a riff. */}
+          {showStarters && draftsSection}
+
           {/* Unread — revealed riffs with pieces you haven't read yet. Full width
             of the page column (flexes with it — 602px on desktop, whatever's
             available on mobile) instead of a fixed grid-cell width, so the
@@ -1217,51 +1275,10 @@ export default function MyRiffsClient({
             </SectionColumn>
           )}
 
-          {/* Drafts — starts at feed width capped to 2, "View all" widens the
-            section to the 1000px 3-column grid. */}
-          {drafts.length === 0 ? (
-            showStarters && (
-              <SectionColumn maxWidth={FEED_WIDTH}>
-                <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-                <HomeStarterCard
-                  title="Write something."
-                  description="Start a piece of your own. Come back here to keep writing."
-                  action="Start writing"
-                  onClick={() => createDraft()}
-                  loading={isCreatingDraft}
-                />
-              </SectionColumn>
-            )
-          ) : (
-            <SectionColumn
-              maxWidth={draftsExpanded ? EXPANDED_WIDTH : FEED_WIDTH}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  justifyContent: "space-between",
-                  marginBottom: "16px",
-                }}
-              >
-                <SectionHeading text="DRAFTS" color="#EECF01" width={74} />
-                {(drafts.length > DRAFTS_CAP || draftsMore.hasMore) && (
-                  <button
-                    onClick={handleExpandDrafts}
-                    disabled={loadingSection === "drafts"}
-                    style={viewAllButtonStyle}
-                  >
-                    {loadingSection === "drafts"
-                      ? "Loading…"
-                      : draftsExpanded
-                        ? "View less"
-                        : "View all"}
-                  </button>
-                )}
-              </div>
-              {renderPieceGrid(visibleDrafts, "draft", draftsExpanded)}
-            </SectionColumn>
-          )}
+          {/* A writer who has been through a reveal has riffs to read and
+            write for first; their drafts follow those, where they always
+            were. */}
+          {!showStarters && draftsSection}
 
           {/* Pieces — same expand pattern as Drafts. */}
           {submittedPieces.length > 0 && (

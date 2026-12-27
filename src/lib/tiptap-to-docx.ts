@@ -1,3 +1,4 @@
+import { failureCategory } from "@/lib/log-failure";
 import path from "path";
 import fs from "fs/promises";
 import sizeOf from "image-size";
@@ -307,7 +308,7 @@ async function blockElementToParagraphs(el: Element): Promise<Paragraph[]> {
       } catch (err) {
         console.warn(
           "Could not read image dimensions, falling back to defaults:",
-          err
+          failureCategory(err)
         );
       }
 

@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -12,10 +13,7 @@ export async function POST(req: Request) {
 
     // Validate email
     if (!email || typeof email !== "string") {
-      return NextResponse.json(
-        { error: "Email is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Email is required" }, { status: 400 });
     }
 
     // Basic email format validation
@@ -52,7 +50,7 @@ export async function POST(req: Request) {
       onboardingStep: user.onboardingStep,
     });
   } catch (error) {
-    console.error("Error checking email:", error);
+    logFailure("Error checking email:", error);
     return NextResponse.json(
       { error: "An error occurred while checking email" },
       { status: 500 }
