@@ -379,7 +379,7 @@
 .zn-cover-names {
   flex: none;
   margin: 14px 0 0;
-  font-size: calc(18px * var(--small-size) * var(--fit, 1));
+  font-size: calc(24px * var(--small-size) * var(--fit, 1));
   font-weight: 700;
   line-height: 1.45;
 }
@@ -390,7 +390,7 @@
   justify-content: space-between;
   gap: 24px;
   margin: 0;
-  font-size: calc(16px * var(--small-size));
+  font-size: calc(24px * var(--small-size));
   font-weight: 700;
   line-height: 1.4;
 }
@@ -433,7 +433,17 @@
   text-transform: var(--case);
   font-size: calc(40px * var(--size) * var(--fit, 1));
   line-height: 1.1;
-  white-space: nowrap;
+}
+
+/* (a long title goes onto a second line, not smaller) */
+.zn-cover-band span:first-child {
+  text-wrap: balance;
+}
+
+.zn-cover-band span:last-child {
+  flex: none;
+  max-width: 50%;
+  text-align: right;
 }
 
 .zn-cover-middle,
@@ -511,7 +521,7 @@
 .zn-cover-list span {
   flex: none;
   max-width: 45%;
-  font-size: calc(max(13px, 0.55em) * var(--small-size));
+  font-size: calc(max(15px, 0.68em) * var(--small-size));
   font-weight: 700;
   text-align: right;
 }
@@ -589,16 +599,14 @@
   justify-content: space-between;
   gap: 40px;
   margin: 20px 0 0;
-  font-size: calc(18px * var(--small-size) * var(--fit, 1));
+  font-size: calc(28px * var(--small-size) * var(--fit, 1));
   font-weight: 700;
   line-height: 1.25;
 }
 
-.zn-cover-line span {
-  max-width: 45%;
-}
-
 .zn-cover-line span:last-child {
+  flex: none;
+  max-width: 45%;
   text-align: right;
 }
 
@@ -611,7 +619,7 @@
 .zn-cover-head {
   position: relative;
   flex: none;
-  height: 268px;
+  height: 300px;
 }
 
 .zn-cover-head .zn-cover-words {
@@ -767,7 +775,7 @@
   background: #00ff66;
   color: #000000;
   font-family: var(--font-source-code-pro), monospace;
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1.05;
   text-align: center;
@@ -836,7 +844,7 @@
   padding: 8px 14px;
   background: #ffffff;
   color: #000000;
-  font-size: 16px;
+  font-size: 22px;
   line-height: 1.35;
   transform: rotate(0.6deg);
 }
@@ -900,7 +908,7 @@
 
 .zn-prints {
   position: absolute;
-  inset: 35% 0 9%;
+  inset: 35% 0 11%;
 }
 
 .zn-print {
@@ -1013,7 +1021,7 @@
   box-sizing: border-box;
   background: #ffffff;
   color: #000000;
-  font-size: 21px;
+  font-size: 25px;
   line-height: 1.4;
   text-align: center;
   transform: translateX(-50%) rotate(-1deg);
@@ -1079,14 +1087,6 @@
   paint-order: stroke fill;
 }
 
-/* Small words on noise, a little bigger and bolder than on a plain color */
-.zn-cover[data-outlined="true"] .zn-cover-issue,
-.zn-cover[data-style="riff-band"] .zn-cover-words p {
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
 /* Riff 2: the name and date at the top, the title in the band and the logo at the bottom */
 .zn-cover[data-style="riff-band"] .zn-cover-band {
   position: absolute;
@@ -1127,6 +1127,9 @@
 
 .zn-cover[data-style="riff-band"] .zn-cover-words p {
   margin: 0 0 0 auto;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 /* The back: a left-hand page, so its left edge is trimmed. The logo sits in

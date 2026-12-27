@@ -59,6 +59,10 @@ export function useFontsLoaded(): number {
   return loads;
 }
 
+// When words don't fit, the biggest type shrinks to each of these sizes in turn
+// before anything smaller does, so what's small already stays readable
+const SHRINK_TO = [96, 60, 32, 18, 10];
+
 /** Shrinks a cover's type, biggest first, until its words fit. */
 export function fitCover(root: HTMLElement) {
   const boxes = [...root.querySelectorAll<HTMLElement>(".zn-cover-words")];
@@ -66,12 +70,14 @@ export function fitCover(root: HTMLElement) {
     (a, b) => Number(a.dataset.fit) - Number(b.dataset.fit)
   );
   type.forEach((el) => fitToWidth(el));
-  // Each only so far at first; then again, as far as it takes
-  for (const smallest of [0.45, 0.15]) {
+  for (const size of SHRINK_TO) {
     for (const el of type) {
       const box = boxes.find((b) => b.contains(el));
       if (!box) continue;
-      fitUntil(el, () => box.scrollHeight > box.clientHeight + 1, smallest);
+      const full =
+        parseFloat(getComputedStyle(el).fontSize) /
+        Number(el.style.getPropertyValue("--fit") || 1);
+      fitUntil(el, () => box.scrollHeight > box.clientHeight + 1, size / full);
     }
   }
 }
