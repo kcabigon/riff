@@ -523,12 +523,14 @@ export default function ZineStart({
             )}
             {saved && items.length > 0 && (
               <div className="zs-actions zs-make">
-                {drafts.length ? (
-                  <PrimaryButton onClick={() => router.push(hrefOf(drafts[0]))}>
-                    Keep going
+                {drafts.length || items.length === 1 ? (
+                  <PrimaryButton onClick={() => router.push(hrefOf(top[0]))}>
+                    {drafts.length ? "Keep going" : "Get started"}
                   </PrimaryButton>
                 ) : (
-                  <PrimaryButton onClick={showZines}>Pick a zine</PrimaryButton>
+                  <PrimaryButton onClick={showZines}>
+                    Choose one below
+                  </PrimaryButton>
                 )}
               </div>
             )}
