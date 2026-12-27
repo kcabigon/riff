@@ -20,19 +20,20 @@ import { randomFrom, shuffled } from "./chance";
 import {
   PAPER_COLORS,
   TEMPLATES,
+  clubStart,
   backgroundOf,
   firstCover,
   gridPhotos,
   inkOn,
   lookParam,
   looksFor,
-  onePerWriter,
   styleOf,
   takesPhotos,
 } from "./covers";
 import { drip } from "./drip";
 import { loadCoverPhoto, loadZine, zineKey } from "./store";
 import {
+  MIN_PIECES,
   sourcePath,
   type CoverStyle,
   type Look,
@@ -178,21 +179,22 @@ function dealTop(items: Item[], turn: number): Dealt[] {
 }
 
 /** What to say under the headline, by what there is to print. */
-function pitch(items: Item[]): string {
+function pitch(items: Item[], written: number): string {
   const [first] = items;
   if (!first) {
-    return "Write a piece, or join a riff, and Riff will turn it into a magazine you can hold.";
+    return written
+      ? `You’ve written ${count(written, "piece")}. Write ${MIN_PIECES - written} more and Riff will turn them into a magazine you can hold.`
+      : `Write ${MIN_PIECES} pieces, or join a riff, and Riff will turn them into a magazine you can hold.`;
   }
   const pieces = count(first.pieces.length, "piece");
-  const them = first.pieces.length === 1 ? "it" : "them";
   const riffs = items.filter(({ source }) => source.kind === "riff").length;
   if (first.source.kind === "club") {
-    return `${first.words.name} has written ${pieces}. Pick a cover and Riff lays ${them} out as a real magazine, ready to print for the whole club.`;
+    return `${first.words.name} has written ${pieces}. Pick a cover and Riff lays them out as a real magazine, ready to print for the whole club.`;
   }
   if (first.source.kind === "riff") {
     return `You’ve been in ${count(riffs, "riff")}. Pick a cover and Riff lays out everyone’s writing as a real magazine, ready to print.`;
   }
-  return `You’ve written ${pieces}. Pick a cover and Riff lays ${them} out as a real magazine, with your name on the front.`;
+  return `You’ve written ${pieces}. Pick a cover and Riff lays them out as a real magazine, with your name on the front.`;
 }
 
 const STEPS = [
@@ -246,13 +248,16 @@ export default function ZineStart({
   const router = useRouter();
   const { createDraft, isCreating } = useDraftCreation();
   const fontsLoaded = useFontsLoaded();
+  // Only what has enough pieces
   const items = useMemo<Item[]>(
     () =>
-      shelf.sources.map(({ source, words, pieceIds }) => {
-        const pieces = pieceIds.map((id) => shelf.pieces[id]);
-        const starts = source.kind === "club" ? onePerWriter(pieces) : pieces;
-        return { id: idOf(source), source, words, pieces, starts };
-      }),
+      shelf.sources
+        .filter(({ pieceIds }) => pieceIds.length >= MIN_PIECES)
+        .map(({ source, words, pieceIds }) => {
+          const pieces = pieceIds.map((id) => shelf.pieces[id]);
+          const starts = source.kind === "club" ? clubStart(pieces) : pieces;
+          return { id: idOf(source), source, words, pieces, starts };
+        }),
     [shelf]
   );
 
@@ -275,6 +280,10 @@ export default function ZineStart({
     () => items.filter(({ id }) => !saved?.[id]),
     [items, saved]
   );
+
+  const written =
+    shelf.sources.find(({ source }) => source.kind === "mine")?.pieceIds
+      .length ?? 0;
 
   // ── The top of the page ────────────────────────────────────────────────
   const [turn, setTurn] = useState(0);
@@ -357,7 +366,7 @@ export default function ZineStart({
             <p>
               {saved && !fresh.length && started.length
                 ? "Yours is started and saved in this browser. Finish it off and get it printed."
-                : pitch(fresh.length ? fresh : items)}
+                : pitch(fresh.length ? fresh : items, written)}
             </p>
             <div className="zs-actions">
               {!items.length ? (
@@ -463,14 +472,14 @@ export default function ZineStart({
       {saved &&
         rows.clubs.map((covers) => {
           const { item } = covers[0];
-          const writers = item.starts.length;
+          const writers = new Set(item.pieces.map((p) => p.author.id)).size;
           const all = item.pieces.length;
           return (
             <Section
               key={item.id}
               title={`Make ${item.words.name} a magazine`}
               detail={
-                writers === 1
+                writers < MIN_PIECES
                   ? `You host this one. ${count(all, "piece")} to print so far.`
                   : `You host this one. It starts with a piece from each of its ${writers} writers${writers < all ? `, and you can swap in any of the ${all}` : ""}.`
               }

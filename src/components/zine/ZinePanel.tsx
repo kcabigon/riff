@@ -6,6 +6,7 @@ import type { PrintedPiece } from "@/components/magazine/book/parts";
 import CoverPanel from "./CoverPanel";
 import { BLURRY_BELOW } from "./sheet";
 import type { ZineFacts } from "./ZinePages";
+import { MIN_PIECES } from "./types";
 import {
   Field,
   Focus,
@@ -372,7 +373,7 @@ export default function ZinePanel({
                     type="button"
                     className="zn-move"
                     aria-label={`Remove ${p.title || "Untitled"}`}
-                    disabled={pieces.length === 1}
+                    disabled={pieces.length <= MIN_PIECES}
                     onClick={() => setRemoving(p.id)}
                   >
                     ×
@@ -382,6 +383,12 @@ export default function ZinePanel({
             </li>
           ))}
         </ol>
+        {pieces.length <= MIN_PIECES && (
+          <p className="zn-help">
+            A zine needs at least {MIN_PIECES} pieces. Swap one, or add another
+            before you remove one.
+          </p>
+        )}
         <div>
           <button type="button" className="zn-button" onClick={onPickPieces}>
             Swap or add pieces

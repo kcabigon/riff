@@ -2,6 +2,7 @@
 
 import { ACCENTS } from "@/components/magazine/book/parts";
 import { randomFrom, shuffled, type Random } from "./chance";
+import { MIN_PIECES } from "./types";
 import type {
   CoverChoice,
   CoverEdge,
@@ -455,12 +456,20 @@ export function firstCover(
   };
 }
 
-/** Each writer's first piece in a list: what a club's zine starts with. */
-export function onePerWriter<T extends Pick<ZinePieceInfo, "author">>(
+/**
+ * What a club's zine starts with: each writer's first piece in a list, and
+ * with too few writers, the next ones in it.
+ */
+export function clubStart<T extends Pick<ZinePieceInfo, "author">>(
   pieces: T[]
 ): T[] {
   const seen = new Set<string>();
-  return pieces.filter(
+  const firsts = pieces.filter(
     ({ author }) => !seen.has(author.id) && seen.add(author.id)
   );
+  const others = pieces.filter((piece) => !firsts.includes(piece));
+  return [
+    ...firsts,
+    ...others.slice(0, Math.max(0, MIN_PIECES - firsts.length)),
+  ];
 }

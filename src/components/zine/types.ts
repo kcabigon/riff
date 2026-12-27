@@ -5,6 +5,9 @@ export type ZineSource =
   | { kind: "riff"; id: string }
   | { kind: "club"; id: string };
 
+/** Fewest pieces a zine is made of. */
+export const MIN_PIECES = 3;
+
 export const sourcePath = (source: ZineSource): string[] =>
   source.kind === "mine" ? ["mine"] : [source.kind, source.id];
 

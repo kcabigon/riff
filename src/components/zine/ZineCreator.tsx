@@ -13,7 +13,7 @@ import SmallScreen from "./SmallScreen";
 import ZinePages, { type ZineFacts } from "./ZinePages";
 import ZinePanel from "./ZinePanel";
 import ZinePicker from "./ZinePicker";
-import { gridPhotos, onePerWriter, takesOnePhoto } from "./covers";
+import { gridPhotos, clubStart, takesOnePhoto } from "./covers";
 import {
   loadCoverPhoto,
   loadZine,
@@ -23,6 +23,7 @@ import {
   zineKey,
 } from "./store";
 import {
+  MIN_PIECES,
   sourcePath,
   type Look,
   type Selection,
@@ -38,7 +39,7 @@ function firstPick(source: ZineSource, info: ZineSourceInfo): string[] {
   if (source.kind === "mine") return [];
   if (source.kind === "riff") return info.pieces.map((p) => p.id);
   // A club starts with everyone's newest piece (they're listed newest first)
-  return onePerWriter(info.pieces).map((p) => p.id);
+  return clubStart(info.pieces).map((p) => p.id);
 }
 
 /**
@@ -77,7 +78,8 @@ export default function ZineCreator({
     if (!pieceIds.length) return;
     setZine({ ...saved, pieceIds });
     setPicked(pieceIds);
-    setPicking(false);
+    // (with too few left, it's back to picking)
+    setPicking(pieceIds.length < MIN_PIECES);
   }, [key, info]);
   useEffect(() => {
     if (!zine) return;
@@ -226,22 +228,24 @@ export default function ZineCreator({
     setPicking(false);
   };
 
+  const missing = MIN_PIECES - picked.length;
+
   return (
     <>
       <SmallScreen />
       <div className="zn-app">
         <header className="zn-bar">
-          {picking && zine ? (
+          {picking && zine && zine.pieceIds.length >= MIN_PIECES ? (
             <BackButton onClick={() => setPicking(false)} size={24} />
           ) : (
             <BackButton href="/zine" size={24} />
           )}
           <h1>{picking ? "Pick the pieces" : zine?.cover.name || "Zine"}</h1>
           {picking ? (
-            <PrimaryButton size="sm" disabled={!picked.length} onClick={make}>
-              {picked.length
-                ? `Lay out ${picked.length} ${picked.length === 1 ? "piece" : "pieces"}`
-                : "Lay out"}
+            <PrimaryButton size="sm" disabled={missing > 0} onClick={make}>
+              {missing > 0
+                ? `Pick ${missing} more`
+                : `Lay out ${picked.length} pieces`}
             </PrimaryButton>
           ) : (
             <>
@@ -265,6 +269,7 @@ export default function ZineCreator({
         {picking ? (
           <div className="zn-pick">
             <div className="zn-pick-inner">
+              <p>A zine needs at least {MIN_PIECES} pieces.</p>
               <ZinePicker
                 pieces={info.pieces}
                 byWriter={source.kind === "club"}
