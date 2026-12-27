@@ -163,6 +163,15 @@
   border: none;
 }
 
+/* (a long title is made smaller until it fits) */
+.zn-root .mb-opener-type h2 {
+  font-size: calc(96px * var(--fit, 1));
+}
+
+.zn-root .mb-filler-next {
+  font-size: calc(72px * var(--fit, 1));
+}
+
 /* The cover photo above the title, out to the paper's edges */
 .zn-banner {
   position: relative;
@@ -1157,6 +1166,7 @@
 }
 
 .zn-root .zn-note {
+  font-size: calc(20px * var(--fit, 1));
   white-space: pre-line;
   overflow: hidden;
 }
@@ -1735,6 +1745,7 @@
 
   body > *:not(:has(.zn-root)),
   .zn-bar,
+  .zn-warn,
   .zn-panel,
   .zn-small-screen,
   .zn-where,

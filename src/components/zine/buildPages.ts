@@ -102,17 +102,12 @@ export function buildPages({
     );
   });
 
+  if (hasNote) list.push({ kind: "credits", key: "credits" });
   // Fill out the last sheet, leaving one page for the back cover
-  let credits = hasNote;
   while (
     (list.length + 1) % PAGES_PER_FOLD !== 0 ||
     list.length + 1 < MIN_PAGES
   ) {
-    if (credits) {
-      credits = false;
-      list.push({ kind: "credits", key: "credits" });
-      continue;
-    }
     const index = pieces.findIndex((p) => !quoted.has(p.id) && !!quoteOf(p));
     const piece = pieces[index];
     if (piece) quoted.add(piece.id);

@@ -14,7 +14,7 @@ import SmallScreen from "./SmallScreen";
 import ZinePages, { type ZineFacts } from "./ZinePages";
 import ZinePanel from "./ZinePanel";
 import ZinePicker from "./ZinePicker";
-import { gridPhotos, clubStart, takesOnePhoto } from "./covers";
+import { allPhotos, gridPhotos, clubStart, takesOnePhoto } from "./covers";
 import {
   loadCoverPhoto,
   loadZine,
@@ -27,6 +27,7 @@ import {
 } from "./store";
 import {
   MIN_PIECES,
+  PIECES_AT_ONCE,
   sourcePath,
   type Look,
   type Selection,
@@ -186,13 +187,21 @@ export default function ZineCreator({
       wanted.forEach((id) => asked.current.add(id));
       setFailed(false);
       try {
-        const res = await fetch("/api/zine/pieces", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: sourcePath(source), ids: wanted }),
-        });
-        if (!res.ok) throw new Error("Failed to load pieces");
-        const { pieces } = (await res.json()) as { pieces: ZinePieceContent[] };
+        const pieces: ZinePieceContent[] = [];
+        for (let at = 0; at < wanted.length; at += PIECES_AT_ONCE) {
+          const res = await fetch("/api/zine/pieces", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              source: sourcePath(source),
+              ids: wanted.slice(at, at + PIECES_AT_ONCE),
+            }),
+          });
+          if (!res.ok) throw new Error("Failed to load pieces");
+          pieces.push(
+            ...((await res.json()) as { pieces: ZinePieceContent[] }).pieces
+          );
+        }
         setWriting((before) => ({
           ...before,
           // (one that can't be read any more comes back missing)
@@ -231,6 +240,17 @@ export default function ZineCreator({
         : [];
     });
   }, [pieceIds, info.pieces, writing]);
+
+  // A cover photo goes when its piece does, or gets another photo: Riff
+  // deletes the old one
+  const photo = zine?.cover.photo;
+  useEffect(() => {
+    if (!photo || photo === "own" || photo === info.banner) return;
+    if (!facts || !ready) return;
+    const photos = allPhotos(pieces, facts.photos);
+    if (photos.includes(photo)) return;
+    change((z) => ({ ...z, cover: { ...z.cover, photo: photos[0] ?? null } }));
+  }, [photo, info.banner, facts, ready, pieces, change]);
 
   // Someone who leaves while picking finds their pieces picked when they're
   // back. (Changes to a zine that's laid out wait until it's laid out again.)
@@ -333,6 +353,8 @@ export default function ZineCreator({
                   onOwnPhoto={pickOwnPhoto}
                   onPickPieces={() => {
                     setPicked(zine.pieceIds);
+                    // (these pages are laid out again after)
+                    setFacts(null);
                     setPicking(true);
                   }}
                 />

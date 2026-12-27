@@ -35,6 +35,7 @@ import {
   pullQuoteOf,
   type PrintedPiece,
 } from "@/components/magazine/book/parts";
+import type { TextPage } from "@/components/magazine/book/paginate";
 import { fitUntil } from "@/components/magazine/fitText";
 import { FullPhoto } from "./FullPhoto";
 import ZineCover, {
@@ -90,6 +91,41 @@ export interface ZineFacts {
   kinds: Record<string, PieceKind>;
   openers: Record<string, Opener>;
   bannerSize: { width: number; height: number } | null;
+  // The opening note is too long for its page, even in small type
+  noteCut: boolean;
+}
+
+/** Whether nothing was put on a page, except the mark a piece ends with. */
+const isBarePage = (page: TextPage | undefined) =>
+  !!page &&
+  !page.plate &&
+  page.sections.every(
+    ({ spanner, aside, columns }) =>
+      !spanner &&
+      !aside &&
+      columns
+        .flat()
+        .every(
+          (block) =>
+            !block.textContent?.trim() &&
+            !block.matches("img") &&
+            !block.querySelector("img")
+        )
+  );
+
+/** Whether a page set from the bottom up has type running off its top. */
+function runsOffTop(page: HTMLElement): boolean {
+  const first = page.firstElementChild;
+  if (!first || !page.offsetHeight) return false;
+  const box = page.getBoundingClientRect();
+  // (the pages are scaled to fit the window)
+  const above =
+    (first.getBoundingClientRect().top - box.top) *
+    (page.offsetHeight / box.height);
+  const room = first.matches(".zn-banner")
+    ? 0
+    : parseFloat(getComputedStyle(page).paddingTop);
+  return above < room - 1;
 }
 
 /**
@@ -180,13 +216,18 @@ export default function ZinePages({
   const headlines = useRef<Record<string, HTMLDivElement | null>>({});
   const [laid, setLaid] = useState<Record<string, LaidPiece> | null>(null);
   const [kinds, setKinds] = useState<Record<string, PieceKind>>({});
+  // Pages are measured, so they wait until there's room to show them: in a
+  // window too small for a zine, everything here measures nothing
+  const [onScreen, setOnScreen] = useState(false);
   // A piece is only laid out again when something it depends on changed
   const cache = useRef(new Map<string, { of: unknown[]; laid: LaidPiece }>());
 
   useLayoutEffect(() => {
     const columnEl = column.current;
     const spanEl = span.current;
-    if (!sourcesReady || !imageSizes || !columnEl || !spanEl) return;
+    if (!onScreen || !sourcesReady || !imageSizes || !columnEl || !spanEl) {
+      return;
+    }
     const next: Record<string, LaidPiece> = {};
     const read: Record<string, PieceKind> = {};
     for (const piece of pieces) {
@@ -240,11 +281,16 @@ export default function ZinePages({
       if (!ready.textContent?.trim() && !ready.querySelector("img")) {
         next[piece.id].pages = headline === null ? [] : [{ sections: [] }];
       }
+      // Nor before photos that all have pages of their own
+      if (headline === null && isBarePage(next[piece.id].pages[0])) {
+        next[piece.id].pages = next[piece.id].pages.slice(1);
+      }
       cache.current.set(piece.id, { of, laid: next[piece.id] });
     }
     setKinds(read);
     setLaid(next);
   }, [
+    onScreen,
     pieces,
     sources,
     sourcesReady,
@@ -287,9 +333,10 @@ export default function ZinePages({
   const coverAccent = insideColor(cover, coverStyle);
   const bannerSize = (banner && imageSizes?.get(banner)) || null;
 
-  // ── Fitting the cover and contents ─────────────────────────────────────
+  // ── Fitting what has a page of its own ─────────────────────────────────
   const rootRef = useRef<HTMLDivElement>(null);
   const fontsLoaded = useFontsLoaded();
+  const [noteCut, setNoteCut] = useState(false);
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root || !pages) return;
@@ -299,8 +346,28 @@ export default function ZinePages({
       list.style.setProperty("--fit", "1");
       fitUntil(list, () => list.scrollHeight > list.clientHeight + 1, 0.45);
     }
+    for (const page of root.querySelectorAll<HTMLElement>(
+      ".mb-opener-type, .mb-filler"
+    )) {
+      const title = page.querySelector<HTMLElement>("h2, .mb-filler-next");
+      title?.style.setProperty("--fit", "1");
+      if (title) fitUntil(title, () => runsOffTop(page), 0.25);
+    }
+    const note = root.querySelector<HTMLElement>(".zn-note");
+    const isCut = () => !!note && note.scrollHeight > note.clientHeight + 1;
+    note?.style.setProperty("--fit", "1");
+    if (note) fitUntil(note, isCut, 0.6);
+    setNoteCut(isCut());
     // (zine.cover: any change to it can change what fits)
-  }, [pages, zine.cover, pieces, coverStyle, coverPhoto, fontsLoaded]);
+  }, [
+    pages,
+    zine.cover,
+    zine.note,
+    pieces,
+    coverStyle,
+    coverPhoto,
+    fontsLoaded,
+  ]);
 
   // ── What the controls need to know ─────────────────────────────────────
   useLayoutEffect(() => {
@@ -339,6 +406,7 @@ export default function ZinePages({
       kinds,
       openers: Object.fromEntries(pieces.map((p) => [p.id, openerOf(p)])),
       bannerSize,
+      noteCut,
     });
   }, [
     pages,
@@ -350,6 +418,7 @@ export default function ZinePages({
     coverPhoto,
     banner,
     bannerSize,
+    noteCut,
     coverStyle,
     cover,
     onFacts,
@@ -360,7 +429,8 @@ export default function ZinePages({
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const observer = new ResizeObserver(([{ contentRect: room }]) =>
+    const observer = new ResizeObserver(([{ contentRect: room }]) => {
+      setOnScreen(room.width > 0);
       setScale(
         Math.max(
           MIN_SCALE,
@@ -370,8 +440,8 @@ export default function ZinePages({
             (room.height - STAGE_MARGIN_Y * 2) / TRIM.height
           )
         )
-      )
-    );
+      );
+    });
     observer.observe(root);
     return () => observer.disconnect();
   }, []);

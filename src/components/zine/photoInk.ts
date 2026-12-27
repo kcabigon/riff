@@ -17,7 +17,8 @@ const DOTS_ACROSS = 130;
 const COPY_WIDTH = 1600;
 // How wide a photo is drawn for a small preview of a cover
 const SMALL_WIDTH = 320;
-// Recolored photos kept at once; a cover and its previews need about ten
+// Recolored photos kept at once, apart from any more that are being shown; a
+// cover and its previews need about ten
 const MAX_KEPT = 30;
 
 async function loadPixels(src: string): Promise<ImageBitmap> {
@@ -120,18 +121,28 @@ async function printInTwoInks(
 
 // Addresses of recolored photos, the last used at the end: a cover and its
 // previews show the same ones
-const kept = new Map<string, Promise<string>>();
-function keep(key: string, draw: () => Promise<Blob>): Promise<string> {
-  const url = kept.get(key) ?? draw().then((blob) => URL.createObjectURL(blob));
+interface Kept {
+  url: Promise<string>;
+  // How many covers are showing it: it can't go until they're done
+  users: number;
+}
+const kept = new Map<string, Kept>();
+function keep(key: string, draw: () => Promise<Blob>): Kept {
+  const photo = kept.get(key) ?? {
+    url: draw().then((blob) => URL.createObjectURL(blob)),
+    users: 0,
+  };
+  photo.users += 1;
   kept.delete(key);
-  kept.set(key, url);
-  url.catch(() => kept.delete(key));
+  kept.set(key, photo);
+  photo.url.catch(() => kept.delete(key));
   for (const [oldest, old] of kept) {
     if (kept.size <= MAX_KEPT) break;
+    if (old.users) continue;
     kept.delete(oldest);
-    old.then(URL.revokeObjectURL, () => undefined);
+    old.url.then(URL.revokeObjectURL, () => undefined);
   }
-  return url;
+  return photo;
 }
 
 /**
@@ -148,10 +159,12 @@ export function useInked(
   useEffect(() => {
     if (!src) return;
     let cancelled = false;
+    let photo: Kept | null = null;
     const timer = window.setTimeout(() => {
-      keep([src, ink, paper, dots, small].join(" "), () =>
+      photo = keep([src, ink, paper, dots, small].join(" "), () =>
         printInTwoInks(src, ink, paper, { dots, small })
-      )
+      );
+      photo.url
         .then((url) => {
           if (!cancelled) setDrawn({ src, url });
         })
@@ -162,6 +175,7 @@ export function useInked(
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      if (photo) photo.users -= 1;
     };
   }, [src, ink, paper, dots, small]);
   return drawn && drawn.src === src ? drawn.url : null;

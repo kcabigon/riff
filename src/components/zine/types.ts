@@ -7,6 +7,8 @@ export type ZineSource =
 
 /** Fewest pieces a zine is made of. */
 export const MIN_PIECES = 3;
+/** Most pieces whose writing is asked for in one go. */
+export const PIECES_AT_ONCE = 100;
 
 export const sourcePath = (source: ZineSource): string[] =>
   source.kind === "mine" ? ["mine"] : [source.kind, source.id];

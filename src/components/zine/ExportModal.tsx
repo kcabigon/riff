@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Modal from "@/components/shared/Modal";
 import CTAButton from "@/components/CTAButton";
 import PrimaryButton from "@/components/PrimaryButton";
@@ -53,14 +53,27 @@ export default function ExportModal({
   // The browser doesn't say if the PDF was saved, or printed, so this asks
   const [asking, setAsking] = useState(false);
   const { pageCount } = facts;
+  // Photos can still be loading when this is closed: then nothing prints
+  const run = useRef(0);
+  useEffect(
+    () => () => {
+      run.current += 1;
+    },
+    []
+  );
   const close = () => {
+    run.current += 1;
+    setWaiting(false);
     setAsking(false);
     onClose();
   };
 
   const save = async () => {
     setWaiting(true);
+    run.current += 1;
+    const thisRun = run.current;
     const ready = await photosReady();
+    if (run.current !== thisRun) return;
     setWaiting(false);
     if (!ready && !photosFailed) {
       setPhotosFailed(true);

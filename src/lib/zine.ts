@@ -20,6 +20,7 @@ import type {
 // Where a zine's pieces come from, and who may use them:
 //   mine  everything you finished: handed in to a riff or published, no drafts
 //   riff  a revealed riff you host: you started it, or host or co-host its club
+//         (also after the club is deleted, as its page stays open)
 //   club  every piece revealed in a club you host or co-host
 // Someone else's piece is only ever offered once its riff is revealed.
 
@@ -91,7 +92,7 @@ async function piecesOf(
     };
   }
   const club = await prisma.club.findFirst({
-    where: { id: source.id, ...clubsHostedBy(userId) },
+    where: { id: source.id, isArchived: false, ...clubsHostedBy(userId) },
     select: { id: true },
   });
   if (!club) return null;
@@ -176,6 +177,7 @@ export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
     prisma.club.findMany({
       where: {
         ...clubsHostedBy(user.id),
+        isArchived: false,
         riffs: { some: { status: OUT, pieces: { some: HANDED_IN.where } } },
       },
       select: {

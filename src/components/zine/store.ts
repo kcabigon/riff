@@ -65,10 +65,10 @@ export const coverWords = ({ name, title }: Zine["cover"]) =>
   `${name}\n${title}`;
 
 /** A second zine just like one, as a draft; false when it couldn't be kept. */
-export async function copyZine(
-  { key, zine }: SavedZine,
-  copyKey: string
-): Promise<boolean> {
+export async function copyZine(key: string, copyKey: string): Promise<boolean> {
+  const zine = loadZine(key);
+  // (deleted in another tab)
+  if (!zine) return true;
   try {
     if (zine.cover.photo === "own") {
       const photo = await loadCoverPhoto(key);
@@ -129,6 +129,13 @@ export function saveZine(key: string, zine: Zine): boolean {
   } catch {
     return false;
   }
+}
+
+/** Marks it finished, or a draft again; false when the browser wouldn't. */
+export function finishZine(key: string, finishedAt?: number): boolean {
+  // (as it is now: it can have been changed in another tab)
+  const zine = loadZine(key);
+  return !zine || saveZine(key, { ...zine, finishedAt });
 }
 
 export function removeZine(key: string) {

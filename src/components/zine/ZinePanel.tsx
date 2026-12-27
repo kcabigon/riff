@@ -81,13 +81,14 @@ export default function ZinePanel({
         },
       };
     });
-  const move = (index: number, by: number) =>
-    onChange((z) => {
-      const pieceIds = [...z.pieceIds];
-      const [id] = pieceIds.splice(index, 1);
-      pieceIds.splice(index + by, 0, id);
-      return { ...z, pieceIds };
-    });
+  // (by id: one that can't be printed any more is in the zine, but not listed)
+  const swap = (id: string, other: string) =>
+    onChange((z) => ({
+      ...z,
+      pieceIds: z.pieceIds.map((p) =>
+        p === id ? other : p === other ? id : p
+      ),
+    }));
   const ppiOf = (src: string, pieceId: string | null) =>
     facts?.soft.find((s) => s.src === src && s.pieceId === pieceId)?.ppi;
 
@@ -126,6 +127,12 @@ export default function ZinePanel({
           value={zine.note}
           onChange={(note) => onChange((z) => ({ ...z, note }))}
         />
+        {facts?.noteCut && (
+          <p className="zn-warn">
+            This is too long for its page, so the end won’t print. Make it
+            shorter.
+          </p>
+        )}
         <p className="zn-help">
           It has a page of its own near the front. Leave it empty to skip that
           page.
@@ -356,7 +363,7 @@ export default function ZinePanel({
                     className="zn-move"
                     aria-label={`Move ${p.title || "Untitled"} up`}
                     disabled={n === 0}
-                    onClick={() => move(n, -1)}
+                    onClick={() => swap(p.id, pieces[n - 1].id)}
                   >
                     ↑
                   </button>
@@ -365,7 +372,7 @@ export default function ZinePanel({
                     className="zn-move"
                     aria-label={`Move ${p.title || "Untitled"} down`}
                     disabled={n === pieces.length - 1}
-                    onClick={() => move(n, 1)}
+                    onClick={() => swap(p.id, pieces[n + 1].id)}
                   >
                     ↓
                   </button>

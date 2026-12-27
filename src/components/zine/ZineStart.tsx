@@ -42,12 +42,12 @@ import {
 import { drip } from "./drip";
 import {
   copyZine,
+  finishZine,
   coverWords,
   listZines,
   loadCoverPhoto,
   newZineId,
   removeZine,
-  saveZine,
   zineKey,
   type SavedZine,
 } from "./store";
@@ -75,6 +75,8 @@ interface Dealt {
   item: Item;
   look?: Look;
   saved?: SavedZine;
+  // Its club or riff isn't this person's to print from any more
+  gone?: boolean;
 }
 
 // Covers in a row, and in a section until the rest are asked for
@@ -97,12 +99,16 @@ const titleOf = ({ item, saved }: Dealt) => {
     : title;
 };
 /** The line under its title. */
-const detailOf = ({ item, saved }: Dealt) => {
-  const { source, words, pieces } = item;
+const detailOf = ({ item, saved, gone }: Dealt) => {
+  if (gone) return "You can’t print from this one any more";
+  const { source, words } = item;
   const cover = saved?.zine.cover;
+  const pieces = item.pieces.filter(
+    ({ id }) => !saved || saved.zine.pieceIds.includes(id)
+  );
   return [
     source.kind === "riff" ? cover?.name || words.name : cover?.title,
-    count((saved?.zine.pieceIds ?? pieces).length, "piece"),
+    count(pieces.length, "piece"),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -151,6 +157,24 @@ function Cover({
     image.src = words.banner;
   }, [words.banner]);
 
+  // Photos on a saved cover can have been deleted since
+  const [broken, setBroken] = useState<string[]>([]);
+  useEffect(() => {
+    if (!zine) return;
+    let gone = false;
+    for (const src of [zine.cover.photo, ...(zine.shown ?? [])]) {
+      if (!src || src === "own") continue;
+      const image = new window.Image();
+      image.onerror = () => {
+        if (!gone) setBroken((before) => [...before, src]);
+      };
+      image.src = src;
+    }
+    return () => {
+      gone = true;
+    };
+  }, [zine]);
+
   const drawn = useMemo(() => {
     const byId = new Map(item.pieces.map((p) => [p.id, p]));
     const pieces = zine
@@ -161,10 +185,20 @@ function Cover({
       ? (zine?.shown ??
         gridPhotos(cover, cover.style, pieces, {}, words.banner))
       : [];
-    return { cover, photos, pieces, names: writerNames(pieces) };
-  }, [item, zine, look, words]);
+    return {
+      cover,
+      photos: photos.filter((src) => !broken.includes(src)),
+      pieces,
+      names: writerNames(pieces),
+    };
+  }, [item, zine, look, words, broken]);
   const { cover, photos } = drawn;
-  const photo = cover.photo === "own" ? ownUrl : cover.photo;
+  const photo =
+    cover.photo === "own"
+      ? ownUrl
+      : cover.photo && broken.includes(cover.photo)
+        ? (drawn.pieces.find((p) => p.coverImage)?.coverImage ?? null)
+        : cover.photo;
   return (
     <CoverPreview
       {...drawn}
@@ -180,6 +214,20 @@ function Cover({
       fontsLoaded={fontsLoaded}
     />
   );
+}
+
+/** What a zine was made from, when only the zine is left. */
+function goneItem({ from, zine }: SavedZine): Item {
+  const [kind, id] = from.split("/");
+  const { name, title, issue, date } = zine.cover;
+  return {
+    id: from,
+    source:
+      kind === "club" || kind === "riff" ? { kind, id } : { kind: "mine" },
+    words: { name, title, issue, date, banner: null },
+    pieces: [],
+    starts: [],
+  };
 }
 
 const looksOf = (item: Item) => looksFor(item.starts, item.words.banner);
@@ -427,30 +475,37 @@ export default function ZineStart({
   const { createDraft, isCreating } = useDraftCreation();
   const riffOverlay = useCreationOverlay(riffCreatedPath);
   const fontsLoaded = useFontsLoaded();
-  // Only what has enough pieces
-  const items = useMemo<Item[]>(
+  const sources = useMemo<Item[]>(
     () =>
-      shelf.sources
-        .filter(({ pieceIds }) => pieceIds.length >= MIN_PIECES)
-        .map(({ pieceIds, ...rest }) => {
-          const pieces = pieceIds.map((id) => shelf.pieces[id]);
-          const starts =
-            rest.source.kind === "club" ? clubStart(pieces) : pieces;
-          return { ...rest, id: idOf(rest.source), pieces, starts };
-        }),
+      shelf.sources.map(({ pieceIds, ...rest }) => {
+        const pieces = pieceIds.map((id) => shelf.pieces[id]);
+        const starts = rest.source.kind === "club" ? clubStart(pieces) : pieces;
+        return { ...rest, id: idOf(rest.source), pieces, starts };
+      }),
     [shelf]
+  );
+  // Only what has enough pieces for a new one
+  const items = useMemo(
+    () => sources.filter(({ pieces }) => pieces.length >= MIN_PIECES),
+    [sources]
   );
 
   // Zines made in this browser. Covers wait for them.
   const [saved, setSaved] = useState<SavedZine[] | null>(null);
-  useEffect(() => setSaved(listZines(user.id)), [user.id]);
+  useEffect(() => {
+    const read = () => setSaved(listZines(user.id));
+    read();
+    // They can be changed in another tab
+    window.addEventListener("storage", read);
+    return () => window.removeEventListener("storage", read);
+  }, [user.id]);
   const covers = useMemo(() => dealCovers(items), [items]);
   const [drafts, past] = useMemo(() => {
-    const made = (saved ?? []).flatMap<Dealt & { saved: SavedZine }>((one) => {
-      const item = items.find(({ id }) => id === one.from);
-      return item && one.zine.pieceIds.some((id) => shelf.pieces[id])
-        ? [{ item, saved: one }]
-        : [];
+    const made = (saved ?? []).map<Dealt & { saved: SavedZine }>((one) => {
+      const item = sources.find(({ id }) => id === one.from);
+      return item
+        ? { item, saved: one }
+        : { item: goneItem(one), saved: one, gone: true };
     });
     const finished = (dealt: { saved: SavedZine }) =>
       dealt.saved.zine.finishedAt ?? 0;
@@ -458,7 +513,10 @@ export default function ZineStart({
       made.filter((dealt) => !finished(dealt)),
       made.filter(finished).sort((a, b) => finished(b) - finished(a)),
     ];
-  }, [saved, items, shelf]);
+  }, [saved, sources]);
+  const open = useMemo(() => drafts.filter(({ gone }) => !gone), [drafts]);
+  // With nothing to make one from, and none being made
+  const isEmpty = !items.length && !open.length;
 
   // ── What can be done with one ──────────────────────────────────────────
   const draftsRef = useRef<HTMLElement>(null);
@@ -471,17 +529,24 @@ export default function ZineStart({
   };
   const copy = async ({ item, saved }: Dealt & { saved: SavedZine }) => {
     const kept = await copyZine(
-      saved,
+      saved.key,
       zineKey(user.id, item.source, newZineId())
     );
     changed(kept);
     // (once it's there to scroll to)
     if (kept) requestAnimationFrame(() => scrollTo(draftsRef.current));
   };
-  const finish = ({ key, zine }: SavedZine, finishedAt?: number) =>
-    changed(saveZine(key, { ...zine, finishedAt }));
+  const finish = ({ key }: SavedZine, finishedAt?: number) =>
+    changed(finishZine(key, finishedAt));
   const menuFor = (dealt: Dealt & { saved: SavedZine }): DropdownItem[] => {
     const { zine } = dealt.saved;
+    const remove: DropdownItem = {
+      type: "action",
+      label: "Delete",
+      color: "#DC2626",
+      onClick: () => setDeleting(dealt),
+    };
+    if (dealt.gone) return [remove];
     return [
       { type: "action", label: "Make a copy", onClick: () => copy(dealt) },
       ...(zine.finishedAt
@@ -502,12 +567,7 @@ export default function ZineStart({
             ]
           : []),
       { type: "divider" },
-      {
-        type: "action",
-        label: "Delete",
-        color: "#DC2626",
-        onClick: () => setDeleting(dealt),
-      },
+      remove,
     ];
   };
 
@@ -531,8 +591,8 @@ export default function ZineStart({
     [shelf.sample]
   );
   const top = useMemo(
-    () => (items.length ? dealTop(covers, drafts) : samples),
-    [items, covers, drafts, samples]
+    () => (isEmpty ? samples : dealTop(covers, open)),
+    [isEmpty, covers, open, samples]
   );
 
   const stepCovers = useMemo(
@@ -540,13 +600,22 @@ export default function ZineStart({
     [items, samples]
   );
 
-  const card = (dealt: Dealt, width: number) => (
-    <Link href={hrefOf(dealt)} className="zs-cover">
-      <Cover {...dealt} width={width} fontsLoaded={fontsLoaded} />
-      <strong>{titleOf(dealt)}</strong>
-      <span>{detailOf(dealt)}</span>
-    </Link>
-  );
+  const card = (dealt: Dealt, width: number) => {
+    const inside = (
+      <>
+        <Cover {...dealt} width={width} fontsLoaded={fontsLoaded} />
+        <strong>{titleOf(dealt)}</strong>
+        <span>{detailOf(dealt)}</span>
+      </>
+    );
+    return dealt.gone ? (
+      <div className="zs-cover">{inside}</div>
+    ) : (
+      <Link href={hrefOf(dealt)} className="zs-cover">
+        {inside}
+      </Link>
+    );
+  };
   const made = (row: (Dealt & { saved: SavedZine })[]) =>
     row.map((dealt) => (
       <li key={dealt.saved.key}>
@@ -590,7 +659,7 @@ export default function ZineStart({
             >
               Make a zine
             </h1>
-            {!items.length && (
+            {isEmpty && (
               <p>
                 <span>
                   To make your first, start a riff with friends or finish{" "}
@@ -601,11 +670,11 @@ export default function ZineStart({
                 </span>
               </p>
             )}
-            {saved && items.length > 0 && (
+            {saved && !isEmpty && (
               <div className="zs-actions zs-make">
-                {drafts.length || items.length === 1 ? (
+                {open.length || items.length === 1 ? (
                   <PrimaryButton onClick={() => router.push(hrefOf(top[0]))}>
-                    {drafts.length ? "Keep going" : "Get started"}
+                    {open.length ? "Keep going" : "Get started"}
                   </PrimaryButton>
                 ) : (
                   <PrimaryButton onClick={() => scrollTo(createRef.current)}>
@@ -614,7 +683,7 @@ export default function ZineStart({
                 )}
               </div>
             )}
-            {!items.length && (
+            {isEmpty && (
               <div className="zs-actions">
                 <PrimaryButton onClick={riffOverlay.open}>
                   Start a riff
@@ -639,7 +708,7 @@ export default function ZineStart({
                 );
                 return (
                   <div key={hrefOf(dealt)}>
-                    {items.length ? (
+                    {!isEmpty ? (
                       <Link
                         href={hrefOf(dealt)}
                         className="zs-cover"
