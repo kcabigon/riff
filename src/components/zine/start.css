@@ -41,7 +41,6 @@
 .zs-top {
   overflow: hidden;
   border-bottom: 2px solid #000000;
-  transition: background 0.3s;
 }
 
 .zs-top .zs-inner {
@@ -73,14 +72,11 @@
 }
 
 .zs-pitch > p {
-  /* Three lines, so that a shuffle doesn't move what's around them */
-  min-height: 4.8em;
   font-size: 18px;
 }
 
 .zs-pitch > .zs-actions {
-  display: flex;
-  gap: 24px;
+  width: fit-content;
   margin-top: 32px;
 }
 
@@ -240,8 +236,7 @@
     animation-delay: 0s;
   }
 
-  .zs-cover .zn-template-page,
-  .zs-top {
+  .zs-cover .zn-template-page {
     transition: none;
   }
 }
@@ -267,13 +262,8 @@
     font-size: 60px;
   }
 
-  .zs-make {
-    display: none;
-  }
-
   .zs-pitch > .zs-bigger {
     display: block;
-    min-height: 0;
     margin-top: 16px;
     font-weight: 700;
   }
