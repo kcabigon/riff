@@ -26,6 +26,7 @@ import {
   edgeColorOf,
   edgeOf,
   gridPhotos,
+  isRiffs,
   inkOf,
   inkOnLight,
   lightOf,
@@ -478,6 +479,18 @@ export default function CoverPanel({
               value={cover.fonts ?? "classic"}
               options={COVER_FONTS}
               onChange={(fonts) => set({ fonts })}
+            />
+          )}
+          {isRiffs(style) && (
+            <Options
+              label="Lettering"
+              className={`zn-fonts ${fontVariables}`}
+              value={cover.italic ? "riff-italic" : "classic"}
+              options={[
+                { value: "classic", label: "Upright" },
+                { value: "riff-italic", label: "Italic" },
+              ]}
+              onChange={(fonts) => set({ italic: fonts === "riff-italic" })}
             />
           )}
           <Text

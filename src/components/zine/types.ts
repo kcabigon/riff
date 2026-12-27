@@ -85,6 +85,8 @@ export type CoverStyle =
   | "collage"
   | "scrapbook"
   | "riff"
+  | "riff-small"
+  | "riff-band"
   | "banner";
 
 /** The font combinations (fonts.ts). */
@@ -113,6 +115,8 @@ export interface CoverChoice {
   inks?: Partial<Record<CoverStyle, string>>;
   // Left out, it's "classic"
   fonts?: CoverFonts;
+  // Riff's own covers are in Riff's fonts, upright or italic
+  italic?: boolean;
   // Color down the spine side or all around; left out, it's up to the template
   edge?: CoverEdge;
   // Its color, or "name" to match the name; left out, up to the template

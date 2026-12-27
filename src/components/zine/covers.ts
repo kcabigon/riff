@@ -40,6 +40,8 @@ export const TEMPLATES: {
     label: "No photo needed",
     styles: [
       { value: "riff", label: "Riff" },
+      { value: "riff-small", label: "Riff small" },
+      { value: "riff-band", label: "Riff 2" },
       { value: "color", label: "Color" },
       { value: "banner", label: "Club banner" },
     ],
@@ -92,11 +94,20 @@ const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
   collage: "#EECF01",
   scrapbook: "#FFFFFF",
   riff: "#000000",
+  "riff-small": "#000000",
+  "riff-band": NOISE,
   banner: NOISE,
 };
+/** The covers where the name drips like Riff's logo. */
+export const drips = (style: CoverStyle) =>
+  style === "riff" || style === "riff-small";
+/** Riff's own covers, always in its fonts. */
+export const isRiffs = (style: CoverStyle) =>
+  drips(style) || style === "riff-band";
+
 /** Which kinds of Riff's noise a template stays readable on. */
 export const noisesFor = (style: CoverStyle) =>
-  style === "riff"
+  isRiffs(style)
     ? [NOISE, DARK_NOISE]
     : style === "banner" || style === "collage"
       ? [NOISE]
@@ -126,7 +137,13 @@ const NAME_COLORS: Partial<Record<CoverStyle, string>> = {
   framed: "#C01582",
   "framed-grid": "#C01582",
 };
-const AUTO_NAME: CoverStyle[] = ["poster", "minimal", "color", "riff"];
+const AUTO_NAME: CoverStyle[] = [
+  "poster",
+  "minimal",
+  "color",
+  "riff",
+  "riff-small",
+];
 /** The color picked for the name, or null when what's behind it decides. */
 export const nameColorOf = (cover: CoverChoice, style: CoverStyle) =>
   cover.inks?.[style] ?? NAME_COLORS[style] ?? null;
@@ -155,7 +172,15 @@ export function anotherBackground(
 }
 
 /** Whether its fonts can be changed: a collage is a mix of its own. */
-export const takesFonts = (style: CoverStyle) => style !== "collage";
+export const takesFonts = (style: CoverStyle) =>
+  style !== "collage" && !isRiffs(style);
+/** The fonts it's in, as zine.css names them. */
+export const fontsOf = (cover: CoverChoice, style: CoverStyle) =>
+  isRiffs(style)
+    ? cover.italic
+      ? "riff-italic"
+      : "classic"
+    : (cover.fonts ?? "classic");
 
 /** Which of its words a cover prints. */
 export function wordsOn(
@@ -165,17 +190,24 @@ export function wordsOn(
   const band =
     style === "grid" ||
     (style === "banner" && backgroundOf(cover, style) === NOISE);
+  // (in the corner that's for the writers, without them)
+  const corner = style === "riff-band";
   const brief =
     style === "poster" || style === "two-ink" || style === "minimal";
   return {
     name: true,
-    title: !band && style !== "riff",
+    title: !band && !drips(style),
     issue: true,
     // (these have room for one of the two)
     date:
-      !(band || brief || style === "banner" || takesShuffle(style)) ||
-      !cover.issue,
-    writers: !band && !brief && style !== "riff",
+      !(
+        band ||
+        brief ||
+        style === "banner" ||
+        takesShuffle(style) ||
+        (corner && cover.writers)
+      ) || !cover.issue,
+    writers: !band && !brief && !drips(style),
   };
 }
 
