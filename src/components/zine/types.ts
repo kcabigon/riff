@@ -78,11 +78,14 @@ export type CoverStyle =
   | "photo"
   | "two-ink"
   | "framed"
-  | "bordered"
+  | "labels"
   | "grid"
   | "framed-grid"
-  | "blocks"
+  | "full-grid"
+  | "collage"
   | "banner";
+
+export type CoverEdge = "none" | "spine" | "border";
 
 export interface CoverChoice {
   style: CoverStyle;
@@ -96,11 +99,14 @@ export interface CoverChoice {
   // What's behind each template once it's been changed: any color, as #RRGGBB,
   // or "noise"
   backgrounds: Partial<Record<CoverStyle, string>>;
-  // The color of a poster's name, or the dark one of two inks, once picked
+  // The color of the name once it's picked, or the dark one of two inks
   inks?: Partial<Record<CoverStyle, string>>;
-  // The strip of color down the spine side; null is none, and left out is up
-  // to the template
-  strip?: string | null;
+  // Color down the spine side or all around; left out, it's up to the template
+  edge?: CoverEdge;
+  // Its color, or "name" to match the name; left out, up to the template
+  edgeColor?: string;
+  // Which of its arrangements a collage is in
+  seed?: number;
   writers: boolean;
   name: string;
   title: string;

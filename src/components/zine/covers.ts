@@ -3,6 +3,7 @@
 import { ACCENTS } from "@/components/magazine/book/parts";
 import type {
   CoverChoice,
+  CoverEdge,
   CoverStyle,
   CoverWords,
   ZinePieceInfo,
@@ -21,15 +22,16 @@ export const TEMPLATES: {
       { value: "photo", label: "Shaded" },
       { value: "two-ink", label: "Two inks" },
       { value: "framed", label: "Framed" },
-      { value: "bordered", label: "Bordered" },
+      { value: "labels", label: "Labels" },
     ],
   },
   {
     label: "Several photos",
     styles: [
+      { value: "full-grid", label: "Full page" },
       { value: "grid", label: "Black band" },
       { value: "framed-grid", label: "Framed grid" },
-      { value: "blocks", label: "Blocks" },
+      { value: "collage", label: "Punk collage" },
     ],
   },
   {
@@ -63,9 +65,14 @@ const ONE_PHOTO: CoverStyle[] = [
   "photo",
   "two-ink",
   "framed",
-  "bordered",
+  "labels",
 ];
-const MANY_PHOTOS: CoverStyle[] = ["grid", "framed-grid", "blocks"];
+const MANY_PHOTOS: CoverStyle[] = [
+  "full-grid",
+  "grid",
+  "framed-grid",
+  "collage",
+];
 export const takesOnePhoto = (style: CoverStyle) => ONE_PHOTO.includes(style);
 export const takesPhotos = (style: CoverStyle) => MANY_PHOTOS.includes(style);
 
@@ -75,9 +82,8 @@ const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
   color: "#00FF66",
   "two-ink": "#EECF01",
   framed: "#FFFFFF",
-  bordered: "#FF6B35",
   "framed-grid": "#FFFFFF",
-  blocks: "#EECF01",
+  collage: "#EECF01",
   banner: NOISE,
 };
 /** The template's background, or null when photos cover all of it. */
@@ -87,11 +93,29 @@ export const backgroundOf = (cover: CoverChoice, style: CoverStyle) =>
     : null;
 /** Whether a template stays readable on noise. */
 export const takesNoise = (style: CoverStyle) =>
-  style === "color" || style === "banner";
+  style === "color" || style === "banner" || style === "collage";
 
 /** The dark one of two inks. */
 export const inkOf = (cover: CoverChoice) =>
   cover.inks?.["two-ink"] ?? "#000000";
+
+// The color a name starts out in; the ones left out go by what's behind them
+const NAME_COLORS: Partial<Record<CoverStyle, string>> = {
+  photo: "#EECF01",
+  "full-grid": "#FFFFFF",
+  framed: "#C01582",
+  "framed-grid": "#C01582",
+};
+const AUTO_NAME: CoverStyle[] = ["poster", "labels", "color"];
+/** The color picked for the name, or null when what's behind it decides. */
+export const nameColorOf = (cover: CoverChoice, style: CoverStyle) =>
+  cover.inks?.[style] ?? NAME_COLORS[style] ?? null;
+/** Whether the name can be any color: not in a band, or in cut-out letters. */
+export const takesNameColor = (cover: CoverChoice, style: CoverStyle) =>
+  (style in NAME_COLORS || AUTO_NAME.includes(style)) &&
+  backgroundOf(cover, style) !== NOISE;
+/** Whether it can be left to go by what's behind it. */
+export const takesAutoName = (style: CoverStyle) => AUTO_NAME.includes(style);
 
 /** Which of its words a cover prints. */
 export function wordsOn(
@@ -102,24 +126,32 @@ export function wordsOn(
     style === "grid" ||
     (style === "banner" && backgroundOf(cover, style) === NOISE);
   const noisyColor = style === "color" && backgroundOf(cover, style) === NOISE;
-  const brief =
-    style === "poster" || style === "two-ink" || style === "bordered";
+  const brief = style === "poster" || style === "two-ink" || style === "labels";
   return {
     name: true,
     title: !band,
     issue: true,
     // (these have room for one of the two)
-    date: !(band || brief || noisyColor || style === "banner") || !cover.issue,
+    date:
+      !(
+        band ||
+        brief ||
+        noisyColor ||
+        style === "banner" ||
+        style === "collage"
+      ) || !cover.issue,
     writers: !band && !brief,
   };
 }
 
 // Fewest photos that make a grid, and the most each template has room for
 export const MIN_GRID = 2;
+export const MAX_COLLAGE = 6;
 const MAX_GRID: Partial<Record<CoverStyle, number>> = {
   grid: 8,
   "framed-grid": 6,
-  blocks: 4,
+  "full-grid": 8,
+  collage: MAX_COLLAGE,
 };
 export const maxPhotos = (style: CoverStyle) => MAX_GRID[style] ?? 1;
 // A grid left alone has a photo from each piece, up to this many (a frame has
@@ -174,15 +206,22 @@ export function styleOf(
   return cover.style;
 }
 
-// The strip down the spine side comes with these unless it's turned off
-const STRIPPED: CoverStyle[] = ["photo", "framed", "framed-grid"];
-const STRIP_COLOR = "#FF6B35";
-export const stripOf = (cover: CoverChoice, style: CoverStyle) =>
-  cover.strip === undefined
-    ? STRIPPED.includes(style)
-      ? STRIP_COLOR
-      : null
-    : cover.strip;
+// The edge these start with, and its color where it isn't the name's
+const EDGES: Partial<Record<CoverStyle, CoverEdge>> = {
+  photo: "spine",
+  framed: "spine",
+  "framed-grid": "spine",
+  labels: "border",
+};
+const EDGE_COLORS: Partial<Record<CoverStyle, string>> = { labels: "#FF6B35" };
+export const MATCH_NAME = "name";
+/** (a collage goes over its edges) */
+export const takesEdge = (style: CoverStyle) => style !== "collage";
+export const edgeOf = (cover: CoverChoice, style: CoverStyle): CoverEdge =>
+  takesEdge(style) ? (cover.edge ?? EDGES[style] ?? "none") : "none";
+/** The edge's color, or MATCH_NAME. */
+export const edgeColorOf = (cover: CoverChoice, style: CoverStyle) =>
+  cover.edgeColor ?? EDGE_COLORS[style] ?? MATCH_NAME;
 
 /** How light a color is, from 0 to 1 (its relative luminance). */
 export function lightOf(color: string): number {
@@ -206,14 +245,19 @@ export const inkOnLight = (light: number): "#000000" | "#FFFFFF" =>
 export const inkOn = (color: string) => inkOnLight(lightOf(color));
 
 /**
- * The color the pages inside pick up from the cover: its background, or its
- * strip. They're printed in black type, so a dark color won't do.
+ * The color the pages inside pick up from the cover: its background, its edge
+ * or its name. They're printed in black type, so a dark color won't do.
  */
 export const insideColor = (cover: CoverChoice, style: CoverStyle) =>
-  [backgroundOf(cover, style), stripOf(cover, style)].find(
+  [
+    backgroundOf(cover, style),
+    edgeOf(cover, style) === "none" ? null : edgeColorOf(cover, style),
+    nameColorOf(cover, style),
+  ].find(
     (color) =>
       color &&
       color !== NOISE &&
+      color !== MATCH_NAME &&
       color.toUpperCase() !== "#FFFFFF" &&
       inkOn(color) === "#000000"
   ) ?? ACCENTS[0];

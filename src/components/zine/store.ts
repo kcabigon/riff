@@ -5,12 +5,17 @@
 import { firstCover } from "./covers";
 import {
   sourcePath,
+  type CoverStyle,
   type Zine,
   type ZineSource,
   type ZineSourceInfo,
 } from "./types";
 
 const VERSION = 2;
+const GONE: Record<string, CoverStyle> = {
+  blocks: "full-grid",
+  bordered: "labels",
+};
 
 export const zineKey = (userId: string, source: ZineSource) =>
   `riff:zine:${userId}:${sourcePath(source).join(":")}`;
@@ -30,7 +35,10 @@ export function newZine(info: ZineSourceInfo, pieceIds: string[]): Zine {
 export function loadZine(key: string): Zine | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(key) ?? "null");
-    return saved?.version === VERSION ? (saved as Zine) : null;
+    if (saved?.version !== VERSION) return null;
+    // Two covers have gone since the first zines were made
+    const style = GONE[saved.cover.style] ?? saved.cover.style;
+    return { ...saved, cover: { ...saved.cover, style } } as Zine;
   } catch {
     // Storage can be unavailable (private windows), or hold something broken
     return null;

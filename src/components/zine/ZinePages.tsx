@@ -36,10 +36,11 @@ import {
   type PrintedPiece,
 } from "@/components/magazine/book/parts";
 import { fitUntil } from "@/components/magazine/fitText";
+import { FullPhoto } from "./FullPhoto";
 import ZineCover, {
-  FullPhoto,
   ZineBack,
   fitCover,
+  useFontsLoaded,
   writerNames,
 } from "./ZineCover";
 import { buildPages, type ZinePage } from "./buildPages";
@@ -288,6 +289,7 @@ export default function ZinePages({
 
   // ── Fitting the cover and contents ─────────────────────────────────────
   const rootRef = useRef<HTMLDivElement>(null);
+  const fontsLoaded = useFontsLoaded();
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root || !pages) return;
@@ -298,7 +300,7 @@ export default function ZinePages({
       fitUntil(list, () => list.scrollHeight > list.clientHeight + 1, 0.45);
     }
     // (zine.cover: any change to it can change what fits)
-  }, [pages, zine.cover, pieces, coverStyle, coverPhoto]);
+  }, [pages, zine.cover, pieces, coverStyle, coverPhoto, fontsLoaded]);
 
   // ── What the controls need to know ─────────────────────────────────────
   useLayoutEffect(() => {
@@ -974,13 +976,20 @@ export default function ZinePages({
                 </div>
               )}
             </div>
-            <p className="zn-where" role="status">
-              {shown === 0
-                ? "Front cover"
-                : shown === lastSpread
-                  ? "Back cover"
-                  : `Pages ${2 * shown} and ${2 * shown + 1}`}
-            </p>
+            <div className="zn-where">
+              <p role="status">
+                {shown === 0
+                  ? "Front cover"
+                  : shown === lastSpread
+                    ? "Back cover"
+                    : `Pages ${2 * shown} and ${2 * shown + 1}`}
+              </p>
+              {shown > 1 && (
+                <button type="button" onClick={() => flipTo(1)}>
+                  Back to contents
+                </button>
+              )}
+            </div>
           </div>
           {shown < lastSpread && (
             <button

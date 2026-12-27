@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import {
   darkNoiseTileStyle,
@@ -9,16 +9,24 @@ import {
 import type { PrintedPiece } from "@/components/magazine/book/parts";
 import { fitToWidth, fitUntil } from "@/components/magazine/fitText";
 import {
+  MATCH_NAME,
   NOISE,
   backgroundOf,
+  edgeColorOf,
+  edgeOf,
   inkOf,
   inkOn,
   inkOnLight,
-  stripOf,
+  nameColorOf,
+  takesNameColor,
 } from "./covers";
-import { useNameArea, useTwoInks } from "./photoInk";
+import Collage, { CutOutLetters } from "./Collage";
+import { FullPhoto } from "./FullPhoto";
+import { useInked, useNameArea } from "./photoInk";
 import type { BackPaper, CoverChoice, CoverStyle } from "./types";
 
+// The colored paper in a collage
+const COLLAGE_ACCENTS = ["#01EFFC", "#EECF01"];
 // Pieces listed on a color cover; past that, just the writers' names
 const MAX_LISTED = 12;
 // A club banner taller than this (width over height) is cropped to it
@@ -26,38 +34,25 @@ const TALLEST_BANNER = 1.4;
 // Characters in a name that still looks good on one line
 const SHORT_NAME = 18;
 
-/** A photo at its full resolution: next/image would shrink it for screens. */
-export function FullPhoto({
-  src,
-  focus,
-  drawn,
-}: {
-  src: string;
-  focus?: [number, number];
-  // Address of a recolored copy to show in its place
-  drawn?: string | null;
-}) {
-  return (
-    <Image
-      src={drawn ?? src}
-      data-photo={src}
-      alt=""
-      fill
-      unoptimized
-      loading="eager"
-      style={{
-        objectFit: "cover",
-        objectPosition: focus ? `${focus[0]}% ${focus[1]}%` : undefined,
-      }}
-    />
-  );
-}
-
 /** Everyone in the zine once, in the order they appear. */
 export const writerNames = (pieces: PrintedPiece[]) =>
   [...new Map(pieces.map((p) => [p.author.id, p.author.name])).values()].join(
     ", "
   );
+
+/**
+ * Changes each time fonts come in: some of a collage's letters are in ones
+ * that only load once they're used, and its type is fitted again then.
+ */
+export function useFontsLoaded(): number {
+  const [loads, setLoads] = useState(0);
+  useEffect(() => {
+    const count = () => setLoads((n) => n + 1);
+    document.fonts?.addEventListener("loadingdone", count);
+    return () => document.fonts?.removeEventListener("loadingdone", count);
+  }, []);
+  return loads;
+}
 
 /** Shrinks a cover's type, biggest first, until its words fit. */
 export function fitCover(root: HTMLElement) {
@@ -120,12 +115,11 @@ export default function ZineCover({
   names: string;
   bannerSize: { width: number; height: number } | null;
 }) {
-  const strip = stripOf(cover, style);
   const background = backgroundOf(cover, style) ?? "#FFFFFF";
   const noisy = background === NOISE;
   const focus = cover.focus[cover.photo ?? ""];
   const twoInks = style === "two-ink";
-  const printed = useTwoInks(
+  const printed = useInked(
     twoInks ? photo : null,
     inkOf(cover),
     noisy ? "#FFFFFF" : background
@@ -138,6 +132,13 @@ export default function ZineCover({
       : style === "poster"
         ? inkOnLight(nameArea?.average ?? 1)
         : inkOn(background);
+  const shaded = style === "photo" || style === "full-grid";
+  const nameColor = takesNameColor(cover, style)
+    ? (nameColorOf(cover, style) ?? ink)
+    : ink;
+  const edge = edgeOf(cover, style);
+  const edgeColor = edgeColorOf(cover, style);
+  const seed = cover.seed ?? 0;
   const draw = (src: string) => (
     <div key={src} className="zn-cover-photo">
       <FullPhoto src={src} focus={cover.focus[src]} />
@@ -156,11 +157,13 @@ export default function ZineCover({
       data-words="name"
       // A short name goes across the page on one line
       data-short={cover.name.length <= SHORT_NAME}
-      style={
-        style === "poster" ? { color: cover.inks?.poster ?? ink } : undefined
-      }
+      style={{ color: nameColor }}
     >
-      {cover.name}
+      {style === "collage" ? (
+        <CutOutLetters text={cover.name} seed={seed} background={background} />
+      ) : (
+        cover.name
+      )}
     </h1>
   );
   const issue = (cover.issue || cover.date) && (
@@ -205,9 +208,19 @@ export default function ZineCover({
   const body = () => {
     switch (style) {
       case "photo":
+      case "full-grid":
         return (
           <>
-            <div className="zn-cover-back">{one}</div>
+            {style === "photo" ? (
+              <div className="zn-cover-back">{one}</div>
+            ) : (
+              <div
+                className="zn-cover-back zn-cover-mosaic"
+                data-count={photos.length}
+              >
+                {photos.map(draw)}
+              </div>
+            )}
             <div className="zn-cover-words">
               {issue}
               {name}
@@ -241,17 +254,45 @@ export default function ZineCover({
             {one}
           </div>
         );
-      case "bordered":
+      case "labels":
         return (
-          <div className="zn-cover-border">
-            {one}
+          <>
+            <div className="zn-cover-back">{one}</div>
             <div className="zn-cover-words">
               <div className="zn-cover-plate">{name}</div>
             </div>
             {line && (
               <div className="zn-cover-plate zn-cover-caption">{line}</div>
             )}
-          </div>
+          </>
+        );
+      case "collage":
+        return (
+          <>
+            <Collage
+              photos={photos}
+              focus={cover.focus}
+              seed={seed}
+              // (the first of these that isn't the background)
+              accent={
+                COLLAGE_ACCENTS.find((color) => color !== background) ??
+                "#FFFFFF"
+              }
+            >
+              {(cover.issue || cover.date) && (
+                <p className="zn-collage-badge">{number}</p>
+              )}
+              <div className="zn-collage-words">
+                {cover.title && (
+                  <p data-words="title">
+                    <span>{cover.title}</span>
+                  </p>
+                )}
+                {cover.writers && <p data-words="writers">{names}</p>}
+              </div>
+            </Collage>
+            <div className="zn-cover-words">{name}</div>
+          </>
         );
       case "framed":
       case "framed-grid":
@@ -279,22 +320,6 @@ export default function ZineCover({
           </div>
         );
       }
-      case "blocks":
-        return (
-          <div className="zn-cover-blocks" data-count={photos.length}>
-            <div className="zn-cover-block">
-              <div className="zn-cover-words">{name}</div>
-            </div>
-            {photos.map(draw)}
-            <div className="zn-cover-block">
-              <div className="zn-cover-words">
-                {issue}
-                {title}
-                {writers}
-              </div>
-            </div>
-          </div>
-        );
       case "banner": {
         const picture = banner && (
           <div
@@ -372,25 +397,23 @@ export default function ZineCover({
     <div
       className="zn-cover"
       data-style={style}
+      data-edge={edge}
       style={
-        {
-          // (blocks color only the one with the name; a photo has none)
-          ...(noisy
-            ? noiseTileStyle
-            : style === "blocks" || style === "photo"
-              ? {}
-              : style === "poster"
-                ? { color: ink }
-                : { background, color: ink }),
-          "--zn-cover-color": background,
-          "--zn-cover-ink": ink,
-        } as CSSProperties
+        edge === "none"
+          ? undefined
+          : { background: edgeColor === MATCH_NAME ? nameColor : edgeColor }
       }
     >
-      {strip && (
-        <div className="zn-cover-strip" style={{ background: strip }} />
-      )}
-      <div className="zn-cover-face">{body()}</div>
+      <div
+        className="zn-cover-face"
+        style={
+          noisy
+            ? noiseTileStyle
+            : { background, color: shaded ? "#FFFFFF" : ink }
+        }
+      >
+        {body()}
+      </div>
     </div>
   );
 }

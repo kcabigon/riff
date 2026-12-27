@@ -11,6 +11,11 @@ const SETTLE_MS = 120;
 // The part of a poster's photo that its name sits on, from the top
 const NAME_AREA = 0.3;
 const JPEG_QUALITY = 0.92;
+// Dots across a photocopied photo, and how wide it's drawn to keep them crisp
+const DOTS_ACROSS = 130;
+const COPY_WIDTH = 1600;
+// Recolored photos kept at once; a cover and its previews need about ten
+const MAX_KEPT = 30;
 
 async function loadPixels(src: string): Promise<ImageBitmap> {
   const get = async (cache: RequestCache) => {
@@ -29,19 +34,23 @@ async function loadPixels(src: string): Promise<ImageBitmap> {
 const channels = (color: string) =>
   [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
 
-/** The photo with its darks in one color and its lights in the other. */
+/**
+ * The photo with its darks in one color and its lights in the other, smoothly
+ * or in dots like a photocopy.
+ */
 async function printInTwoInks(
   src: string,
   ink: string,
-  paper: string
+  paper: string,
+  dots: boolean
 ): Promise<Blob> {
   const photo = await loadPixels(src);
   const canvas = document.createElement("canvas");
-  canvas.width = photo.width;
-  canvas.height = photo.height;
+  canvas.width = dots ? COPY_WIDTH : photo.width;
+  canvas.height = Math.round((photo.height * canvas.width) / photo.width);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("No canvas");
-  ctx.drawImage(photo, 0, 0);
+  ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
   photo.close();
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const { data } = image;
@@ -68,15 +77,26 @@ async function printInTwoInks(
 
   const from = channels(ink);
   const to = channels(paper);
-  const mixes = Array.from({ length: 256 }, (_, level) => {
-    const share = Math.min(
-      1,
-      Math.max(0, (level - darkest) / (lightest - darkest))
-    );
-    return from.map((c, n) => Math.round(c + (to[n] - c) * share));
-  });
+  const mix = (share: number) =>
+    from.map((c, n) => Math.round(c + (to[n] - c) * share));
+  const mixes = Array.from({ length: 256 }, (_, level) =>
+    mix(Math.min(1, Math.max(0, (level - darkest) / (lightest - darkest))))
+  );
+  const inks = Array.from({ length: 256 }, (_, level) => mix(level / 255));
+  // The dots are a grid turned 45 degrees: a wave each way, added up
+  const { width, height } = canvas;
+  const wave = Float32Array.from({ length: width + height }, (_, n) =>
+    Math.cos((n * Math.PI * DOTS_ACROSS) / width)
+  );
+  const dotted = (n: number) => {
+    const x = n % width;
+    const y = (n - x) / width;
+    const share = (lightness[n] - darkest) / (lightest - darkest);
+    const screen = 0.5 + 0.42 * wave[x + y] * wave[Math.abs(x - y)];
+    return Math.min(255, Math.max(0, 128 + (share - screen) * 900));
+  };
   for (let n = 0; n < lightness.length; n++) {
-    const [r, g, b] = mixes[lightness[n]];
+    const [r, g, b] = dots ? inks[Math.round(dotted(n))] : mixes[lightness[n]];
     const at = n * 4;
     data[at] = r;
     data[at + 1] = g;
@@ -92,23 +112,42 @@ async function printInTwoInks(
   );
 }
 
+// Addresses of recolored photos, the last used at the end: a cover and its
+// previews show the same ones
+const kept = new Map<string, Promise<string>>();
+function keep(key: string, draw: () => Promise<Blob>): Promise<string> {
+  const url = kept.get(key) ?? draw().then((blob) => URL.createObjectURL(blob));
+  kept.delete(key);
+  kept.set(key, url);
+  url.catch(() => kept.delete(key));
+  for (const [oldest, old] of kept) {
+    if (kept.size <= MAX_KEPT) break;
+    kept.delete(oldest);
+    old.then(URL.revokeObjectURL, () => undefined);
+  }
+  return url;
+}
+
 /**
  * Address of the photo in two inks; null until it's drawn, or if its pixels
  * can't be read. The last one stays up while a new one is drawn.
  */
-export function useTwoInks(
+export function useInked(
   src: string | null,
   ink: string,
-  paper: string
+  paper: string,
+  dots = false
 ): string | null {
   const [drawn, setDrawn] = useState<{ src: string; url: string } | null>(null);
   useEffect(() => {
     if (!src) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      printInTwoInks(src, ink, paper)
-        .then((blob) => {
-          if (!cancelled) setDrawn({ src, url: URL.createObjectURL(blob) });
+      keep([src, ink, paper, dots].join(" "), () =>
+        printInTwoInks(src, ink, paper, dots)
+      )
+        .then((url) => {
+          if (!cancelled) setDrawn({ src, url });
         })
         .catch(() => {
           if (!cancelled) setDrawn(null);
@@ -118,13 +157,7 @@ export function useTwoInks(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [src, ink, paper]);
-  useEffect(
-    () => () => {
-      if (drawn) URL.revokeObjectURL(drawn.url);
-    },
-    [drawn]
-  );
+  }, [src, ink, paper, dots]);
   return drawn && drawn.src === src ? drawn.url : null;
 }
 

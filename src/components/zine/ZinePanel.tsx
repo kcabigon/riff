@@ -110,7 +110,6 @@ export default function ZinePanel({
         clicked={selection}
         onChange={(edit) => onChange((z) => ({ ...z, cover: edit(z.cover) }))}
         onOwnPhoto={onOwnPhoto}
-        onBack={() => onSelect({ kind: "zine" })}
       />
     );
   }
@@ -118,7 +117,6 @@ export default function ZinePanel({
   if (selection.kind === "note") {
     return (
       <aside className="zn-panel" aria-label="Opening note">
-        {back({ kind: "zine" }, "Whole zine")}
         <h2 className="zn-heading">Opening note</h2>
         <Text
           label="Note"
@@ -138,7 +136,6 @@ export default function ZinePanel({
   if (selection.kind === "back") {
     return (
       <aside className="zn-panel" aria-label="Back cover">
-        {back({ kind: "zine" }, "Whole zine")}
         <h2 className="zn-heading">Back cover</h2>
         <Options
           label="Background"
@@ -235,7 +232,6 @@ export default function ZinePanel({
     const guess = facts?.kinds[piece.id] ?? "prose";
     return (
       <aside className="zn-panel" aria-label="Piece">
-        {back({ kind: "zine" }, "Whole zine")}
         <h2 className="zn-heading">{piece.title || "Untitled"}</h2>
         <Options<Opener>
           label="Opens with"

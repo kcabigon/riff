@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PrintedPiece } from "@/components/magazine/book/parts";
-import ZineCover, { fitCover, writerNames } from "./ZineCover";
+import ZineCover, { fitCover, useFontsLoaded, writerNames } from "./ZineCover";
 import type { ZineFacts } from "./ZinePages";
 import {
   Colors,
@@ -16,18 +16,24 @@ import {
 import {
   COVER_COLORS,
   INK_COLORS,
+  MATCH_NAME,
   MIN_GRID,
   NOISE,
   TEMPLATES,
   allPhotos,
   backgroundOf,
   contrast,
+  edgeColorOf,
+  edgeOf,
   gridPhotos,
   inkOf,
   inkOnLight,
   lightOf,
   maxPhotos,
-  stripOf,
+  nameColorOf,
+  takesAutoName,
+  takesEdge,
+  takesNameColor,
   takesNoise,
   takesOnePhoto,
   takesPhotos,
@@ -67,6 +73,8 @@ function Preview({
   onPick: () => void;
 } & Parameters<typeof ZineCover>[0]) {
   const ref = useRef<HTMLSpanElement>(null);
+  // (draws again, and so fits again, when a font comes in)
+  useFontsLoaded();
   useLayoutEffect(() => {
     if (ref.current) fitCover(ref.current);
   });
@@ -110,7 +118,6 @@ export default function CoverPanel({
   clicked,
   onChange,
   onOwnPhoto,
-  onBack,
 }: {
   cover: CoverChoice;
   pieces: PrintedPiece[];
@@ -122,7 +129,6 @@ export default function CoverPanel({
   clicked: Extract<Selection, { kind: "cover" }>;
   onChange: (edit: (cover: CoverChoice) => CoverChoice) => void;
   onOwnPhoto: (file: File) => void;
-  onBack: () => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   // The photo of a grid whose crop is being changed
@@ -178,6 +184,8 @@ export default function CoverPanel({
   };
   const setInk = (color: string | undefined) =>
     onChange((c) => ({ ...c, inks: { ...c.inks, [c.style]: color } }));
+  const edge = edgeOf(cover, style);
+  const edgeColor = edgeColorOf(cover, style);
   const words = wordsOn(cover, style);
   const shownTab = tab === "photos" && !hasPhotos ? "design" : tab;
 
@@ -205,11 +213,6 @@ export default function CoverPanel({
 
   return (
     <aside className="zn-panel" aria-label="Cover">
-      <div>
-        <button type="button" className="zn-button" onClick={onBack}>
-          ← Whole zine
-        </button>
-      </div>
       <h2 className="zn-heading">Cover</h2>
 
       <div className="zn-tabs" role="tablist" aria-label="Cover controls">
@@ -233,6 +236,19 @@ export default function CoverPanel({
           move the photo, or use the Shaded design.
         </p>
       )}
+
+      {style === "collage" &&
+        (shownTab === "design" || shownTab === "photos") && (
+          <div>
+            <button
+              type="button"
+              className="zn-button"
+              onClick={() => set({ seed: (cover.seed ?? 0) + 1 })}
+            >
+              Shuffle the collage
+            </button>
+          </div>
+        )}
 
       {shownTab === "design" && (
         <>
@@ -358,25 +374,21 @@ export default function CoverPanel({
 
       {shownTab === "colors" && (
         <>
-          {style === "poster" && (
+          {takesNameColor(cover, style) && (
             <Colors
               label="Name"
               colors={COVER_COLORS}
-              value={cover.inks?.poster ?? null}
+              value={nameColorOf(cover, style)}
               onChange={setInk}
-              onNone={() => setInk(undefined)}
+              onNone={
+                takesAutoName(style) ? () => setInk(undefined) : undefined
+              }
               noneLabel="Black or white"
             />
           )}
           {background && (
             <Colors
-              label={
-                style === "two-ink"
-                  ? "Light ink"
-                  : style === "bordered"
-                    ? "Border"
-                    : "Background"
-              }
+              label={style === "two-ink" ? "Light ink" : "Background"}
               colors={COVER_COLORS}
               noise={takesNoise(style) ? NOISE : undefined}
               value={background}
@@ -402,13 +414,28 @@ export default function CoverPanel({
               make out.
             </p>
           )}
-          <Colors
-            label="Strip by the spine"
-            colors={COVER_COLORS}
-            value={stripOf(cover, style)}
-            onChange={(strip) => set({ strip })}
-            onNone={() => set({ strip: null })}
-          />
+          {takesEdge(style) && (
+            <Options
+              label="Edge"
+              value={edge}
+              options={[
+                { value: "none", label: "None" },
+                { value: "spine", label: "Spine strip" },
+                { value: "border", label: "Border" },
+              ]}
+              onChange={(picked) => set({ edge: picked })}
+            />
+          )}
+          {edge !== "none" && (
+            <Colors
+              label={edge === "spine" ? "Strip color" : "Border color"}
+              colors={COVER_COLORS}
+              value={edgeColor === MATCH_NAME ? null : edgeColor}
+              onChange={(color) => set({ edgeColor: color })}
+              onNone={() => set({ edgeColor: MATCH_NAME })}
+              noneLabel="Same as the name"
+            />
+          )}
         </>
       )}
 
