@@ -395,13 +395,7 @@ export default function ZineStart({
       >
         <div className="zs-inner">
           <div className="zs-pitch">
-            <h1
-              data-text="Make a zine"
-              data-outlined={inkOn(background) === "#FFFFFF"}
-              style={{ textShadow: drip(background) }}
-            >
-              Make a zine
-            </h1>
+            <h1 style={{ textShadow: drip(background) }}>Make a zine</h1>
             <p>
               {saved && !fresh.length && started.length
                 ? "Yours is started and saved in this browser. Finish it off and get it printed."
