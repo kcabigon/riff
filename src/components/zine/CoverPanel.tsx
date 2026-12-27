@@ -187,7 +187,7 @@ export default function CoverPanel({
   const setInk = (color: string | undefined) =>
     onChange((c) => ({ ...c, inks: { ...c.inks, [c.style]: color } }));
   const edge = edgeOf(cover, style);
-  const edgeColor = edgeColorOf(cover, style);
+  const edgeColor = edgeColorOf(cover);
   const words = wordsOn(cover, style);
   const shownTab = tab === "photos" && !hasPhotos ? "design" : tab;
 

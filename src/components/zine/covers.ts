@@ -23,7 +23,7 @@ export const TEMPLATES: {
       { value: "photo", label: "Shaded" },
       { value: "two-ink", label: "Two inks" },
       { value: "framed", label: "Framed" },
-      { value: "labels", label: "Labels" },
+      { value: "minimal", label: "Minimal" },
     ],
   },
   {
@@ -68,7 +68,7 @@ const ONE_PHOTO: CoverStyle[] = [
   "photo",
   "two-ink",
   "framed",
-  "labels",
+  "minimal",
 ];
 const MANY_PHOTOS: CoverStyle[] = [
   "full-grid",
@@ -87,6 +87,7 @@ const BACKGROUNDS: Partial<Record<CoverStyle, string>> = {
   color: "#00FF66",
   "two-ink": "#EECF01",
   framed: "#FFFFFF",
+  minimal: "#FFFFFF",
   "framed-grid": "#FFFFFF",
   collage: "#EECF01",
   scrapbook: "#FFFFFF",
@@ -125,7 +126,7 @@ const NAME_COLORS: Partial<Record<CoverStyle, string>> = {
   framed: "#C01582",
   "framed-grid": "#C01582",
 };
-const AUTO_NAME: CoverStyle[] = ["poster", "labels", "color"];
+const AUTO_NAME: CoverStyle[] = ["poster", "minimal", "color"];
 /** The color picked for the name, or null when what's behind it decides. */
 export const nameColorOf = (cover: CoverChoice, style: CoverStyle) =>
   cover.inks?.[style] ?? NAME_COLORS[style] ?? null;
@@ -162,7 +163,8 @@ export function wordsOn(
     style === "grid" ||
     style === "riff" ||
     (style === "banner" && backgroundOf(cover, style) === NOISE);
-  const brief = style === "poster" || style === "two-ink" || style === "labels";
+  const brief =
+    style === "poster" || style === "two-ink" || style === "minimal";
   return {
     name: true,
     title: !band,
@@ -242,22 +244,20 @@ export function styleOf(
   return cover.style;
 }
 
-// The edge these start with, and its color where it isn't the name's
+// The edge these start with
 const EDGES: Partial<Record<CoverStyle, CoverEdge>> = {
   photo: "spine",
   framed: "spine",
   "framed-grid": "spine",
-  labels: "border",
 };
-const EDGE_COLORS: Partial<Record<CoverStyle, string>> = { labels: "#FF6B35" };
 export const MATCH_NAME = "name";
 /** (a collage or scrapbook goes over its edges) */
 export const takesEdge = (style: CoverStyle) => !takesShuffle(style);
 export const edgeOf = (cover: CoverChoice, style: CoverStyle): CoverEdge =>
   takesEdge(style) ? (cover.edge ?? EDGES[style] ?? "none") : "none";
 /** The edge's color, or MATCH_NAME. */
-export const edgeColorOf = (cover: CoverChoice, style: CoverStyle) =>
-  cover.edgeColor ?? EDGE_COLORS[style] ?? MATCH_NAME;
+export const edgeColorOf = (cover: CoverChoice) =>
+  cover.edgeColor ?? MATCH_NAME;
 
 /** How light a color is, from 0 to 1 (its relative luminance). */
 export function lightOf(color: string): number {
@@ -287,7 +287,7 @@ export const inkOn = (color: string) => inkOnLight(lightOf(color));
 export const insideColor = (cover: CoverChoice, style: CoverStyle) =>
   [
     backgroundOf(cover, style),
-    edgeOf(cover, style) === "none" ? null : edgeColorOf(cover, style),
+    edgeOf(cover, style) === "none" ? null : edgeColorOf(cover),
     nameColorOf(cover, style),
   ].find(
     (color) =>

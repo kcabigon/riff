@@ -14,7 +14,8 @@ import {
 const VERSION = 2;
 const GONE: Record<string, CoverStyle> = {
   blocks: "full-grid",
-  bordered: "labels",
+  bordered: "minimal",
+  labels: "minimal",
 };
 
 export const zineKey = (userId: string, source: ZineSource) =>

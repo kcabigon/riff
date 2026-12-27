@@ -142,7 +142,7 @@ export default function ZineCover({
     ? (nameColorOf(cover, style) ?? ink)
     : ink;
   const edge = edgeOf(cover, style);
-  const edgeColor = edgeColorOf(cover, style);
+  const edgeColor = edgeColorOf(cover);
   const { seed = 0, colorSeed = 0 } = cover;
   const draw = (src: string) => (
     <div key={src} className="zn-cover-photo">
@@ -281,17 +281,14 @@ export default function ZineCover({
             {one}
           </div>
         );
-      case "labels":
+      // One small photo and a lot of empty page
+      case "minimal":
         return (
-          <>
-            <div className="zn-cover-back">{one}</div>
-            <div className="zn-cover-words">
-              <div className="zn-cover-plate">{name}</div>
-            </div>
-            {line && (
-              <div className="zn-cover-plate zn-cover-caption">{line}</div>
-            )}
-          </>
+          <div className="zn-cover-words">
+            {name}
+            {one}
+            {line}
+          </div>
         );
       case "collage":
         return (
@@ -388,15 +385,15 @@ export default function ZineCover({
       case "riff":
         return (
           <div className="zn-cover-riff">
+            {band}
             <Image
-              src={`/images/riff_logo_drip_${ink === "#FFFFFF" ? "white" : "black"}_outline.svg`}
+              src={`/images/riff_wordmark_${ink === "#FFFFFF" ? "white" : "black"}_outline.svg`}
               alt="Riff"
-              width={330}
-              height={663}
+              width={158}
+              height={104}
               unoptimized
               loading="eager"
             />
-            {band}
           </div>
         );
       case "banner": {

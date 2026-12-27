@@ -78,7 +78,7 @@ export type CoverStyle =
   | "photo"
   | "two-ink"
   | "framed"
-  | "labels"
+  | "minimal"
   | "grid"
   | "framed-grid"
   | "full-grid"
