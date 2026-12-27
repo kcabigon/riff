@@ -1,0 +1,323 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import BackButton from "@/components/BackButton";
+import PrimaryButton from "@/components/PrimaryButton";
+import type { PrintedPiece } from "@/components/magazine/book/parts";
+import { convertHeicToJpeg } from "@/lib/convert-heic";
+import "@/app/write/[pieceId]/editor.css";
+import "@/components/magazine/book/book.css";
+import "./zine.css";
+import ExportModal from "./ExportModal";
+import SmallScreen from "./SmallScreen";
+import ZinePages, { type ZineFacts } from "./ZinePages";
+import ZinePanel from "./ZinePanel";
+import ZinePicker from "./ZinePicker";
+import {
+  loadCoverPhoto,
+  loadZine,
+  newZine,
+  saveCoverPhoto,
+  saveZine,
+  zineKey,
+} from "./store";
+import {
+  sourcePath,
+  type Selection,
+  type Zine,
+  type ZinePieceContent,
+  type ZineSource,
+  type ZineSourceInfo,
+} from "./types";
+
+/** What's picked to start with. */
+function firstPick(source: ZineSource, info: ZineSourceInfo): string[] {
+  // Your own archive is yours to choose from; a riff is printed whole
+  if (source.kind === "mine") return [];
+  if (source.kind === "riff") return info.pieces.map((p) => p.id);
+  // A club starts with everyone's newest piece (they're listed newest first)
+  const seen = new Set<string>();
+  return info.pieces
+    .filter(({ author }) => !seen.has(author.id) && seen.add(author.id))
+    .map((p) => p.id);
+}
+
+/**
+ * Making a zine: pick the pieces, then change what looks off on pages that
+ * are already laid out, and save them as a PDF for the printer.
+ */
+export default function ZineCreator({
+  userId,
+  source,
+  info,
+}: {
+  userId: string;
+  source: ZineSource;
+  info: ZineSourceInfo;
+}) {
+  const key = zineKey(userId, source);
+  const [zine, setZine] = useState<Zine | null>(null);
+  const [picking, setPicking] = useState(true);
+  const [picked, setPicked] = useState<string[]>(() => firstPick(source, info));
+  const [selection, setSelection] = useState<Selection>({ kind: "zine" });
+  const [facts, setFacts] = useState<ZineFacts | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+
+  // ── The zine kept in this browser ──────────────────────────────────────
+  useEffect(() => {
+    const saved = loadZine(key);
+    if (!saved) return;
+    // Pieces can have gone since (deleted, or a club left)
+    const pieceIds = saved.pieceIds.filter((id) =>
+      info.pieces.some((p) => p.id === id)
+    );
+    if (!pieceIds.length) return;
+    setZine({ ...saved, pieceIds });
+    setPicked(pieceIds);
+    setPicking(false);
+  }, [key, info]);
+  useEffect(() => {
+    if (zine) setUnsaved(!saveZine(key, zine));
+  }, [key, zine]);
+  const change = useCallback(
+    (edit: (zine: Zine) => Zine) => setZine((z) => (z ? edit(z) : z)),
+    []
+  );
+
+  // ── The cover's own photo ──────────────────────────────────────────────
+  const [ownPhoto, setOwnPhoto] = useState<string | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const usesOwnPhoto = zine?.cover.photo === "own";
+  const showOwnPhoto = useCallback((photo: Blob) => {
+    setOwnPhoto((before) => {
+      if (before) URL.revokeObjectURL(before);
+      return URL.createObjectURL(photo);
+    });
+  }, []);
+  useEffect(() => {
+    if (!usesOwnPhoto || ownPhoto) return;
+    let cancelled = false;
+    loadCoverPhoto(key)
+      .then((photo) => {
+        if (photo && !cancelled) showOwnPhoto(photo);
+      })
+      .catch(() => {
+        // Without it the cover goes back to a block of color
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, usesOwnPhoto, ownPhoto, showOwnPhoto]);
+  const pickOwnPhoto = async (file: File) => {
+    setCoverError(null);
+    try {
+      const photo = await convertHeicToJpeg(file);
+      // (throws if it isn't a photo this browser can show)
+      (await createImageBitmap(photo)).close();
+      showOwnPhoto(photo);
+      change((z) => ({
+        ...z,
+        cover: {
+          ...z.cover,
+          photo: "own",
+          focus: [50, 50],
+          style: z.cover.style === "color" ? "photo" : z.cover.style,
+        },
+      }));
+      await saveCoverPhoto(key, photo).catch(() =>
+        setCoverError(
+          "This photo couldn’t be kept in your browser. It’s on the cover until you close this page."
+        )
+      );
+    } catch {
+      setCoverError("That file couldn’t be opened. Try a JPEG or PNG.");
+    }
+  };
+  const coverPhoto =
+    zine?.cover.photo === "own" ? ownPhoto : (zine?.cover.photo ?? null);
+
+  // ── The writing of the pieces picked ───────────────────────────────────
+  const [writing, setWriting] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState(false);
+  const asked = useRef(new Set<string>());
+  const pieceIds = zine?.pieceIds;
+  const load = useCallback(
+    async (ids: string[]) => {
+      const wanted = ids.filter((id) => !asked.current.has(id));
+      if (!wanted.length) return;
+      wanted.forEach((id) => asked.current.add(id));
+      setFailed(false);
+      try {
+        const res = await fetch("/api/zine/pieces", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: sourcePath(source), ids: wanted }),
+        });
+        if (!res.ok) throw new Error("Failed to load pieces");
+        const { pieces } = (await res.json()) as { pieces: ZinePieceContent[] };
+        setWriting((before) => ({
+          ...before,
+          // (one that can't be read any more comes back missing)
+          ...Object.fromEntries(wanted.map((id) => [id, ""])),
+          ...Object.fromEntries(pieces.map((p) => [p.id, p.currentContent])),
+        }));
+      } catch {
+        wanted.forEach((id) => asked.current.delete(id));
+        setFailed(true);
+      }
+    },
+    [source]
+  );
+  useEffect(() => {
+    if (!picking && pieceIds) load(pieceIds);
+  }, [picking, pieceIds, load]);
+
+  const ready = !!pieceIds?.every((id) => id in writing);
+  const pieces = useMemo<PrintedPiece[]>(() => {
+    if (!pieceIds) return [];
+    const byId = new Map(info.pieces.map((p) => [p.id, p]));
+    return pieceIds.flatMap((id) => {
+      const piece = byId.get(id);
+      return piece && writing[id]
+        ? [
+            {
+              id,
+              title: piece.title,
+              subtitle: piece.subtitle,
+              coverImage: piece.coverImage,
+              readLengthMin: piece.readLengthMin,
+              author: piece.author,
+              content: writing[id],
+            },
+          ]
+        : [];
+    });
+  }, [pieceIds, info.pieces, writing]);
+
+  const make = () => {
+    setZine((z) => {
+      if (!z) return newZine(info, picked);
+      // Pieces already in keep their order; new ones go at the end
+      const kept = z.pieceIds.filter((id) => picked.includes(id));
+      return {
+        ...z,
+        pieceIds: [...kept, ...picked.filter((id) => !kept.includes(id))],
+      };
+    });
+    setSelection({ kind: "zine" });
+    setPicking(false);
+  };
+
+  return (
+    <>
+      <SmallScreen />
+      <div className="zn-app">
+        <header className="zn-bar">
+          {picking && zine ? (
+            <BackButton onClick={() => setPicking(false)} size={24} />
+          ) : (
+            <BackButton href="/zine" size={24} />
+          )}
+          <h1>{picking ? "Pick the pieces" : zine?.cover.name || "Zine"}</h1>
+          {picking ? (
+            <PrimaryButton size="sm" disabled={!picked.length} onClick={make}>
+              {picked.length
+                ? `Lay out ${picked.length} ${picked.length === 1 ? "piece" : "pieces"}`
+                : "Lay out"}
+            </PrimaryButton>
+          ) : (
+            <>
+              {facts && <span>{facts.pageCount} pages</span>}
+              <PrimaryButton
+                size="sm"
+                disabled={!facts || !ready}
+                onClick={() => setExporting(true)}
+              >
+                Save the PDF
+              </PrimaryButton>
+            </>
+          )}
+        </header>
+        {unsaved && (
+          <p className="zn-warn">
+            Your browser isn’t letting Riff save this zine. Save the PDF before
+            you close this page.
+          </p>
+        )}
+        {picking ? (
+          <div className="zn-pick">
+            <div className="zn-pick-inner">
+              <ZinePicker
+                pieces={info.pieces}
+                byWriter={source.kind === "club"}
+                picked={picked}
+                onPick={setPicked}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="zn-body">
+            {zine && ready && pieces.length > 0 ? (
+              <>
+                <ZinePages
+                  pieces={pieces}
+                  zine={zine}
+                  coverPhoto={coverPhoto}
+                  selection={selection}
+                  onSelect={setSelection}
+                  onFacts={setFacts}
+                />
+                <ZinePanel
+                  zine={zine}
+                  pieces={pieces}
+                  facts={facts}
+                  coverPhoto={coverPhoto}
+                  coverError={coverError}
+                  selection={selection}
+                  onSelect={setSelection}
+                  onChange={change}
+                  onOwnPhoto={pickOwnPhoto}
+                  onPickPieces={() => {
+                    setPicked(zine.pieceIds);
+                    setPicking(true);
+                  }}
+                />
+              </>
+            ) : (
+              <div className="zn-pick-inner">
+                {failed ? (
+                  <>
+                    <p>The pieces didn’t load.</p>
+                    <button
+                      type="button"
+                      className="zn-button"
+                      onClick={() => load(pieceIds ?? [])}
+                    >
+                      Try again
+                    </button>
+                  </>
+                ) : ready ? (
+                  <p>
+                    These pieces can’t be printed any more. Go back and pick
+                    others.
+                  </p>
+                ) : (
+                  <p role="status">Getting the pieces…</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {facts && (
+          <ExportModal
+            isOpen={exporting}
+            onClose={() => setExporting(false)}
+            name={zine?.cover.name || "Zine"}
+            facts={facts}
+          />
+        )}
+      </div>
+    </>
+  );
+}

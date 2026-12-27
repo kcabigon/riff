@@ -85,6 +85,16 @@ A private essay-sharing platform for creative communities. People write together
 - Its own editorial look on purpose: Riff's fonts and palette, but white space and full-bleed photos instead of borders and hard shadows
 - Commenting works as on the read page: the bar's Read / Comment switch covers the whole issue, and each article renders the shared `PieceReader` (highlights, reactions, the comment margin on wide screens, pop-ups on phones, replies, mentions). In Comment mode on wide screens photos keep to the text column to make room for the margin, and the page holds its scroll position through the switch. Staying at the end of a piece for 1.5 seconds marks it read (never your own). 
 
+**Zine creator** (`/zine`)
+- Turns pieces into a print-ready PDF for MagCloud's Magazine format. Open to anyone signed in, but nothing links to it yet. Computers only
+- Pick one source, then the pieces: your own writing (drafts too), a revealed riff you were in or whose club you belong to, or a club you host or co-host (starts with each writer's newest piece). `src/lib/zine.ts` holds these rules, and both the page and `POST /api/zine/pieces` go through them
+- **The magazine's own page-maker lays it out**, at print size: `zine/ZinePages` uses `book/layOutPiece.ts`, `paginate.ts`, `classify.ts` and `book/parts.tsx`, all shared with `MagazineBook`. A change to those changes both. `zine/prepareSource.ts` readies a piece first: photos get their chosen placement (`data-mb-place`, paginate.ts rule 18), and videos and songs are left out. No comments
+- `zine/buildPages.ts` orders the pages and fills out the last sheet, so the count is always a multiple of four. `zine/sheet.ts` has the paper size, bleed and margins
+- Controls (`ZinePanel`): the cover (color, full photo or framed photo; its words), opening note, back cover, piece order, text size, how each piece opens and is set, and where each photo goes (in the text, across the page, full page, sharing a page, left out) and what part of it stays in view. The writing itself can't be changed. Photos that would print under 200 pixels per inch are listed
+- A wide cover photo opens a piece above its title by default (`banner`); a tall one fills the page
+- Saved only in this browser, one zine per source (`zine/store.ts`: `localStorage`, plus IndexedDB for a cover photo from the computer). No schema
+- **The PDF is the browser's own "Save as PDF"** (`zine.css` print rules and `@page`), so text and fonts stay sharp and nothing runs on the server. It needs Chrome or Edge
+
 **Club Wrapped**
 - A club's year in review at `/clubs/[id]/wrapped` (members only): a full-screen story (tap the right or swipe left to go forward, tap the left third or swipe right to go back; frosted arrows on desktop) that follows the life of a riff: the writers, the year's riffs, pieces, words written, the words the club used most, top writers, longest pieces, images, Spotify songs from pieces, better late than never (late submissions), reading, comments and reactions, most comments dropped, most-discussed pieces, who read whom, riff of the year, Lines of the Year, a 9:16 summary card (club-wide figures only: top words, totals, riff of the year) with a Save image button, and a link to the current riff. Save image makes a 1080×1920 PNG of the card and opens the share sheet, where "Save Image" puts it in Photos (desktop downloads it)
 - Shows December 1 – January 1 (Pacific time) for the year that's ending (always on outside production), for clubs with 3+ revealed riffs whose deadline fell in that year. Only revealed riffs count. Entry: a card at the top of Home (`WrappedBanner`), a mosaic of the club's covers from that year (its banner if it has fewer than 6)
@@ -120,6 +130,7 @@ src/app/
 ├── clubs/[id]/                   # Club page
 ├── clubs/[id]/join/              # Join club by link (public)
 ├── clubs/[id]/wrapped/           # Club Wrapped: the year in review story (members only)
+├── zine/, zine/[...source]/      # Zine creator: pick a source, then /zine/mine, /zine/riff/[id] or /zine/club/[id]
 ├── wrapped/                      # Personal Wrapped: your own year (only ever yours)
 ├── riffs/[id]/                   # Riff page (activity view)
 ├── riffs/[id]/join/              # Join riff by link (public; open riffs)
@@ -155,6 +166,7 @@ src/app/api/
 │   └── [id]/shares/[shareId]     # DELETE revokes a share (Share modal)
 │   └── [id]/profile-visibility   # Hide or show a piece on your profile (PieceVisibilitySettings)
 │   └── [id]/release-images       # Author only: delete images removed from the piece, sent on leaving the editor
+├── zine/pieces                   # The writing of the pieces picked for a zine (POST)
 ├── comments/                     # create, [id]
 ├── notifications/                # list, [id] mark read, unread-count
 ├── cron/daily-notifications      # Vercel Cron (13:00 UTC): comment digest + riff/reading reminders + cadence sweep
@@ -333,7 +345,7 @@ Email → magic link → NextAuth verifies token → `/auth/post-login`:
 - Onboarding incomplete at `NAME` → `/onboarding/name`
 - Otherwise → `/home` (`CLUB_CHOICE` / `INVITE` are dead steps from the old club-first onboarding and also route to `/home`)
 
-Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redirect` callback — calling `auth()` inside the callback causes infinite recursion and OOM crashes. `src/middleware.ts` gates staging behind `STAGING_PASSWORD` and requires a session cookie for app routes (`/home`, `/clubs`, `/riffs`, `/write`, `/read`, `/profile`, `/account`, `/onboarding`, `/admin`, `/wrapped`). `/clubs/[id]/join` and `/riffs/[id]/join` are carved out as public; `/pieces/*` and `/p/*` aren't in the protected list.
+Routing lives in the `/auth/post-login` server component, NOT the NextAuth `redirect` callback — calling `auth()` inside the callback causes infinite recursion and OOM crashes. `src/middleware.ts` gates staging behind `STAGING_PASSWORD` and requires a session cookie for app routes (`/home`, `/clubs`, `/riffs`, `/write`, `/read`, `/profile`, `/account`, `/onboarding`, `/admin`, `/wrapped`, `/zine`). `/clubs/[id]/join` and `/riffs/[id]/join` are carved out as public; `/pieces/*` and `/p/*` aren't in the protected list.
 
 ### Dev sign-in
 `/dev-signin` sets a `dev-user-email` cookie for instant user switching. `getSession()` checks it before NextAuth (dev only, ignored in production).
