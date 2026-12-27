@@ -51,9 +51,8 @@
 .zs-top .zs-inner {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 32px;
   width: 100%;
-  max-width: 2400px;
   padding-top: 56px;
   padding-bottom: 56px;
 }
@@ -70,7 +69,7 @@
   /* (as far as it drips) */
   padding-bottom: 2.4em;
   font-family: var(--font-playfair), serif;
-  font-size: clamp(74px, min(7.5vw, 14vh), 180px);
+  font-size: 74px;
   font-style: italic;
   font-weight: 900;
   white-space: nowrap;
@@ -106,6 +105,7 @@
   position: relative;
   flex: 1;
   height: 440px;
+  zoom: 1.08;
 }
 
 .zs-fan > div {
@@ -124,43 +124,12 @@
 
 .zs-fan > :nth-child(2) {
   z-index: 1;
-  --at: translate(-116px, 12px) rotate(-11deg) scale(0.86);
+  --at: translate(-72px, 10px) rotate(-10deg) scale(0.86);
 }
 
 .zs-fan > :nth-child(3) {
-  --at: translate(116px, 12px) rotate(9deg) scale(0.86);
+  --at: translate(72px, 10px) rotate(8deg) scale(0.86);
   animation-delay: 0.08s;
-}
-
-/* As big as there's room for */
-@media (min-width: 1024px) and (max-width: 1199px) {
-  .zs-fan {
-    zoom: 0.84;
-  }
-}
-
-@media (min-width: 1280px) and (min-height: 800px) {
-  .zs-fan {
-    zoom: 1.2;
-  }
-}
-
-@media (min-width: 1760px) {
-  .zs-top .zs-inner {
-    padding-inline: 4vw;
-  }
-}
-
-@media (min-width: 1760px) and (min-height: 960px) {
-  .zs-fan {
-    zoom: 1.45;
-  }
-}
-
-@media (min-width: 2300px) and (min-height: 1250px) {
-  .zs-fan {
-    zoom: 1.9;
-  }
 }
 
 @keyframes zs-deal {
