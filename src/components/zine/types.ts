@@ -21,8 +21,6 @@ export interface ZinePieceInfo {
   readLengthMin: number;
   riffTitle: string | null;
   date: string;
-  // Never handed in or published
-  draft: boolean;
   author: { id: string; name: string; avatarUrl: string | null };
 }
 

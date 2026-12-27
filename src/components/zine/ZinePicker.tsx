@@ -42,7 +42,7 @@ function PieceCard({
         <span>
           {[
             byline ? piece.author.name : piece.riffTitle,
-            piece.draft ? "Draft" : year,
+            year,
             `${piece.wordCount.toLocaleString("en-US")} words`,
           ]
             .filter(Boolean)

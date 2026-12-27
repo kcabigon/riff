@@ -56,10 +56,8 @@ interface Dealt {
   zine?: Zine;
 }
 
-// Covers in a row
+// Covers in a row, and in a section until the rest are asked for
 const ROW = 4;
-// Covers in a section before the rest are asked for
-const FIRST = 8;
 // Behind the top of the page
 const BACKGROUND = "#01EFFC";
 
@@ -220,8 +218,8 @@ function dealTop(items: Item[], saved: Record<string, Zine>): Dealt[] {
 function pitch(top: Dealt | undefined, items: Item[], written: number): string {
   if (!top) {
     return written
-      ? `You’ve written ${count(written, "piece")}. Write ${MIN_PIECES - written} more and Riff will turn them into a magazine you can hold.`
-      : `Write ${MIN_PIECES} pieces, or join a riff, and Riff will turn them into a magazine you can hold.`;
+      ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more and Riff will turn them into a magazine you can hold.`
+      : `Finish ${MIN_PIECES} pieces, or join a riff, and Riff will turn them into a magazine you can hold.`;
   }
   const { item: first, zine } = top;
   if (zine) {
@@ -237,7 +235,7 @@ function pitch(top: Dealt | undefined, items: Item[], written: number): string {
   if (first.source.kind === "riff") {
     return `You ${first.hosted ? "host" : "can print"} ${count(riffs, "riff")}. Pick a cover and Riff lays out everyone’s writing as a real magazine, ready to print.`;
   }
-  return `You’ve written ${pieces}. Pick a cover and Riff lays them out as a real magazine, with your name on the front.`;
+  return `You’ve finished ${pieces}. Pick a cover and Riff lays them out as a real magazine, with your name on the front.`;
 }
 
 const STEPS = [
@@ -276,12 +274,12 @@ function Section({
         <h2>{title}</h2>
         <p>{detail}</p>
         {covers.length > 0 && (
-          <ul className="zs-row">{all ? covers : covers.slice(0, FIRST)}</ul>
+          <ul className="zs-row">{all ? covers : covers.slice(0, ROW)}</ul>
         )}
-        {!all && covers.length > FIRST && (
+        {covers.length > ROW && (
           <div>
-            <CTAButton onClick={() => setAll(true)}>
-              Show all {covers.length}
+            <CTAButton onClick={() => setAll(!all)} aria-expanded={all}>
+              {all ? "Show less" : `Show all ${covers.length}`}
             </CTAButton>
           </div>
         )}
@@ -539,8 +537,8 @@ export default function ZineStart({
             title="A zine of your own"
             detail={
               written < MIN_PIECES
-                ? `You’ve written ${count(written, "piece")}. Write ${MIN_PIECES - written} more to make one.`
-                : "Pick from everything you’ve written, drafts too."
+                ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more to make one.`
+                : "Pick from everything you’ve finished."
             }
             // (with nothing at all to print, the top of the page says it)
             always={items.length > 0}

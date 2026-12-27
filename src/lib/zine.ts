@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
+import { FINISHED_PIECE_WHERE } from "@/lib/home-data";
 import { fullNameOf } from "@/lib/names";
 import {
   getContentPreview,
@@ -17,7 +18,7 @@ import type {
 } from "@/components/zine/types";
 
 // Where a zine's pieces come from, and who may use them:
-//   mine  everything you wrote, drafts included
+//   mine  everything you finished: handed in to a riff or published, no drafts
 //   riff  a revealed riff you were in, or whose club you belong to
 //   club  every piece revealed in a club you host or co-host
 // Someone else's piece is only ever offered once its riff is revealed.
@@ -47,6 +48,12 @@ export function parseZineSource(parts: string[]): ZineSource | null {
   return null;
 }
 
+const finishedBy = (userId: string): Prisma.PieceWhereInput => ({
+  authorId: userId,
+  ...NOT_EMPTY,
+  ...FINISHED_PIECE_WHERE,
+});
+
 const riffsOpenTo = (userId: string): Prisma.RiffWhereInput => ({
   status: OUT,
   OR: [
@@ -64,7 +71,7 @@ async function piecesOf(
   source: ZineSource,
   userId: string
 ): Promise<Prisma.PieceWhereInput | null> {
-  if (source.kind === "mine") return { authorId: userId, ...NOT_EMPTY };
+  if (source.kind === "mine") return finishedBy(userId);
   if (source.kind === "riff") {
     const riff = await prisma.riff.findFirst({
       where: { id: source.id, ...riffsOpenTo(userId) },
@@ -138,18 +145,18 @@ const HANDED_IN = {
 /**
  * What the first screen shows: everything a zine can be made from, with enough
  * of its pieces to draw covers. Clubs you host first, then riffs (yours to
- * host before others), then your own.
+ * host before others), then your own, the most recent of each first.
  */
 export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
   const [mine, riffs, clubs] = await Promise.all([
     prisma.piece.findMany({
-      where: { authorId: user.id, ...NOT_EMPTY },
+      where: finishedBy(user.id),
       orderBy: { createdAt: "desc" },
       select: ON_SHELF,
     }),
     prisma.riff.findMany({
       where: { ...riffsOpenTo(user.id), pieces: { some: HANDED_IN.where } },
-      orderBy: { updatedAt: "desc" },
+      orderBy: { createdAt: "desc" },
       select: {
         id: true,
         title: true,
@@ -195,21 +202,26 @@ export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
     );
   return {
     sources: [
-      // (the club with the most to print first)
+      // (the club handed in to last comes first)
       ...clubs
+        .map((club) => ({
+          ...club,
+          handedIn: club.riffs
+            .flatMap((riff) => riff.pieces)
+            .sort((a, b) => Number(b.submittedAt) - Number(a.submittedAt)),
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.handedIn[0]?.submittedAt) -
+            Number(a.handedIn[0]?.submittedAt)
+        )
         .map((club) => ({
           source: { kind: "club" as const, id: club.id },
           hosted: true,
           words: otherWords(club.name, club.bannerImage),
           // (newest first, as its pieces are listed)
-          pieceIds: list(
-            club.riffs
-              .flatMap((riff) => riff.pieces)
-              .sort((a, b) => Number(b.submittedAt) - Number(a.submittedAt))
-              .map((p) => p.piece)
-          ),
-        }))
-        .sort((a, b) => b.pieceIds.length - a.pieceIds.length),
+          pieceIds: list(club.handedIn.map((p) => p.piece)),
+        })),
       ...riffs
         .map((riff) => ({
           source: { kind: "riff" as const, id: riff.id },
@@ -311,7 +323,6 @@ export async function getZineSource(
         ? getRiffDisplayTitle(piece.riffs[0].riff)
         : null,
       date: date ?? piece.createdAt.toISOString(),
-      draft: date === null,
       author: {
         id: piece.author.id,
         name: fullNameOf(piece.author),
