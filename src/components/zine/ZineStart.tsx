@@ -203,20 +203,123 @@ function dealTop(covers: Dealt[], drafts: Dealt[]): Dealt[] {
   ];
 }
 
-const STEPS = [
-  {
-    title: "Pick a zine",
-    text: "Start from your club, a riff, or your own writing.",
-  },
-  {
-    title: "Make it yours",
-    text: "Riff lays it out. Change what you like, and it saves as you go.",
-  },
-  {
-    title: "Order copies",
-    text: "Save the PDF and send it to a printer like MagCloud.",
-  },
-];
+/** Three covers to show how it works with: not the top's, if there are more. */
+function dealSteps(items: Item[]): Dealt[] {
+  const covers = dealCovers(items, {});
+  return dealTop([...covers.slice(3), ...covers.slice(0, 3)], []);
+}
+
+/** A cover, and the same zine in a few more designs. */
+function redesigns({ item, look }: Dealt): Dealt[] {
+  const others = looksOf(item).filter(
+    (style) =>
+      style !== look!.style &&
+      hasPhoto(style) === hasPhoto(look!.style) &&
+      !TEMPLATES[style].shuffles
+  );
+  return [
+    { item, look },
+    ...others.slice(0, 3).map((style, n) => ({
+      item,
+      look: { style, seed: n + 1 },
+    })),
+  ];
+}
+
+const SWATCHES = ["#00FF66", "#EECF01", "#FF6B35", "#C01582"];
+// How long each design is up
+const DESIGN_MS = 1500;
+
+/** A cover trying on its designs, one after another. */
+function Redesigns({
+  designs,
+  fontsLoaded,
+}: {
+  designs: Dealt[];
+  fontsLoaded: number;
+}) {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setTurn((n) => n + 1), DESIGN_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div className="zs-designs">
+      {designs.map((dealt, n) => (
+        <div key={dealt.look!.style} data-up={n === turn % designs.length}>
+          <Cover {...dealt} width={166} fontsLoaded={fontsLoaded} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What making a zine takes, acted out by one of this person's own. */
+function Steps({
+  covers,
+  fontsLoaded,
+}: {
+  // (none until they can be drawn)
+  covers: Dealt[] | null;
+  fontsLoaded: number;
+}) {
+  const designs = useMemo(() => covers && redesigns(covers[0]), [covers]);
+  const draw = (dealt: Dealt, width: number) => (
+    <Cover {...dealt} width={width} fontsLoaded={fontsLoaded} />
+  );
+  const steps = [
+    {
+      title: "Pick a zine",
+      text: "Start from your club, a riff, or your own writing.",
+      art: covers?.map((dealt) => (
+        <div key={hrefOf(dealt)}>{draw(dealt, 150)}</div>
+      )),
+    },
+    {
+      title: "Make it yours",
+      text: "Riff lays it out. Change what you like, and it saves as you go.",
+      art: designs && (
+        <>
+          <Redesigns designs={designs} fontsLoaded={fontsLoaded} />
+          <div className="zs-tools">
+            <b>Aa</b>
+            {SWATCHES.map((color) => (
+              <i key={color} style={{ background: color }} />
+            ))}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: "Order copies",
+      text: "Save the PDF and send it to a printer like MagCloud.",
+      art:
+        covers &&
+        [0, 1, 2, 3].map((n) => <div key={n}>{draw(covers[0], 160)}</div>),
+    },
+  ];
+  return (
+    <section className="zs-section">
+      <div className="zs-inner">
+        <div className="zs-heading">
+          <h2>How it works</h2>
+        </div>
+        <ol className="zs-steps">
+          {steps.map(({ title, text, art }) => (
+            <li key={title}>
+              <div className="zs-art" aria-hidden="true">
+                {art}
+              </div>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
 
 /** A row of covers, with the rest a click away. */
 function Section({
@@ -346,6 +449,11 @@ export default function ZineStart({
   const top = useMemo(
     () => (items.length ? dealTop(covers, drafts) : samples),
     [items, covers, drafts, samples]
+  );
+
+  const stepCovers = useMemo(
+    () => (items.length ? dealSteps(items) : samples),
+    [items, samples]
   );
 
   const cards = (row: Dealt[]) =>
@@ -479,14 +587,7 @@ export default function ZineStart({
         />
       )}
 
-      <ol className="zs-steps">
-        {STEPS.map(({ title, text }) => (
-          <li key={title}>
-            <strong>{title}</strong>
-            <span>{text}</span>
-          </li>
-        ))}
-      </ol>
+      <Steps covers={saved && stepCovers} fontsLoaded={fontsLoaded} />
 
       {saved && items.length > 0 && (
         <>
