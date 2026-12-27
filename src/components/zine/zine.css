@@ -527,7 +527,7 @@
 }
 
 /* A photo over the whole cover, shaded at the top and bottom where the words
-   are, with a soft shadow that follows them */
+   are. Only the smallest words have a shadow too. */
 .zn-cover-back {
   position: absolute;
   inset: 0;
@@ -549,13 +549,6 @@
     rgba(0, 0, 0, 0.36) 80%,
     rgba(0, 0, 0, 0.68)
   );
-}
-
-.zn-cover[data-style="photo"] .zn-cover-words,
-.zn-cover[data-style="full-grid"] .zn-cover-words {
-  text-shadow:
-    0 0 16px rgba(0, 0, 0, 0.45),
-    0 0 48px rgba(0, 0, 0, 0.5);
 }
 
 .zn-cover-back + .zn-cover-words .zn-cover-issue,
