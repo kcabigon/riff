@@ -171,8 +171,6 @@ export default function ZineCover({
     { small }
   );
   const nameArea = useNameArea(style === "poster" ? photo : null, focus);
-  // A dripping name has white letters with a black border on noise
-  const outlined = noisy && !!drips;
   const ink = noisy
     ? dark
       ? "#FFFFFF"
@@ -184,7 +182,7 @@ export default function ZineCover({
         : inkOn(background);
   const shaded = style === "photo" || style === "full-grid";
   const nameColor = startColor
-    ? (nameColorOf(cover, style) ?? (outlined ? "#FFFFFF" : ink))
+    ? (nameColorOf(cover, style) ?? (noisy && drips ? "#FFFFFF" : ink))
     : ink;
   const severalWriters = pieces.some(
     (piece) => piece.author.id !== pieces[0].author.id
@@ -220,10 +218,13 @@ export default function ZineCover({
       data-words="name"
       // A short name goes across the page on one line
       data-short={cover.name.length <= SHORT_NAME}
-      style={{
-        color: nameColor,
-        textShadow: drips ? drip(background, drips === "diagonal") : undefined,
-      }}
+      data-drips={!!drips}
+      data-text={drips && cover.name}
+      style={
+        drips
+          ? drip(background, nameColor, drips === "diagonal")
+          : { color: nameColor }
+      }
     >
       {style === "collage" ? (
         <CutOutLetters
@@ -530,7 +531,6 @@ export default function ZineCover({
       className={`zn-cover ${fontVariables}`}
       data-style={style}
       data-fonts={fontsOf(cover, style)}
-      data-outlined={outlined}
       data-edge={edge}
       style={
         edge === "none"

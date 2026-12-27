@@ -1081,10 +1081,29 @@
   --drip: 0.014em;
 }
 
-/* On noise, a dripping name has white letters with a black border */
-.zn-cover[data-outlined="true"] h1 {
-  -webkit-text-stroke: 0.05em #000000;
-  paint-order: stroke fill;
+/* The line around type that drips and its drip (drip.ts): the same shape a
+   little thicker, underneath, so none of it shows inside the letters. --line is
+   how thick, here and in its shadows. */
+[data-drips="true"] {
+  position: relative;
+  isolation: isolate;
+  --line: 0.028em;
+}
+
+[data-drips="true"]::before {
+  content: attr(data-text);
+  /* (said once, not twice, by a screen reader) */
+  content: attr(data-text) / "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  left: 0;
+  color: var(--outline);
+  /* (half of it is inside the letters) */
+  -webkit-text-stroke: calc(2 * var(--line)) var(--outline);
+  text-shadow: var(--outline-drip);
+  pointer-events: none;
 }
 
 /* Riff 2: the name and date at the top, the title in the band and the logo at the bottom */
