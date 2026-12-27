@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CTAButton from "@/components/CTAButton";
+import { noiseTileStyle } from "@/components/NoiseBackground";
 import PrimaryButton from "@/components/PrimaryButton";
 import NavBar from "@/components/clubs/NavBar";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
@@ -20,10 +21,8 @@ import CoverPreview from "./CoverPreview";
 import {
   TEMPLATES,
   clubStart,
-  backgroundOf,
   firstCover,
   gridPhotos,
-  inkOn,
   lookParam,
   looksFor,
   styleOf,
@@ -60,8 +59,6 @@ interface Dealt {
 
 // Covers in a row, and in a section until the rest are asked for
 const ROW = 4;
-// Behind the top of the page
-const BACKGROUND = "#01EFFC";
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const idOf = (source: ZineSource) => sourcePath(source).join("/");
@@ -157,17 +154,6 @@ const looksOf = (item: Item) => looksFor(item.starts, item.words.banner);
 const hasPhoto = (style: CoverStyle) =>
   style === "banner" || !!TEMPLATES[style].photos;
 
-/** The first number for a look that stands out from the top of the page. */
-function seedFor({ words, starts }: Item, style: CoverStyle, from: number) {
-  const seeds = [from, from + 1, from + 2];
-  return (
-    seeds.find((seed) => {
-      const cover = firstCover(words, starts, { style, seed });
-      return backgroundOf(cover, style) !== BACKGROUND;
-    }) ?? from
-  );
-}
-
 /**
  * Every zine there is to make, with a cover: its own once it's been started,
  * or else a design. Each design comes up before any comes up twice. They have
@@ -188,9 +174,7 @@ function dealCovers(items: Item[], saved: Record<string, Zine>): Dealt[] {
     times.set(style, least + 1);
     // (dealt either way, so that starting one doesn't change the others)
     const zine = saved[item.id];
-    return zine
-      ? { item, zine }
-      : { item, look: { style, seed: seedFor(item, style, n) } };
+    return zine ? { item, zine } : { item, look: { style, seed: n } };
   });
 }
 
@@ -214,7 +198,7 @@ function dealTop(covers: Dealt[], drafts: Dealt[]): Dealt[] {
     ...top,
     ...looks.slice(0, 3 - top.length).map((style, n) => ({
       item: more.item,
-      look: { style, seed: seedFor(more.item, style, n + 1) },
+      look: { style, seed: n + 1 },
     })),
   ];
 }
@@ -399,26 +383,23 @@ export default function ZineStart({
         currentClub={null}
         showClubDropdown={false}
       />
-      <header
-        ref={header}
-        className="zs-top"
-        style={{ background: BACKGROUND, color: inkOn(BACKGROUND) }}
-      >
+      <header ref={header} className="zs-top" style={noiseTileStyle}>
         <div className="zs-inner">
           <div className="zs-pitch">
             <h1
               data-drips="true"
               data-text="Make a zine"
-              style={drip(BACKGROUND, inkOn(BACKGROUND))}
+              style={drip("#FFFFFF", "#FFFFFF")}
             >
               Make a zine
             </h1>
-            <p>Your best writing, in a magazine you can hold.</p>
             {!items.length && (
               <p>
-                {written
-                  ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more to make your first.`
-                  : `Finish ${MIN_PIECES} pieces, or host a riff, to make your first.`}
+                <span>
+                  {written
+                    ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more to make your first.`
+                    : `Finish ${MIN_PIECES} pieces, or host a riff, to make your first.`}
+                </span>
               </p>
             )}
             {drafts.length > 0 && (
@@ -447,8 +428,10 @@ export default function ZineStart({
               </div>
             )}
             <p className="zs-bigger">
-              You’ll need a computer to make one. Open this page on a bigger
-              screen.
+              <span>
+                You’ll need a computer to make one. Open this page on a bigger
+                screen.
+              </span>
             </p>
           </div>
           {saved && (

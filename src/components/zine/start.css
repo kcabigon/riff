@@ -39,7 +39,11 @@
 
 /* ── The top ─────────────────────────────────────────────────────────── */
 
+/* With the bar above it, it fills the window */
 .zs-top {
+  display: flex;
+  min-height: max(600px, calc(100vh - 80px));
+  box-sizing: border-box;
   overflow: hidden;
   border-bottom: 2px solid #000000;
 }
@@ -48,24 +52,25 @@
   display: flex;
   align-items: center;
   gap: 40px;
-  min-height: 600px;
+  width: 100%;
+  max-width: 2400px;
   padding-top: 56px;
   padding-bottom: 56px;
 }
 
 .zs-pitch {
-  flex: 0 0 420px;
+  flex: none;
   position: relative;
   z-index: 1;
 }
 
 /* In the font of Riff's wordmark */
 .zs-pitch > h1 {
-  --drip: 0.5px;
+  --drip: 0.007em;
   /* (as far as it drips) */
-  padding-bottom: 184px;
+  padding-bottom: 2.4em;
   font-family: var(--font-playfair), serif;
-  font-size: 74px;
+  font-size: clamp(74px, min(7.5vw, 14vh), 180px);
   font-style: italic;
   font-weight: 900;
   white-space: nowrap;
@@ -73,7 +78,16 @@
 }
 
 .zs-pitch > p {
+  max-width: 440px;
   font-size: 18px;
+}
+
+/* (words this small need paper behind them on the noise) */
+.zs-pitch > p > span {
+  padding: 4px 8px;
+  background: #ffffff;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .zs-pitch > .zs-actions {
@@ -116,6 +130,37 @@
 .zs-fan > :nth-child(3) {
   --at: translate(116px, 12px) rotate(9deg) scale(0.86);
   animation-delay: 0.08s;
+}
+
+/* As big as there's room for */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .zs-fan {
+    zoom: 0.84;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 800px) {
+  .zs-fan {
+    zoom: 1.2;
+  }
+}
+
+@media (min-width: 1760px) {
+  .zs-top .zs-inner {
+    padding-inline: 4vw;
+  }
+}
+
+@media (min-width: 1760px) and (min-height: 960px) {
+  .zs-fan {
+    zoom: 1.45;
+  }
+}
+
+@media (min-width: 2300px) and (min-height: 1250px) {
+  .zs-fan {
+    zoom: 1.9;
+  }
 }
 
 @keyframes zs-deal {
@@ -318,6 +363,10 @@
 
 /* Zines are made on a computer: here the covers are only to look at */
 @media (max-width: 1023px) {
+  .zs-top {
+    min-height: 0;
+  }
+
   .zs-top .zs-inner {
     flex-direction: column;
     gap: 40px;
@@ -330,8 +379,8 @@
   }
 
   .zs-pitch > h1 {
-    --drip: 0.3px;
-    padding-bottom: 116px;
+    --drip: 0.005em;
+    padding-bottom: 1.9em;
     font-size: 60px;
   }
 
