@@ -54,8 +54,6 @@ export type ZineShelfPiece = Pick<
 /** Something on the first screen to make a zine from. */
 export interface ZineShelfItem {
   source: ZineSource;
-  // A club or riff this person hosts
-  hosted: boolean;
   words: ZineCoverWords;
   pieceIds: string[];
 }

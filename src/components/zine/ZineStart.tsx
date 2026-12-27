@@ -178,20 +178,15 @@ const hasPhoto = (style: CoverStyle) =>
 
 /**
  * Up to three covers for the top of the page, the big one first: what this
- * person hosts, then their own writing. Riffs hosted by others are only there
- * for someone with neither. A zine that's been started has its own cover, and
- * the others have photos on them unless there are none to use, with Riff's own
- * designs as the last resort.
+ * person hosts, then their own writing. A zine that's been started has its own
+ * cover, and the others have photos on them unless there are none to use, with
+ * Riff's own designs as the last resort.
  */
 function dealTop(items: Item[], saved: Record<string, Zine>): Dealt[] {
-  const theirs = items.filter(
-    ({ hosted, source }) => hosted || source.kind === "mine"
-  );
-  const pool = theirs.length ? theirs : items;
-  const pictured = pool.filter(
+  const pictured = items.filter(
     (item) => saved[item.id] || looksOf(item).some(hasPhoto)
   );
-  const from = pictured.length ? pictured : pool;
+  const from = pictured.length ? pictured : items;
   const styles = new Set<CoverStyle>();
   return [0, 1, 2].flatMap((n): Dealt[] => {
     if (!from.length) return [];
@@ -357,7 +352,6 @@ export default function ZineStart({
         item: {
           id: "",
           source: { kind: "mine" },
-          hosted: false,
           words: { ...shelf.sample, title: "The first issue" },
           pieces: [],
           starts: [],
@@ -374,10 +368,8 @@ export default function ZineStart({
   const rows = useMemo(() => {
     const deal = dealer(dealTop(items, saved ?? {}));
     // One cover each, or with a single thing to print, a choice of designs
-    const row = (kind: ZineSource["kind"], hosted: boolean) => {
-      const found = items.filter(
-        (item) => item.source.kind === kind && item.hosted === hosted
-      );
+    const row = (kind: ZineSource["kind"]) => {
+      const found = items.filter(({ source }) => source.kind === kind);
       const [only] = found;
       if (found.length === 1 && !saved?.[only.id]) {
         return Array.from({ length: ROW }, (_, n) => deal(only, n));
@@ -388,10 +380,9 @@ export default function ZineStart({
       });
     };
     return {
-      clubs: row("club", true),
-      hostedRiffs: row("riff", true),
-      riffs: row("riff", false),
-      mine: row("mine", false),
+      clubs: row("club"),
+      riffs: row("riff"),
+      mine: row("mine"),
     };
   }, [items, saved]);
 
@@ -458,7 +449,7 @@ export default function ZineStart({
               <p>
                 {written
                   ? `You’ve finished ${count(written, "piece")}. Finish ${MIN_PIECES - written} more to make your first.`
-                  : `Finish ${MIN_PIECES} pieces, or join a riff, to make your first.`}
+                  : `Finish ${MIN_PIECES} pieces, or host a riff, to make your first.`}
               </p>
             )}
             {started.length > 0 && (
@@ -552,18 +543,7 @@ export default function ZineStart({
             covers={cards(rows.clubs)}
           />
           <Section
-            title={
-              isOne(rows.hostedRiffs) ? "The riff you host" : "Riffs you host"
-            }
-            detail={riffDetail(rows.hostedRiffs)}
-            covers={cards(rows.hostedRiffs)}
-          />
-          <Section
-            title={
-              isOne(rows.riffs)
-                ? "A riff you’re part of"
-                : "Riffs you’re part of"
-            }
+            title={isOne(rows.riffs) ? "The riff you host" : "Riffs you host"}
             detail={riffDetail(rows.riffs)}
             covers={cards(rows.riffs)}
           />

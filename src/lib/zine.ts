@@ -19,7 +19,7 @@ import type {
 
 // Where a zine's pieces come from, and who may use them:
 //   mine  everything you finished: handed in to a riff or published, no drafts
-//   riff  a revealed riff you were in, or whose club you belong to
+//   riff  a revealed riff you host: you started it, or host or co-host its club
 //   club  every piece revealed in a club you host or co-host
 // Someone else's piece is only ever offered once its riff is revealed.
 
@@ -54,16 +54,23 @@ const finishedBy = (userId: string): Prisma.PieceWhereInput => ({
   ...FINISHED_PIECE_WHERE,
 });
 
-const riffsOpenTo = (userId: string): Prisma.RiffWhereInput => ({
-  status: OUT,
-  OR: [
-    { participants: { some: { userId } } },
-    { club: { members: { some: { userId } } } },
-  ],
-});
+const clubsHostedBy = (userId: string) =>
+  ({
+    OR: [{ adminId: userId }, { moderatorId: userId }],
+  }) satisfies Prisma.ClubWhereInput;
 
-const clubsHostedBy = (userId: string): Prisma.ClubWhereInput => ({
-  OR: [{ adminId: userId }, { moderatorId: userId }],
+const riffsHostedBy = (userId: string): Prisma.RiffWhereInput => ({
+  status: OUT,
+  AND: [
+    { OR: [{ creatorId: userId }, { club: clubsHostedBy(userId) }] },
+    // (someone who started it can have left since)
+    {
+      OR: [
+        { participants: { some: { userId } } },
+        { club: { members: { some: { userId } } } },
+      ],
+    },
+  ],
 });
 
 /** The pieces this person may print from a source; null if it isn't theirs. */
@@ -74,7 +81,7 @@ async function piecesOf(
   if (source.kind === "mine") return finishedBy(userId);
   if (source.kind === "riff") {
     const riff = await prisma.riff.findFirst({
-      where: { id: source.id, ...riffsOpenTo(userId) },
+      where: { id: source.id, ...riffsHostedBy(userId) },
       select: { id: true },
     });
     if (!riff) return null;
@@ -144,8 +151,8 @@ const HANDED_IN = {
 
 /**
  * What the first screen shows: everything a zine can be made from, with enough
- * of its pieces to draw covers. Clubs you host first, then riffs (yours to
- * host before others), then your own, the most recent of each first.
+ * of its pieces to draw covers. The clubs you host, then the riffs, then
+ * your own, the most recent of each first.
  */
 export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
   const [mine, riffs, clubs] = await Promise.all([
@@ -155,15 +162,13 @@ export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
       select: ON_SHELF,
     }),
     prisma.riff.findMany({
-      where: { ...riffsOpenTo(user.id), pieces: { some: HANDED_IN.where } },
+      where: { ...riffsHostedBy(user.id), pieces: { some: HANDED_IN.where } },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
         title: true,
         status: true,
         volumeNumber: true,
-        creatorId: true,
-        clubId: true,
         club: { select: { name: true, bannerImage: true } },
         pieces: HANDED_IN,
       },
@@ -217,26 +222,19 @@ export async function getZineShelf(user: AuthUser): Promise<ZineShelf> {
         )
         .map((club) => ({
           source: { kind: "club" as const, id: club.id },
-          hosted: true,
           words: otherWords(club.name, club.bannerImage),
           // (newest first, as its pieces are listed)
           pieceIds: list(club.handedIn.map((p) => p.piece)),
         })),
-      ...riffs
-        .map((riff) => ({
-          source: { kind: "riff" as const, id: riff.id },
-          hosted:
-            riff.creatorId === user.id ||
-            clubs.some((club) => club.id === riff.clubId),
-          words: riffWords(riff),
-          pieceIds: list(riff.pieces.map((p) => p.piece)),
-        }))
-        .sort((a, b) => Number(b.hosted) - Number(a.hosted)),
+      ...riffs.map((riff) => ({
+        source: { kind: "riff" as const, id: riff.id },
+        words: riffWords(riff),
+        pieceIds: list(riff.pieces.map((p) => p.piece)),
+      })),
       ...(mine.length
         ? [
             {
               source: { kind: "mine" as const },
-              hosted: false,
               words: otherWords(fullNameOf(user)),
               pieceIds: list(mine),
             },
