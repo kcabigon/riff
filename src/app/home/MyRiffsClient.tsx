@@ -37,6 +37,7 @@ import {
   riffCreatedPath,
 } from "@/hooks/useCreationOverlay";
 import WrappedBanner from "@/components/wrapped/WrappedBanner";
+import AnnualReviewReminder from "@/components/annual-review/AnnualReviewReminder";
 import type { WrappedCard } from "@/lib/wrapped";
 import {
   getSubmittedPieces,
@@ -1075,6 +1076,10 @@ export default function MyRiffsClient({
         showCreateDropdown
         beforeCreate={beforeLeavingToCreate}
       />
+
+      {/* For someone who wrote an annual review before signing in: shown to
+          new and existing members alike */}
+      <AnnualReviewReminder />
 
       {showGuide ? (
         <MyRiffsEmptyState
