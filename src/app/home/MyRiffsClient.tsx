@@ -21,6 +21,7 @@ import type { DropdownItem } from "@/components/shared/Dropdown";
 import DeletePieceModal from "@/components/profile/DeletePieceModal";
 import ShareModal, { PublicShare } from "@/components/profile/ShareModal";
 import { useRevealRiff } from "@/hooks/useRevealRiff";
+import { clearHomeStale, isHomeStale, markHomeStale } from "@/lib/home-refresh";
 import { useDraftCreation } from "@/hooks/useDraftCreation";
 import HomeLoading from "./loading";
 import MyRiffsEmptyState from "@/components/home/MyRiffsEmptyState";
@@ -276,10 +277,6 @@ const PAST_RIFFS_CAP = 2;
 const FEED_WIDTH = 680;
 const EXPANDED_WIDTH = 1000;
 
-// Creating a draft, riff or club leaves Home. Refresh its cached data on
-// return, after that navigation has finished, so Back includes what was made.
-let pendingRefreshOwner: string | null = null;
-
 function SectionColumn({
   maxWidth,
   children,
@@ -358,11 +355,8 @@ export default function MyRiffsClient({
   const { revealRiff, isRevealing } = useRevealRiff();
   useEffect(() => {
     function refreshAfterCreation() {
-      if (
-        pendingRefreshOwner === currentUserId &&
-        window.location.pathname === "/home"
-      ) {
-        pendingRefreshOwner = null;
+      if (isHomeStale(currentUserId) && window.location.pathname === "/home") {
+        clearHomeStale();
         router.refresh();
       }
     }
@@ -653,7 +647,7 @@ export default function MyRiffsClient({
       setLeavingGuide(true);
       setVisitedFeed(true);
     }
-    pendingRefreshOwner = currentUserId;
+    markHomeStale(currentUserId);
   }
   const { createDraft, isCreating: isCreatingDraft } = useDraftCreation(
     beforeLeavingToCreate

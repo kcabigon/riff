@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import Avatar from "@/components/shared/Avatar";
 import Dropdown from "@/components/shared/Dropdown";
@@ -18,7 +18,6 @@ interface AvatarDropdownProps {
 
 export default function AvatarDropdown({ user }: AvatarDropdownProps) {
   const router = useRouter();
-  const pathname = usePathname();
   const handleProfileClick = useProfileNavigation();
 
   const items: DropdownItem[] = [
@@ -34,15 +33,8 @@ export default function AvatarDropdown({ user }: AvatarDropdownProps) {
     },
     {
       type: "action",
-      label: "Get started",
-      onClick: () => {
-        if (pathname === "/home") {
-          window.history.pushState(null, "", "/home?view=guide");
-          window.scrollTo(0, 0);
-        } else {
-          router.push("/home?view=guide");
-        }
-      },
+      label: "Explore",
+      onClick: () => router.push("/explore"),
     },
     {
       type: "action",

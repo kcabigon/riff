@@ -25,8 +25,8 @@ export const antennaEmbedConfig: MediaEmbedConfig = {
     </>
   ),
   actionLabel: "Add",
-  placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/username/story`,
-  // Exactly a story's link: <antenna>/<username>/<slug>, nothing after
+  placeholder: `${ANTENNA_URL.replace(/^https?:\/\//, "")}/@username/story`,
+  // Exactly a story's link: <antenna>/@<username>/<slug>, nothing after
   validate: (url) => parseAntennaStory(url) !== null,
   errorMessage: "Please enter the link to an Antenna story",
 };

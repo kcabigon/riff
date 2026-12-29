@@ -1,0 +1,1096 @@
+.page {
+  /* The same height as the app's NavBar */
+  --bar: 80px;
+  /* Only on this page: the riff opens on paper. Not in the design system. */
+  --cream: #faf0d7;
+  font-family: var(--font-dm-sans);
+  font-weight: 300;
+  color: #000;
+}
+.page button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.page button:focus-visible,
+.page a:focus-visible {
+  outline: 3px solid #00ff66;
+  outline-offset: 3px;
+}
+
+/* Focus is green everywhere, except where green is the background */
+.pin[data-green] button:focus-visible,
+.bar > div:not(.close) button[aria-current]:focus-visible {
+  outline-color: #000;
+}
+.bar > div:not(.close) button[aria-current]:focus-visible {
+  outline-offset: -8px;
+}
+
+/* ── Opening: one piece, a riff of them, a club's worth ──── */
+.intro {
+  position: relative;
+  height: 100svh;
+  min-height: 600px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: var(--bar) minmax(0, 1fr) 64px;
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+}
+.intro > * {
+  position: relative;
+}
+.intro .logo {
+  position: absolute;
+  z-index: 1;
+  top: 17px;
+  left: 24px;
+  display: flex;
+}
+.intro .close {
+  position: absolute;
+  z-index: 1;
+  top: 24px;
+  right: 24px;
+}
+/* The shared X is black; both places it sits here are black too */
+.close {
+  display: flex;
+  filter: invert(1);
+}
+.choices {
+  grid-row: 2;
+  display: flex;
+}
+.choice {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 32px;
+  border: 0;
+  background: var(--accent);
+  color: #000;
+  text-align: left;
+  overflow: hidden;
+  transition: flex-grow 0.35s cubic-bezier(0.4, 0, 0.1, 1);
+}
+.intention {
+  position: absolute;
+  top: 32px;
+  left: 32px;
+  /* Its own width, not the panel's, so the words don't rewrap as it grows */
+  width: calc(100vw / 3 - 64px);
+  max-width: 400px;
+  font: 400 clamp(32px, 3.5vw, 56px) / 1.02 var(--font-dm-serif-text);
+}
+.name {
+  position: absolute;
+  left: 32px;
+  bottom: 32px;
+  padding: 12px 20px;
+  background: #000;
+  color: #fff;
+  font-size: 16px;
+}
+.art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.art > span {
+  position: absolute;
+  aspect-ratio: 47 / 75;
+  border: 2px solid #000;
+  background: #000;
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.1, 1);
+}
+.art img {
+  object-fit: cover;
+}
+.art[data-path="piece"] > span {
+  left: 50%;
+  top: 40%;
+  height: 72%;
+  box-shadow: 8px 8px 0 0 #000;
+  transform: translateX(-42%) rotate(5deg);
+}
+.art[data-path="riff"] > span {
+  left: 50%;
+  top: 46%;
+  height: 52%;
+  transform-origin: 50% 130%;
+  transform: translateX(-50%) rotate(calc(var(--turn) * 9deg));
+}
+.art[data-path="club"] {
+  inset: 40% -8% -30%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
+  gap: 8px;
+  transform: rotate(-5deg);
+}
+.art[data-path="club"] > span {
+  position: relative;
+}
+@media (hover: hover) {
+  .choice:hover {
+    flex-grow: 1.35;
+  }
+  .choice:hover .art[data-path="piece"] > span {
+    transform: translateX(-42%) translateY(-5%) rotate(0deg);
+  }
+  .choice:hover .art[data-path="riff"] > span {
+    transform: translateX(-50%) translateY(-4%)
+      rotate(calc(var(--turn) * 14deg));
+  }
+  .choice:hover .art[data-path="club"] > span {
+    transform: translateY(-14%);
+  }
+}
+.page .choice:focus-visible {
+  outline: 4px solid #000;
+  outline-offset: -10px;
+}
+.unsure {
+  grid-row: 3;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 300;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ── Bar over a story ────────────────────────────────────── */
+.story {
+  position: relative;
+  animation: arrive 0.3s ease;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--bar);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 24px;
+  background: #000;
+}
+.bar > a,
+.bar > div {
+  display: flex;
+}
+/* Tabs stay centered whatever sits either side of them */
+.bar > div:not(.close) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.bar > div:not(.close) button {
+  height: var(--bar);
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 300;
+}
+.bar > div button[aria-current] {
+  background: var(--accent);
+  color: #000;
+}
+.bar .barCta {
+  margin-left: auto;
+  /* Room for its shadow before the X */
+  margin-right: 8px;
+}
+
+/* ── Pinned scene ────────────────────────────────────────── */
+.pin {
+  position: sticky;
+  top: var(--bar);
+  height: calc(100svh - var(--bar));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 700px);
+  grid-template-rows: minmax(0, 1fr);
+  justify-content: center;
+  align-items: center;
+  gap: 56px;
+  padding: 24px 56px 72px;
+  overflow: hidden;
+  transition: background-color 0.35s ease;
+}
+.pin[data-dark] {
+  color: #fff;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The club's banner, darkened so the words read over it */
+.poster {
+  position: absolute;
+  inset: 0;
+}
+.poster img {
+  object-fit: cover;
+}
+.poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+}
+.words {
+  position: relative;
+  z-index: 2;
+}
+.heading {
+  margin: 0;
+  font: 400 clamp(36px, 3.6vw, 52px) / 1.05 var(--font-dm-serif-text);
+  text-wrap: pretty;
+}
+.body {
+  max-width: 34ch;
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.extra {
+  min-height: 72px;
+  padding-top: 24px;
+}
+.stage {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+.dots {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-50%);
+}
+.dots button {
+  width: 24px;
+  height: 24px;
+  padding: 7px;
+  border: 0;
+  background: currentColor;
+  background-clip: content-box;
+  color: inherit;
+  opacity: 0.25;
+}
+.dots button[aria-current] {
+  opacity: 1;
+}
+/* The fan of covers runs under these, so white needs an edge */
+.pin[data-dark] .dots button {
+  opacity: 0.55;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.pin[data-dark] .dots button[aria-current] {
+  opacity: 1;
+}
+
+/* Says what comes next, and takes you there */
+.nudge {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  font-size: 16px;
+  font-weight: 300;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+/* Only for a real mouse: on phones a hover sticks after the tap */
+@media (hover: hover) {
+  .nudge:hover,
+  .rhythms button:hover:not([aria-pressed="true"]) {
+    background: #f5f5f5;
+  }
+  .unsure:hover,
+  .next:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+.nudgeArrow {
+  animation: nudge 1.2s ease-in-out infinite;
+}
+@keyframes nudge {
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+/* ── Share a piece ───────────────────────────────────────── */
+.pieceScene {
+  /* The covers' own shape, 1410 x 2250 */
+  --height: min(620px, 100svh - 154px - var(--bar));
+  position: relative;
+  height: var(--height);
+  aspect-ratio: 47 / 75;
+  perspective: 1600px;
+  transition: transform 0.45s cubic-bezier(0.4, 0, 0.1, 1);
+}
+/* Opened, it makes room for the comments beside it */
+.pieceScene[data-opened] {
+  transform: translateX(-110px);
+}
+.paper {
+  height: 100%;
+  box-sizing: border-box;
+  border: 2px solid #000;
+  background: #fff;
+  box-shadow: 8px 8px 0 0 #000;
+  overflow: hidden;
+  /* Type is sized from the page, so the passage fits at any size */
+  container-type: inline-size;
+}
+.paper h3 {
+  margin: 8cqw 8cqw 4cqw;
+  font: 400 8cqw/1.15 var(--font-dm-serif-text);
+}
+.paper p {
+  margin: 0 8cqw;
+  font: 400 5.1cqw/1.5 var(--font-playfair);
+}
+.paper mark {
+  color: inherit;
+}
+.cover {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 2px solid #000;
+  transform-origin: left center;
+  pointer-events: none;
+}
+.cover img {
+  object-fit: cover;
+}
+.ghost {
+  color: #ccc;
+}
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: #000;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.sticker {
+  display: inline-block;
+  margin-left: 4px;
+}
+.recipients {
+  position: absolute;
+  z-index: 2;
+  top: -24px;
+  right: -24px;
+  display: flex;
+  gap: 4px;
+}
+.note {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  max-width: 260px;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.note p {
+  margin: 0;
+}
+.note strong,
+.thread strong {
+  font-weight: 700;
+}
+.note strong {
+  font-size: 12px;
+}
+.notes {
+  position: absolute;
+  z-index: 3;
+  left: calc(100% + 24px);
+  top: 24%;
+  width: 230px;
+  display: grid;
+  gap: 12px;
+}
+.reactBox {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 2px solid #000;
+  background: #fff;
+  box-shadow: 4px 4px 0 0 #000;
+}
+.reactDone {
+  margin: 0;
+}
+
+/* ── Start a riff ────────────────────────────────────────── */
+.riffScene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.prompt {
+  width: 100%;
+  max-width: 664px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  z-index: 1;
+}
+.prompt[data-open] {
+  box-shadow: 8px 8px 0 0 #00ff66;
+}
+.promptArt {
+  position: relative;
+  height: 72px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+}
+.prompt[data-open] .promptArt {
+  height: 270px;
+}
+.promptArt img {
+  object-fit: cover;
+  object-position: center 30%;
+}
+/* Darkened, or it fights everything around it */
+.promptArt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+}
+.promptArt h3,
+.promptArt span {
+  z-index: 1;
+  position: relative;
+  margin: 0;
+  padding: 8px 12px;
+  background: #000;
+  color: #fff;
+  font: 400 24px/1.35 var(--font-dm-serif-text);
+}
+.promptArt span {
+  background: #fff;
+  color: #000;
+  font: 700 16px/1.6 var(--font-dm-sans);
+}
+.promptArt span[data-late] {
+  color: #dc2626;
+}
+.promptBody {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 20px;
+  border-top: 2px solid #000;
+}
+.promptBody p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+/* Real progress cards at their real size, zoomed as one to fit the screen */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 208px);
+  gap: 20px;
+}
+/* Off the page until everyone is invited, so the prompt has it to itself */
+.cards[data-waiting] {
+  position: absolute;
+  visibility: hidden;
+}
+.slot {
+  perspective: 1200px;
+}
+.flipper {
+  position: relative;
+  aspect-ratio: 47 / 75;
+  transform-style: preserve-3d;
+}
+.front,
+.back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  background: #fff;
+}
+/* The app's cards are 4:5; stretch them to match the covers behind */
+.front > div {
+  aspect-ratio: auto !important;
+  height: 100%;
+  box-sizing: border-box;
+}
+.back {
+  transform: rotateY(180deg);
+  border: 2px solid #000;
+  box-shadow: 8px 8px 0 0 #000;
+}
+.back img {
+  object-fit: cover;
+}
+.byline {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+.yourCover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px;
+  /* Not black, so its black shadow still shows */
+  background: #333;
+  color: #fff;
+}
+.yourCover strong {
+  font: 400 32px/1.05 var(--font-dm-serif-text);
+  overflow-wrap: anywhere;
+}
+.peek {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 0;
+  background: none;
+}
+.shake {
+  animation: shake 0.4s ease;
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-7px) rotate(-1.5deg);
+  }
+  40%,
+  80% {
+    transform: translateX(7px) rotate(1.5deg);
+  }
+}
+.pinned {
+  position: absolute;
+  z-index: 2;
+  bottom: 20px;
+  left: -16px;
+  pointer-events: none;
+}
+.pinned[data-column="1"] {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.pinned[data-column="2"] {
+  left: auto;
+  right: -16px;
+}
+.pinned .note {
+  max-width: 220px;
+}
+.thread {
+  display: grid;
+  gap: 8px;
+  width: 216px;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  box-shadow: 4px 4px 0 0 #000;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.thread > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.thread p {
+  margin: 0;
+}
+/* The celebration covers the screen to catch a tap; here it must not block
+   scrolling or the next tap */
+.confetti > * {
+  pointer-events: none;
+}
+
+/* ── Start a write club ──────────────────────────────────── */
+.clubScene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+/* Dealt out, the fan is about 1.4 times as wide as a cover is tall. Sized to
+   run off the screen, and nudged right so it clears the words. */
+.fan {
+  --tall: min(640px, 100svh - 114px - var(--bar));
+  position: relative;
+  left: calc(var(--tall) * 0.16);
+  height: var(--tall);
+  aspect-ratio: 47 / 75;
+}
+.fanCover {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #000;
+}
+.fanCover img {
+  object-fit: cover;
+}
+.club {
+  width: 100%;
+  border: 2px solid #000;
+  box-shadow: 8px 8px 0 0 #000;
+  background: #fff;
+}
+.clubBanner {
+  position: relative;
+  aspect-ratio: 2218 / 918;
+  border-bottom: 2px solid #000;
+}
+.clubBanner img {
+  object-fit: cover;
+}
+.clubName {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+}
+.clubName h3 span {
+  display: inline-block;
+}
+.clubName h3 {
+  min-width: 0;
+  margin: 0;
+  font: 400 48px/1.05 var(--font-dm-serif-text);
+  overflow-wrap: anywhere;
+}
+.year {
+  width: 100%;
+}
+.year p {
+  margin: 0 0 20px;
+  font-size: 16px;
+}
+.year p strong {
+  font: 400 64px/1 var(--font-dm-serif-text);
+}
+.tiles {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(13, 1fr);
+}
+.tiles[data-count="12"] {
+  grid-template-columns: repeat(6, 1fr);
+}
+.tiles[data-count="4"] {
+  grid-template-columns: repeat(4, 1fr);
+}
+.tile,
+.wallCover {
+  position: relative;
+  aspect-ratio: 47 / 75;
+  border: 2px solid #000;
+}
+.tile img,
+.wallCover img {
+  object-fit: cover;
+}
+.rhythms {
+  display: flex;
+}
+.rhythms button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  font-size: 16px;
+  font-weight: 300;
+}
+.rhythms button + button {
+  border-left: 0;
+}
+.rhythms button[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+.wall {
+  position: absolute;
+  inset: -24px 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+.wallColumn {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+/* ── Ending ──────────────────────────────────────────────── */
+.ending {
+  position: relative;
+  min-height: 80svh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 72px 24px;
+  background: #000;
+  color: #fff;
+  text-align: center;
+}
+.ending > * {
+  position: relative;
+}
+.ending h2 {
+  max-width: 14ch;
+  margin: 0;
+  font: 400 clamp(44px, 7vw, 88px) / 1 var(--font-dm-serif-text);
+  text-wrap: balance;
+}
+.next {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 300;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ── Phones and small tablets: words above, scene below ──── */
+@media (max-width: 1023px) {
+  .pin {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    /* Air between the bar and the heading */
+    --air: 48px;
+    padding: var(--air) 32px 72px 24px;
+  }
+  .words {
+    /* Room for the longest step, so the scene below doesn't move */
+    min-height: 176px;
+    width: min(100%, 624px);
+    margin: 0 auto;
+    padding-right: 12px;
+    box-sizing: border-box;
+  }
+  .heading {
+    font-size: 32px;
+  }
+  .body {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+  .stage,
+  .layer {
+    align-items: start;
+  }
+  .fan {
+    left: 0;
+  }
+  /* Upright screens show a slice: the leaves, not half a face */
+  .poster img {
+    object-position: 6% center;
+  }
+  .riffScene {
+    justify-content: flex-start;
+  }
+  .pieceScene,
+  .fan,
+  .club,
+  .year {
+    margin-top: 24px;
+  }
+  .extra {
+    min-height: 0;
+    padding-top: 12px;
+  }
+  .dots {
+    right: 0;
+  }
+}
+@media (max-width: 767px) {
+  .intro {
+    grid-template-rows: var(--bar) minmax(0, 1fr) 56px;
+  }
+  .intro .logo {
+    left: 24px;
+  }
+  .intro .close {
+    right: 24px;
+  }
+  /* All three on screen at once: words on the left, covers on the right */
+  .choices {
+    flex-direction: column;
+  }
+  .choice {
+    min-height: 0;
+    padding: 0;
+  }
+  .choice:hover {
+    flex-grow: 1;
+  }
+  .intention {
+    top: 16px;
+    left: 24px;
+    z-index: 1;
+    width: 56%;
+    font-size: clamp(19px, 6vw, 44px);
+  }
+  .name {
+    left: 24px;
+    bottom: 16px;
+    padding: 8px 12px;
+    font-size: 16px;
+  }
+  .art,
+  .art[data-path="club"] {
+    inset: 0 0 0 60%;
+  }
+  .art[data-path="piece"] > span {
+    top: 12%;
+    height: 110%;
+    transform: translateX(-50%) rotate(5deg);
+  }
+  .art[data-path="riff"] > span {
+    top: 24%;
+    height: min(74%, 38vw);
+  }
+  .art[data-path="club"] {
+    inset: -8% -14% -40% 62%;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .bar {
+    padding: 0 24px;
+    gap: 8px;
+  }
+  .bar > div:not(.close) button {
+    padding: 0 12px;
+  }
+  /* The story ends on the same button, so the bar stays quiet */
+  .bar .barCta {
+    display: none;
+  }
+  .promptArt {
+    height: 60px;
+    padding: 8px;
+  }
+  .prompt[data-open] .promptArt {
+    height: clamp(90px, 100svh - 420px - var(--bar) - var(--air), 170px);
+  }
+  .promptBody {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+  .promptBody p {
+    font-size: 16px;
+  }
+  .pieceScene {
+    --height: min(
+      100svh - 292px - var(--bar) - var(--air),
+      (100vw - 72px) * 1.596
+    );
+  }
+  .paper p {
+    font-size: 4.6cqw;
+  }
+  .pieceScene[data-opened] {
+    transform: none;
+  }
+  .recipients {
+    right: -12px;
+  }
+  /* No margin to sit in, so they overlap the foot of the page */
+  .notes {
+    left: auto;
+    right: -16px;
+    top: auto;
+    bottom: 4px;
+    width: auto;
+    gap: 8px;
+    justify-items: end;
+  }
+  .notes .note {
+    max-width: calc(100vw - 48px);
+    padding: 4px 12px;
+    align-items: center;
+  }
+  /* Three have to fit: the photo says who it is */
+  .notes strong {
+    display: none;
+  }
+  .pinned {
+    bottom: 8px;
+    left: -8px;
+  }
+  .pinned[data-column="2"] {
+    right: -8px;
+  }
+  .thread {
+    width: 148px;
+    gap: 4px;
+    padding: 8px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  /* The photo says who it is; the name would push it to three lines */
+  .thread strong {
+    display: none;
+  }
+  .pinned .note {
+    max-width: 164px;
+    padding: 8px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .clubName {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+  }
+  .clubName h3 {
+    font-size: 32px;
+  }
+  .fan {
+    --tall: min(96vw, 100svh - 274px - var(--bar));
+  }
+  .wall {
+    inset: 16px 0 -24px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .wallColumn {
+    gap: 8px;
+  }
+  .wallColumn:nth-child(n + 4) {
+    display: none;
+  }
+  .tiles {
+    gap: 4px;
+  }
+}
+/* Tablets: narrow panels, so covers are sized by width */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .art[data-path="piece"] > span {
+    top: 46%;
+    height: 44vw;
+  }
+  .art[data-path="riff"] > span {
+    top: 48%;
+    height: 34vw;
+  }
+}
+/* Small phones: everything pinned to the page shrinks with it */
+@media (max-width: 767px) and (max-height: 740px) {
+  .pin {
+    --air: 36px;
+  }
+  .club,
+  .year {
+    margin-top: 0;
+  }
+  .recipients {
+    top: -30px;
+    zoom: 0.7;
+  }
+  .notes,
+  .pinned .note,
+  .thread {
+    zoom: 0.8;
+  }
+}
+/* The very shortest, like a small iPhone with Safari's bars showing */
+@media (max-width: 767px) and (max-height: 640px) {
+  .pin {
+    --air: 20px;
+  }
+  .words {
+    min-height: 160px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
