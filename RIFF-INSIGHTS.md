@@ -2,7 +2,7 @@
 
 ## Storage proposal for Kyle
 
-The admin page at `/admin/insights` previews current records for the latest 100 non-team accounts. Event collection requires a campaign start and an available Prisma delegate. Kyle coordinates the schema review and migration. This is the proposed model for that review.
+The admin page at `/admin/insights` previews current records for all non-team accounts. Event collection requires a campaign start and an available Prisma delegate. Kyle coordinates the schema review and migration. This is the proposed model for that review.
 
 ```prisma
 model InsightEvent {
@@ -33,13 +33,17 @@ Leave `RIFF_INSIGHTS_START` unset to disable collection. Example for a staging d
 RIFF_INSIGHTS_START=2027-01-01T00:00:00Z
 ```
 
-Before enabling a campaign, confirm the event deletion date with Kyle and verify that writes work with the generated client.
+Before enabling a campaign, verify the cleanup schedule and confirm that writes work with the generated client.
 
-1. Set `RIFF_INSIGHTS_START` to an ISO 8601 timestamp with a time zone in the target environment before building. Use a separate staging start for testing. The first 100 surviving non-team accounts created from that instant make up the report. Deleted accounts leave the report and the next eligible account takes their place. Sign-in totals cover all journeys since the start, including existing members.
+1. Set `RIFF_INSIGHTS_START` to an ISO 8601 timestamp with a time zone in the target environment before building. Use a separate staging start for testing. The report includes every non-team account created since the later of campaign start and 90 days ago. Sign-in totals include existing members in that same window.
 2. Check a tagged visit and a magic link opened on a second device. Follow a copied club, riff and piece invitation through sign-in. Confirm each opens the intended destination and carries the referral. Confirm inbox delivery separately. A sent event means the email service accepted the request. Sign-in starts on the first email field edit or link request. A random browser ID groups retries for 24 hours. The link carries that ID to the authentication callback.
 3. Verify an empty draft, typing past 10 and 100 words, publishing with a backdated display date, submitting to a riff and leaving club setup at each step. Check the admin view with a team account and the redirect with an ordinary account. Confirm the right environment is receiving new events before sending traffic.
 4. Compare first-touch sources with `?utm_source=reddit`, `instagram`, `substack`, `bluesky`, `discord` or `newsletter`. Untagged entries use the invitation type, public piece or direct/unknown. A separately matched invitation code identifies a potential referrer. Browser-reported shares and referrals require manual review before any reward.
-5. Review collection after the last account has had a full 31 days. Unset the start and redeploy to disable recording. Agree a deletion date for the campaign's event rows with Kyle before launch. Account deletion cascades to authenticated events. Anonymous rows need their own expiry.
+5. Run the authenticated daily job with `?only=insights&dryRun=1` to check the expired row count without sending notifications or deleting data. Verify cleanup on synthetic staging records before launch. Configure a separate authenticated daily invocation with `?only=insights` for each nonproduction environment collecting events. Keep the start variable off unrelated previews.
+
+## Retention
+
+Reports exclude events older than 90 days immediately. The next successful daily cleanup deletes those rows for the current environment, including anonymous events. Monitor cron failures and retry missed runs. Unset the start and redeploy to stop recording. Keep cleanup running even after collection stops. Account deletion cascades to authenticated events. This policy covers the event table only. Existing account, club and writing records retain their own lifecycle.
 
 ## Interpretation
 

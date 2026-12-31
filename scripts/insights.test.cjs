@@ -7,7 +7,12 @@ const path = require("node:path");
 const ts = require("typescript");
 const { NextRequest } = require("next/server");
 
-function fixture({ storage = true, session = null, browser = {} } = {}) {
+function fixture({
+  storage = true,
+  session = null,
+  browser = {},
+  start = "2020-01-01T00:00:00Z",
+} = {}) {
   const rows = new Map();
   const counts = [];
   const db = {
@@ -32,7 +37,7 @@ function fixture({ storage = true, session = null, browser = {} } = {}) {
     ["@/lib/auth-utils", { getSession }],
   ]);
   const globals = {
-    process: { env: { RIFF_INSIGHTS_START: "2020-01-01T00:00:00Z" } },
+    process: { env: { RIFF_INSIGHTS_START: start, CRON_SECRET: "test" } },
     ...browser,
   };
   function load(name, dir) {
@@ -76,8 +81,81 @@ function fixture({ storage = true, session = null, browser = {} } = {}) {
       })
     );
   }
-  return { load, post, counts, prisma, rows, db };
+  return { load, post, counts, prisma, rows, db, modules };
 }
+
+test("reports use the later of the 90-day cutoff and campaign start", async () => {
+  const now = new Date("2025-04-01T06:30:00Z");
+  for (const start of ["2024-12-01T00:00:00Z", "2025-03-01T00:00:00Z"]) {
+    const { load, db } = fixture({ start });
+    const store = load("@/lib/insights/store");
+    const expected = new Date(
+      Math.max(Date.parse(start), Date.parse("2025-01-01T06:30:00Z"))
+    );
+    assert.deepEqual(store.reportStart(now), expected);
+    let query;
+    db.findMany = async ({ where }) => {
+      query = where;
+      return [];
+    };
+    assert.deepEqual(await store.readEvents(now), []);
+    assert.deepEqual(query, { environment: "test", at: { gte: expected } });
+  }
+});
+
+test("retention still expires anonymous and signed-in events after tracking stops", async () => {
+  const { load, db, counts } = fixture({ start: "" });
+  const store = load("@/lib/insights/store");
+  const now = new Date("2025-04-01T06:30:00Z");
+  const cutoff = new Date("2025-01-01T06:30:00Z");
+  const where = { environment: "test", at: { lt: cutoff } };
+  assert.equal(store.collecting(), false);
+  assert.equal(store.reportStart(now), null);
+  let deleted;
+  db.deleteMany = async (query) => {
+    deleted = query;
+    return { count: 2 };
+  };
+  await store.runInsightRetention({ now, dryRun: true });
+  assert.deepEqual(counts, [where]);
+  assert.equal(deleted, undefined);
+  const result = await store.runInsightRetention({ now, dryRun: false });
+  // No userId constraint: anonymous and authenticated rows expire alike.
+  assert.deepEqual(deleted, { where });
+  assert.equal(result.deleted, 2);
+});
+
+test("daily cron schedules retention, guards manual runs and tolerates a missing model", async () => {
+  const { load, modules } = fixture({ storage: false });
+  const calls = [];
+  for (const [name, fn] of [
+    ["comment-notifications", "runCommentNotifications"],
+    ["engagement-reminders", "runEngagementReminders"],
+    ["reading-reminders", "runReadingReminders"],
+    ["club-cadence", "runClubCadence"],
+  ]) {
+    modules.set("@/lib/" + name, { [fn]: async () => calls.push(name) });
+  }
+  const { GET } = load("@/app/api/cron/daily-notifications/route");
+  const run = (query, secret = "test") =>
+    GET(
+      new Request("https://riff.example/api/cron/daily-notifications" + query, {
+        headers: { authorization: "Bearer " + secret },
+      })
+    );
+  assert.equal((await run("?only=insights", "wrong")).status, 401);
+  const manual = await run("?only=insights&dryRun=1");
+  assert.equal(manual.status, 200);
+  assert.equal((await manual.json()).insights.skipped, "storage unavailable");
+  assert.equal(calls.length, 0);
+  const scheduled = await run("");
+  assert.equal(scheduled.status, 200);
+  assert.equal(
+    (await scheduled.json()).insights.skipped,
+    "storage unavailable"
+  );
+  assert.equal(calls.length, 4);
+});
 
 test("missing model leaves visits and invitations untouched", async () => {
   const { load, post, counts, rows } = fixture({ storage: false });
@@ -206,4 +284,37 @@ test("visit suppression preserves referral attribution, email edits and the next
     ["visit", "sign_in_started", "visit"]
   );
   assert.ok(sent.every((e) => Object.keys(e).length === 2));
+});
+
+test("journeys past the hundredth account retain their source and referrer", () => {
+  const { buildReport } = fixture().load("@/lib/insights/report");
+  const at = new Date();
+  const users = Array.from({ length: 101 }, (_, i) => ({
+    id: String(i),
+    createdAt: at,
+    pieces: [],
+    createdClubs: [],
+    clubMemberships: [],
+    riffParticipations: [],
+    pieceReads: [],
+    comments: [],
+  }));
+  const report = buildReport(
+    users,
+    [
+      { kind: "invite_shared", userId: "0", referral: "ref", at },
+      {
+        kind: "link_sent",
+        flowId: "flow",
+        source: "reddit",
+        referral: "ref",
+        at,
+      },
+      { kind: "signed_up", flowId: "flow", userId: "100", at },
+    ],
+    at.getTime()
+  );
+  assert.equal(report.accounts.length, 101);
+  assert.equal(report.accounts[100].source, "reddit");
+  assert.equal(report.accounts[100].referrer, "0");
 });

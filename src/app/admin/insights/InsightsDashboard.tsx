@@ -9,6 +9,7 @@ import styles from "./insights.module.css";
 
 type Account = Report["accounts"][number];
 type Flag = keyof Account["flags"];
+const PAGE_SIZE = 25;
 const metrics: [Flag, string, boolean?][] = [
   ["onboarded", "Completed onboarding"],
   ["draft", "Created a draft"],
@@ -49,11 +50,23 @@ export default function InsightsDashboard({
   const [filter, setFilter] = useState<Flag | null>(null);
   const [source, setSource] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  function showPage(index: number) {
+    setPage(index);
+    setExpanded(null);
+  }
+  function selectFilter(next: Flag | null) {
+    setFilter(next);
+    showPage(0);
+  }
   const { accounts, signIns } = report;
   const group = accounts.filter(
     (account) => !source || account.source === source
   );
   const rows = group.filter((account) => !filter || account.flags[filter]);
+  const pages = Math.ceil(rows.length / PAGE_SIZE);
+  const current = Math.min(page, Math.max(0, pages - 1));
+  const offset = current * PAGE_SIZE;
   const count = (flag: Flag) =>
     group.filter((account) => account.flags[flag]).length;
   const sources = [
@@ -67,8 +80,8 @@ export default function InsightsDashboard({
       <h1>Riff Insights</h1>
       <p>
         {start
-          ? `First 100 new accounts since ${dateFormat.format(start)} UTC.`
-          : "Preview of the latest 100 accounts. Set a campaign start to track the next 100."}{" "}
+          ? `Accounts created since ${dateFormat.format(start)} UTC. This report covers up to 90 days.`
+          : "Preview of all existing accounts."}{" "}
         Team accounts are excluded.
       </p>
       {!signIns && (
@@ -81,8 +94,8 @@ export default function InsightsDashboard({
         <section>
           <h2>Sign-in across Riff</h2>
           <p>
-            All entry points since launch, including returning users. Repeat
-            attempts in the same browser count once per 24-hour journey.
+            All entry points during this period, including returning users.
+            Repeat attempts in the same browser count once per 24-hour journey.
           </p>
           <dl className={styles.stats}>
             {(
@@ -106,15 +119,16 @@ export default function InsightsDashboard({
         </section>
       )}
       <section>
-        <h2>
-          {start ? `${accounts.length} of 100 new accounts` : "Recent accounts"}
-        </h2>
+        <h2>{start ? "New accounts" : "All accounts"}</h2>
         {signIns && (
           <label>
             Source{" "}
             <select
               value={source}
-              onChange={(event) => setSource(event.target.value)}
+              onChange={(event) => {
+                setSource(event.target.value);
+                showPage(0);
+              }}
             >
               <option value="">All sources</option>
               {sources.map((item) => (
@@ -185,7 +199,7 @@ export default function InsightsDashboard({
                 <button
                   key={key}
                   aria-pressed={filter === key}
-                  onClick={() => setFilter(filter === key ? null : key)}
+                  onClick={() => selectFilter(filter === key ? null : key)}
                 >
                   <span>{label}</span>
                   <b>{total}</b>
@@ -201,7 +215,7 @@ export default function InsightsDashboard({
       <section>
         <h2>Journeys ({rows.length})</h2>
         {filter && (
-          <button className={styles.clear} onClick={() => setFilter(null)}>
+          <button className={styles.clear} onClick={() => selectFilter(null)}>
             Clear filter · {metrics.find(([key]) => key === filter)?.[1]} ×
           </button>
         )}
@@ -209,7 +223,24 @@ export default function InsightsDashboard({
         {rows.length > 0 && (
           <p>Times in UTC. Repeat reads show the latest read of each piece.</p>
         )}
-        {rows.map((user) => (
+        {pages > 1 && (
+          <label className="mt-4 block">
+            Journeys{" "}
+            <select
+              value={current}
+              onChange={(event) => showPage(Number(event.target.value))}
+            >
+              {Array.from({ length: pages }, (_, index) => (
+                <option key={index * PAGE_SIZE} value={index}>
+                  {index * PAGE_SIZE + 1}–
+                  {Math.min((index + 1) * PAGE_SIZE, rows.length)} of{" "}
+                  {rows.length}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {rows.slice(offset, offset + PAGE_SIZE).map((user) => (
           <div key={user.id} className={styles.journey}>
             <ActionRow
               arrow="expand"
