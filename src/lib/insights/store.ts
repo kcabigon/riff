@@ -9,7 +9,6 @@ type Row = InsightEvent & { key: string; environment: string };
 type ExpiredEvents = { environment: string; at: { lt: Date } };
 interface EventStore {
   count(args: { where: ExpiredEvents }): Promise<number>;
-  deleteMany(args: { where: ExpiredEvents }): Promise<{ count: number }>;
   count(args: {
     where: {
       environment: string;
@@ -43,7 +42,7 @@ export function reportStart(now: Date): Date | null {
     : null;
 }
 
-// Keep expiring anonymous and signed-in events even after recording stops.
+// The 90-day window limits reporting only. Every cron invocation is read-only.
 export async function runInsightRetention({
   dryRun,
   now = new Date(),
@@ -56,10 +55,7 @@ export async function runInsightRetention({
     environment,
     at: { lt: new Date(now.getTime() - RETENTION_MS) },
   };
-  if (dryRun)
-    return { dryRun, expired: await store.count({ where }), deleted: 0 };
-  const { count } = await store.deleteMany({ where });
-  return { dryRun, expired: count, deleted: count };
+  return { dryRun, expired: await store.count({ where }), deleted: 0 };
 }
 
 export function collecting() {

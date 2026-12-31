@@ -11,7 +11,7 @@ model InsightEvent {
   at          DateTime @default(now())
   kind        String
   userId      String?
-  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   flowId      String?
   source      String?
   referral    String?
@@ -33,17 +33,19 @@ Leave `RIFF_INSIGHTS_START` unset to disable collection. Example for a staging d
 RIFF_INSIGHTS_START=2027-01-01T00:00:00Z
 ```
 
-Before enabling a campaign, verify the cleanup schedule and confirm that writes work with the generated client.
+Before enabling a campaign, confirm that writes work with the generated client and review storage duration and access with Kyle.
 
 1. Set `RIFF_INSIGHTS_START` to an ISO 8601 timestamp with a time zone in the target environment before building. Use a separate staging start for testing. The report includes every non-team account created since the later of campaign start and 90 days ago. Sign-in totals include existing members in that same window.
 2. Check a tagged visit and a magic link opened on a second device. Follow a copied club, riff and piece invitation through sign-in. Confirm each opens the intended destination and carries the referral. Confirm inbox delivery separately. A sent event means the email service accepted the request. Sign-in starts on the first email field edit or link request. A random browser ID groups retries for 24 hours. The link carries that ID to the authentication callback.
 3. Verify an empty draft, typing past 10 and 100 words, publishing with a backdated display date, submitting to a riff and leaving club setup at each step. Check the admin view with a team account and the redirect with an ordinary account. Confirm the right environment is receiving new events before sending traffic.
 4. Compare first-touch sources with `?utm_source=reddit`, `instagram`, `substack`, `bluesky`, `discord` or `newsletter`. Untagged entries use the invitation type, public piece or direct/unknown. A separately matched invitation code identifies a potential referrer. Browser-reported shares and referrals require manual review before any reward.
-5. Run the authenticated daily job with `?only=insights&dryRun=1` to check the expired row count without sending notifications or deleting data. Verify cleanup on synthetic staging records before launch. Configure a separate authenticated daily invocation with `?only=insights` for each nonproduction environment collecting events. Keep the start variable off unrelated previews.
+5. Run the authenticated daily job with `?only=insights&dryRun=1` to count out-of-window rows without sending notifications. Verify the cutoff on synthetic records. Keep the start variable off unrelated previews.
 
 ## Retention
 
-Reports exclude events older than 90 days immediately. The next successful daily cleanup deletes those rows for the current environment, including anonymous events. Monitor cron failures and retry missed runs. Unset the start and redeploy to stop recording. Keep cleanup running even after collection stops. Account deletion cascades to authenticated events. This policy covers the event table only. Existing account, club and writing records retain their own lifecycle.
+The 90-day window limits reporting only. Both scheduled and manual Insights jobs count older rows in the current environment without deleting them. Events remain stored indefinitely unless a separate retention policy is approved and implemented. Unset the start and redeploy to stop recording.
+
+The proposed relation clears the user reference on account deletion and preserves the event. Flow, referral and subject IDs can still link events to other records. Treat retained rows as potentially identifiable.
 
 ## Interpretation
 

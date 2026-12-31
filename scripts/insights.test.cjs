@@ -103,7 +103,7 @@ test("reports use the later of the 90-day cutoff and campaign start", async () =
   }
 });
 
-test("retention still expires anonymous and signed-in events after tracking stops", async () => {
+test("retention only counts out-of-window events, even after tracking stops", async () => {
   const { load, db, counts } = fixture({ start: "" });
   const store = load("@/lib/insights/store");
   const now = new Date("2025-04-01T06:30:00Z");
@@ -111,22 +111,19 @@ test("retention still expires anonymous and signed-in events after tracking stop
   const where = { environment: "test", at: { lt: cutoff } };
   assert.equal(store.collecting(), false);
   assert.equal(store.reportStart(now), null);
-  let deleted;
-  db.deleteMany = async (query) => {
-    deleted = query;
-    return { count: 2 };
+  db.count = async (query) => {
+    counts.push(query.where);
+    return 2;
   };
-  await store.runInsightRetention({ now, dryRun: true });
-  assert.deepEqual(counts, [where]);
-  assert.equal(deleted, undefined);
-  const result = await store.runInsightRetention({ now, dryRun: false });
-  // No userId constraint: anonymous and authenticated rows expire alike.
-  assert.deepEqual(deleted, { where });
-  assert.equal(result.deleted, 2);
+  for (const dryRun of [true, false]) {
+    const result = await store.runInsightRetention({ now, dryRun });
+    assert.deepEqual(result, { dryRun, expired: 2, deleted: 0 });
+  }
+  assert.deepEqual(counts, [where, where]);
 });
 
-test("daily cron schedules retention, guards manual runs and tolerates a missing model", async () => {
-  const { load, modules } = fixture({ storage: false });
+function cronFixture(storage) {
+  const { load, modules, counts } = fixture({ storage });
   const calls = [];
   for (const [name, fn] of [
     ["comment-notifications", "runCommentNotifications"],
@@ -143,6 +140,26 @@ test("daily cron schedules retention, guards manual runs and tolerates a missing
         headers: { authorization: "Bearer " + secret },
       })
     );
+  return { run, calls, counts };
+}
+
+test("manual and scheduled insights jobs are count-only without dryRun", async () => {
+  const { run, calls, counts } = cronFixture(true);
+  for (const query of ["?only=insights", ""]) {
+    const response = await run(query);
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).insights, {
+      dryRun: false,
+      expired: 0,
+      deleted: 0,
+    });
+    assert.equal(calls.length, query ? 0 : 4);
+  }
+  assert.equal(counts.length, 2);
+});
+
+test("daily cron guards manual runs and tolerates a missing model", async () => {
+  const { run, calls } = cronFixture(false);
   assert.equal((await run("?only=insights", "wrong")).status, 401);
   const manual = await run("?only=insights&dryRun=1");
   assert.equal(manual.status, 200);
@@ -183,6 +200,10 @@ test("event payloads are bounded by actual bytes and user IDs come from the sess
   const signed = fixture({ session: { user: { id: "member" } } });
   assert.equal((await signed.post("club_started")).status, 204);
   assert.equal([...signed.rows.values()][0].userId, "member");
+  assert.equal((await signed.post("visit")).status, 204);
+  const visit = [...signed.rows.values()].find((row) => row.kind === "visit");
+  assert.equal(visit.userId, "member");
+  assert.ok(!visit.key.includes("member"));
   assert.equal(signed.counts.length, 0);
 });
 
