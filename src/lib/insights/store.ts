@@ -6,7 +6,9 @@ import type { InsightEvent } from "./events";
 // Optional during rollout. The app can serve existing records before the
 // coordinated schema change and while the generated client is catching up.
 type Row = InsightEvent & { key: string; environment: string };
+type ExpiredEvents = { environment: string; at: { lt: Date } };
 interface EventStore {
+  count(args: { where: ExpiredEvents }): Promise<number>;
   count(args: {
     where: {
       environment: string;
@@ -31,6 +33,30 @@ const start = Date.parse(process.env.RIFF_INSIGHTS_START ?? "");
 export const insightsStart = Number.isFinite(start) ? new Date(start) : null;
 
 export const trackingStart = store ? insightsStart : null;
+
+const RETENTION_MS = 90 * 86_400_000;
+
+export function reportStart(now: Date): Date | null {
+  return insightsStart
+    ? new Date(Math.max(start, now.getTime() - RETENTION_MS))
+    : null;
+}
+
+// The 90-day window limits reporting only. Every cron invocation is read-only.
+export async function runInsightRetention({
+  dryRun,
+  now = new Date(),
+}: {
+  dryRun: boolean;
+  now?: Date;
+}) {
+  if (!store) return { skipped: "storage unavailable" };
+  const where = {
+    environment,
+    at: { lt: new Date(now.getTime() - RETENTION_MS) },
+  };
+  return { dryRun, expired: await store.count({ where }), deleted: 0 };
+}
 
 export function collecting() {
   return Boolean(store && insightsStart && Date.now() >= start);
@@ -118,11 +144,12 @@ export async function record(event: EventInput, uniqueKey?: string) {
   }
 }
 
-export async function readEvents() {
-  if (!store || !insightsStart || !collecting()) return null;
+export async function readEvents(now = new Date()) {
+  const from = reportStart(now);
+  if (!store || !from || from > now) return null;
   try {
     const events = await store.findMany({
-      where: { environment, at: { gte: insightsStart } },
+      where: { environment, at: { gte: from } },
       orderBy: { at: "asc" },
       take: REPORT_LIMIT + 1,
     });

@@ -96,7 +96,7 @@ A private essay-sharing platform for creative communities. People write together
 
 **Internal**
 - Admin analytics dashboard (`/admin`) — Kyle, Chris, Jarric and Derek; leaderboard (`/leaderboard`) — Kyle only
-- Riff Insights at `/admin/insights` uses the same admin list. It shows the first 100 non-team accounts since `RIFF_INSIGHTS_START` (ISO timestamp with time zone). With no start it previews the most recent 100. Collection requires the reviewed Prisma event model and a start time that has arrived. See `RIFF-INSIGHTS.md` for setup and deletion planning. The browser sends milestones to `POST /api/insights`. Server actions record successful milestones directly.
+- Riff Insights at `/admin/insights` uses the same admin list. It shows all non-team accounts created since the later of `RIFF_INSIGHTS_START` and 90 days ago. With no start it previews existing accounts. The daily job counts older events per environment without deleting them. Collection requires the reviewed Prisma event model and a start time that has arrived. See `RIFF-INSIGHTS.md` for setup and storage details. The browser sends milestones to `POST /api/insights`. Server actions record successful milestones directly.
 - Release notes page (`/release-notes`) — built but hidden/unlinked
 
 ### Known Gaps / In Progress

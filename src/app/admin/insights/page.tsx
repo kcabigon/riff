@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth-utils";
 import { adminEmails, hasAdminAccess } from "@/lib/admin-access";
 import { prisma } from "@/lib/prisma";
-import { insightsStart, readEvents } from "@/lib/insights/store";
+import { reportStart, readEvents } from "@/lib/insights/store";
 import { buildReport } from "@/lib/insights/report";
 import InsightsDashboard from "./InsightsDashboard";
 
@@ -13,14 +13,15 @@ export default async function InsightsPage() {
   if (!session?.user) redirect("/login");
   if (!hasAdminAccess(session.user.email)) redirect("/");
 
+  const now = new Date();
+  const start = reportStart(now);
   const [accounts, events] = await Promise.all([
     prisma.user.findMany({
       where: {
         email: { notIn: adminEmails, mode: "insensitive" },
-        ...(insightsStart && { createdAt: { gte: insightsStart } }),
+        ...(start && { createdAt: { gte: start } }),
       },
-      orderBy: [{ createdAt: insightsStart ? "asc" : "desc" }, { id: "asc" }],
-      take: 100,
+      orderBy: [{ createdAt: start ? "asc" : "desc" }, { id: "asc" }],
       select: {
         id: true,
         name: true,
@@ -49,9 +50,9 @@ export default async function InsightsPage() {
         comments: { select: { createdAt: true } },
       },
     }),
-    readEvents(),
+    readEvents(now),
   ]);
-  const report = buildReport(accounts, events, Date.now());
+  const report = buildReport(accounts, events, now.getTime());
   const referrerIds = [
     ...new Set(
       report.accounts.flatMap((account) =>
@@ -69,7 +70,7 @@ export default async function InsightsPage() {
   return (
     <InsightsDashboard
       report={report}
-      start={insightsStart}
+      start={start}
       referrers={Object.fromEntries(
         referrers.map((user) => [user.id, user.name ?? "Unnamed account"])
       )}

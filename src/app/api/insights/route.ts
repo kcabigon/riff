@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-utils";
 import {
@@ -94,7 +95,11 @@ export async function POST(request: NextRequest) {
   // Collapse repeated renders and tab focus within the same half-hour.
   const bucket = Math.floor(Date.now() / VISIT_WINDOW_MS);
   let key: string | undefined;
-  if (kind === "visit") key = userId ? `${userId}:${bucket}` : flowId;
+  // Keep the account ID out of the permanent event key when the FK is cleared.
+  if (kind === "visit")
+    key = userId
+      ? createHash("sha256").update(`${userId}:${bucket}`).digest("hex")
+      : flowId;
   if (kind === "sign_in_started") key = flowId;
   const result = await record({ kind, flowId, source, userId, referral }, key);
   if (result === "limited") return new Response(null, { status: 429 });

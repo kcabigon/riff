@@ -77,7 +77,7 @@ test("private errors keep categories without provider or writer data", (t) => {
   );
 });
 
-test("daily previews never deliver, even when all four jobs are selected", async (t) => {
+test("daily previews never deliver, even when all jobs are selected", async (t) => {
   const calls = [];
   const job = async (args) => {
     calls.push(args.dryRun);
@@ -85,6 +85,7 @@ test("daily previews never deliver, even when all four jobs are selected", async
   };
   const { load, prisma, requests } = fixture({
     "@/lib/club-cadence": { runClubCadence: job },
+    "@/lib/insights/store": { runInsightRetention: job },
     "@/lib/engagement-reminders": { runEngagementReminders: job },
     "@/lib/reading-reminders": { runReadingReminders: job },
   });
@@ -120,7 +121,7 @@ test("daily previews never deliver, even when all four jobs are selected", async
     emailsSent: 0,
     piecesWithComments: 1,
   });
-  assert.deepEqual(calls, [true, true, true]);
+  assert.deepEqual(calls, [true, true, true, true]);
   assert.equal(requests.length, 0);
 });
 

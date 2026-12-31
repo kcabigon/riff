@@ -95,36 +95,72 @@ export function summarizeSignIns(events: InsightEvent[], now: number) {
   };
 }
 
-function accountReport(user: Account, events: InsightEvent[], now: number) {
-  const own = events.filter((event) => event.userId === user.id);
+function indexEvents(events: InsightEvent[]) {
+  const users = new Map<string, InsightEvent[]>();
+  const flows = new Map<string, InsightEvent[]>();
+  const referrals = new Map<string, InsightEvent[]>();
+  function add(
+    index: Map<string, InsightEvent[]>,
+    id: string | null,
+    event: InsightEvent
+  ) {
+    if (!id) return;
+    const group = index.get(id);
+    if (group) group.push(event);
+    else index.set(id, [event]);
+  }
+  for (const event of events) {
+    add(users, event.userId, event);
+    add(flows, event.flowId, event);
+    add(referrals, event.referral, event);
+  }
+  return { users, flows, referrals };
+}
+
+function accountReport(
+  user: Account,
+  index: ReturnType<typeof indexEvents>,
+  now: number
+) {
+  const own = index.users.get(user.id) ?? [];
   const signup = own.find((event) => event.kind === "signed_up");
   const link = signup?.flowId
-    ? events.find(
-        (event) =>
-          event.kind === "link_sent" &&
-          event.flowId === signup.flowId &&
-          event.at <= signup.at
-      )
+    ? index.flows
+        .get(signup.flowId)
+        ?.find(
+          (event) =>
+            event.kind === "link_sent" &&
+            event.flowId === signup.flowId &&
+            event.at <= signup.at
+        )
     : undefined;
   const invitation = link?.referral
-    ? events.find(
-        (event) =>
-          event.referral === link.referral &&
-          event.userId &&
-          event.userId !== user.id &&
-          event.at <= link.at &&
-          ["invite_copied", "invite_shared", "sms_opened"].includes(event.kind)
-      )
+    ? index.referrals
+        .get(link.referral)
+        ?.find(
+          (event) =>
+            event.referral === link.referral &&
+            event.userId &&
+            event.userId !== user.id &&
+            event.at <= link.at &&
+            ["invite_copied", "invite_shared", "sms_opened"].includes(
+              event.kind
+            )
+        )
     : undefined;
   const history = [{ at: user.createdAt, label: "Created account" }];
   if (link) {
     history.push({ at: link.at, label: labels.link_sent });
-    const began = events.find(
-      (event) =>
-        event.kind === "sign_in_started" &&
-        event.flowId === link.flowId &&
-        event.at <= link.at
-    );
+    const began =
+      link.flowId &&
+      index.flows
+        .get(link.flowId)
+        ?.find(
+          (event) =>
+            event.kind === "sign_in_started" &&
+            event.flowId === link.flowId &&
+            event.at <= link.at
+        );
     if (began) history.push({ at: began.at, label: labels.sign_in_started });
   }
   for (const event of own) {
@@ -244,9 +280,10 @@ export function buildReport(
   events: InsightEvent[] | null,
   now: number
 ) {
+  const index = indexEvents(events ?? []);
   return {
     signIns: events ? summarizeSignIns(events, now) : null,
-    accounts: users.map((user) => accountReport(user, events ?? [], now)),
+    accounts: users.map((user) => accountReport(user, index, now)),
   };
 }
 export type Report = ReturnType<typeof buildReport>;
