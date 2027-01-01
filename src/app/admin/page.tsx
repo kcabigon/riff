@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import { hasAdminAccess } from "@/lib/admin-access";
+import { getFounderReplyTo } from "@/lib/resend";
 import { fetchUserActivityMaps, latestActivityFor } from "@/lib/user-activity";
 
 export const metadata = {
@@ -14,7 +15,7 @@ const NOTIFICATION_LABELS: Record<string, string> = {
   RIFF_DEADLINE_APPROACHING: "Riff reminder",
   RIFF_COMPLETED: "Riff revealed",
   RIFF_CREATED: "New riff",
-  RIFF_STARTED: "Riff started",
+  RIFF_STARTED: "Founder note",
   RIFF_DEADLINE_CHANGED: "Deadline changed",
   RIFF_INVITATION: "Riff invite",
   RIFF_PARTICIPANT_JOINED: "Joined riff",
@@ -83,6 +84,12 @@ export default async function AdminPage() {
         emailMarketing: true,
         createdAt: true,
         onboardingCompleted: true,
+        _count: {
+          select: {
+            pieces: true,
+            clubMemberships: true,
+          },
+        },
       },
     }),
     prisma.club.findMany({
@@ -141,6 +148,8 @@ export default async function AdminPage() {
   return (
     <AdminDashboard
       generatedAt={new Date().toISOString()}
+      currentAdminEmail={session.user.email ?? ""}
+      replyTo={getFounderReplyTo() ?? null}
       overview={{
         users: userCount,
         onboarded: onboardedCount,
@@ -170,6 +179,8 @@ export default async function AdminPage() {
           onboarded: u.onboardingCompleted,
           emailNotifications: u.emailNotifications,
           emailMarketing: u.emailMarketing,
+          pieceCount: u._count.pieces,
+          clubCount: u._count.clubMemberships,
           lastLogin: u.emailVerified ? u.emailVerified.toISOString() : null,
           lastActive: latestActivity
             ? { at: latestActivity.at.toISOString(), kind: latestActivity.kind }
