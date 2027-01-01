@@ -87,6 +87,7 @@ test("daily previews never deliver, even when all four jobs are selected", async
     "@/lib/club-cadence": { runClubCadence: job },
     "@/lib/engagement-reminders": { runEngagementReminders: job },
     "@/lib/reading-reminders": { runReadingReminders: job },
+    "@/lib/lifecycle-emails": { runLifecycleEmails: job },
   });
   prisma.comment = { findMany: async () => [comment("p")] };
   prisma.user = { findMany: async () => [recipient] };
@@ -120,7 +121,7 @@ test("daily previews never deliver, even when all four jobs are selected", async
     emailsSent: 0,
     piecesWithComments: 1,
   });
-  assert.deepEqual(calls, [true, true, true]);
+  assert.deepEqual(calls, [true, true, true, true]);
   assert.equal(requests.length, 0);
 });
 
@@ -800,4 +801,239 @@ test("comment digest skips conversations the author already replied to in the sa
   });
   assert.equal(res.emailsSent, 0);
   assert.equal(requests.length, 0);
+});
+
+test("decideLifecycleAction enforces Day 4 window, draft nudges, 2-nudge dormant cap, and cooldowns", () => {
+  const { load } = fixture();
+  const { decideLifecycleAction } = load("@/lib/lifecycle-emails");
+  const now = new Date("2026-12-22T13:00:00Z");
+  const daysAgo = (d) => new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
+
+  const base = {
+    id: "u1",
+    email: "u1@example.test",
+    firstName: "Rivy",
+    createdAt: daysAgo(5),
+    lastActiveAt: daysAgo(5),
+    pieceCount: 0,
+    clubCount: 0,
+    riffParticipationCount: 0,
+    hasActiveRiff: false,
+    latestStandaloneDraft: null,
+    lastRecentNotificationAt: null,
+    hasReceivedNewUserStalled: false,
+    nudgedDraftIds: new Set(),
+    dormantCheckInDates: [],
+  };
+
+  // Day 5 brand-new user with 0 pieces/clubs -> new_user_stalled
+  assert.deepEqual(decideLifecycleAction(base, now), {
+    kind: "new_user_stalled",
+  });
+
+  // Older pre-existing account (20d old) must NOT get "saw you just joined"
+  assert.equal(
+    decideLifecycleAction(
+      { ...base, createdAt: daysAgo(20), lastActiveAt: daysAgo(20) },
+      now
+    ).kind,
+    "skip"
+  );
+
+  // Recent notification within 7d blocks lifecycle sends
+  assert.equal(
+    decideLifecycleAction(
+      { ...base, lastRecentNotificationAt: daysAgo(3) },
+      now
+    ).kind,
+    "skip"
+  );
+
+  // Standalone draft (>= 20 words, quiet 10d) -> draft_nudge once
+  const draft = {
+    id: "d1",
+    title: "Big Sur",
+    wordCount: 150,
+    updatedAt: daysAgo(10),
+  };
+  assert.equal(
+    decideLifecycleAction(
+      {
+        ...base,
+        createdAt: daysAgo(12),
+        lastActiveAt: daysAgo(10),
+        pieceCount: 1,
+        latestStandaloneDraft: draft,
+      },
+      now
+    ).kind,
+    "draft_nudge"
+  );
+
+  // Dormant 25d -> nudge 1; 10d after nudge 1 -> skip; 31d after nudge 1 -> nudge 2; after 2 -> skip
+  const dormant = {
+    ...base,
+    createdAt: daysAgo(90),
+    lastActiveAt: daysAgo(60),
+    hasReceivedNewUserStalled: true,
+  };
+  assert.deepEqual(decideLifecycleAction(dormant, now), {
+    kind: "dormant_checkin",
+    nudgeNumber: 1,
+  });
+  assert.equal(
+    decideLifecycleAction(
+      { ...dormant, dormantCheckInDates: [daysAgo(10)] },
+      now
+    ).kind,
+    "skip"
+  );
+  assert.deepEqual(
+    decideLifecycleAction(
+      { ...dormant, dormantCheckInDates: [daysAgo(31)] },
+      now
+    ),
+    { kind: "dormant_checkin", nudgeNumber: 2 }
+  );
+  assert.equal(
+    decideLifecycleAction(
+      { ...dormant, dormantCheckInDates: [daysAgo(31), daysAgo(58)] },
+      now
+    ).kind,
+    "skip"
+  );
+  // Returning resets the dormant stretch
+  assert.deepEqual(
+    decideLifecycleAction(
+      {
+        ...dormant,
+        lastActiveAt: daysAgo(25),
+        dormantCheckInDates: [daysAgo(40), daysAgo(75)],
+      },
+      now
+    ),
+    { kind: "dormant_checkin", nudgeNumber: 1 }
+  );
+});
+
+test("lifecycle emails stay off unless LIFECYCLE_EMAILS_ENABLED=true, respect start/cap, and use idempotency keys", async (t) => {
+  const { load, prisma, sent, requests } = fixture();
+  const prevEnabled = process.env.LIFECYCLE_EMAILS_ENABLED;
+  const prevStart = process.env.LIFECYCLE_EMAILS_START;
+  const prevMax = process.env.LIFECYCLE_EMAILS_MAX_PER_RUN;
+  t.after(() => {
+    if (prevEnabled === undefined) delete process.env.LIFECYCLE_EMAILS_ENABLED;
+    else process.env.LIFECYCLE_EMAILS_ENABLED = prevEnabled;
+    if (prevStart === undefined) delete process.env.LIFECYCLE_EMAILS_START;
+    else process.env.LIFECYCLE_EMAILS_START = prevStart;
+    if (prevMax === undefined) delete process.env.LIFECYCLE_EMAILS_MAX_PER_RUN;
+    else process.env.LIFECYCLE_EMAILS_MAX_PER_RUN = prevMax;
+  });
+
+  const now = new Date("2026-12-22T13:00:00Z");
+  const daysAgo = (d) => new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
+  const mockUsers = [
+    {
+      id: "old-backlog",
+      email: "old@reader.mail",
+      firstName: "Old",
+      name: "Old User",
+      createdAt: daysAgo(120),
+      emailVerified: daysAgo(120),
+      _count: { pieces: 0, clubMemberships: 0, riffParticipations: 0 },
+    },
+    {
+      id: "test-acct",
+      email: "dummy@example.test",
+      firstName: "Test",
+      name: "Test Account",
+      createdAt: daysAgo(5),
+      emailVerified: daysAgo(5),
+      _count: { pieces: 0, clubMemberships: 0, riffParticipations: 0 },
+    },
+    {
+      id: "new-1",
+      email: "n1@reader.mail",
+      firstName: "New1",
+      name: "New One",
+      createdAt: daysAgo(5),
+      emailVerified: daysAgo(5),
+      _count: { pieces: 0, clubMemberships: 0, riffParticipations: 0 },
+    },
+    {
+      id: "new-2",
+      email: "n2@reader.mail",
+      firstName: "New2",
+      name: "New Two",
+      createdAt: daysAgo(6),
+      emailVerified: daysAgo(6),
+      _count: { pieces: 0, clubMemberships: 0, riffParticipations: 0 },
+    },
+  ];
+
+  prisma.user = { findMany: async () => mockUsers };
+  prisma.piece = {
+    findMany: async () => [],
+    groupBy: async () => [],
+  };
+  prisma.pieceRead = { groupBy: async () => [] };
+  prisma.comment = { groupBy: async () => [] };
+  prisma.clubMember = {
+    findMany: async () => [],
+    groupBy: async () => [],
+  };
+  prisma.riffParticipant = {
+    findMany: async () => [],
+    groupBy: async () => [],
+  };
+  prisma.notification = {
+    findMany: async () => [],
+    groupBy: async () => [],
+    createMany: async () => ({ count: 1 }),
+  };
+
+  const { runLifecycleEmails, isTeamOrTestEmail } = load(
+    "@/lib/lifecycle-emails"
+  );
+  const { getFounderReplyTo } = load("@/lib/resend");
+
+  // No personal email hardcoded when EMAIL_REPLY_TO is unset
+  const prevReplyTo = process.env.EMAIL_REPLY_TO;
+  t.after(() => {
+    if (prevReplyTo === undefined) delete process.env.EMAIL_REPLY_TO;
+    else process.env.EMAIL_REPLY_TO = prevReplyTo;
+  });
+  delete process.env.EMAIL_REPLY_TO;
+  assert.equal(getFounderReplyTo(), undefined);
+
+  // Team, plus-tag team aliases, and test domains are excluded
+  assert.equal(isTeamOrTestEmail("dummy@example.test"), true);
+  assert.equal(isTeamOrTestEmail("kyle.cabigon@gmail.com"), true);
+  assert.equal(isTeamOrTestEmail("kyle.cabigon+staging@gmail.com"), true);
+  assert.equal(isTeamOrTestEmail("n1@reader.mail"), false);
+
+  // 1. Default OFF: live run sends zero emails
+  delete process.env.LIFECYCLE_EMAILS_ENABLED;
+  const offRes = await runLifecycleEmails({ dryRun: false, now });
+  assert.equal(offRes.enabled, false);
+  assert.equal(offRes.sent, 0);
+  assert.equal(requests.length, 0);
+
+  // 2. Enabled with start date + cap of 1: excludes old-backlog, sends only 1 (newest)
+  process.env.LIFECYCLE_EMAILS_ENABLED = "true";
+  process.env.LIFECYCLE_EMAILS_START = "2026-12-10";
+  process.env.LIFECYCLE_EMAILS_MAX_PER_RUN = "1";
+  const firstRun = await runLifecycleEmails({ dryRun: false, now });
+  assert.equal(firstRun.enabled, true);
+  assert.equal(firstRun.sent, 1);
+  assert.equal(firstRun.capped, 1);
+  assert.equal(sent.size, 1);
+  assert.ok(requests[0].key.startsWith("lifecycle/"));
+
+  // 3. Replaying the same run without DB log written keeps the exact same
+  // idempotency key so Resend deduplicates it (sent.size stays 1)
+  await runLifecycleEmails({ dryRun: false, now });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].key, requests[0].key);
+  assert.equal(sent.size, 1);
 });

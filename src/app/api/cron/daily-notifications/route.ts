@@ -3,6 +3,7 @@ import { runCommentNotifications } from "@/lib/comment-notifications";
 import { runEngagementReminders } from "@/lib/engagement-reminders";
 import { runClubCadence } from "@/lib/club-cadence";
 import { runReadingReminders } from "@/lib/reading-reminders";
+import { runLifecycleEmails } from "@/lib/lifecycle-emails";
 
 // Interim stopgap merge to stay within Vercel Hobby's 2-cron-job cap and free
 // a slot for upcoming crons (stale-riff cleanup). This is NOT the unified
@@ -11,8 +12,14 @@ import { runReadingReminders } from "@/lib/reading-reminders";
 // invocation.
 export const maxDuration = 60;
 
-type JobName = "comments" | "engagement" | "reading" | "cadence";
-const ALL_JOBS: JobName[] = ["comments", "engagement", "reading", "cadence"];
+type JobName = "comments" | "engagement" | "reading" | "cadence" | "lifecycle";
+const ALL_JOBS: JobName[] = [
+  "comments",
+  "engagement",
+  "reading",
+  "cadence",
+  "lifecycle",
+];
 
 function settled<T>(r: PromiseSettledResult<T>) {
   return r.status === "fulfilled" ? r.value : { error: "Job failed" };
@@ -71,7 +78,9 @@ export async function GET(req: Request) {
           ? runEngagementReminders({ dryRun })
           : job === "reading"
             ? runReadingReminders({ dryRun })
-            : runClubCadence({ dryRun })
+            : job === "cadence"
+              ? runClubCadence({ dryRun })
+              : runLifecycleEmails({ dryRun })
     )
   );
 

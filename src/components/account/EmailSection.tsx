@@ -137,7 +137,7 @@ export default function EmailSection() {
     {
       label: "Reminders",
       description:
-        "A couple of nudges before a deadline, and a couple after a reveal if there's still something to read.",
+        "Writing and reading reminders, draft nudges, and occasional check-ins from Riff.",
       value: reminders,
       field: "emailMarketing" as const,
     },
