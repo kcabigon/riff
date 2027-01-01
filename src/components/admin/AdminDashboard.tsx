@@ -263,6 +263,13 @@ export default function AdminDashboard({
             Admin
           </span>
         </div>
+        <Link
+          href="/admin/insights"
+          className="admin-focusable"
+          style={{ color: "#FFFFFF", textDecoration: "underline" }}
+        >
+          Riff Insights
+        </Link>
         <span
           style={{
             fontFamily: "var(--font-dm-sans)",
@@ -873,7 +880,7 @@ export default function AdminDashboard({
                       textAlign: "center",
                     }}
                   >
-                    {user.onboarded ? "Active" : "Pending"}
+                    {user.onboarded ? "Onboarded" : "Pending"}
                   </span>
                 </div>
               ))}

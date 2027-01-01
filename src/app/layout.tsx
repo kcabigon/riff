@@ -10,6 +10,8 @@ import {
   Source_Code_Pro,
 } from "next/font/google";
 import EnvironmentBadge from "@/components/shared/EnvironmentBadge";
+import InsightVisits from "@/components/InsightVisits";
+import { trackingStart } from "@/lib/insights/store";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -144,6 +146,7 @@ export default function RootLayout({
       >
         {children}
         <EnvironmentBadge />
+        {trackingStart && <InsightVisits start={trackingStart.getTime()} />}
       </body>
     </html>
   );

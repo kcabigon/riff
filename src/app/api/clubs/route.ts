@@ -1,5 +1,6 @@
 import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
+import { record } from "@/lib/insights/store";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { cadenceDeadline, getCadenceDays, isCadenceValue } from "@/lib/cadence";
@@ -166,6 +167,10 @@ export async function POST(req: Request) {
       return created;
     });
 
+    await record(
+      { kind: "club_created", userId: user.id, subjectId: club.id },
+      club.id
+    );
     return NextResponse.json(
       {
         success: true,

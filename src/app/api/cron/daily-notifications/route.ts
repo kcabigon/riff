@@ -1,3 +1,4 @@
+import { runInsightRetention } from "@/lib/insights/store";
 import { NextResponse } from "next/server";
 import { runCommentNotifications } from "@/lib/comment-notifications";
 import { runEngagementReminders } from "@/lib/engagement-reminders";
@@ -11,8 +12,15 @@ import { runReadingReminders } from "@/lib/reading-reminders";
 // invocation.
 export const maxDuration = 60;
 
-type JobName = "comments" | "engagement" | "reading" | "cadence";
-const ALL_JOBS: JobName[] = ["comments", "engagement", "reading", "cadence"];
+const handlers = {
+  comments: runCommentNotifications,
+  engagement: runEngagementReminders,
+  reading: runReadingReminders,
+  cadence: runClubCadence,
+  insights: runInsightRetention,
+};
+type JobName = keyof typeof handlers;
+const ALL_JOBS = Object.keys(handlers) as JobName[];
 
 function settled<T>(r: PromiseSettledResult<T>) {
   return r.status === "fulfilled" ? r.value : { error: "Job failed" };
@@ -64,15 +72,7 @@ export async function GET(req: Request) {
   const dryRun = url.searchParams.get("dryRun") === "1";
 
   const results = await Promise.allSettled(
-    jobs.map((job) =>
-      job === "comments"
-        ? runCommentNotifications({ dryRun })
-        : job === "engagement"
-          ? runEngagementReminders({ dryRun })
-          : job === "reading"
-            ? runReadingReminders({ dryRun })
-            : runClubCadence({ dryRun })
-    )
+    jobs.map((job) => handlers[job]({ dryRun }))
   );
 
   const body: Record<string, unknown> = {};
