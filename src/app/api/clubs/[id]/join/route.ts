@@ -1,6 +1,6 @@
 import { logFailure } from "@/lib/log-failure";
 import { NextResponse } from "next/server";
-import { firstNameOf, fullNameOf } from "@/lib/names";
+import { fullNameOf } from "@/lib/names";
 import { requireAuth } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { notifyClubMembers } from "@/lib/notifications";
@@ -79,7 +79,6 @@ export async function POST(
       const email = buildMemberJoinedEmail({
         // Full name: a join introduces someone others may not know.
         newMemberFullName: fullNameOf(newMember),
-        newMemberFirstName: firstNameOf(newMember),
         clubName: club!.name,
         clubUrl,
         // Everyone else, plus the new member.

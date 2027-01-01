@@ -9,6 +9,11 @@ import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/env";
 import { buildEmailExcerpt } from "@/lib/email-excerpt";
+import { htmlToPlainText } from "@/lib/email-text";
+import {
+  buildUnsubscribeUrls,
+  type UnsubscribeScope,
+} from "@/lib/email-unsubscribe";
 import { escapeHtml } from "@/lib/html";
 import { describeCounts } from "@/lib/reactions";
 
@@ -56,6 +61,14 @@ export interface BuiltEmail {
   // preview page can show it the way an inbox would.
   preview?: string;
   html: string;
+  // Optional explicit plain-text body; when omitted, toResendPayload derives a
+  // clean plain-text fallback from html automatically.
+  text?: string;
+  // Which preference this email belongs to for one-click unsubscribe headers
+  // and signed footer links. Omitted on auth emails (sign-in / welcome).
+  unsubscribeScope?: UnsubscribeScope;
+  // Optional Reply-To address (e.g. for founder check-ins and broadcasts).
+  replyTo?: string;
 }
 
 // The inbox preview line. Hidden in the opened email; the trailing run of
@@ -105,7 +118,7 @@ function emailShell({
     ? `${escapeHtml(footerText)}<br><a href="${footerLink}" style="color:#888888;font-size:11px;word-break:break-all;">${escapeHtml(footerLink)}</a>`
     : escapeHtml(footerText);
   const fullFooterText = unsubscribe
-    ? `${footerBody} · <a href="${baseUrl}/account" style="color:#bbbbbb;">Unsubscribe</a>`
+    ? `${footerBody} · <a href="${baseUrl}/account" data-riff-unsub="1" style="color:#bbbbbb;">Unsubscribe</a>`
     : footerBody;
   const topSection = clubName
     ? `<!-- Club name header -->
@@ -219,7 +232,7 @@ function emailButton(label: string, href: string): string {
 // without a fixed zone, a deadline set for Sunday read as Monday in every email.
 // Per-recipient zones would need a stored timezone per user; until then Pacific
 // matches the team and what the date picker effectively assumes.
-const EMAIL_TIME_ZONE = "America/Los_Angeles";
+export const EMAIL_TIME_ZONE = "America/Los_Angeles";
 
 function formatEmailDate(
   date: Date,
@@ -234,7 +247,7 @@ function formatEmailDate(
 // Whole calendar days from one date to another as the email reader sees them
 // (in EMAIL_TIME_ZONE), so an end-of-day deadline moved to the next end of day
 // counts as one day, not 0.99.
-function calendarDaysBetween(from: Date, to: Date): number {
+export function calendarDaysBetween(from: Date, to: Date): number {
   const dayNumber = (d: Date) => {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: EMAIL_TIME_ZONE,
@@ -283,11 +296,37 @@ export function reminderKey(
 }
 
 function toResendPayload({ to, email }: OutgoingEmail) {
+  const baseUrl = getBaseUrl();
+  let html = email.html;
+  let text = email.text;
+  let headers: Record<string, string> | undefined;
+
+  if (email.unsubscribeScope) {
+    const urls = buildUnsubscribeUrls(baseUrl, to, email.unsubscribeScope);
+    if (urls) {
+      const marker = `href="${baseUrl}/account" data-riff-unsub="1"`;
+      html = html.replace(marker, `href="${urls.pageUrl}"`);
+      if (text) {
+        text = text.replace(
+          `Unsubscribe (${baseUrl}/account)`,
+          `Unsubscribe (${urls.pageUrl})`
+        );
+      }
+      headers = {
+        "List-Unsubscribe": `<${urls.oneClickUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      };
+    }
+  }
+
   return {
     from: process.env.EMAIL_FROM || "Riff <noreply@localhost>",
     to,
     subject: email.subject,
-    html: email.html,
+    html,
+    text: text ?? htmlToPlainText(html),
+    ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+    ...(headers ? { headers } : {}),
   };
 }
 
@@ -492,6 +531,7 @@ export function buildRiffCreatedEmail(
   return {
     subject: `New riff in ${params.clubName}`,
     preview,
+    unsubscribeScope: "notifications",
     html: getRiffCreatedEmailTemplate({ ...params, preview }),
   };
 }
@@ -556,6 +596,7 @@ export function buildRiffRevealedEmail(
     // Riff-named, like the two reading reminders that follow it.
     subject: `${params.riffName} is revealed`,
     preview: piecesReady(params.pieces.length),
+    unsubscribeScope: "notifications",
     html: getRiffRevealedEmailTemplate(params),
   };
 }
@@ -697,7 +738,6 @@ function getRiffRevealedEmailTemplate(params: RiffRevealedEmailParams): string {
 
 interface MemberJoinedEmailParams {
   newMemberFullName: string;
-  newMemberFirstName: string;
   clubName: string;
   clubUrl: string;
   // Members including the one who just joined.
@@ -714,6 +754,7 @@ export function buildMemberJoinedEmail({
   return {
     subject: `${newMemberFullName} joined ${clubName}`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `${newMemberFullName} joined ${clubName}`,
       preview,
@@ -755,6 +796,7 @@ export function buildParticipantJoinedEmail({
   return {
     subject: `${newParticipantFullName} joined ${riffName}`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `${newParticipantFullName} joined ${riffName}`,
       preview,
@@ -829,6 +871,7 @@ export function buildPieceSubmittedEmail({
   return {
     subject: `${actorName} submitted to ${riffName}`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `${actorName} submitted to ${riffName}`,
       preview,
@@ -923,6 +966,7 @@ export function buildPieceSharedEmail({
   return {
     subject: `${actorName} shared a piece with you`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title,
       preview,
@@ -969,6 +1013,7 @@ export function buildPieceInviteAcceptedEmail({
   return {
     subject: `${accepterName} accepted your invite${onPiece}`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `${accepterName} accepted your invite${onPiece}`,
       preview,
@@ -1029,6 +1074,7 @@ export function buildRiffGracePeriodEmail({
   return {
     subject: `One more week for ${clubName}`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `One more week for ${clubName}`,
       preview,
@@ -1094,6 +1140,7 @@ export function buildDeadlineChangedEmail({
     preview: days
       ? `Now due ${shortDate}, ${howFarMoved(days)}.`
       : `Now due ${shortDate}.`,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `${riffName} has a new deadline`,
       preview: days
@@ -1164,16 +1211,18 @@ export function buildRiffReminderEmail({
     milestone === "final"
       ? `${days === 0 ? "Today" : "Tomorrow"}'s the last day to submit.`
       : `It's due ${dueDate}.`;
-  const body =
-    draft && draft.wordCount > 0
-      ? `You're ${draft.wordCount.toLocaleString("en-US")} words into ${draftName}. ${when}`
-      : `${when} There's still time to write something.`;
+  const hasStarted = Boolean(draft && draft.wordCount > 0);
+  const body = hasStarted
+    ? `You're ${draft!.wordCount.toLocaleString("en-US")} words into ${draftName}. ${when}`
+    : `${when} There's still time to write something.`;
 
   const headline =
     milestone === "final"
       ? `Last call: ${escapeHtml(riffName)}`
       : `Checking in: ${escapeHtml(riffName)}`;
-  const buttonLabel = draft ? "Continue writing" : "Start writing";
+  // An empty attached draft reads as not started, so its button matches — while
+  // still opening that draft rather than creating a duplicate.
+  const buttonLabel = hasStarted ? "Continue writing" : "Start writing";
   // The preview is the button's own words — the one thing to do.
   const preview = `${buttonLabel}.`;
   const header = clubName ?? riffName;
@@ -1181,6 +1230,7 @@ export function buildRiffReminderEmail({
   return {
     subject: `${riffName} is due ${dueIn}`,
     preview,
+    unsubscribeScope: "reminders",
     html: emailShell({
       title: `${riffName} is due ${dueIn}`,
       preview,
@@ -1251,6 +1301,7 @@ export function buildReadingReminderEmail({
   return {
     subject,
     preview,
+    unsubscribeScope: "reminders",
     html: emailShell({
       title: subject,
       preview,
@@ -1295,6 +1346,7 @@ export function buildClubPausedEmail({
   return {
     subject: `${clubName} is paused`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `${clubName} is paused`,
       preview,
@@ -1339,6 +1391,7 @@ export function buildCoHostAssignedEmail({
   return {
     subject: `You're a co-host of ${clubName}`,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: `You're a co-host of ${clubName}`,
       preview,
@@ -1399,6 +1452,7 @@ export function buildHostTransferredEmail({
   return {
     subject: copy.subject,
     preview: copy.preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: copy.subject,
       preview: copy.preview,
@@ -1463,22 +1517,38 @@ export function buildCommentNotificationEmail({
   const who = listNames(actorNames);
   const verb =
     commentCount > 0 ? "commented" : reactionCount > 0 ? "reacted" : "replied";
-  // The subject stays generic — which piece, not who; the names lead inside.
-  const subject = `${
+  const subjectLabel =
     commentCount > 0
-      ? "New comments"
+      ? commentCount === 1
+        ? "New comment"
+        : "New comments"
       : reactionCount > 0
-        ? "New reactions"
-        : "New replies"
-  } ${onPiece}`;
+        ? reactionCount === 1
+          ? "New reaction"
+          : "New reactions"
+        : replyCount === 1
+          ? "New reply"
+          : "New replies";
+  // The subject stays generic — which piece, not who; the names lead inside.
+  const subject = `${subjectLabel} ${onPiece}`;
 
-  const parts = [
-    (commentCount > 0 || reactionCount > 0) &&
-      `${describeCounts(commentCount, reactionCount, "new")} on your piece`,
-    replyCount > 0 &&
-      `${replyCount} new ${replyCount === 1 ? "reply" : "replies"} to your comments`,
-  ].filter((part): part is string => Boolean(part));
-  const joined = parts.join(" and ");
+  const hasPieceActivity = commentCount > 0 || reactionCount > 0;
+  let joined: string;
+  if (commentCount > 0 && reactionCount > 0 && replyCount > 0) {
+    // Avoid chaining two "and"s when all three activity types happen in one day.
+    const c = `${commentCount} new ${commentCount === 1 ? "comment" : "comments"}`;
+    const r = `${reactionCount} ${reactionCount === 1 ? "reaction" : "reactions"}`;
+    const rep = `${replyCount} new ${replyCount === 1 ? "reply" : "replies"}`;
+    joined = `${c}, ${r}, and ${rep}`;
+  } else {
+    const parts = [
+      hasPieceActivity &&
+        `${describeCounts(commentCount, reactionCount, "new")} on your piece`,
+      replyCount > 0 &&
+        `${replyCount} new ${replyCount === 1 ? "reply" : "replies"} to your comments`,
+    ].filter((part): part is string => Boolean(part));
+    joined = parts.join(" and ");
+  }
   const summary = `${joined} since yesterday.`;
   const preview = summary.charAt(0).toUpperCase() + summary.slice(1);
 
@@ -1492,6 +1562,7 @@ export function buildCommentNotificationEmail({
   return {
     subject,
     preview,
+    unsubscribeScope: "notifications",
     html: emailShell({
       title: subject,
       preview,

@@ -4,6 +4,7 @@ import { getBaseUrl } from "@/lib/env";
 import {
   batchRemindersEnabled,
   buildRiffReminderEmail,
+  calendarDaysBetween,
   deliverMany,
   reminderKey,
   type OutgoingEmail,
@@ -23,8 +24,6 @@ import { getRiffDisplayTitle } from "@/lib/riff-utils";
 // and a final call the day before it closes, so a weekly riff and a quarterly
 // riff both cost two emails. It's one template, told per person whether they've
 // started (see buildRiffReminderEmail).
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Shared fetch — one riff scan per cron run. Only ACTIVE riffs are eligible.
 async function fetchActiveRiffs() {
@@ -110,13 +109,15 @@ export function milestonesReached(
   const halfway = new Date(
     createdAt.getTime() + (deadline.getTime() - createdAt.getTime()) / 2
   );
-  const finalCall = new Date(deadline.getTime() - DAY_MS);
+  const daysLeft = calendarDaysBetween(now, deadline);
 
-  // On a riff shorter than two days these two can coincide or invert, which
-  // reports 2 from the start. That costs nothing: only one reminder per person
-  // is sent per run, and such a riff has no second run before its deadline — so
-  // it resolves to a single nudge without needing a case of its own.
-  if (now >= finalCall) return 2;
+  // Deadlines are stored as end-of-day Pacific (e.g. 11:59 PM PT), while the
+  // daily cron runs at 5:00 AM PT. Comparing calendar days in Pacific time
+  // ensures the final call lands the morning of the day before the deadline
+  // instead of slipping to the morning it's due. Requiring `now >= halfway`
+  // on the day before avoids firing "Last call" hours after a short riff opens.
+  if (daysLeft <= 0) return 2;
+  if (daysLeft === 1 && now >= halfway) return 2;
   if (now >= halfway) return 1;
   return 0;
 }

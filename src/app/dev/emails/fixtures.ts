@@ -476,7 +476,6 @@ export function getEmailPreviews(): EmailPreview[] {
           build: () =>
             buildMemberJoinedEmail({
               newMemberFullName: MEMBER,
-              newMemberFirstName: "Rivy",
               clubName: CLUB,
               clubUrl,
               memberCount: 4,
@@ -618,11 +617,34 @@ export function getEmailPreviews(): EmailPreview[] {
         "Daily cron: new comments on your piece, or replies in a thread you're in. One email per piece.",
       variants: [
         {
+          label: "Single comment",
+          build: () =>
+            buildCommentNotificationEmail({
+              pieceTitle: "Mt. Whitney",
+              commentCount: 1,
+              replyCount: 0,
+              actorNames: ["Rivy"],
+              pieceUrl: `${base}/read/preview`,
+            }),
+        },
+        {
           label: "Comments",
           build: () =>
             buildCommentNotificationEmail({
               pieceTitle: "Mt. Whitney",
               commentCount: 3,
+              replyCount: 0,
+              actorNames: ["Rivy", "Johnny"],
+              pieceUrl: `${base}/read/preview`,
+            }),
+        },
+        {
+          label: "Reactions only",
+          build: () =>
+            buildCommentNotificationEmail({
+              pieceTitle: "Mt. Whitney",
+              commentCount: 0,
+              reactionCount: 2,
               replyCount: 0,
               actorNames: ["Rivy", "Johnny"],
               pieceUrl: `${base}/read/preview`,
@@ -640,11 +662,12 @@ export function getEmailPreviews(): EmailPreview[] {
             }),
         },
         {
-          label: "Both, many people",
+          label: "Comments, reactions, and replies",
           build: () =>
             buildCommentNotificationEmail({
               pieceTitle: "Mt. Whitney",
-              commentCount: 4,
+              commentCount: 2,
+              reactionCount: 3,
               replyCount: 1,
               actorNames: ["Rivy", "Johnny", "Jay", "Kyle"],
               pieceUrl: `${base}/read/preview`,

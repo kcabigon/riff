@@ -23,6 +23,8 @@ type DigestGroup = {
   replyCount: number;
   // First names of whoever wrote them, in order, each once.
   actorNames: string[];
+  // Timestamp of the latest incoming comment/reaction/reply in this group.
+  latestAt: Date | null;
 };
 
 export async function runCommentNotifications({
@@ -64,6 +66,19 @@ export async function runCommentNotifications({
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
+
+  // Track each user's latest own comment/reply on a piece within this exact
+  // [since, until) window. If they already posted in the conversation after
+  // the latest incoming comment, they saw it — no need to email them next morning.
+  const latestOwnCommentByUserPiece = new Map<string, Date>();
+  for (const comment of comments) {
+    if (!comment.createdAt) continue;
+    const key = `${comment.authorId}:${comment.pieceId}`;
+    const prev = latestOwnCommentByUserPiece.get(key);
+    if (!prev || comment.createdAt > prev) {
+      latestOwnCommentByUserPiece.set(key, comment.createdAt);
+    }
+  }
 
   // Threads touched by a new reply, keyed by the comment each reply hangs off.
   // The UI only ever posts replies against a top-level comment, but the API
@@ -123,6 +138,12 @@ export async function runCommentNotifications({
       if (!existing.actorNames.includes(actorName)) {
         existing.actorNames.push(actorName);
       }
+      if (
+        comment.createdAt &&
+        (!existing.latestAt || comment.createdAt > existing.latestAt)
+      ) {
+        existing.latestAt = comment.createdAt;
+      }
       return;
     }
     groups.set(key, {
@@ -134,6 +155,7 @@ export async function runCommentNotifications({
       reactionCount: kind === "reaction" ? 1 : 0,
       replyCount: kind === "reply" ? 1 : 0,
       actorNames: [actorName],
+      latestAt: comment.createdAt ?? null,
     });
   };
 
@@ -165,14 +187,23 @@ export async function runCommentNotifications({
 
   const baseUrl = getBaseUrl();
   const outgoing: Array<{
+    key: string;
     message: OutgoingEmail;
     pieceId: string;
-    key: string;
   }> = [];
 
   for (const group of groups.values()) {
     const email = emailById.get(group.recipientId);
     if (!email) continue;
+
+    // Skip if the recipient already commented/replied on this piece after the
+    // latest incoming comment in the same window.
+    if (group.latestAt) {
+      const ownLatest = latestOwnCommentByUserPiece.get(
+        `${group.recipientId}:${group.pieceId}`
+      );
+      if (ownLatest && ownLatest > group.latestAt) continue;
+    }
 
     // Mirrors the bell's deep link (NotificationItem.getLink) — notify=1 opens
     // the read page with the conversation already showing.
@@ -180,8 +211,9 @@ export async function runCommentNotifications({
     if (group.riffId) params.set("riff", group.riffId);
     params.set("notify", "1");
 
-    // Stable per recipient and piece even when other people unsubscribe
-    // between attempts. Keep addresses, titles and names out of the key.
+    // Stable per recipient, piece and digest window even if another piece
+    // enters or leaves the run between attempts. Keep addresses, titles and
+    // names out of the key.
     const key = createHash("sha256")
       .update(
         JSON.stringify([baseUrl, until, group.recipientId, group.pieceId])

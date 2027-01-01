@@ -581,3 +581,223 @@ test("comments use the reader's submission gate before accessing a reply", async
     ...load("@/lib/piece-access").readableSubmissions("writer"),
   });
 });
+
+test("unsubscribe tokens verify, reject tampering, and domain-separate signatures", (t) => {
+  const { load } = fixture();
+  const prev = process.env.EMAIL_UNSUBSCRIBE_SECRET;
+  t.after(() => {
+    if (prev === undefined) delete process.env.EMAIL_UNSUBSCRIBE_SECRET;
+    else process.env.EMAIL_UNSUBSCRIBE_SECRET = prev;
+  });
+  process.env.EMAIL_UNSUBSCRIBE_SECRET = "fixture-unsub-secret";
+
+  const { createUnsubscribeToken, verifyUnsubscribeToken } = load(
+    "@/lib/email-unsubscribe"
+  );
+  const token = createUnsubscribeToken("Reader@Example.test", "reminders");
+  assert.ok(token);
+  assert.deepEqual(verifyUnsubscribeToken(token), {
+    email: "reader@example.test",
+    scope: "reminders",
+  });
+  assert.equal(verifyUnsubscribeToken(token + "x"), null);
+  assert.equal(verifyUnsubscribeToken("invalid"), null);
+
+  // A raw signature without the domain prefix must be rejected.
+  const [payload] = token.split(".");
+  const rawSig = require("node:crypto")
+    .createHmac("sha256", "fixture-unsub-secret")
+    .update(payload)
+    .digest("base64url");
+  assert.equal(verifyUnsubscribeToken(`${payload}.${rawSig}`), null);
+});
+
+test("POST /api/email/unsubscribe handles one-click, single-scope undo, and invalid tokens", async (t) => {
+  const { load, prisma } = fixture();
+  const prev = process.env.EMAIL_UNSUBSCRIBE_SECRET;
+  t.after(() => {
+    if (prev === undefined) delete process.env.EMAIL_UNSUBSCRIBE_SECRET;
+    else process.env.EMAIL_UNSUBSCRIBE_SECRET = prev;
+  });
+  process.env.EMAIL_UNSUBSCRIBE_SECRET = "fixture-unsub-secret";
+
+  const writes = [];
+  prisma.user = {
+    updateMany: async (args) => {
+      writes.push(args);
+      return { count: 1 };
+    },
+  };
+
+  const { createUnsubscribeToken } = load("@/lib/email-unsubscribe");
+  const { POST } = load("@/app/api/email/unsubscribe/route");
+  const token = createUnsubscribeToken("reader@example.test", "reminders");
+
+  // RFC 8058 one-click POST from a mail client
+  const oneClick = await POST(
+    new Request(
+      `https://riff.example/api/email/unsubscribe?token=${encodeURIComponent(token)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: "List-Unsubscribe=One-Click",
+      }
+    )
+  );
+  assert.equal(oneClick.status, 200);
+  assert.deepEqual(writes[0].data, { emailMarketing: false });
+
+  // Undo restores only reminders (not notifications) when all is omitted/false
+  const undo = await POST(
+    new Request("https://riff.example/api/email/unsubscribe", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, action: "resubscribe", all: false }),
+    })
+  );
+  assert.equal(undo.status, 200);
+  assert.deepEqual(writes[1].data, { emailMarketing: true });
+
+  // Tampered token rejected
+  const bad = await POST(
+    new Request("https://riff.example/api/email/unsubscribe?token=bad.sig", {
+      method: "POST",
+    })
+  );
+  assert.equal(bad.status, 400);
+});
+
+test("outgoing emails include plain-text fallbacks and per-recipient one-click unsubscribe headers", async (t) => {
+  const { load, requests } = fixture();
+  const prev = process.env.EMAIL_UNSUBSCRIBE_SECRET;
+  t.after(() => {
+    if (prev === undefined) delete process.env.EMAIL_UNSUBSCRIBE_SECRET;
+    else process.env.EMAIL_UNSUBSCRIBE_SECRET = prev;
+  });
+  process.env.EMAIL_UNSUBSCRIBE_SECRET = "fixture-unsub-secret";
+
+  const { buildRiffReminderEmail, deliverMany } = load("@/lib/resend");
+  const email = buildRiffReminderEmail({
+    clubName: "Club",
+    riffName: "Volume 1",
+    riffUrl: "https://riff.example/clubs/1",
+    deadline: new Date(Date.now() + 3 * 86400e3),
+    milestone: "halfway",
+    draft: {
+      url: "https://riff.example/write/1",
+      title: "Untitled",
+      wordCount: 0,
+    },
+  });
+  // Empty attached draft CTA says Start writing while linking to the draft
+  assert.equal(email.preview, "Start writing.");
+  assert.ok(email.html.includes("Start writing"));
+  assert.ok(email.html.includes("https://riff.example/write/1"));
+
+  await deliverMany([{ to: "reader@example.test", email }], "testReminder");
+  assert.equal(requests.length, 1);
+  const sent = requests[0].body[0];
+  assert.ok(sent.text.includes("Start writing (https://riff.example/write/1)"));
+  assert.ok(sent.html.includes("https://riff.example/unsubscribe?token="));
+  assert.ok(!sent.html.includes("data-riff-unsub"));
+  assert.ok(
+    sent.headers["List-Unsubscribe"].startsWith(
+      "<https://riff.example/api/email/unsubscribe?token="
+    )
+  );
+  assert.equal(
+    sent.headers["List-Unsubscribe-Post"],
+    "List-Unsubscribe=One-Click"
+  );
+});
+
+test("milestonesReached fires day before end-of-day Pacific deadlines without hitting late-evening short riffs early", () => {
+  const { load } = fixture();
+  const { milestonesReached } = load("@/lib/engagement-reminders");
+
+  // 7-day riff: Mon 5am PT -> next Mon 11:59pm PT
+  const created = new Date("2026-12-14T13:00:00Z");
+  const deadline = new Date("2026-12-22T07:59:59Z");
+  assert.equal(
+    milestonesReached(created, deadline, new Date("2026-12-17T13:00:00Z")),
+    0
+  );
+  assert.equal(
+    milestonesReached(created, deadline, new Date("2026-12-18T13:00:00Z")),
+    1
+  );
+  // Sunday 5am PT (day before Monday 11:59pm PT deadline) -> Last call!
+  assert.equal(
+    milestonesReached(created, deadline, new Date("2026-12-20T13:00:00Z")),
+    2
+  );
+  // Monday 5am PT (due today) -> Last call
+  assert.equal(
+    milestonesReached(created, deadline, new Date("2026-12-21T13:00:00Z")),
+    2
+  );
+  // Past deadline -> 0
+  assert.equal(
+    milestonesReached(created, deadline, new Date("2026-12-22T13:00:00Z")),
+    0
+  );
+
+  // 2-day riff created Monday 11pm PT due Wednesday 11:59pm PT:
+  // Tuesday 5am PT is only 6 hours old (before halfway) -> must NOT fire Last call
+  const lateCreated = new Date("2026-12-15T07:00:00Z");
+  const wedDeadline = new Date("2026-12-17T07:59:59Z");
+  assert.equal(
+    milestonesReached(
+      lateCreated,
+      wedDeadline,
+      new Date("2026-12-15T13:00:00Z")
+    ),
+    0
+  );
+  // Wednesday 5am PT (due today) -> fires Last call
+  assert.equal(
+    milestonesReached(
+      lateCreated,
+      wedDeadline,
+      new Date("2026-12-16T13:00:00Z")
+    ),
+    2
+  );
+});
+
+test("comment digest skips conversations the author already replied to in the same window", async () => {
+  const { load, prisma, requests } = fixture();
+  prisma.comment = {
+    findMany: async () => [
+      {
+        id: "c1",
+        pieceId: "p1",
+        parentId: null,
+        authorId: "reader",
+        author: { firstName: "Ada" },
+        content: "Great piece",
+        createdAt: new Date("2026-12-20T15:00:00Z"),
+        piece: { id: "p1", authorId: recipient.id, title: "My writing" },
+      },
+      {
+        id: "c2",
+        pieceId: "p1",
+        parentId: "c1",
+        authorId: recipient.id,
+        author: { firstName: "Writer" },
+        content: "Thanks!",
+        createdAt: new Date("2026-12-20T16:00:00Z"),
+        piece: { id: "p1", authorId: recipient.id, title: "My writing" },
+      },
+    ],
+  };
+  prisma.user = { findMany: async () => [recipient] };
+
+  const { runCommentNotifications } = load("@/lib/comment-notifications");
+  const res = await runCommentNotifications({
+    dryRun: false,
+    now: new Date("2026-12-21T13:05:00Z"),
+  });
+  assert.equal(res.emailsSent, 0);
+  assert.equal(requests.length, 0);
+});
